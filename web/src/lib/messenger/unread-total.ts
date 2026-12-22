@@ -75,21 +75,40 @@ export function agentUnreadCount(
 	return conversationUnreadCount(agentConversation, unreadInboxCounts(agentEntries, nobodyLeftOut));
 }
 
+function unreadSessionEntries<T extends SessionInboxEntry>(
+	conversations: readonly ChannelSummary[],
+	inboxEntries: readonly T[],
+	temporaryRootIDs: ReadonlySet<string>
+): T[] {
+	const agentConversation = conversations.find(isAgentDirectMessage);
+	if (!agentConversation) return [];
+	return inboxEntries.filter(
+		(entry) => entry.isUnread && entry.conversationID === agentConversation.id && !temporaryRootIDs.has(sessionRootIDOf(entry))
+	);
+}
+
 export function agentUnreadBySession(
 	conversations: readonly ChannelSummary[],
 	inboxEntries: readonly SessionInboxEntry[],
 	temporaryRootIDs: ReadonlySet<string>
 ): ReadonlyMap<string, number> {
-	const agentConversation = conversations.find(isAgentDirectMessage);
 	const unreadBySession = new Map<string, number>();
-	if (!agentConversation) return unreadBySession;
-	for (const entry of inboxEntries) {
-		if (!entry.isUnread || entry.conversationID !== agentConversation.id) continue;
+	for (const entry of unreadSessionEntries(conversations, inboxEntries, temporaryRootIDs)) {
 		const sessionRootID = sessionRootIDOf(entry);
-		if (temporaryRootIDs.has(sessionRootID)) continue;
 		unreadBySession.set(sessionRootID, (unreadBySession.get(sessionRootID) ?? 0) + 1);
 	}
 	return unreadBySession;
+}
+
+export function latestUnreadAgentSession(
+	conversations: readonly ChannelSummary[],
+	inboxEntries: readonly (SessionInboxEntry & Pick<InboxEntry, 'sentAt'>)[],
+	temporaryRootIDs: ReadonlySet<string>
+): string | undefined {
+	const latest = unreadSessionEntries(conversations, inboxEntries, temporaryRootIDs)
+		.toSorted((first, second) => Date.parse(second.sentAt) - Date.parse(first.sentAt))
+		.at(0);
+	return latest && sessionRootIDOf(latest);
 }
 
 function conversationUnreadCount(conversation: ChannelSummary, inboxCounts: UnreadInboxCounts): number {

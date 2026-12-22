@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { ChannelSummary } from '../../../src/lib/components/channel/channel-api';
-import { agentUnreadBySession, agentUnreadCount, messengerUnreadTotal } from '../../../src/lib/messenger/unread-total';
+import { agentUnreadBySession, agentUnreadCount, latestUnreadAgentSession, messengerUnreadTotal } from '../../../src/lib/messenger/unread-total';
 
 const exactly = (value: number) => ({ status: 'exact' as const, value });
 const agentDirectMessage = (unread: number): ChannelSummary => ({ id: 'agent-dm', name: '김인턴', kind: 'dm', isWithTheAgent: true, unread: exactly(unread) });
@@ -35,6 +35,20 @@ describe('unread messages from the agent', () => {
 			['session-1', 2],
 			['root-1', 1]
 		]);
+	});
+
+	test('names the session holding the newest unread answer', () => {
+		const at = (minute: number, ...of: Parameters<typeof entry>) => ({ ...entry(...of), sentAt: `2026-12-22T09:0${minute}:00Z` });
+		const entries = [
+			at(1, 'reply-1', 'agent-dm', 'session-1'),
+			at(3, 'reply-2', 'agent-dm', 'session-2'),
+			at(4, 'reply-3', 'agent-dm', 'session-3', false),
+			at(5, 'reply-4', 'agent-dm', 'temporary-session'),
+			at(6, 'elsewhere', 'channel-1', 'session-1')
+		];
+		const latest = latestUnreadAgentSession([agentDirectMessage(0), channel('channel-1', 0)], entries, new Set(['temporary-session']));
+		expect(latest).toBe('session-2');
+		expect(latestUnreadAgentSession([agentDirectMessage(0)], [], noTemporarySessions)).toBeUndefined();
 	});
 
 	test('leaves temporary sessions out of the count and the sessions', () => {
