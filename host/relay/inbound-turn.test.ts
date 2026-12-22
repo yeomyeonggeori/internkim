@@ -309,6 +309,45 @@ describe('InboundTurns', () => {
 		expect(calls.map((call) => call.message)).toEqual(['오늘 일정 알려줘', '내일 일정도 알려줘']);
 	});
 
+	test('every direct message shows work from its arrival until it is done, also while it waits for another turn', async () => {
+		const heard: string[] = [];
+		const calls: AskCall[] = [];
+		const running = Promise.withResolvers<string>();
+		const turns = new InboundTurns({
+			client: aClientThat(async (message) => (message === '오늘 일정 알려줘' ? running.promise : '네'), calls, aConversation()),
+			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
+			work: {
+				working: (addressing, { promptID }) => heard.push(`working ${promptID} in ${addressing.replyTargetID}`),
+				said: (_addressing, { promptID, isStillWorking }) => heard.push(`${isStillWorking ? 'said' : 'ended'} ${promptID}`)
+			},
+			waitBeforeRetrying: async () => {}
+		});
+
+		await turns.keep(firstKey, aRootMessage('message-7', '오늘 일정 알려줘'));
+		await turns.keep(secondKey, aRootMessage('message-8', '고마워'));
+		await waitUntil(() => heard.length === 2, 'both messages to show work');
+		expect(heard).toEqual([`working message-7 in ${threadOf('message-7')}`, `working message-8 in ${threadOf('message-8')}`]);
+
+		running.resolve('일정');
+		await turns.settled();
+		expect(heard.slice(2)).toEqual(['ended message-7', 'ended message-8']);
+	});
+
+	test('a message heard in a channel shows no work until the agent takes it', async () => {
+		const heard: unknown[] = [];
+		const turns = new InboundTurns({
+			client: aClientThatSays('', [], aConversation()),
+			queue: new InboundQueue({ directoryPath: directoryForOneTest() }),
+			work: { working: (...told) => heard.push(told), said: (...told) => heard.push(told) },
+			waitBeforeRetrying: async () => {}
+		});
+
+		await turns.keep(firstKey, aChatdBody({ context: { conversationType: 'group', sender: { email: 'sample@example.com' } } }));
+		await turns.settled();
+
+		expect(heard).toEqual([]);
+	});
+
 	test('a stop sent while the turn runs is settled by blueclaw then and never becomes a prompt', async () => {
 		const directoryPath = directoryForOneTest();
 		const calls: AskCall[] = [];

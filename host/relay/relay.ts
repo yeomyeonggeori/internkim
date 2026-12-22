@@ -741,6 +741,7 @@ const inboundTurns: InboundTurns = new InboundTurns({
 		directoryPath: `${relayStateDirectory}/inbound`,
 		report: (line) => console.log(`inbound: ${line}`)
 	}),
+	work: workShownToBrowsers,
 	report: (line) => console.log(`acp: ${line}`)
 });
 

@@ -1,12 +1,15 @@
 import { doublingDelayMilliseconds } from './failure';
 import { RequestError } from '@agentclientprotocol/sdk';
+import { AwaitedPrompts } from './awaited-prompts';
 import { AgentUnreachable, type BlueclawACPClient, type MessageFacts } from './acp-session';
 import { readInboundMessage, type InboundMessage } from './inbound-message';
 import type { InboundQueue, QueuedInboundEvent } from './inbound-queue';
+import type { WorkWatcher } from './tool-progress';
 
 export type InboundTurnSettings = {
 	client: BlueclawACPClient;
 	queue: InboundQueue;
+	work?: WorkWatcher;
 	waitBeforeRetrying?: (milliseconds: number) => Promise<void>;
 	report?: (line: string) => void;
 };
@@ -22,6 +25,7 @@ const longestRetryDelayMilliseconds = 30_000;
 
 export class InboundTurns {
 	private readonly settings: InboundTurnSettings;
+	private readonly awaitedPrompts: AwaitedPrompts;
 	private readonly turnsInFlight = new Map<string, RunningTurn>();
 	private readonly unreachedInARow = new Map<string, number>();
 	private readonly settlingDuringTurn = new Map<string, Promise<void>>();
@@ -30,6 +34,7 @@ export class InboundTurns {
 
 	constructor(settings: InboundTurnSettings) {
 		this.settings = settings;
+		this.awaitedPrompts = new AwaitedPrompts(settings.work);
 	}
 
 	async keep(key: string, body: unknown): Promise<boolean> {
@@ -60,6 +65,7 @@ export class InboundTurns {
 				this.settings.report?.(`dropped ${event.key}: it is not a message the agent can answer`);
 				continue;
 			}
+			this.awaitedPrompts.begin(event.key, inbound);
 			if (this.turnsInFlight.has(event.key) || this.settlingDuringTurn.has(event.key)) continue;
 			if (this.activeTurnIn(inbound.addressing.conversationID)) {
 				this.settleDuringTheTurn(event, inbound);
@@ -125,6 +131,7 @@ export class InboundTurns {
 
 	private async forget(key: string): Promise<void> {
 		this.unreachedInARow.delete(key);
+		this.awaitedPrompts.end(key);
 		await this.settings.queue.forget(key);
 	}
 
