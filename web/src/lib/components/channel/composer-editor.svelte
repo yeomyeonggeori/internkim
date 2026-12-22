@@ -35,6 +35,7 @@
 		onKeydown,
 		onInput,
 		onSelectionChange,
+		onCompositionEnd,
 		onBlur,
 		onPasteFiles
 	}: {
@@ -48,6 +49,7 @@
 		onKeydown: (event: KeyboardEvent) => boolean;
 		onInput: () => void;
 		onSelectionChange: () => void;
+		onCompositionEnd: () => void;
 		onBlur: () => void;
 		onPasteFiles: (files: File[]) => void;
 	} = $props();
@@ -83,8 +85,9 @@
 		editor?.commands.focus();
 	}
 
-	export function selectionElement(): HTMLElement | null {
-		return editor && !editor.state.selection.empty ? editor.view.dom : null;
+	export function personSelectionElement(): HTMLElement | null {
+		if (!editor || editor.state.selection.empty || editor.view.composing) return null;
+		return editor.view.dom;
 	}
 
 	export function clearFormatting(): void {
@@ -179,7 +182,10 @@
 				handlePaste: (view, event, slice) => handlePaste(view, event, slice),
 				clipboardTextParser: (text, context, _plain, view) => pastedTextSlice(text, context, view.state.schema),
 				handleDrop: () => !acceptsDrop,
-				handleDOMEvents: { pointerdown: (_view, event) => feelTap(event) }
+				handleDOMEvents: {
+					pointerdown: (_view, event) => feelTap(event),
+					compositionend: () => tellCompositionEnded()
+				}
 			},
 			onUpdate: ({ editor: current }) => emit(current),
 			onSelectionUpdate: () => onSelectionChange(),
@@ -197,6 +203,11 @@
 	}
 
 	onDestroy(() => editor?.destroy());
+
+	function tellCompositionEnded(): false {
+		queueMicrotask(onCompositionEnd);
+		return false;
+	}
 
 	function feelTap(event: PointerEvent): false {
 		if (event.pointerType === 'touch' && !disabled) feelHaptic('touch');

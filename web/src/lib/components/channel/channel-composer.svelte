@@ -276,7 +276,11 @@
 
 	function handleSelectionChange(): void {
 		refreshMentions();
-		selectionAnchor = composerEditor?.selectionElement() ?? null;
+		offerSelectionFormatting();
+	}
+
+	function offerSelectionFormatting(): void {
+		selectionAnchor = composerEditor?.personSelectionElement() ?? null;
 		showsSelectionFormatting = isMobile.current && !disabled && selectionAnchor !== null;
 	}
 
@@ -381,6 +385,7 @@
 			onKeydown={handleKeydown}
 			onInput={handleInput}
 			onSelectionChange={handleSelectionChange}
+			onCompositionEnd={offerSelectionFormatting}
 			onBlur={() => mentions.close()}
 			onPasteFiles={(files) => void attach(files)}
 		/>
