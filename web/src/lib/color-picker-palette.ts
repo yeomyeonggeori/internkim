@@ -1,52 +1,25 @@
 import { averageSaturation } from '$lib/color-hsl';
 
+export const paletteColumnCount = 9;
+
 export const colorPickerPalette = [
-	'#db3333',
-	'#c64d2f',
-	'#b65c20',
-	'#996a24',
-	'#887320',
-	'#78781c',
-	'#697c1d',
-	'#59801e',
-	'#45801e',
-	'#33841f',
-	'#1f841f',
-	'#1f8433',
-	'#1f8447',
-	'#1f845c',
-	'#1e806c',
-	'#1e8080',
-	'#237e95',
-	'#207ab6',
-	'#216fe4',
-	'#4969e9',
-	'#4949e9',
-	'#6949e9',
-	'#8949e9',
-	'#a540e7',
-	'#b43dd1',
-	'#c22ec2',
-	'#ca2fab',
-	'#cf308f',
-	'#d03975',
-	'#d13d5b',
-	'#991b1b',
-	'#a16207',
-	'#166534',
-	'#115e59',
-	'#1e40af',
-	'#475569',
+	'#f4b0a8', '#f7c196', '#f3da92', '#aedbb4', '#9bd9d2', '#a9cdf5', '#c9c0f6', '#f3b6d3', '#c3cad4',
+	'#cc453e', '#e8894a', '#e6b53d', '#38824f', '#1f817b', '#3273d3', '#7560d8', '#c04585', '#64748b',
+	'#8f2f2c', '#99501f', '#7d5d12', '#245f40', '#155c5f', '#234f94', '#4d3d9b', '#8a2f64', '#3b4656'
 ] as const;
 
 export const fallbackPickerColor = '#64748b';
 
 export const paletteSaturation = averageSaturation(colorPickerPalette);
 
-const paletteHueStride = 11;
+const defaultColorOrder = [
+	'#3273d3', '#e8894a', '#38824f', '#7560d8', '#e6b53d', '#1f817b', '#c04585', '#cc453e',
+	'#a9cdf5', '#f7c196', '#aedbb4', '#c9c0f6', '#f3da92', '#9bd9d2', '#f3b6d3', '#f4b0a8',
+	'#234f94', '#99501f', '#245f40', '#4d3d9b', '#7d5d12', '#155c5f', '#8a2f64', '#8f2f2c'
+] as const satisfies readonly (typeof colorPickerPalette)[number][];
 
 export function paletteColorAt(index: number): string {
-	return colorPickerPalette[(Math.abs(index) * paletteHueStride) % colorPickerPalette.length];
+	return defaultColorOrder[Math.abs(index) % defaultColorOrder.length];
 }
 
 export function parseHexColor(value: string): string | null {

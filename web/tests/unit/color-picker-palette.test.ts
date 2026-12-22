@@ -1,18 +1,32 @@
 import { describe, expect, test } from 'bun:test';
-import { colorPickerPalette, fallbackPickerColor, normalizeColor } from '../../src/lib/color-picker-palette';
+import {
+	colorPickerPalette,
+	fallbackPickerColor,
+	normalizeColor,
+	paletteColorAt,
+	paletteColumnCount
+} from '../../src/lib/color-picker-palette';
+import { hexContrastRatio, readableTextColor } from '../../src/lib/readable-text-color';
 
 describe('color picker palette', () => {
-	test('every color keeps white text readable', () => {
+	test('every color keeps its label readable', () => {
 		const unreadableColors = [...colorPickerPalette, fallbackPickerColor].filter(
-			(color) => whiteTextContrastRatio(color) < 4.5
+			(color) => hexContrastRatio(readableTextColor(color), color) < 4.5
 		);
 
 		expect(unreadableColors).toEqual([]);
 	});
 
-	test('offers a wide choice without duplicates', () => {
-		expect(colorPickerPalette.length > 24).toBe(true);
+	test('fills whole rows without duplicates', () => {
+		expect(colorPickerPalette.length % paletteColumnCount).toBe(0);
 		expect(new Set(colorPickerPalette).size).toBe(colorPickerPalette.length);
+	});
+
+	test('gives as many labels their own default color as it can before repeating', () => {
+		const defaults = Array.from({ length: 24 }, (_, index) => paletteColorAt(index));
+
+		expect(new Set(defaults).size).toBe(24);
+		expect(paletteColorAt(24)).toBe(paletteColorAt(0));
 	});
 
 	test('normalizes shorthand and invalid colors', () => {
@@ -21,15 +35,3 @@ describe('color picker palette', () => {
 		expect(normalizeColor('blue')).toBe(fallbackPickerColor);
 	});
 });
-
-function whiteTextContrastRatio(color: string): number {
-	return 1.05 / (relativeLuminance(color) + 0.05);
-}
-
-function relativeLuminance(color: string): number {
-	const [red, green, blue] = [1, 3, 5].map((offset) => {
-		const channel = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
-		return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-	});
-	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}

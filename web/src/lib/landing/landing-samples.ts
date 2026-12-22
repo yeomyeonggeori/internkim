@@ -2,7 +2,7 @@ import type { TeamCardStatus } from '../../routes/attendance/team/team-card-stat
 import type { Task } from '../../routes/task/task-types';
 import type { CompanyMetric, DataRoomCompany } from '$lib/data-room/company';
 import type { Locale } from '$lib/i18n/locale';
-import { colorPickerPalette } from '$lib/color-picker-palette';
+import { paletteColorAt } from '$lib/color-picker-palette';
 import { addLocalDays, localDateKey, localMonthKey, startOfLocalWeek } from '$lib/local-day';
 import { calendarFirstWeekday } from '../../routes/calendar/grid/calendar-grid-dates';
 import type { CalendarGridEvent } from '../../routes/calendar/grid/calendar-grid-layout';
@@ -188,9 +188,9 @@ export function sampleEvents(locale: Locale, today: Date): CalendarGridEvent[] {
 		readOnly: true
 	});
 	return [
-		event('weekly', title.weekly, 2, 10, 11, colorPickerPalette[18], [person.lee, person.park, person.choi]),
-		event('client', title.client, 3, 14, 15, colorPickerPalette[21], [person.lee, person.park]),
-		event('lunch', title.lunch, 4, 12, 13, colorPickerPalette[12], [person.lee, person.kim, person.han]),
-		event('investor', title.investor, 5, 16, 17, colorPickerPalette[15], [person.lee])
+		event('weekly', title.weekly, 2, 10, 11, paletteColorAt(0), [person.lee, person.park, person.choi]),
+		event('client', title.client, 3, 14, 15, paletteColorAt(3), [person.lee, person.park]),
+		event('lunch', title.lunch, 4, 12, 13, paletteColorAt(2), [person.lee, person.kim, person.han]),
+		event('investor', title.investor, 5, 16, 17, paletteColorAt(5), [person.lee])
 	];
 }
