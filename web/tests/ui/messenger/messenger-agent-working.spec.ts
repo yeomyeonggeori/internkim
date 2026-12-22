@@ -16,7 +16,7 @@ async function openAgentConversation(page: Page, messages: object[]) {
 	await page.route('**/agent/api/dm**', async (route) => {
 		if (route.request().method() === 'POST') {
 			const { message } = route.request().postDataJSON() as { message: string };
-			messages.push({ id: `message-${messages.length}`, sender: reader, text: message, sentAt: '2026-09-28T01:05:00Z' });
+			messages.push({ id: `message-${messages.length}`, sender: reader, text: message, sentAt: new Date().toISOString() });
 		}
 		await route.fulfill({
 			json: {
@@ -54,7 +54,7 @@ test('the agent working bubble shows as soon as a message is sent and gives up w
 	await page.clock.fastForward(agentReplyTimeoutMs);
 	await expect(bubble).toBeHidden();
 
-	messages.push({ id: 'message-late', sender: agent, text: '늦은 답장이에요', sentAt: '2026-09-28T01:10:00Z' });
+	messages.push({ id: 'message-late', sender: agent, text: '늦은 답장이에요', sentAt: new Date(Date.now() + agentReplyTimeoutMs).toISOString() });
 	await page.clock.fastForward(30_000);
 	await expect(page.locator('[data-message-id="message-late"]')).toBeVisible();
 });

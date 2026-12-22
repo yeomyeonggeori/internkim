@@ -1,4 +1,4 @@
-import { agentReplyTimeoutMs } from './agent-working';
+import { liveWorkLifetimeMilliseconds } from '$lib/messenger/agent-work';
 import type { ChannelChoiceOption, ChannelInteraction } from './channel-api';
 
 export type ChoiceCardOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
@@ -57,7 +57,7 @@ export function pressedChoicesStillAwaited(
 	pressed: ReadonlyMap<string, PressedChoice>,
 	now: number
 ): ReadonlyMap<string, PressedChoice> {
-	const awaited = [...pressed].filter(([, choice]) => now - choice.pressedAt < agentReplyTimeoutMs);
+	const awaited = [...pressed].filter(([, choice]) => now - choice.pressedAt < liveWorkLifetimeMilliseconds);
 	return awaited.length === pressed.size ? pressed : new Map(awaited);
 }
 

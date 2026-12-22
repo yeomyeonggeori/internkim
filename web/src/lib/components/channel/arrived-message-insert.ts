@@ -8,7 +8,6 @@ export type ArrivalDecision =
 			kind: 'show';
 			messages: ChannelMessage[];
 			cachedMessages: ChannelMessage[] | undefined;
-			isLatest: boolean;
 			isReadAgainToo: boolean;
 	  };
 
@@ -42,13 +41,11 @@ export async function decideOnArrival(event: CompanyEvent, state: ArrivalState):
 	const arrived = await decodedArrival(event, state.decode);
 	if (state.channelGeneration() !== generation) return { kind: 'ignore' };
 	if (!arrived || state.isMine(arrived)) return { kind: 'read-again' };
-	const messages = messagesWithArrived(state.messages(), arrived);
 	const cached = state.cachedMessages();
 	return {
 		kind: 'show',
-		messages,
+		messages: messagesWithArrived(state.messages(), arrived),
 		cachedMessages: cached === undefined ? undefined : messagesWithArrived(cached, arrived),
-		isLatest: messages.at(-1)?.id === arrived.id,
 		isReadAgainToo: state.isReadUnderWay() || isReadAgainAfterArrival(arrived, state.agentExternalID())
 	};
 }

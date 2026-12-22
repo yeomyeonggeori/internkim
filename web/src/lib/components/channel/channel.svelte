@@ -7,7 +7,6 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ConversationDock from './conversation-dock.svelte';
 	import { createChannelTyping } from './channel-typing.svelte';
-	import { agentWorkingRefreshIntervalMs, stillWorkingSince } from './agent-working';
 	import ChannelTextBubble from './channel-text-bubble.svelte';
 	import ChannelComposer, { type OutgoingMessage } from './channel-composer.svelte';
 	import ChannelLightbox, { type LightboxView } from './channel-lightbox.svelte';
@@ -36,7 +35,7 @@
 	import { decideOnArrival } from './arrived-message-insert';
 	import { withMessagesChanged, withMessagesReplaced } from './channel-message-changes';
 	import { heldMessages } from './device-held-messages';
-	import type { SettledHeldMessage } from './held-messages.svelte';
+	import type { HeldMessage } from './held-messages.svelte';
 	import MessageReactions from './message-reactions.svelte';
 	import MessageRow from './message-row.svelte';
 	import LiveWorkBubble from './live-work-bubble.svelte';
@@ -219,6 +218,7 @@
 	const isPhone = new IsMobile();
 	const greetingByPeriod = { morning: () => text.greetingMorning, afternoon: () => text.greetingAfternoon, evening: () => text.greetingEvening };
 	const greeting = $derived(greetingByPeriod[dayPeriodOf(new Date().getHours())]());
+	const agentWorkingRefreshIntervalMs = 1500;
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
 
 	let messages = $state<ChannelMessage[]>([]);
@@ -226,8 +226,6 @@
 	let currentUserID = $state(getCachedReaderID());
 	let fetchedUserEmail = $state('');
 	const currentUserEmail = $derived(providedUserEmail || fetchedUserEmail);
-	let agentWorkingSince = $state<number | null>(null);
-	const isAgentWorking = $derived(agentWorkingSince !== null);
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
 	let liveWork = $state<LiveWork[]>([]);
 	let endedPromptIDs = $state.raw<ReadonlySet<string>>(new Set());
@@ -384,19 +382,12 @@
 				}
 				return;
 			}
-			await afterSent(entry.threadRootID);
+			await loadConversation();
 		}
 	});
 
-	async function afterSent(threadRootID: string | undefined) {
-		if (!threadRootID) agentWorkingSince = isWithTheAgent ? Date.now() : null;
-		await loadConversation();
-	}
-
-	function followHeldMessage({ message, isDeliveredHere }: SettledHeldMessage): void {
-		if (message.channelID !== channelId) return;
-		if (isDeliveredHere) void afterSent(message.threadRootID);
-		else void loadConversation();
+	function followHeldMessage(settled: HeldMessage): void {
+		if (settled.channelID === channelId) void loadConversation();
 	}
 
 	const shownMessages = $derived([...messages, ...heldMessages.messagesIn(channelId), ...outgoing.messagesIn(channelId)]);
@@ -460,19 +451,17 @@
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
-	const workShownInTimeline = $derived(
-		withWorkAwaited(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), isAgentWorking)
-	);
+	const newestInTimeline = $derived((isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages).at(-1));
 	const workReportedInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
-	const workShownInThread = $derived(
-		isSessionView ? withAnswerAwaited(workReportedInThread, threadReplies.at(-1) ?? openThreadRoot ?? undefined) : workReportedInThread
+	const workShownInThread = $derived(withAnswerAwaited(workReportedInThread, threadReplies.at(-1) ?? openThreadRoot ?? undefined));
+	const workShownInTimeline = $derived(
+		withAnswerAwaited(isSessionView ? [] : liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), newestInTimeline)
 	);
-	const workShownBeforeSessionStarts = $derived(
-		isSessionView && !openThreadRoot ? withAnswerAwaited([], messagesNotYetRead(visibleMessages).at(-1)) : []
-	);
+	const isWorkShown = $derived(workShownInThread.length > 0 || workShownInTimeline.length > 0);
 
 	function withAnswerAwaited(shown: ShownWork[], newest: ChannelMessage | undefined): ShownWork[] {
-		return withSteadyFirstKey(withWorkAwaited(shown, isAnswerAwaited(newest && sentToTheAgent(newest), endedPromptIDs, refreshedAt)));
+		const isAwaited = isWithTheAgent && isAnswerAwaited(newest && sentToTheAgent(newest), endedPromptIDs, refreshedAt);
+		return withSteadyFirstKey(withWorkAwaited(shown, isAwaited));
 	}
 
 	function sentToTheAgent(message: ChannelMessage) {
@@ -556,7 +545,6 @@
 		currentUserID = read.currentUserID;
 		agent = read.agent ?? agent;
 		setCachedReaderID(read.currentUserID);
-		stopAgentWorkingOnReplyAmong(read.messages);
 		speakTheAnswerAmong(read.messages);
 	}
 
@@ -587,11 +575,6 @@
 		messages = withMessagesChanged(messages, changes.messages, changes.withdrawnIDs);
 		lastConversationSignature = undefined;
 		keepOpenThreadRootCurrent();
-	}
-
-	function stopAgentWorkingOnReplyAmong(latest: ChannelMessage[]) {
-		const newest = latest.at(-1);
-		if (newest && !isMine(newest) && !messages.some((message) => message.id === newest.id)) agentWorkingSince = null;
 	}
 
 	function keepOpenThreadRootCurrent() {
@@ -840,11 +823,10 @@
 		clearTimeout(refreshTimer);
 		if (isDestroyed) return;
 		refreshedAt = Date.now();
-		agentWorkingSince = stillWorkingSince(agentWorkingSince, Date.now());
 		pressedChoices = pressedChoicesStillAwaited(pressedChoices, Date.now());
 		liveWork = liveWorkStillHeard(liveWork, Date.now());
 		if (!isActive) return;
-		const delay = isAgentWorking || liveWork.length > 0 ? agentWorkingRefreshIntervalMs : idleRefreshIntervalMs;
+		const delay = isWorkShown ? agentWorkingRefreshIntervalMs : idleRefreshIntervalMs;
 		refreshTimer = setTimeout(async () => {
 			if (!hearsEveryChange) await loadConversation();
 			scheduleRefresh();
@@ -907,7 +889,6 @@
 		if (decision.kind === 'ignore') return true;
 		messages = decision.messages;
 		lastConversationSignature = undefined;
-		if (decision.isLatest) agentWorkingSince = null;
 		if (decision.isReadAgainToo) return false;
 		if (decision.cachedMessages) setCachedMessages(channelId, decision.cachedMessages);
 		return true;
@@ -1019,7 +1000,6 @@
 			toast.error(text.sendFailed);
 			return;
 		}
-		if (!question.threadRootId) agentWorkingSince = isWithTheAgent ? Date.now() : null;
 		await loadConversation();
 		scheduleRefresh();
 	}
@@ -1050,7 +1030,6 @@
 			openThreadChannelID = undefined;
 			editingMessage = undefined;
 			lightbox = null;
-			agentWorkingSince = null;
 			pressedChoices = new Map();
 			liveWork = [];
 			conversationAnchor.reset();
@@ -1102,7 +1081,6 @@
 			openThreadChannelID = undefined;
 			editingMessage = undefined;
 			lightbox = null;
-			agentWorkingSince = null;
 			liveWork = [];
 			pressedChoices = new Map();
 			isLoadingOlder = false;
@@ -1585,10 +1563,8 @@
 				>
 					{#if !isSessionView}
 						{@render typingRows(peopleShownTyping, activity)}
-						{@render liveWorkRows(workShownInTimeline)}
-					{:else}
-						{@render liveWorkRows(workShownBeforeSessionStarts)}
 					{/if}
+					{@render liveWorkRows(workShownInTimeline)}
 					{@render timelineRows(reversedTimeline, true)}
 				</div>
 				{#if capture.isCapturing}

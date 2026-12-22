@@ -35,7 +35,6 @@ export type HeldMessageStorage = {
 
 export type HeldMessageClaim = (scopeKey: string, work: () => Promise<void>) => Promise<void>;
 
-export type SettledHeldMessage = { message: HeldMessage; isDeliveredHere: boolean };
 
 type HeldEntry = { message: HeldMessage; isSending: boolean; deliveredSerial?: number };
 
@@ -100,7 +99,7 @@ export function createHeldMessages(options: {
 	let deliveredSerial = $state(0);
 	let resending = Promise.resolve();
 	const knownScopeKeys = new Set<string>();
-	const settledListeners = new Set<(settled: SettledHeldMessage) => void>();
+	const settledListeners = new Set<(message: HeldMessage) => void>();
 
 	function entryOf(messageID: string): HeldEntry | undefined {
 		return entries.find((entry) => entry.message.id === messageID);
@@ -119,7 +118,7 @@ export function createHeldMessages(options: {
 		entries = entries.map((entry) => (entry.message.id === messageID ? { ...entry, isSending } : entry));
 	}
 
-	function announce(settled: SettledHeldMessage): void {
+	function announce(settled: HeldMessage): void {
 		for (const listener of settledListeners) listener(settled);
 	}
 
@@ -130,7 +129,7 @@ export function createHeldMessages(options: {
 		entries = entries.map((entry) =>
 			entry.message.id === message.id ? { ...entry, isSending: false, deliveredSerial: serial } : entry
 		);
-		announce({ message, isDeliveredHere: true });
+		announce(message);
 	}
 
 	function remember(message: HeldMessage): void {
@@ -146,7 +145,7 @@ export function createHeldMessages(options: {
 
 	function dropTakenElsewhere(message: HeldMessage): void {
 		entries = entries.filter((entry) => entry.message.id !== message.id);
-		announce({ message, isDeliveredHere: false });
+		announce(message);
 	}
 
 	async function deliverClaimed(message: HeldMessage): Promise<boolean> {
@@ -233,7 +232,7 @@ export function createHeldMessages(options: {
 			entries = entries.filter((entry) => entry.message.id !== messageID);
 			options.storage.remove(discarded.message.scopeKey, messageID);
 		},
-		onSettled(listener: (settled: SettledHeldMessage) => void): () => void {
+		onSettled(listener: (settled: HeldMessage) => void): () => void {
 			settledListeners.add(listener);
 			return () => {
 				settledListeners.delete(listener);
