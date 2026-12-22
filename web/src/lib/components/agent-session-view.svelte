@@ -12,12 +12,14 @@
 		sessionRootID = $bindable(null),
 		isAgentWorkingInSession = $bindable(false),
 		isComposerOutside = false,
+		showsDates = true,
 		composerPlaceholder
 	}: {
 		channelID: string | undefined;
 		sessionRootID?: string | null;
 		isAgentWorkingInSession?: boolean;
 		isComposerOutside?: boolean;
+		showsDates?: boolean;
 		composerPlaceholder?: string;
 	} = $props();
 
@@ -42,6 +44,7 @@
 	greetingName={givenNameOf(appNavigation.userName)}
 	isSessionView
 	{isComposerOutside}
+	{showsDates}
 	{composerPlaceholder}
 	bind:sessionRootID
 	bind:isAgentWorkingInSession

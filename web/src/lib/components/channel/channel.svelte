@@ -184,6 +184,7 @@
 		greetingName = '',
 		isComposerOutside = false,
 		isSessionView = false,
+		showsDates = true,
 		isAgentWorkingInSession = $bindable(false),
 		onReadThrough
 	}: {
@@ -207,6 +208,7 @@
 		greetingName?: string;
 		isComposerOutside?: boolean;
 		isSessionView?: boolean;
+		showsDates?: boolean;
 		isAgentWorkingInSession?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
@@ -414,7 +416,9 @@
 	const visibleMessages = $derived(timelineMessages(shownMessages, repliesByRoot));
 
 	const timeline = $derived(
-		datedTimeline(groupConsecutiveMessages(isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages))
+		datedTimeline(groupConsecutiveMessages(isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages)).filter(
+			(item) => showsDates || item.kind !== 'date'
+		)
 	);
 
 	function messagesNotYetRead(list: ChannelMessage[]): ChannelMessage[] {
@@ -456,7 +460,9 @@
 	});
 
 	const threadTimeline = $derived(
-		openThreadRoot ? datedTimeline([standaloneGroup(openThreadRoot), ...groupConsecutiveMessages(threadReplies)]) : []
+		openThreadRoot
+			? datedTimeline([standaloneGroup(openThreadRoot), ...groupConsecutiveMessages(threadReplies)]).filter((item) => showsDates || item.kind !== 'date')
+			: []
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
