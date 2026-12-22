@@ -587,20 +587,14 @@
 		overflow-y: auto;
 	}
 	@media (max-width: 639px) {
-		.channel-composer {
-			--phone-composer-height: 44px;
-		}
-		:global(.internkim-android) .channel-composer {
-			--phone-composer-height: 48px;
-		}
 		.channel-composer :global(.composer-input) {
 			display: grid;
 			grid-template-columns: 36px minmax(0, 1fr) auto;
 			align-items: end;
 			min-height: 0;
 			height: auto;
-			padding: calc((var(--phone-composer-height) - 38px) / 2);
-			border-radius: calc(var(--phone-composer-height) / 2);
+			padding: calc((var(--app-phone-composer-height) - 38px) / 2);
+			border-radius: calc(var(--app-phone-composer-height) / 2);
 			corner-shape: round;
 		}
 		.channel-composer :global(.composer-attachments),
