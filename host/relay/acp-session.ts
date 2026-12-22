@@ -88,7 +88,6 @@ async function fromTheAgent<T>(request: Promise<T>): Promise<T> {
 	}
 }
 
-const directConversationType = 'direct';
 const firstReconnectDelayMilliseconds = 250;
 const longestReconnectDelayMilliseconds = 5_000;
 
@@ -199,22 +198,14 @@ export class BlueclawACPClient {
 	): Promise<StopReason> {
 		const agent = await fromTheAgent(this.agent());
 		const sessionID = await fromTheAgent(this.sessionFor(agent, requester, addressing));
-		const messageID = facts?.messageID;
-		if (messageID !== undefined && addressing.conversationType === directConversationType) {
-			this.settings.work?.working(addressing, { promptID: messageID, steps: [] });
-		}
-		try {
-			const answer = await fromTheAgent(
-				agent.prompt({
-					sessionId: sessionID,
-					prompt: [{ type: 'text', text: message }],
-					...(facts ? { _meta: { [messageMetaKey]: messageMetaFrom(facts) } } : {})
-				})
-			);
-			return answer.stopReason;
-		} finally {
-			if (messageID !== undefined) this.settings.work?.said(addressing, { promptID: messageID, isStillWorking: false });
-		}
+		const answer = await fromTheAgent(
+			agent.prompt({
+				sessionId: sessionID,
+				prompt: [{ type: 'text', text: message }],
+				...(facts ? { _meta: { [messageMetaKey]: messageMetaFrom(facts) } } : {})
+			})
+		);
+		return answer.stopReason;
 	}
 
 	async settleDuringTurn(

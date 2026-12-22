@@ -562,20 +562,6 @@ test('where browsers draw the work, steps and what the agent said go out as even
 	]);
 });
 
-test('a direct question shows work from the moment it is asked, and the turn ending stops whatever never said its last word', async () => {
-	const agent = anAgentOnASocket({});
-	const recorder = aWorkRecorder();
-	const client = aClientFor(agent.socketPath, aConversation(), { work: recorder.work, postsProgressMessages: false });
-	const directAddressing = { ...sampleAddressing, conversationType: 'direct' };
-
-	await client.ask(sampleRequester, directAddressing, '안녕하세요', { messageID: 'message-1', context: {} });
-
-	expect(recorder.heard).toEqual([
-		{ event: 'working', threadID: 'conversation-1', promptID: 'message-1', steps: [] },
-		{ event: 'said', threadID: 'conversation-1', promptID: 'message-1', isStillWorking: false }
-	]);
-});
-
 test('work resumed by a hand-over stays shown when a message sent meanwhile is answered, until blueclaw says it ended', async () => {
 	const agent = anAgentOnASocket({ reply: '확인하고 있습니다' });
 	const recorder = aWorkRecorder();
