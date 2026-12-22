@@ -34,6 +34,7 @@ const (
 
 type speechTranscribeInput struct {
 	Attachments []string `json:"attachments"`
+	Language    string   `json:"language"`
 }
 
 type speechSynthesizeInput struct {
@@ -56,9 +57,10 @@ type speechSynthesizeResult struct {
 }
 
 type speechStatusResult struct {
-	State    string  `json:"state"`
-	Fraction float64 `json:"fraction"`
-	Failure  string  `json:"failure,omitempty"`
+	State     string   `json:"state"`
+	Fraction  float64  `json:"fraction"`
+	Failure   string   `json:"failure,omitempty"`
+	Languages []string `json:"languages,omitempty"`
 }
 
 func (service Service) invokeSpeechStatusTool(_ context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -79,7 +81,7 @@ func (service Service) speechStatus() speechStatusResult {
 	case failure != "":
 		return speechStatusResult{State: "failed", Fraction: fraction, Failure: failure}
 	case isReady:
-		return speechStatusResult{State: "ready", Fraction: 1}
+		return speechStatusResult{State: "ready", Fraction: 1, Languages: []string{koreanLanguage, englishLanguage}}
 	default:
 		return speechStatusResult{State: "preparing", Fraction: fraction}
 	}
@@ -97,7 +99,7 @@ func (service Service) invokeSpeechTranscribeTool(ctx context.Context, request c
 	if errorValue != nil {
 		return speechFailure(request.ToolName, errorValue.Error(), failureCodeOf(errorValue), false), nil
 	}
-	text, errorValue := service.transcribe(ctx, recording)
+	text, errorValue := service.transcribe(ctx, recording, input.Language)
 	if errorValue != nil {
 		return speechFailure(request.ToolName, errorValue.Error(), speechFailedErrorCode, true), nil
 	}
@@ -161,11 +163,16 @@ func languageToRead(text string, asked string) string {
 	return englishLanguage
 }
 
-func (service Service) transcribe(ctx context.Context, recording []byte) (string, error) {
+func (service Service) transcribe(ctx context.Context, recording []byte, language string) (string, error) {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	if errorValue := form.WriteField("model", blueclaw.SpeechRecognitionModelID); errorValue != nil {
 		return "", errorValue
+	}
+	if language != "" {
+		if errorValue := form.WriteField("language", language); errorValue != nil {
+			return "", errorValue
+		}
 	}
 	part, errorValue := form.CreateFormFile("file", "recording.wav")
 	if errorValue != nil {

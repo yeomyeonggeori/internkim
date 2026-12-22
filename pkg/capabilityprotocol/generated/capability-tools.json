@@ -46618,6 +46618,14 @@
             "maxItems": 1,
             "minItems": 1,
             "type": "array"
+          },
+          "language": {
+            "description": "The language spoken, which the recording is heard in. Left out, it is guessed. Only a computer whose speech_status_get names languages takes it.",
+            "enum": [
+              "ko",
+              "en"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -46916,6 +46924,17 @@
             "minimum": 0,
             "type": "number"
           },
+          "languages": {
+            "description": "The languages speech_transcribe can be told to hear.",
+            "items": {
+              "enum": [
+                "ko",
+                "en"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "state": {
             "enum": [
               "ready",
@@ -46949,6 +46968,17 @@
               "maximum": 1,
               "minimum": 0,
               "type": "number"
+            },
+            "languages": {
+              "description": "The languages speech_transcribe can be told to hear.",
+              "items": {
+                "enum": [
+                  "ko",
+                  "en"
+                ],
+                "type": "string"
+              },
+              "type": "array"
             },
             "state": {
               "enum": [

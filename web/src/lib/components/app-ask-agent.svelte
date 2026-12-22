@@ -6,6 +6,7 @@
 	import { PendingAttachments } from '$lib/components/channel/composer-pending-attachments.svelte';
 	import PendingAttachmentList from '$lib/components/channel/pending-attachment-list.svelte';
 	import VoiceButton from '$lib/components/channel/voice-button.svelte';
+	import VoiceRecording from '$lib/components/channel/voice-recording.svelte';
 	import * as InputGroup from '$lib/components/ui/input-group/index.js';
 	import { Kbd } from '$lib/components/ui/kbd';
 	import { appShellText } from '$lib/i18n/app-shell-text';
@@ -97,6 +98,7 @@
 				<Kbd>/</Kbd>
 			{/if}
 		</InputGroup.Addon>
+		{#if voice.isListening}<VoiceRecording {voice} sendsAtOnce={!hasContent} class="inset-0 px-[5px] [--voice-button-size:1.5rem]" />{/if}
 	</InputGroup.Root>
 	{#if pendingAttachments.items.length > 0}
 		<div class="absolute inset-x-0 top-full z-(--layer-panel) mt-2 rounded-xl border bg-popover p-2 shadow-lg">

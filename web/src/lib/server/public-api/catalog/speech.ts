@@ -25,6 +25,7 @@ const speechSettingVoiceSchema = z.enum(speechSettingVoices).describe('M2 is a m
 
 export const speechTranscribeInputSchema = z.strictObject({
   attachments: z.array(z.string().min(1)).length(1).describe('The recording, a 16-bit PCM WAV, as the exact path the file upload answered. It is read where it is, as the person asking.'),
+  language: z.enum(speechLanguages).describe('The language spoken, which the recording is heard in. Left out, it is guessed. Only a computer whose speech_status_get names languages takes it.').optional(),
 });
 
 export const speechTranscribeResultSchema = z.strictObject({
@@ -56,6 +57,7 @@ export const speechStatusGetResultSchema = z.strictObject({
   state: z.enum(speechStates),
   fraction: z.number().min(0).max(1).describe('How much of the speech models the company\'s computer holds, from 0 to 1.'),
   failure: z.string().optional(),
+  languages: z.array(z.enum(speechLanguages)).describe('The languages speech_transcribe can be told to hear.').optional(),
 });
 
 export const speechSettingsGetInputSchema = z.strictObject({});
