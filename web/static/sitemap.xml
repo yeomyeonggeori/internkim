@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+	<url>
+		<loc>https://intern.kim/</loc>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://intern.kim/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://intern.kim/en"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://intern.kim/"/>
+	</url>
+	<url>
+		<loc>https://intern.kim/en</loc>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://intern.kim/"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://intern.kim/en"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://intern.kim/"/>
+	</url>
+	<url>
+		<loc>https://intern.kim/mini</loc>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://intern.kim/mini"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://intern.kim/en/mini"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://intern.kim/mini"/>
+	</url>
+	<url>
+		<loc>https://intern.kim/en/mini</loc>
+		<xhtml:link rel="alternate" hreflang="ko" href="https://intern.kim/mini"/>
+		<xhtml:link rel="alternate" hreflang="en" href="https://intern.kim/en/mini"/>
+		<xhtml:link rel="alternate" hreflang="x-default" href="https://intern.kim/mini"/>
+	</url>
+	<url>
+		<loc>https://intern.kim/privacy</loc>
+	</url>
+	<url>
+		<loc>https://intern.kim/terms</loc>
+	</url>
+</urlset>
