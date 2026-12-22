@@ -12,7 +12,7 @@
 	const isMobile = new MediaQuery('(max-width: 639px)');
 	const topOffset = 'calc(var(--app-viewport-top, 0px) + max(16px, var(--app-safe-top)))';
 	const bottomOffset =
-		'calc(var(--app-viewport-bottom, 0px) + var(--app-mobile-nav-height) + var(--app-ask-dock-height) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + 8px)';
+		'calc(var(--app-viewport-bottom, 0px) + var(--app-mobile-nav-height) + var(--app-ask-dock-height) + var(--app-viewport-safe-bottom, var(--app-tab-bar-safe-bottom)) + 8px)';
 </script>
 
 <Sonner
