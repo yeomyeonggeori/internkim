@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, unlink } from 'node:fs/promises';
 import { writeDurably } from './durable-write';
 import { join } from 'node:path';
@@ -51,7 +52,7 @@ export class InboundQueue {
 			const event = await this.readEvent(join(this.settings.directoryPath, name));
 			if (event) events.push(event);
 		}
-		return events.sort(oldestFirst);
+		return events.filter((event) => !existsSync(this.settledPathFor(event.key))).sort(oldestFirst);
 	}
 
 	/** Records one failed delivery. Returns the attempts so far. */
