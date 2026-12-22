@@ -17,6 +17,7 @@ type ViewportReading = {
 	unobstructedHeight: number;
 	isTyping: boolean;
 	isTouchScreen: boolean;
+	doesKeyboardCoverTabBar: boolean;
 	isNativeKeyboardOpen: boolean;
 	wasKeyboardOpen: boolean;
 	wasKeyboardPutAway: boolean;
@@ -45,7 +46,7 @@ function layoutForViewport(reading: ViewportReading): ViewportLayout {
 		visibleArea: keyboardCoversPage ? visibleAreaOf(reading) : undefined,
 		isKeyboardOpen,
 		isKeyboardPutAway,
-		isTyping: isKeyboardOpen || (isPhone && reading.isTouchScreen && reading.isTyping && !isKeyboardPutAway)
+		isTyping: isKeyboardOpen || (isPhone && reading.isTouchScreen && !reading.doesKeyboardCoverTabBar && reading.isTyping && !isKeyboardPutAway)
 	};
 }
 
@@ -79,6 +80,7 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 	if (!viewport) return () => {};
 	const root = document.documentElement;
 	const touchScreen = window.matchMedia('(pointer: coarse)');
+	const doesKeyboardCoverTabBar = window.CSS.supports('-webkit-touch-callout', 'none');
 	let isNativeKeyboardOpen = false;
 	let wasKeyboardOpen = false;
 	let wasKeyboardPutAway = false;
@@ -104,6 +106,7 @@ export function keepAppInVisualViewport(watchNativeKeyboard: NativeKeyboardWatch
 			unobstructedHeight,
 			isTyping: document.activeElement?.matches(TYPING_TARGETS) === true,
 			isTouchScreen: touchScreen.matches,
+			doesKeyboardCoverTabBar,
 			isNativeKeyboardOpen,
 			wasKeyboardOpen,
 			wasKeyboardPutAway
