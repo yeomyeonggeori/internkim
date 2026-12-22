@@ -161,9 +161,11 @@
 				<UnreadBadge dot class="absolute top-0.5 right-0.5" />
 			{/if}
 		</FloatingCircleButton>
-		<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
-			<SquarePenIcon />
-		</FloatingCircleButton>
+		{#if sessionRootID}
+			<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
+				<SquarePenIcon />
+			</FloatingCircleButton>
+		{/if}
 		<AgentSessionView
 			bind:this={sessionView}
 			channelID={agentChannelID}

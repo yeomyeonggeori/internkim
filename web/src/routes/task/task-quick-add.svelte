@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
+	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { TaskQuickAddController } from './task-quick-add-controller.svelte';
@@ -66,21 +66,16 @@
 	</div>
 {/if}
 
-<AppFloatingActionButton
+<PageFloatingAction
 	bind:ref={quickAddPanel.launcherElement}
 	label={launcherLabel}
+	icon={quickAddPanel.isOpen ? XIcon : PlusIcon}
 	data-task-quick-add-launcher
 	aria-controls="task-quick-add-panel"
 	aria-expanded={quickAddPanel.isOpen}
 	disabled={!hasMembers && !quickAddPanel.isOpen}
 	onclick={toggleQuickAddPanel}
->
-	{#if quickAddPanel.isOpen}
-		<XIcon />
-	{:else}
-		<PlusIcon />
-	{/if}
-</AppFloatingActionButton>
+/>
 
 <style>
 	:global([data-task-quick-add-launcher][aria-expanded='true']) {

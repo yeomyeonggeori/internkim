@@ -3,7 +3,7 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
-	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
+	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { forwardAppShortcut } from '$lib/app-shortcut-message';
 	import { isPlainShortcut } from '$lib/keyboard-shortcut';
@@ -329,13 +329,12 @@
 />
 
 {#if !embedded}
-	<AppFloatingActionButton
+	<PageFloatingAction
 		label={text.newEvent}
+		icon={PlusIcon}
 		onclick={(event) => {
 			if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
 			draftPopoverActions.createQuickDraftPopover(event);
 		}}
-	>
-		<PlusIcon />
-	</AppFloatingActionButton>
+	/>
 {/if}

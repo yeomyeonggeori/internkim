@@ -9,6 +9,8 @@
 	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { pageNotices } from '$lib/components/page-notices.svelte';
 	import AppAskAgentDock from '$lib/components/app-ask-agent-dock.svelte';
+	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
+	import { FloatingActionState, setFloatingAction } from '$lib/stores/floating-action.svelte';
 	import AppMoreBackBar from '$lib/components/app-more-back-bar.svelte';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { isReachedFromMore, moreNavigationDirection } from '$lib/components/more-navigation';
@@ -74,6 +76,7 @@
 
 
 	let { children, data } = $props();
+	setFloatingAction(new FloatingActionState());
 	const text = createPageText(appShellText);
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
@@ -420,7 +423,10 @@
 					</div>
 					{#if isMorePage}<AppMoreBackBar />{/if}
 				</div>
-				{#if !isEmbeddedFrame()}<AppAskAgentDock isShown={!isKnownSignedOut} />{/if}
+				{#if !isEmbeddedFrame()}
+					<AppFloatingActionButton />
+					<AppAskAgentDock isShown={!isKnownSignedOut} />
+				{/if}
 			</div>
 		</Sidebar.Provider>
 {:else if isFullScreenApp(page.url.pathname)}

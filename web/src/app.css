@@ -483,6 +483,22 @@
     right: max(0.75rem, var(--app-safe-right));
     bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + var(--app-ask-dock-height) + var(--app-floating-action-gap));
     z-index: 40;
+    transition-property: opacity, scale, visibility, box-shadow;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-out-strong);
+  }
+
+  .internkim-app-floating-action:not([data-shown]) {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.9;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .internkim-app-floating-action {
+      scale: 1;
+      transition-property: opacity, visibility;
+    }
   }
 
   @media (min-width: 640px) {
@@ -795,16 +811,23 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     view-transition-name: app-ask-agent-dock;
   }
 
+  :root[data-navigation-direction] .internkim-app-floating-action {
+    view-transition-name: app-floating-action;
+  }
+
   ::view-transition-group(app-mobile-navigation),
+  ::view-transition-group(app-floating-action),
   ::view-transition-group(app-ask-agent-dock) {
     z-index: 2;
     animation: none;
   }
 
+  ::view-transition-old(app-floating-action),
   ::view-transition-old(app-ask-agent-dock) {
     display: none;
   }
 
+  ::view-transition-new(app-floating-action),
   ::view-transition-new(app-ask-agent-dock) {
     animation: none;
   }
@@ -910,37 +933,18 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + 0.5rem);
   }
 
-  :root:has(.app-ask-agent-dock:not([hidden])):has(.internkim-app-floating-action) .app-ask-agent-dock {
+  :root:has(.app-ask-agent-dock:not([hidden])):has(.internkim-app-floating-action[data-shown]) .app-ask-agent-dock {
     padding-right: 3.25rem;
   }
 
   .app-ask-agent-dock {
     transition: padding-right 200ms var(--ease-out-strong);
   }
-
-  :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
-    transition-property: opacity, scale, box-shadow;
-    transition-duration: 200ms;
-    transition-timing-function: var(--ease-out-strong);
-
-    @starting-style {
-      opacity: 0;
-      scale: 0.9;
-    }
-  }
 }
 
 @media (max-width: 639px) and (prefers-reduced-motion: reduce) {
   .app-ask-agent-dock {
     transition: none;
-  }
-
-  :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
-    transition-property: opacity;
-
-    @starting-style {
-      scale: 1;
-    }
   }
 }
 

@@ -11,7 +11,7 @@
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
-	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
+	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import { goto } from '$app/navigation';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { onMount } from 'svelte';
@@ -63,7 +63,5 @@
 </main>
 
 {#if settingsItem}
-	<AppFloatingActionButton label={settingsItem.label} onclick={() => void goto(settingsHref)}>
-		<SettingsIcon />
-	</AppFloatingActionButton>
+	<PageFloatingAction label={settingsItem.label} icon={SettingsIcon} onclick={() => void goto(settingsHref)} />
 {/if}
