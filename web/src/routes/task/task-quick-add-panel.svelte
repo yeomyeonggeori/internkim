@@ -53,8 +53,8 @@
 	</div>
 {/if}
 
-<div class="mx-4 mt-3 flex flex-col overflow-hidden rounded-xl border border-input text-popover-foreground transition-colors focus-within:border-ring dark:bg-input/30 sm:mx-0 sm:mt-0 sm:rounded-[22px] sm:border-border sm:bg-popover/95 sm:dark:bg-popover/95 sm:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] sm:backdrop-blur-xl sm:transition-colors sm:focus-within:border-foreground/30 sm:dark:border-foreground/15 sm:dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75)]">
-	<div class="px-3.5 pt-3 pb-1 sm:px-5 sm:pt-4 sm:pb-2">
+<div class="mx-4 mt-3 flex flex-col overflow-hidden rounded-[26px] [corner-shape:round] border border-input text-popover-foreground transition-colors focus-within:border-ring dark:bg-input/30 sm:mx-0 sm:mt-0 sm:rounded-[22px] sm:border-border sm:bg-popover/95 sm:dark:bg-popover/95 sm:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] sm:backdrop-blur-xl sm:transition-colors sm:focus-within:border-foreground/30 sm:dark:border-foreground/15 sm:dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75)]">
+	<div class="px-4 pt-3.5 pb-1 sm:px-5 sm:pt-4 sm:pb-2">
 		<textarea
 			bind:this={textareaElement}
 			rows={2}
@@ -92,7 +92,7 @@
 
 <p
 	id="task-quick-add-description"
-	class="px-4 pt-2 text-xs leading-relaxed text-muted-foreground sm:px-2 sm:pt-0 sm:text-center sm:text-white/75 sm:drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] sm:dark:text-muted-foreground/80"
+	class="px-8 pt-2 text-xs leading-relaxed text-muted-foreground sm:px-2 sm:pt-0 sm:text-center sm:text-white/75 sm:drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] sm:dark:text-muted-foreground/80"
 >
 	{text.quickAddHint}
 </p>
