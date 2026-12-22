@@ -10,24 +10,17 @@ export function statusBadgeClass(status: string): string {
 	return 'bg-muted text-muted-foreground dark:bg-muted border-transparent';
 }
 
+const sizeTones: Record<string, string> = {
+	XS: 'bg-[#9bd3ad] text-[#14351f]',
+	S: 'bg-[#5fb37c] text-[#0c2415]',
+	M: 'bg-[#ebc351] text-[#33260a]',
+	L: 'bg-[#e08a3c] text-[#2e1605]',
+	XL: 'bg-[#c63535] text-white',
+	XXL: 'bg-[#7a1f1f] text-white'
+};
+
 export function sizeBadgeClass(size: string): string {
-	const baseClass = 'rounded-md border border-transparent tabular-nums text-white shadow-none';
-	switch (size) {
-		case 'XS':
-			return `${baseClass} bg-[#6b7280]`;
-		case 'S':
-			return `${baseClass} bg-[#2563eb]`;
-		case 'M':
-			return `${baseClass} bg-success`;
-		case 'L':
-			return `${baseClass} bg-[#d97706]`;
-		case 'XL':
-			return `${baseClass} bg-[#dc2626]`;
-		case 'XXL':
-			return `${baseClass} bg-[#991b1b]`;
-		default:
-			return `${baseClass} bg-muted-foreground`;
-	}
+	return `rounded-md border border-transparent tabular-nums shadow-none ${sizeTones[size] ?? 'bg-muted-foreground text-white'}`;
 }
 
 export function compareOptionalDate(left: string | undefined, right: string | undefined): number {
