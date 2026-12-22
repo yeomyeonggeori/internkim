@@ -445,10 +445,9 @@ and delete the duplicates.
 - Local loop, in order, under the lock below: `supabase db reset` (schema
   plus fixtures), `supabase test db` (pgTAP), `cd web && bun run dev`. The reset
   alone gives a company you can sign into — `member1@example.com` /
-  `seed-password`. The messenger needs a company computer as well:
+  `seed-password`. The messenger needs a company computer too:
   `web/scripts/local-company-computer.sh bun run dev` runs the dev server beside
-  a local Buzz relay and chatd that answer the browser on `GATEWAY_URL`, with
-  sample conversations among the seeded people of `example-co`.
+  a local Buzz relay and chatd, with sample conversations in `example-co`.
 - One machine has one local stack, so anything using it, dev servers too, runs
   under `tools/with-local-plane <command>`. It queues a second worktree behind
   the first, starts the stack, and stops it after fifteen idle minutes.
