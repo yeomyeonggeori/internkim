@@ -401,6 +401,8 @@
   @supports (-webkit-touch-callout: none) {
     :root {
       --app-tab-bar-safe-bottom: max(0px, var(--app-safe-bottom) - 20px);
+      --app-typing-transition-duration: 0s;
+      --app-mobile-nav-exit-duration: 0s;
     }
   }
 

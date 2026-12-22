@@ -32,7 +32,7 @@ const originalDocument = globalThis.document;
 
 const composer = { matches: (selector: string) => selector.includes('contenteditable') };
 
-function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher, isTouchScreen = true): { viewport: FakeViewport; root: FakeRoot; fakeDocument: { activeElement: typeof composer | null }; stop: () => void } {
+function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher, isTouchScreen = true, isIPhone = false): { viewport: FakeViewport; root: FakeRoot; fakeDocument: { activeElement: typeof composer | null }; stop: () => void } {
 	const viewport = new FakeViewport();
 	const root = new FakeRoot();
 	const fakeDocument: { documentElement: FakeRoot; activeElement: typeof composer | null } = { documentElement: root, activeElement: composer };
@@ -41,6 +41,7 @@ function installPhone(watchNativeKeyboard?: NativeKeyboardWatcher, isTouchScreen
 		innerHeight: 844,
 		visualViewport: viewport,
 		matchMedia: () => ({ matches: isTouchScreen }),
+		CSS: { supports: () => isIPhone },
 		scrollY: 0,
 		scrollTo(_left: number, top: number) {
 			fakeWindow.scrollY = top;
@@ -55,6 +56,17 @@ afterEach(() => {
 });
 
 describe('keepAppInVisualViewport', () => {
+	test('keeps the tab bar of an iPhone in place until the keyboard has covered it', () => {
+		const { viewport, root, stop } = installPhone(undefined, true, true);
+		window.dispatchEvent(new Event('focusin'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(false);
+		viewport.height = 471;
+		viewport.dispatchEvent(new Event('resize'));
+		expect(root.attributes.has('data-mobile-typing')).toBe(true);
+		expect(root.properties.get('--app-viewport-bottom')).toBe('373px');
+		stop();
+	});
+
 	test('leaves the layout to the browser while only the toolbar moves', () => {
 		const { viewport, root, stop } = installPhone();
 		viewport.height = 790;
