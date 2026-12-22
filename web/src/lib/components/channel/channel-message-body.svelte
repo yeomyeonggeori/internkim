@@ -5,6 +5,7 @@
 	import ChannelFold from './channel-fold.svelte';
 	import ChannelFoldSummary from './channel-fold-summary.svelte';
 	import ChannelMentionText from './channel-mention-text.svelte';
+	import ChannelTable from './channel-table.svelte';
 	import { mentionLabelsContext, type MentionLabel } from '$lib/messenger/mention-text';
 	import { markdownKeepingBlankLines } from '$lib/messenger/message-blank-lines';
 
@@ -19,5 +20,5 @@
 <SvelteMarkdown
 	source={shown}
 	options={{ breaks: true, gfm: true }}
-	renderers={{ code: ChannelCode, rawtext: ChannelMentionText, html: htmlRenderers }}
+	renderers={{ code: ChannelCode, table: ChannelTable, rawtext: ChannelMentionText, html: htmlRenderers }}
 />

@@ -23,7 +23,7 @@
 </script>
 
 {#if presentation === 'document'}
-	<div class="grid w-full min-w-0 gap-2">
+	<div class="grid w-full min-w-0 grid-cols-1 gap-2">
 		<div class="chat-markdown prose prose-base dark:prose-invert max-w-none leading-7">
 			<ChannelMessageBody {source} {mentionLabels} />
 		</div>
@@ -63,33 +63,6 @@
 	.chat-markdown :global(blockquote p::before),
 	.chat-markdown :global(blockquote p::after) {
 		content: none;
-	}
-	.chat-markdown :global(table) {
-		--chat-table-rule: color-mix(in srgb, currentColor 14%, transparent);
-		display: block;
-		width: max-content;
-		max-width: 100%;
-		overflow-x: auto;
-		border-collapse: separate;
-		border-spacing: 0;
-		margin: 0.5rem 0;
-		font-size: 0.9em;
-		border: 1px solid var(--chat-table-rule);
-		border-radius: 0.5rem;
-	}
-	.chat-markdown :global(th),
-	.chat-markdown :global(td) {
-		border: 0;
-		border-top: 1px solid var(--chat-table-rule);
-		padding: 0.375rem 0.75rem;
-		text-align: left;
-		vertical-align: top;
-		white-space: nowrap;
-	}
-	.chat-markdown :global(thead th) {
-		border-top: 0;
-		background: color-mix(in srgb, currentColor 6%, transparent);
-		font-weight: 600;
 	}
 	.chat-markdown :global(img) {
 		display: inline-block;

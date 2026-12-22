@@ -21,6 +21,7 @@
 	import { markerVariants } from '$lib/components/ui/marker/index.js';
 	import Meter from '$lib/components/ui/meter/meter.svelte';
 	import { ProgressRing } from '$lib/components/ui/progress-ring/index.js';
+	import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
@@ -214,6 +215,18 @@
 		{#snippet children()}
 			<Code.Root lang="typescript" code={sampleCode} class="text-xs"><Code.CopyButton /></Code.Root>
 			<Code.Root lang="bash" hideLines code="./internkim dev plane" variant="secondary" class="text-xs" />
+		{/snippet}
+	</DesignFrame>
+
+	<DesignFrame id="scroll-area" name="ScrollArea" source="ui/scroll-area" class="w-96">
+		{#snippet children()}
+			<ScrollArea type="auto" orientation="horizontal" class="rounded-lg border">
+				<div class="flex w-max gap-2 p-3 pb-5">
+					{#each Array.from({ length: 12 }, (_, index) => index + 1) as step (step)}
+						<Badge variant="secondary">{step}</Badge>
+					{/each}
+				</div>
+			</ScrollArea>
 		{/snippet}
 	</DesignFrame>
 

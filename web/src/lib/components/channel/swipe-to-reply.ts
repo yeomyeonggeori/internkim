@@ -26,6 +26,11 @@ export function swipeStateOf(deltaX: number, deltaY: number): SwipeState {
 	};
 }
 
+function isInsideWideTable(target: EventTarget | null): boolean {
+	const viewport = target instanceof Element ? target.closest('[data-slot="scroll-area-viewport"]') : null;
+	return viewport !== null && viewport.scrollWidth > viewport.clientWidth;
+}
+
 export function swipeToReply(
 	node: HTMLElement,
 	initialOptions: SwipeToReplyOptions
@@ -47,7 +52,7 @@ export function swipeToReply(
 	};
 
 	const handlePointerDown = (event: PointerEvent): void => {
-		if (options.disabled || event.pointerType !== 'touch') return;
+		if (options.disabled || event.pointerType !== 'touch' || isInsideWideTable(event.target)) return;
 		activePointerID = event.pointerId;
 		startClientX = event.clientX;
 		startClientY = event.clientY;
