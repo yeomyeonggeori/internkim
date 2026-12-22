@@ -347,7 +347,7 @@
 					<AppRail session={data.session} {workspaceScope} />
 				</EffectErrorBoundary>
 			{/if}
-			<div class="flex min-w-0 flex-1 flex-col">
+			<div class="flex min-w-0 flex-1 flex-col max-sm:pt-(--app-safe-top)">
 				<BrowserUpdateNotice />
 				{#if !isEmbeddedFrame()}
 					<header data-app-chrome class="internkim-app-header max-sm:hidden">
