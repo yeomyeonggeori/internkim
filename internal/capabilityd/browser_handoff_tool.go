@@ -268,7 +268,7 @@ func handedOverResponse(toolName string, handoff openHandoff) capabilities.ToolI
 
 func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
 	title := handoff.title()
-	message := title + " is ready for the requester to take. " + whereItIsTaken(handoff) + "It is handed to them when they are asked, and the call answers once they hand it back."
+	message := title + " is ready for the requester to take. It is handed to them when they are asked, and the call answers once they hand it back."
 	result, _ := json.Marshal(struct {
 		ErrorCode      string                      `json:"errorCode"`
 		FailureStage   string                      `json:"failureStage"`
@@ -278,6 +278,7 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 		InputField: handoffInputField,
 		ID:         handoff.handoffID,
 		Title:      title,
+		Facts:      whereTheBrowserIsOpen(handoff),
 		HandoffID:  handoff.handoffID,
 	}})
 	return capabilities.ToolInvokeResponse{
@@ -295,11 +296,11 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 	}
 }
 
-func whereItIsTaken(handoff openHandoff) string {
+func whereTheBrowserIsOpen(handoff openHandoff) json.RawMessage {
 	if !handoff.windowed {
-		return ""
+		return nil
 	}
-	return "It is already in front of them as a Chrome window on their own computer: they do the step in that window and hand it back with the bar over it, so the link is only needed from another device. "
+	return json.RawMessage(`{"openAt":"a Chrome window already in front of the requester on their own computer, with a bar over its top holding Done and Stop"}`)
 }
 
 func isWebPageAddress(address string) bool {

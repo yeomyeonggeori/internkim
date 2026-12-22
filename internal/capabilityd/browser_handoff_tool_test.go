@@ -269,6 +269,9 @@ func TestABrowserHandedOverInItsOwnWindowTellsTheRelayToShowNoScreen(t *testing.
 	fixture.service.requesterBrowserStations = chrome
 
 	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	if !strings.Contains(string(target.Facts), "in front of the requester on their own computer") {
+		t.Fatalf("the message asking for the step must learn the browser is already a window in front of the requester, got facts %s", target.Facts)
+	}
 	if chrome.handedOverAs == "" || chrome.handedOverAs != target.HandoffID {
 		t.Fatalf("the computer was handed handoff %q, want %q so its app can offer to hand that one back", chrome.handedOverAs, target.HandoffID)
 	}
