@@ -39,6 +39,15 @@ async function reopenTheConversation(page: Page): Promise<void> {
 	await expect.poll(() => changesAskedSince.length).toBeGreaterThan(0);
 }
 
+test('kept messages the reader wrote come back on their side before the company answers', async ({ page }) => {
+	await reopenTheConversation(page);
+	await page.routeWebSocket('**/company/*/client', () => {});
+	await page.reload();
+	const own = page.locator('[data-slot="message"]').filter({ hasText: '최근 소식 49' });
+	await expect(own).toBeVisible();
+	await expect(own).toHaveAttribute('data-align', 'end');
+});
+
 test('scrolling up after the conversation is reopened loads the older messages', async ({ page }) => {
 	await reopenTheConversation(page);
 	await page.getByText('최근 소식 49', { exact: true }).hover();

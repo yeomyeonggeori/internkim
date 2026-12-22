@@ -1041,6 +1041,7 @@
 			}
 			const cached = getCachedMessages(activeChannelID);
 			if (cached) {
+				currentUserID ||= getCachedReaderID();
 				messages = cached;
 				messagesChannelID = activeChannelID;
 				lastConversationSignature = conversationSignature(cached);
