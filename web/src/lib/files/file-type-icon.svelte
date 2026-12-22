@@ -29,6 +29,7 @@
 			d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7.586a2 2 0 0 1 1.414.586l4.414 4.414A2 2 0 0 1 20 8.414V20a2 2 0 0 1-2 2Z"
 			class="stroke-(--file-type-outline)"
 		/>
+		<path d="M14 2.043a2 2 0 0 1 1 .543L19.414 7a2 2 0 0 1 .544 1H15a1 1 0 0 1-1-1Z" class="fill-white" />
 		<path vector-effect="non-scaling-stroke" d="M14 2v5a1 1 0 0 0 1 1h5" class="stroke-(--file-type-outline)" />
 	</svg>
 	{#if fileType.label}
