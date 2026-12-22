@@ -26,6 +26,7 @@
 	import ComposerEditBanner from './composer-edit-banner.svelte';
 	import { iconSwap } from '$lib/components/icon-swap';
 	import VoiceButton from './voice-button.svelte';
+	import VoiceRecording from './voice-recording.svelte';
 	import { spokenInto } from '$lib/voice/spoken-draft';
 	import { VoiceInput } from '$lib/voice/voice-input.svelte';
 	import { ComposerMessageEdit, type MessageEditTarget, type StashedDraft } from './composer-message-edit.svelte';
@@ -453,6 +454,7 @@
 			</div>
 			{@render sendButton('ms-auto hidden sm:inline-flex')}
 		</InputGroup.Addon>
+		{#if voice.isListening}<VoiceRecording {voice} sendsAtOnce={!hasContent} class="composer-voice" />{/if}
 	</InputGroup.Root>
 	{#if isMobile.current}
 		<span id={`composer-selection-help-${name}`} class="sr-only">{text.selectionFormattingHelp}</span>
@@ -584,6 +586,11 @@
 		}
 	}
 
+	.channel-composer :global(.composer-voice) {
+		inset: auto 0 0;
+		height: 3rem;
+		padding: 0 0.5rem;
+	}
 	.channel-composer :global(.composer-tools) {
 		display: flex;
 		align-items: center;
@@ -603,6 +610,10 @@
 			padding: calc((var(--app-phone-composer-height) - 38px) / 2);
 			border-radius: calc(var(--app-phone-composer-height) / 2);
 			corner-shape: round;
+		}
+		.channel-composer :global(.composer-voice) {
+			height: calc(var(--app-phone-composer-height) - 2px);
+			padding: 0 calc((var(--app-phone-composer-height) - 38px) / 2);
 		}
 		.channel-composer :global(.composer-attachments),
 		.channel-composer :global(.composer-edit-banner) {

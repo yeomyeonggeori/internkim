@@ -11,15 +11,17 @@ import { bytesOfBase64 } from './wav';
 
 export type SpeechStatus = SpeechStatusGetResult;
 
+export type SpeechLanguage = NonNullable<SpeechStatus['languages']>[number];
+
 export type Voice = SpeechSettingsResult['voice'];
 
 export function readSpeechStatus(): Promise<SpeechStatus> {
 	return invokeTool('speech_status_get', {});
 }
 
-export async function transcribed(recording: Blob): Promise<string> {
+export async function transcribed(recording: Blob, language: SpeechLanguage | undefined): Promise<string> {
 	const path = await stagedInTheStore(recording, 'audio/wav', undefined, 'recording.wav');
-	const result = await invokeTool<SpeechTranscribeResult>('speech_transcribe', { attachments: [path] });
+	const result = await invokeTool<SpeechTranscribeResult>('speech_transcribe', { attachments: [path], ...(language && { language }) });
 	return result.text.trim();
 }
 

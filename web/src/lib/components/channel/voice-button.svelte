@@ -1,6 +1,5 @@
 <script lang="ts">
 	import MicIcon from '@lucide/svelte/icons/mic';
-	import SquareIcon from '@lucide/svelte/icons/square';
 	import CircleAlertIcon from '@lucide/svelte/icons/circle-alert';
 	import { ProgressRing } from '$lib/components/ui/progress-ring/index.js';
 	import { feelHaptic } from '$lib/native-shell/haptics';
@@ -9,8 +8,7 @@
 	let { voice, label, disabled = false }: { voice: VoiceInput; label: string; disabled?: boolean } = $props();
 
 	let button = $state<HTMLButtonElement | null>(null);
-	const isBusy = $derived(voice.state === 'preparing' || voice.state === 'transcribing');
-	const ringScale = $derived(1 + voice.level * 0.35);
+	const isBusy = $derived(voice.state === 'preparing');
 
 	$effect(() => {
 		if (voice.state !== 'failed' || !button) return;
@@ -33,18 +31,15 @@
 	class="voice-button"
 	data-state={voice.state}
 	aria-label={label}
-	aria-pressed={voice.state === 'recording'}
 	disabled={disabled || isBusy}
 	onclick={press}
 	onpointerdown={(event) => event.preventDefault()}
 >
-	<span class="voice-level" aria-hidden="true" style:transform="scale({ringScale})"></span>
 	<span class="voice-face" aria-hidden="true">
-		<span class="voice-glyph" data-shown={voice.state === 'ready' || voice.state === 'unavailable'}><MicIcon /></span>
-		<span class="voice-glyph" data-shown={voice.state === 'recording'}><SquareIcon class="fill-current" /></span>
+		<span class="voice-glyph" data-shown={voice.state !== 'failed' && !isBusy}><MicIcon /></span>
 		<span class="voice-glyph" data-shown={voice.state === 'failed'}><CircleAlertIcon /></span>
 		<span class="voice-glyph" data-shown={isBusy}>
-			<ProgressRing value={voice.state === 'preparing' ? voice.fraction * 100 : null} class="size-(--voice-button-size,2rem)" />
+			<ProgressRing value={voice.fraction * 100} class="size-(--voice-button-size,2rem)" />
 		</span>
 	</span>
 </button>
@@ -70,24 +65,17 @@
 		outline: none;
 	}
 
-	.voice-button[data-state='recording'],
-	.voice-button[data-state='recording']:hover {
-		background: var(--destructive-solid);
-		color: white;
-	}
-
 	.voice-button[data-state='failed'] {
 		background: transparent;
 		color: var(--destructive);
 	}
 
-	.voice-button[data-state='preparing'],
-	.voice-button[data-state='transcribing'] {
+	.voice-button[data-state='preparing'] {
 		background: transparent;
 		color: var(--muted-foreground);
 	}
 
-	.voice-button:disabled:not([data-state='preparing']):not([data-state='transcribing']) {
+	.voice-button:disabled:not([data-state='preparing']) {
 		opacity: 0.4;
 	}
 
@@ -115,28 +103,9 @@
 		transform: scale(1);
 	}
 
-	.voice-level {
-		position: absolute;
-		inset: -3px;
-		border-radius: inherit;
-		corner-shape: inherit;
-		border: 2px solid var(--destructive);
-		opacity: 0;
-		transition: opacity 140ms var(--voice-ease);
-		pointer-events: none;
-	}
-
-	.voice-button[data-state='recording'] .voice-level {
-		opacity: 0.35;
-	}
-
 	@media (prefers-reduced-motion: reduce) {
 		.voice-glyph {
 			transform: none;
-		}
-
-		.voice-level {
-			transform: none !important;
 		}
 	}
 </style>
