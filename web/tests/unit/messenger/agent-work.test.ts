@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
+	isAnswerAwaited,
 	liveWorkAfterEvent,
 	liveWorkLifetimeMilliseconds,
 	liveWorkShownIn,
 	liveWorkShownInTimeline,
 	liveWorkStillHeard,
+	promptEndedBy,
 	saidEventKind,
 	withWorkAwaited,
 	workBubblesFromTheBottom,
@@ -189,6 +191,62 @@ test('work that is never heard from again is forgotten after its lifetime', () =
 
 	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds - 1)).toBe(works);
 	expect(liveWorkStillHeard(works, heardAt + liveWorkLifetimeMilliseconds)).toEqual([]);
+});
+
+describe('no moment without a sign while the agent works', () => {
+	const later = heardAt + liveWorkLifetimeMilliseconds - 1;
+
+	test('a question told again keeps its work alive and starts no second bubble', () => {
+		const works = heard([working({ promptID: 'message-1' }), working({ deliveryID: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] })]);
+		const toldAgain = liveWorkAfterEvent(works, working({ promptID: 'message-1' }), conversationID, later);
+
+		expect(liveWorkStillHeard(toldAgain, heardAt + liveWorkLifetimeMilliseconds)).toHaveLength(1);
+		expect(liveWorkShownIn(toldAgain, conversationID, nothingLoaded)).toEqual([{ key: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] }]);
+	});
+
+	test('an answer that took no tool keeps the bubble until it is loaded, though its question has ended', () => {
+		const works = heard([
+			working({ promptID: 'message-1' }),
+			said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }),
+			said({ promptID: 'message-1', isStillWorking: false })
+		]);
+
+		expect(liveWorkShownIn(works, conversationID, nothingLoaded)).toHaveLength(1);
+		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
+	});
+
+	test('a question told again after its answer shows nothing more', () => {
+		const works = heard([
+			working({ promptID: 'message-1' }),
+			said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }),
+			working({ promptID: 'message-1' })
+		]);
+
+		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
+	});
+});
+
+describe('isAnswerAwaited', () => {
+	const sent = { id: 'message-1', sentAt: '2026-10-30T01:00:00Z', isMine: true, isUnsent: false };
+	const noneEnded = new Set<string>();
+
+	test('the newest message being mine awaits an answer from the moment it is sent', () => {
+		expect(isAnswerAwaited(sent, noneEnded, heardAt)).toBe(true);
+		expect(isAnswerAwaited({ ...sent, isMine: false }, noneEnded, heardAt)).toBe(false);
+		expect(isAnswerAwaited(undefined, noneEnded, heardAt)).toBe(false);
+	});
+
+	test('a message that never went out, was ended, or was sent long ago awaits nothing', () => {
+		expect(isAnswerAwaited({ ...sent, isUnsent: true }, noneEnded, heardAt)).toBe(false);
+		expect(isAnswerAwaited(sent, new Set(['message-1']), heardAt)).toBe(false);
+		expect(isAnswerAwaited(sent, noneEnded, heardAt + liveWorkLifetimeMilliseconds)).toBe(false);
+	});
+
+	test('only the end of a question in this conversation ends it', () => {
+		expect(promptEndedBy(said({ promptID: 'buzz:conversation-1:message-1', isStillWorking: false }), conversationID)).toBe('message-1');
+		expect(promptEndedBy(said({ deliveryID: 'turn-A', isStillWorking: false }), conversationID)).toBeUndefined();
+		expect(promptEndedBy(said({ promptID: 'message-1', isStillWorking: false }), 'conversation-2')).toBeUndefined();
+	});
 });
 
 describe('workBubblesFromTheBottom', () => {

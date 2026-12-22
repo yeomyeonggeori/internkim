@@ -103,7 +103,7 @@
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
-	import { liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
+	import { isAnswerAwaited, liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, liveWorkStillHeard, promptEndedBy, withSteadyFirstKey, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
 	import { whatToCopy } from './message-copy';
 	import { messagesWithReactions } from './channel-reactions';
 	import {
@@ -230,6 +230,8 @@
 	const isAgentWorking = $derived(agentWorkingSince !== null);
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
 	let liveWork = $state<LiveWork[]>([]);
+	let endedPromptIDs = $state.raw<ReadonlySet<string>>(new Set());
+	let refreshedAt = $state(Date.now());
 	let agent = $state<ChannelParticipant | undefined>();
 	const nameByExternalID = $derived(new Map(participants.map((person) => [person.externalID, person.name])));
 	const typing = createChannelTyping(
@@ -461,10 +463,25 @@
 	const workShownInTimeline = $derived(
 		withWorkAwaited(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), isAgentWorking)
 	);
-	const workShownInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
+	const workReportedInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
+	const workShownInThread = $derived(
+		isSessionView ? withAnswerAwaited(workReportedInThread, threadReplies.at(-1) ?? openThreadRoot ?? undefined) : workReportedInThread
+	);
+	const workShownBeforeSessionStarts = $derived(
+		isSessionView && !openThreadRoot ? withAnswerAwaited([], messagesNotYetRead(visibleMessages).at(-1)) : []
+	);
+
+	function withAnswerAwaited(shown: ShownWork[], newest: ChannelMessage | undefined): ShownWork[] {
+		return withSteadyFirstKey(withWorkAwaited(shown, isAnswerAwaited(newest && sentToTheAgent(newest), endedPromptIDs, refreshedAt)));
+	}
+
+	function sentToTheAgent(message: ChannelMessage) {
+		const isUnsent = outgoing.hasFailed(message.id) || heldMessages.messagesIn(channelId).some((held) => held.id === message.id);
+		return { id: message.id, sentAt: message.sentAt, isMine: isMine(message), isUnsent };
+	}
 
 	$effect(() => {
-		isAgentWorkingInSession = isSessionView && workShownInThread.length > 0;
+		isAgentWorkingInSession = isSessionView && workReportedInThread.length > 0;
 	});
 
 	function presentationOf(mine: boolean): MessagePresentation {
@@ -822,6 +839,7 @@
 	function scheduleRefresh() {
 		clearTimeout(refreshTimer);
 		if (isDestroyed) return;
+		refreshedAt = Date.now();
 		agentWorkingSince = stillWorkingSince(agentWorkingSince, Date.now());
 		pressedChoices = pressedChoicesStillAwaited(pressedChoices, Date.now());
 		liveWork = liveWorkStillHeard(liveWork, Date.now());
@@ -838,6 +856,8 @@
 
 	function hearCompanyEvent(event: CompanyEvent): void {
 		liveWork = liveWorkAfterEvent(liveWork, event, channelId, Date.now());
+		const endedPromptID = promptEndedBy(event, channelId);
+		if (endedPromptID) endedPromptIDs = new Set([...endedPromptIDs, endedPromptID]);
 		if (isRelayResumed(event) || (isMessageChange(event) && event.conversationID === channelId)) {
 			void readAgain();
 			return;
@@ -1566,6 +1586,8 @@
 					{#if !isSessionView}
 						{@render typingRows(peopleShownTyping, activity)}
 						{@render liveWorkRows(workShownInTimeline)}
+					{:else}
+						{@render liveWorkRows(workShownBeforeSessionStarts)}
 					{/if}
 					{@render timelineRows(reversedTimeline, true)}
 				</div>
