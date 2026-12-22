@@ -488,9 +488,6 @@
     right: max(0.75rem, var(--app-safe-right));
     bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + var(--app-ask-dock-height) + var(--app-floating-action-gap));
     z-index: 40;
-    transition-property: opacity, scale, visibility, box-shadow;
-    transition-duration: 200ms;
-    transition-timing-function: var(--ease-out-strong);
   }
 
   .internkim-app-floating-action:not([data-shown]) {
@@ -502,7 +499,6 @@
   @media (prefers-reduced-motion: reduce) {
     .internkim-app-floating-action {
       scale: 1;
-      transition-property: opacity, visibility;
     }
   }
 
