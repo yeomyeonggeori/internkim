@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import '../app.css';
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -83,6 +84,7 @@
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
 	const isKnownSignedOut = $derived(data.session?.authenticated === false);
+	const canAskAgent = $derived(!browser || isSignedIn);
 	const isMorePage = $derived(!isKnownSignedOut && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
 
 	onNavigate((navigation) => {
@@ -378,8 +380,8 @@
 								</Breadcrumb.List>
 							</Breadcrumb.Root>
 						</div>
-						<AppAskAgent class="ml-auto w-full max-w-sm max-sm:hidden" showsShortcut />
-						<div class="hidden items-center gap-2 sm:ml-2 sm:flex">
+						{#if canAskAgent}<AppAskAgent class="ml-auto w-full max-w-sm max-sm:hidden" showsShortcut />{/if}
+						<div class={['hidden items-center gap-2 sm:flex', canAskAgent ? 'sm:ml-2' : 'sm:ml-auto']}>
 							<Tooltip.Root>
 									<Tooltip.Trigger>
 										{#snippet child({ props })}
@@ -425,7 +427,7 @@
 				</div>
 				{#if !isEmbeddedFrame()}
 					<AppFloatingActionButton />
-					<AppAskAgentDock isShown={!isKnownSignedOut} />
+					<AppAskAgentDock isShown={canAskAgent} />
 				{/if}
 			</div>
 		</Sidebar.Provider>

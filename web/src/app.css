@@ -789,7 +789,7 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 	pointer-events: auto;
 }
 
-.internkim-signed-out:not([data-hydrated]) [data-app-shell-scroll] > * {
+.internkim-signed-out:not([data-hydrated]) :is([data-app-shell-scroll] > *, .app-ask-agent-dock, [data-ask-agent-form]) {
 	visibility: hidden;
 }
 

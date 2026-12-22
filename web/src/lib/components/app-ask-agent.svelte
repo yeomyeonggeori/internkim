@@ -78,16 +78,16 @@
 	}
 </script>
 
-<form bind:this={form} class={cn('relative min-w-0', className)} onsubmit={ask}>
+<form bind:this={form} data-ask-agent-form class={cn('relative min-w-0', className)} onsubmit={ask}>
 	<input bind:this={fileInput} type="file" multiple class="hidden" onchange={attach} />
 	<InputGroup.Root class="h-9 rounded-xl">
-		<InputGroup.Addon>
+		<InputGroup.Addon class="pl-[5px] has-[>button]:ml-0">
 			<InputGroup.Button variant="ghost" size="icon-xs" aria-label={composerText.addAttachment} disabled={isAsking} onclick={() => fileInput?.click()}>
 				<PaperclipIcon />
 			</InputGroup.Button>
 		</InputGroup.Addon>
 		<InputGroup.Input bind:ref={questionInput} data-ask-agent bind:value={question} placeholder={text.askAgent} aria-label={text.askAgent} enterkeyhint="send" disabled={isAsking} />
-		<InputGroup.Addon align="inline-end" class="gap-1 [--voice-button-size:1.5rem] has-[>kbd]:mr-[-0.3rem] [&>kbd]:size-6 [&>kbd]:rounded-md">
+		<InputGroup.Addon align="inline-end" class="gap-1 pr-[5px] [--voice-button-size:1.5rem] has-[>button]:mr-0 has-[>kbd]:mr-0 [&>kbd]:size-6 [&>kbd]:rounded-md">
 			{#if voice.state !== 'unavailable'}
 				<VoiceButton {voice} label={composerText.askByVoice} disabled={isAsking} />
 			{/if}
