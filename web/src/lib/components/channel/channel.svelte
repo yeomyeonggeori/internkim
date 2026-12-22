@@ -160,7 +160,6 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { loadHistoryUntilHeld, revealMessageElement } from './message-reveal';
 	import { dismissKeyboardOnScrollBack } from './keyboard-dismissal';
-	import { VoiceInput } from '$lib/voice/voice-input.svelte';
 	import { speechPlayback } from '$lib/voice/speech-playback.svelte';
 
 	let {
@@ -247,18 +246,8 @@
 	let isEditingInThread = $state(false);
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
-	const voice = new VoiceInput(askAloud);
-	const hearsTheRequester = $derived(isWithTheAgent && !isGroup);
+	const hearsTheRequester = $derived(isActive && isWithTheAgent && !isGroup);
 	let spokenQuestion: string | null = null;
-
-	$effect(() => {
-		if (isActive && hearsTheRequester) return voice.watch();
-	});
-
-	async function askAloud(spoken: string): Promise<void> {
-		spokenQuestion = spoken;
-		await conversationComposer?.sendSpoken(spoken);
-	}
 
 	function speakTheAnswerAmong(latest: ChannelMessage[]): void {
 		if (spokenQuestion === null) return;
@@ -1502,6 +1491,7 @@
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce(openThreadRoot?.id)}
 			onCapture={threadCapture.begin}
+			hearsRequester={hearsTheRequester}
 		/>{/key}
 		{/if}
 		</div>
@@ -1612,7 +1602,8 @@
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce()}
 			onCapture={capture.begin}
-			voice={hearsTheRequester ? voice : undefined}
+			hearsRequester={hearsTheRequester}
+			onSpoken={(spoken) => (spokenQuestion = spoken)}
 		/>
 		{/key}
 		{/if}

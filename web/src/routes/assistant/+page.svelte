@@ -172,6 +172,7 @@
 			isComposerOutside={isMobile.current}
 			bind:sessionRootID
 			bind:isAgentWorkingInSession
+			composerPlaceholder={shellText.askAgent}
 		/>
 	</div>
 </div>

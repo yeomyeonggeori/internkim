@@ -2,6 +2,7 @@
 	import AgentSessionSheet from '$lib/components/agent-session-sheet.svelte';
 	import { ensureAgentConversation } from '$lib/components/channel/channel-api';
 	import ChannelComposer, { type OutgoingMessage } from '$lib/components/channel/channel-composer.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
@@ -16,6 +17,7 @@
 	let { isShown }: { isShown: boolean } = $props();
 
 	const text = createPageText(appShellText);
+	const isMobile = new IsMobile();
 	let isAsking = $state(false);
 	let askedSession = $state<AskedSession | undefined>(undefined);
 	let isSessionSheetOpen = $state(false);
@@ -62,6 +64,7 @@
 			isGroup={false}
 			isSending={isAsking}
 			draftKey="ask-agent"
+			hearsRequester={isShown && isMobile.current}
 			onSend={send}
 			isStoppable={pageComposer.direction?.isStoppable}
 			onStop={pageComposer.direction?.stop}

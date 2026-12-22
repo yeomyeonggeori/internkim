@@ -44,7 +44,7 @@
 		<span class="voice-glyph" data-shown={voice.state === 'recording'}><SquareIcon class="fill-current" /></span>
 		<span class="voice-glyph" data-shown={voice.state === 'failed'}><CircleAlertIcon /></span>
 		<span class="voice-glyph" data-shown={isBusy}>
-			<ProgressRing value={voice.state === 'preparing' ? voice.fraction * 100 : null} class="size-8" />
+			<ProgressRing value={voice.state === 'preparing' ? voice.fraction * 100 : null} class="size-(--voice-button-size,2rem)" />
 		</span>
 	</span>
 </button>
@@ -55,16 +55,24 @@
 		position: relative;
 		display: inline-grid;
 		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		border-radius: 9999px;
-		background: var(--foreground);
-		color: var(--background);
+		width: var(--voice-button-size, 2rem);
+		height: var(--voice-button-size, 2rem);
+		border-radius: var(--radius-md);
+		background: transparent;
+		color: var(--muted-foreground);
 		transition: background-color 140ms var(--voice-ease), color 140ms var(--voice-ease);
 	}
 
-	.voice-button[data-state='recording'] {
-		background: var(--destructive);
+	.voice-button:hover:not(:disabled),
+	.voice-button:focus-visible {
+		background: var(--muted);
+		color: var(--foreground);
+		outline: none;
+	}
+
+	.voice-button[data-state='recording'],
+	.voice-button[data-state='recording']:hover {
+		background: var(--destructive-solid);
 		color: white;
 	}
 
@@ -110,7 +118,8 @@
 	.voice-level {
 		position: absolute;
 		inset: -3px;
-		border-radius: 9999px;
+		border-radius: inherit;
+		corner-shape: inherit;
 		border: 2px solid var(--destructive);
 		opacity: 0;
 		transition: opacity 140ms var(--voice-ease);

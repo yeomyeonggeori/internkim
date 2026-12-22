@@ -92,15 +92,13 @@ for (const width of everyPhoneScreen) {
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 		expect(await page.locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
 		const placeholderCenter = await page.locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
-		for (const button of [attachment, page.getByRole('button', { name: '보내기', exact: true })]) {
-			const box = await button.boundingBox();
-			expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - placeholderCenter)).toBeLessThanOrEqual(1);
-		}
+		const attachmentBox = await attachment.boundingBox();
+		expect(Math.abs((attachmentBox?.y ?? 0) + (attachmentBox?.height ?? 0) / 2 - placeholderCenter)).toBeLessThanOrEqual(1);
 		await expect(page.getByRole('button', { name: '이모지 넣기' })).toBeHidden();
 		await expect(page.getByRole('button', { name: '서식 표시' })).toBeHidden();
 		await expectTouchTarget(page.getByRole('button', { name: '채널 목록 열기' }));
 		await expectTouchTarget(page.getByRole('button', { name: '채널 정보' }));
-		await expectTouchTarget(page.getByRole('button', { name: '보내기', exact: true }));
+		await expect(page.getByRole('button', { name: '보내기', exact: true })).toBeHidden();
 		expect((await composer.boundingBox())?.height).toBeLessThanOrEqual(48);
 		await expectNoHorizontalOverflow(page);
 		const directory = process.env.MOBILE_UX_SCREENSHOTS;
@@ -394,15 +392,14 @@ test.describe('the keyboard on a touch screen', () => {
 		await expect(thread(page)).toBeVisible();
 	});
 
-	test('a tap on the send button while there is nothing to send leaves the keyboard open', async ({ page }) => {
+	test('a tap where the send button will appear leaves the keyboard open', async ({ page }) => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지 보내기' }).tap();
 		expect(await composerHasFocus(page)).toBe(true);
 		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
-		const send = page.getByRole('button', { name: '보내기', exact: true });
-		await expect(send).toBeDisabled();
-		const box = await send.boundingBox();
-		if (!box) throw new Error('the send button is not on screen');
+		await expect(page.getByRole('button', { name: '보내기', exact: true })).toBeHidden();
+		const box = await page.locator('.composer-send-end').boundingBox();
+		if (!box) throw new Error('the place for the send button is not on screen');
 
 		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 
