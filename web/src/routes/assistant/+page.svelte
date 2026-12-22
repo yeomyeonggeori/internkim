@@ -11,7 +11,6 @@
 	import { page } from '$app/state';
 	import { replaceState } from '$app/navigation';
 	import AgentSessionView from '$lib/components/agent-session-view.svelte';
-	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
@@ -94,7 +93,6 @@
 	function sessionUnreadLabel(rootID: string): string {
 		return unreadBadgeLabel({ status: 'exact', value: messengerUnread.agentSessions.get(rootID) ?? 0 });
 	}
-	const isMobile = new IsMobile();
 
 	let sessionView = $state<AgentSessionView | null>(null);
 	let isAgentWorkingInSession = $state(false);
@@ -169,7 +167,7 @@
 		<AgentSessionView
 			bind:this={sessionView}
 			channelID={agentChannelID}
-			isComposerOutside={isMobile.current}
+			isComposerOutsideOnPhone
 			bind:sessionRootID
 			bind:isAgentWorkingInSession
 			composerPlaceholder={shellText.askAgent}

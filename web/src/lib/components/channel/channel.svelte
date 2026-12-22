@@ -16,6 +16,7 @@
 	import FailedMessageActions from './failed-message-actions.svelte';
 	import ReportDialog from './report-dialog.svelte';
 	import { ReportFlow } from './report-flow.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { messageReportTargetOf } from './message-report-target';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
@@ -181,7 +182,7 @@
 		sessionRootID = $bindable(null),
 		composerPlaceholder,
 		greetingName = '',
-		isComposerOutside = false,
+		isComposerOutsideOnPhone = false,
 		isSessionView = false,
 		showsDates = true,
 		isAgentWorkingInSession = $bindable(false),
@@ -205,7 +206,7 @@
 		sessionRootID?: string | null;
 		composerPlaceholder?: string;
 		greetingName?: string;
-		isComposerOutside?: boolean;
+		isComposerOutsideOnPhone?: boolean;
 		isSessionView?: boolean;
 		showsDates?: boolean;
 		isAgentWorkingInSession?: boolean;
@@ -214,6 +215,7 @@
 
 	const text = createPageText(channelText);
 	const messageReport = new ReportFlow();
+	const isPhone = new IsMobile();
 	const greetingByPeriod = { morning: () => text.greetingMorning, afternoon: () => text.greetingAfternoon, evening: () => text.greetingEvening };
 	const greeting = $derived(greetingByPeriod[dayPeriodOf(new Date().getHours())]());
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
@@ -1437,7 +1439,7 @@
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
-			data-page-scroll={isComposerOutside || undefined}
+			data-page-scroll={isComposerOutsideOnPhone || undefined}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
@@ -1471,10 +1473,10 @@
 				onDone={threadCapture.end}
 			/>
 		{/if}
-		<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
+		<div class={threadCapture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else if !isComposerOutside}
+		{:else if !(isComposerOutsideOnPhone && isPhone.current)}
 		{#key cacheGeneration}<ChannelComposer
 			bind:this={threadComposer}
 			isSending={isThreadSending}
@@ -1545,7 +1547,7 @@
 				{/if}
 				<div
 					bind:this={scrollContainer}
-					data-page-scroll={isComposerOutside || undefined}
+					data-page-scroll={isComposerOutsideOnPhone || undefined}
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
@@ -1582,10 +1584,10 @@
 				onDone={capture.end}
 			/>
 		{/if}
-		<div class={capture.isCapturing ? 'hidden' : 'contents'} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
+		<div class={capture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else if !isComposerOutside}
+		{:else if !(isComposerOutsideOnPhone && isPhone.current)}
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}
