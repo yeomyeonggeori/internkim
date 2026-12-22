@@ -66,7 +66,7 @@
 	let canDrag = $derived(isInteractive && isDraggable && !isDisabled && !isReadOnly);
 	let isDragging = $state(false);
 	let cardClass = $derived([
-		'task-board-card gap-0 rounded-md border border-border/80 bg-card p-0 select-none',
+		'task-board-card gap-0 rounded-md border border-border/80 bg-card p-0 select-none in-[.task-board-column]:border-transparent',
 		'outline-none ring-0 shadow-xs transition-[background-color,box-shadow,opacity]',
 		isOptimistic
 			? 'pointer-events-none opacity-75'
@@ -75,10 +75,10 @@
 				: !isInteractive
 					? 'cursor-default'
 				: canDrag
-					? 'cursor-grab hover:bg-muted/30 hover:shadow-sm active:cursor-grabbing active:bg-muted/40'
-					: 'cursor-pointer hover:bg-muted/30 hover:shadow-sm',
+					? 'cursor-grab hover:bg-[color-mix(in_oklab,var(--card),var(--foreground)_2%)] hover:shadow-sm active:cursor-grabbing'
+					: 'cursor-pointer hover:bg-[color-mix(in_oklab,var(--card),var(--foreground)_2%)] hover:shadow-sm',
 		isDragging ? 'bg-card opacity-95 shadow-md' : '',
-		isReadOnly ? 'bg-muted/20' : ''
+		isReadOnly ? 'bg-[color-mix(in_oklab,var(--card),var(--muted)_35%)]' : ''
 	].join(' '));
 
 	let display = $derived(buildTaskBoardCardDisplay(task, etcLabel));

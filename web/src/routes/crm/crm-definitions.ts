@@ -24,6 +24,7 @@ export type CRMDefinitionsText = {
 	color: string;
 	done: string;
 	nameRequired: string;
+	saveFailed: string;
 	emptyList: string;
 	saving: string;
 };

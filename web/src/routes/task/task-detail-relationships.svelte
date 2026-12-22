@@ -10,7 +10,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { isTaskStatusCompleted } from './task-status';
-	import { statusIconClass } from './task-style';
 	import { taskStatusIcon } from './task-status-style';
 	import { buildTaskChildProgress } from './task-relationships';
 	import TaskChildProgressRing from './task-child-progress-ring.svelte';
@@ -71,7 +70,7 @@
 						data-task-relationship-task={childTask.id}
 						onclick={() => onOpenTask(childTask)}
 					>
-						<span class={`mt-0.5 inline-flex shrink-0 ${statusIconClass(childTask.status)}`} aria-label={statusLabel(childTask.status)}>
+						<span class="mt-0.5 inline-flex shrink-0 text-muted-foreground" aria-label={statusLabel(childTask.status)}>
 							<ChildStatusIcon class="size-4" />
 						</span>
 						<span class={['min-w-0 flex-1 break-words leading-5', isCompleted && 'text-muted-foreground']}>{childTask.content}</span>

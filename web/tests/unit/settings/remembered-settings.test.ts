@@ -34,15 +34,15 @@ describe('a remembered document is shown but not editable until this visit has r
 
 describe('a refused read ends its placeholders for good', () => {
 	test('leave policy after Add is pressed', async () => {
-		expect(await outcome('leave-policy-refused')).toEqual({ pendingSkeletons: true, skeletons: 0, saysWhy: 'read refused' });
+		expect(await outcome('leave-policy-refused')).toEqual({ pendingSkeletons: true, skeletons: 0, saysWhy: '휴가 설정을 불러오지 못했습니다.' });
 	}, ownProcessTimeoutMilliseconds);
 
 	test('circles after a member is opened', async () => {
-		expect(await outcome('circles-room-refused')).toEqual({ skeletons: 0, saysWhy: 'read refused' });
+		expect(await outcome('circles-room-refused')).toEqual({ skeletons: 0, saysWhy: '자료를 불러오지 못했습니다.' });
 	}, ownProcessTimeoutMilliseconds);
 
 	test('company fields after a field is published', async () => {
-		expect(await outcome('company-fields')).toEqual({ pendingSkeletons: true, changes: ['dataroom_publication_update'], skeletons: 0, saysWhy: 'read refused' });
+		expect(await outcome('company-fields')).toEqual({ pendingSkeletons: true, changes: ['dataroom_publication_update'], skeletons: 0, saysWhy: '회사 정보를 불러오지 못했습니다.' });
 	}, ownProcessTimeoutMilliseconds);
 });
 

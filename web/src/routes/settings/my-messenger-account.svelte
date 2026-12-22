@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -69,7 +70,7 @@
 			answers = Object.fromEntries(Object.keys(answers).map((field) => [field, '']));
 			toast.success(text.messengerConnected);
 		} catch (refusal) {
-			toast.error(refusal instanceof Error ? refusal.message : text.messengerConnectFailed);
+			toast.error(userFacingFailure('settings my messenger account request failed', refusal, { failed: text.messengerConnectFailed }));
 		} finally {
 			isConnecting = false;
 		}

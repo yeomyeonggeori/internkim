@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { handoffPathOf } from '$lib/app-shell';
@@ -22,7 +23,7 @@
 	import { activityOf } from './activity';
 	import { screenText } from './text';
 
-	type Phase = { name: 'watching' } | { name: 'closed' } | { name: 'failed'; reason: string };
+	type Phase = { name: 'watching' } | { name: 'closed' } | { name: 'failed' };
 
 	const text = createPageText(screenText);
 	const renewalMilliseconds = 15_000;
@@ -52,7 +53,7 @@
 
 	async function keepWatching(): Promise<void> {
 		clearTimeout(watchTimer);
-		const answer = await watchScreen().catch((failure: unknown): ScreenAnswer => ({ state: 'failed', reason: reasonOf(failure) }));
+		const answer = await watchScreen().catch((failure: unknown): ScreenAnswer => ({ state: 'failed', reason: userFacingFailure('the screen could not be watched', failure, { failed: text.failedTitle }) }));
 		if (isGone) return;
 		follow(answer);
 		watchAgainIn(answer.state === 'watching' ? renewalMilliseconds : lookAgainMilliseconds);
@@ -66,7 +67,7 @@
 	function follow(answer: ScreenAnswer): void {
 		if (answer.state === 'taken') return void goto(handoffPathOf(page.url.pathname, answer.handoffID), { replaceState: true });
 		if (answer.state !== 'watching') forgetThePicture();
-		phase = answer.state === 'failed' ? { name: 'failed', reason: answer.reason } : { name: answer.state };
+		phase = { name: answer.state };
 	}
 
 	function forgetThePicture(): void {
@@ -95,15 +96,10 @@
 			if (answer.state === 'failed') throw new Error(answer.reason);
 			follow(answer);
 		} catch (failure) {
-			console.warn('the browser was not taken over', failure);
-			toast.error(text.takeOverFailed, { description: reasonOf(failure) });
+			toast.error(userFacingFailure('the browser was not taken over', failure, { failed: text.takeOverFailed }));
 		} finally {
 			isTakingOver = false;
 		}
-	}
-
-	function reasonOf(failure: unknown): string {
-		return failure instanceof Error ? failure.message : String(failure);
 	}
 
 	function leave(): void {
@@ -148,7 +144,6 @@
 					<Empty.Media variant="icon">{#if phase.name === 'closed'}<MonitorIcon />{:else}<MonitorOffIcon />{/if}</Empty.Media>
 					<Empty.Title>{phase.name === 'closed' ? text.closedTitle : text.failedTitle}</Empty.Title>
 					<Empty.Description>{phase.name === 'closed' ? text.closedDescription : text.failedDescription}</Empty.Description>
-					{#if phase.name === 'failed'}<p class="font-mono text-xs break-words text-muted-foreground">{phase.reason}</p>{/if}
 				</Empty.Header>
 				{#if phase.name === 'failed'}
 					<Empty.Content>

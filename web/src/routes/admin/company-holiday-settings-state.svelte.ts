@@ -1,4 +1,4 @@
-import { apiErrorMessage } from './admin-api';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { ToolRefused } from '$lib/public-api-call';
 import { companyHolidaysRead } from '../settings/settings-reads';
 import {
@@ -96,7 +96,7 @@ export class CompanyHolidaySettingsState {
 			this.validationAttempted = false;
 			this.message = this.text.saveSuccess;
 		} catch (error) {
-			this.message = apiErrorMessage(error, this.text.saveError);
+			this.message = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.saveError });
 		} finally {
 			this.isSaving = false;
 		}
@@ -113,7 +113,7 @@ export class CompanyHolidaySettingsState {
 			this.validationAttempted = false;
 			this.message = this.text.removeSuccess;
 		} catch (error) {
-			this.message = apiErrorMessage(error, this.text.removeError);
+			this.message = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.removeError });
 		} finally {
 			this.isSaving = false;
 		}
@@ -145,7 +145,7 @@ export class CompanyHolidaySettingsState {
 				this.validationAttempted = false;
 				this.message = '';
 			}
-			this.loadError = apiErrorMessage(error, this.text.loadError);
+			this.loadError = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.loadError });
 		}
 	}
 }

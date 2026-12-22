@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SideSheet from '$lib/components/side-sheet.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import Channel from '$lib/components/channel/channel.svelte';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
@@ -42,6 +43,7 @@
 	import { blockablePartnerOf, blockedConversationIDsOf, withoutBlockedPartners } from '$lib/messenger/blocked-direct-messages';
 	import { muteConversation, mutedConversations, unmuteConversation } from '$lib/notifications/muted-conversations';
 	import { toast } from 'svelte-sonner';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { cn } from '$lib/utils';
@@ -50,7 +52,7 @@
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import PanelLeftIcon from '@lucide/svelte/icons/panel-left';
+	import MenuIcon from '@lucide/svelte/icons/menu';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { mentionPeopleOf, type MentionPerson } from '$lib/messenger/mention-candidates';
@@ -69,11 +71,13 @@
 	import { messageArrivedEventKind, type CompanyEvent } from '$lib/company-event';
 	import { isSupabaseConfigured, servesCompanies } from '$lib/supabase';
 	import { keepCentralBuzzIdentity } from '$lib/central-buzz-identity';
-	import { hideDirectChannel, markReadThrough, revealDirectChannel } from '$lib/messenger/messenger-api';
+	import { hideDirectChannel, revealDirectChannel } from '$lib/messenger/messenger-api';
 	import { hiddenConversationAnsweredBy, shownConversations } from '$lib/messenger/hidden-direct-messages';
-	import { createReadMarker } from '$lib/messenger/conversation-read-marker';
+	import { createConversationReading } from '$lib/messenger/conversation-reading';
 	import { page } from '$app/state';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import { isAgentDirectMessage, leftOutOfMessenger } from '$lib/messenger/agent-direct-message';
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { syncMattermostToBuzz } from '$lib/buzz-mm-sync';
@@ -83,7 +87,7 @@
 	import { holdBackNotificationsFor } from '$lib/native-shell/open-conversation';
 	import { adoptRememberedMessengerScope, messengerCacheScope, messengerCacheKey, onMessengerCacheReset, requireCurrentMessengerScope } from '$lib/messenger/cache-scope';
 	import { conversationList } from '$lib/messenger/conversation-list.svelte';
-	import { hiddenConversation, isNothingUnread, leftConversation, readConversation } from '$lib/messenger/conversation-changes';
+	import { hiddenConversation, leftConversation } from '$lib/messenger/conversation-changes';
 	import { readCachedInbox, remembersEmptyInbox } from '$lib/messenger/inbox-cache';
 	import { heldMessages } from '$lib/components/channel/device-held-messages';
 	import { followBuzzArrivals, stopBuzzArrivals } from '$lib/messenger/buzz-arrivals';
@@ -99,7 +103,28 @@
 		return scope ? localStorage.getItem(`${lastChannelKey}:${scope}`) : null;
 	}
 
+	function isAgentDirectMessageID(conversationID: string): boolean {
+		const conversation = conversationOf(conversationID);
+		return conversation !== undefined && isAgentDirectMessage(conversation);
+	}
+
+	function openAgentTab(sessionRootID?: string) {
+		const tab = appNavigation.link('/assistant/');
+		void goto(sessionRootID ? `${tab}?session=${encodeURIComponent(sessionRootID)}` : tab, { replaceState: true });
+	}
+
+	function previewableEntryOf(entries: readonly InboxEntry[]): InboxEntry | undefined {
+		return entries.find((entry) => !isAgentDirectMessageID(entry.conversationID));
+	}
+
+	function openInboxEntry(entry: InboxEntry) {
+		if (!isAgentDirectMessageID(entry.conversationID)) return chooseInboxEntry(entry);
+		void inbox.markRead(entry);
+		openAgentTab(entry.threadRootId ?? entry.id);
+	}
+
 	function selectChannel(channelID: string) {
+		if (isAgentDirectMessageID(channelID)) return openAgentTab();
 		activeID = channelID;
 		const scope = messengerCacheKey();
 		if (typeof localStorage !== 'undefined' && scope) localStorage.setItem(`${lastChannelKey}:${scope}`, channelID);
@@ -133,6 +158,7 @@
 		const blocked = blockedConversationIDs;
 		untrack(() => inbox.noticeBlockedConversations(blocked));
 	});
+	$effect(() => inbox.setMuted(leftOutOfMessenger(conversationList.conversations, muted)));
 	const blockConfirmation = new BlockConfirmation();
 	const partnerReport = new ReportFlow();
 
@@ -144,7 +170,6 @@
 			await requireCurrentMessengerScope(scope);
 			if (isDestroyed || expectedGeneration !== cacheGeneration) return;
 			muted = held;
-			inbox.setMuted(held);
 		} catch {
 			return;
 		}
@@ -159,11 +184,12 @@
 	const isInboxRememberedEmpty = remembersEmptyInbox();
 	let isInboxOpen = $state(servesCompanies() && !page.url.searchParams.has('channel') && !isInboxRememberedEmpty);
 	let chosenInboxEntryID = $state<string | undefined>(undefined);
+
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
 	const isInboxEmpty = $derived(inbox.hasLoaded && inbox.visibleEntries.length === 0);
 	const inboxUnread = $derived(messengerUnreadCount(withoutBlockedPartners(conversations, blockedMembers.memberIDs), inbox.visibleEntries, muted));
-	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.error && !isInboxRememberedEmpty));
+	const isInboxUnreadPending = $derived(isLoadingConversations || (!inbox.hasLoaded && !inbox.hasFailed && !isInboxRememberedEmpty));
 	const inboxEntry = $derived(
 		servesCompanies()
 			? { isActive: isInboxOpen, isEmpty: isInboxEmpty, unread: inboxUnread, isUnreadPending: isInboxUnreadPending, open: openInbox }
@@ -181,7 +207,7 @@
 		isInboxOpen = true;
 		if (!isSinglePane && hasLoadedConversations && inbox.visibleEntries.length > 0) {
 			const current = chosenInboxEntryID ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
-			const next = current ?? inbox.shown[0] ?? inbox.visibleEntries[0];
+			const next = current ?? previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
 			if (next && next.id !== chosenInboxEntryID) void chooseInboxEntry(next);
 		}
 		void reloadInbox('refresh');
@@ -365,7 +391,7 @@
 		pendingEmptyInboxToast = false;
 		if (isSinglePane || !hasLoadedConversations) return;
 		if (chosenInboxEntryID !== undefined && inbox.visibleEntries.some((entry) => entry.id === chosenInboxEntryID)) return;
-		const newest = inbox.shown[0] ?? inbox.visibleEntries[0];
+		const newest = previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
 		if (newest) void chooseInboxEntry(newest);
 	});
 
@@ -542,7 +568,7 @@
 	const directMessages = $derived(
 		orderDirectMessages(
 			spokenDirectMessages(
-				withoutBlockedPartners(shownConversations(conversations), blockedMembers.memberIDs).filter((conversation) => conversation.kind === 'dm'),
+				withoutBlockedPartners(shownConversations(conversations), blockedMembers.memberIDs).filter((conversation) => conversation.kind === 'dm' && !isAgentDirectMessage(conversation)),
 				activeID
 			),
 			channelOrder.pinnedChannels
@@ -553,7 +579,7 @@
 		try {
 			await hideDirectChannel(conversation.id);
 		} catch (failure) {
-			toast.error(failure instanceof Error ? failure.message : text.hideConversationFailed);
+			toast.error(userFacingFailure('the conversation was not hidden', failure, { failed: text.hideConversationFailed }));
 			return;
 		}
 		conversationList.change(conversation.id, hiddenConversation(true));
@@ -595,7 +621,6 @@
 		if (wasMuted) next.delete(conversationID);
 		else next.add(conversationID);
 		muted = next;
-		inbox.setMuted(next);
 		try {
 			if (wasMuted) await unmuteConversation(conversationID);
 			else await muteConversation(conversationID);
@@ -605,8 +630,7 @@
 			if (wasMuted) restored.add(conversationID);
 			else restored.delete(conversationID);
 			muted = restored;
-			inbox.setMuted(restored);
-			toast.error(error instanceof Error ? error.message : text.muteFailed);
+			toast.error(userFacingFailure('the mute setting did not change', error, { failed: text.muteFailed }));
 		}
 	}
 
@@ -642,26 +666,9 @@
 		mutedIDs: () => muted
 	});
 
-	const readMarker = createReadMarker(markReadThrough);
-
-	function forgetReadingOfUnread(conversationID: string): void {
-		const shown = conversations.find((conversation) => conversation.id === conversationID);
-		if (shown && !isNothingUnread(shown.unread)) readMarker.forget(conversationID);
-	}
-
-	function showConversationRead(conversationID: string, writing: Promise<unknown>): void {
-		forgetReadingOfUnread(conversationID);
-		conversationList.change(conversationID, readConversation, writing);
-	}
-
-	function readThrough(conversationID: string | undefined, messageID: string, threadRootID?: string): void {
-		if (!conversationID || !isSupabaseConfigured()) return;
-		if (!threadRootID) forgetReadingOfUnread(conversationID);
-		const writing = readMarker.mark(conversationID, messageID, threadRootID);
-		if (!threadRootID) conversationList.change(conversationID, readConversation, writing);
-		inbox.showReadThrough(conversationID, threadRootID, writing);
-		writing.catch((failure: unknown) => console.warn('the messenger did not record how far this conversation was read', failure));
-	}
+	const { readThrough, showConversationRead } = createConversationReading((conversationID, threadRootID, writing) =>
+		inbox.showReadThrough(conversationID, threadRootID, writing)
+	);
 
 	$effect(() => {
 		holdBackNotificationsFor(activeID).catch((failure: unknown) =>
@@ -738,7 +745,7 @@
 		<Sheet.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon-sm" class={cn('shrink-0', isWidthUnknown && hiddenBesideChannelListClass)} aria-label={text.openChannelList}>
-					<PanelLeftIcon />
+					<MenuIcon />
 				</Button>
 			{/snippet}
 		</Sheet.Trigger>
@@ -746,11 +753,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={() => isChannelSheetOpen, setChannelSheetOpen}>
-	<Sheet.Content bind:ref={channelListSwipe.sheetElement} side="left" class="gap-0 bg-sidebar p-0 pt-[var(--app-safe-top)]" style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }} showCloseButton={false}>
-		<Sheet.Header class="sr-only">
-			<Sheet.Title>{text.channelListTitle}</Sheet.Title>
-			<Sheet.Description>{text.channelListDescription}</Sheet.Description>
-		</Sheet.Header>
+	<SideSheet bind:ref={channelListSwipe.sheetElement} title={text.channelListTitle} description={text.channelListDescription} style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }}>
 		<MessengerChannelList
 			isLoading={isLoadingConversations && !hasLoadedConversations}
 			{activeID}
@@ -774,7 +777,7 @@
 			selectChannel={selectChannelFromSheet}
 			sidebarWidth="100%"
 		/>
-	</Sheet.Content>
+	</SideSheet>
 
 	<div bind:clientWidth={messengerWidth} class="@container/messenger flex min-h-0 w-full flex-1 flex-col">
 		{#if isCompanyComputerOffline}
@@ -820,7 +823,7 @@
 						{isLoadingConversations}
 						isOfflineNoticeShown={isCompanyComputerOffline}
 						chosenID={chosenInboxEntryID}
-						choose={chooseInboxEntry}
+						choose={openInboxEntry}
 						openChannel={chooseChannel}
 					>
 						{#snippet leading()}{@render channelListTrigger()}{/snippet}
@@ -833,7 +836,8 @@
 				</div>
 			{/if}
 			<div
-				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isInboxOpen && isSinglePane && 'hidden', isChannelCoveredByInbox && 'hidden']}
+				data-page-composer={isChannelCoveredByInbox ? 'covered' : 'open'}
+				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isChannelCoveredByInbox && 'hidden']}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">

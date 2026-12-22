@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readableTextColor } from '../../../src/lib/readable-text-color';
 import { taskDefinitionsOf, vocabularyOf } from '../../../src/lib/task/task-vocabulary';
 import {
 	taskBusinessColor,
@@ -31,7 +32,7 @@ describe('colours a company never chose', () => {
 		for (const type of definitions.types) {
 			const colour = taskTypeColor(type, definitions);
 			expect(colour).toMatch(hexColour);
-			expect(taskDefinitionBadgeStyle(colour)).toBe(`background: ${colour}; color: #ffffff;`);
+			expect(taskDefinitionBadgeStyle(colour)).toBe(`background: ${colour}; color: ${readableTextColor(colour)};`);
 		}
 	});
 

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import ListPaginationFooter from '$lib/components/list-pagination-footer.svelte';
 	import { page } from '$app/state';
 	import { pendingApprovalsPathOf, taskRunDetailPathOf } from '$lib/app-shell';
@@ -182,7 +185,7 @@
 				answeredStatusFilter = undefined;
 				costByIDForGeneration = new Map();
 			}
-			loadError = text.loadError;
+			loadError = userFacingFailure('Loading the task runs failed', error, { failed: text.loadError });
 		} finally {
 			if (generation === loadGeneration) isLoading = false;
 		}
@@ -302,7 +305,7 @@
 	{#if isAdmin === undefined}
 		<div aria-hidden="true" class="flex h-8 items-center"><Skeleton class="h-4 w-28" /></div>
 	{:else if isAdmin}
-		<Tabs.Root bind:value={selectedView}>
+		<Tabs.Root bind:value={selectedView} data-page-header>
 			<Tabs.List class="max-sm:w-full">
 				<Tabs.Trigger value="tasks">{text.viewTasks}</Tabs.Trigger>
 				<Tabs.Trigger value="inbound">{text.viewInbound}</Tabs.Trigger>
@@ -351,12 +354,7 @@
 	{/if}
 
 	{#if loadError}
-		<Card.Root size="sm" class="border-destructive/30">
-			<Card.Content class="flex items-center justify-between gap-3 text-sm text-destructive">
-				<p>{loadError}</p>
-				<Button variant="outline" size="sm" class="shrink-0 sm:hidden" disabled={isLoading} onclick={() => loadTaskRuns(taskPageIndex)}>{text.reloadTaskRuns}</Button>
-			</Card.Content>
-		</Card.Root>
+		<PageNotice icon={TriangleAlertIcon} title={loadError} action={{ run: () => loadTaskRuns(taskPageIndex), isRunning: isLoading }} />
 		{/if}
 		{#if isAwaitingRuns && taskRuns.length === 0}
 			<RunListLoadingSkeleton label={text.title} {isAdmin} {text} />

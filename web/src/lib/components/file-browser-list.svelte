@@ -83,7 +83,7 @@
 		<div role="status" aria-label={title} data-testid="file-list-loading-skeleton">
 			{#each { length: Math.min(loadingRows.count, largestLoadingRowCount) } as _, row (row)}
 				<div aria-hidden="true" class={cn('items-center border-b px-4 py-2.5 last:border-b-0 max-sm:min-h-16', rowClass)}>
-					<div class="flex min-h-5 min-w-0 items-center gap-2.5"><Skeleton class="size-4 shrink-0" /><Skeleton class={cn('h-4 w-2/3', loadingRows.hasCells ? 'max-w-48' : 'max-w-28')} /></div>
+					<div class="flex min-h-6 min-w-0 items-center gap-2.5"><Skeleton class="size-4 shrink-0" /><Skeleton class={cn('h-4 w-2/3', loadingRows.hasCells ? 'max-w-48' : 'max-w-28')} /></div>
 					{#if loadingRows.hasCells}
 						{#each columns as column, index (column.label)}
 							<Skeleton class={cn('ml-auto h-3', column.width === 'narrow' ? 'w-12' : 'w-20', isHiddenOnPhone(index) && 'max-sm:hidden')} />
@@ -112,7 +112,7 @@
 				onclick={() => onSelect(entry)}
 				{@attach intentPrefetch(() => onPrefetch?.(entry))}
 			>
-				<span class={cn('flex min-w-0 items-center gap-2.5', entry.entryCount === 0 && 'opacity-50')}>
+				<span class={cn('flex min-h-6 min-w-0 items-center gap-2.5', entry.entryCount === 0 && 'opacity-50')}>
 					{#if entry.isDirectory}<FolderIcon
 							class="size-4 shrink-0 fill-amber-200 text-amber-500"
 						/>

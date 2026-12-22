@@ -13,6 +13,11 @@ export function personName(recorded: string, locale: Locale): string {
 	return orderedName(recorded, locale, isHangul(recorded));
 }
 
+export function givenNameOf(recorded: string): string {
+	const parts = recorded.trim().split(/\s+/).filter(Boolean);
+	return parts.length < 2 ? recorded.trim() : parts.slice(0, -1).join(' ');
+}
+
 export function redactedPersonName(masked: string, locale: Locale): string {
 	const family = masked.trim().split(/\s+/).at(-1) ?? '';
 	return orderedName(masked, locale, isHangul(family));

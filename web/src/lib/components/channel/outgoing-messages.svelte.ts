@@ -52,7 +52,7 @@ function releasePreviews(entry: OutgoingEntry): void {
 }
 
 function heldDraftOf(entry: OutgoingEntry): HeldDraft | undefined {
-	if (!entry.channelID || !entry.staged) return undefined;
+	if (!entry.channelID || !entry.staged || entry.draft.isTemporary) return undefined;
 	return {
 		channelID: entry.channelID,
 		threadRootID: entry.threadRootID,

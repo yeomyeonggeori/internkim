@@ -17,7 +17,7 @@ for (const status of [401, 403, 503]) {
 		expect(controller.messages).toEqual(status === 503 ? [inboxMessage] : []);
 		expect(controller.selectedMessage).toEqual(status === 503 ? inboxMessage : null);
 		expect(controller.messageDetailCache.size).toBe(status === 503 ? 1 : 0);
-		expect(controller.errorMessage).toBe('Read failed');
+		expect(controller.errorMessage).toBe(mailText.ko.errors.loadMessages);
 	});
 }
 

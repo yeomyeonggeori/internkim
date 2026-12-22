@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -168,7 +169,7 @@
 			reach = reach === 'on' ? await stopBeingReached() : await startBeingReached();
 			notificationReachabilityRead.remember(reach);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.notifyFailed);
+			toast.error(userFacingFailure('settings notifications request failed', error, { failed: text.notifyFailed }));
 		} finally {
 			isSwitching = false;
 		}
@@ -181,7 +182,7 @@
 			if (reached === 0) toast.error(text.notifyTestNoDevice);
 			else toast.success(text.notifyTestSent);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.notifyTestFailed);
+			toast.error(userFacingFailure('settings notifications request failed', error, { failed: text.notifyTestFailed }));
 		} finally {
 			isTesting = false;
 		}

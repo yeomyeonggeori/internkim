@@ -59,7 +59,7 @@ import type { TaskVocabulary } from '$lib/task/task-vocabulary';
 import { taskStatus } from '$lib/task/central-task';
 import type { CRMPipelineBoardMoveRequest } from './crm-pipeline-board-drag';
 import { cloneCRMVocabulary } from './crm-definitions';
-import { crmErrorMessage, CRMPageError } from './crm-error-text';
+import { crmErrorMessage, CRMLocalizedError, CRMPageError } from './crm-error-text';
 import { crmLabel } from './crm-labels';
 import {
 	opportunityTransitionOutcome,
@@ -297,7 +297,7 @@ export class CRMPageController {
 
 	async create(draft: CRMCreateDraft): Promise<void> {
 		if (draft.kind === 'relationship') {
-			if (fixtureMode) throw new Error(this.text.fixtureModeReadOnly);
+			if (fixtureMode) throw new CRMLocalizedError(this.text.fixtureModeReadOnly);
 			await this.createRelationship(draft);
 			return;
 		}
@@ -333,7 +333,7 @@ export class CRMPageController {
 		await this.mutate(() => {
 			if (!this.isDirectoryReady) {
 				const existing = this.organizations.find((candidate) => candidate.id === organization.id);
-				if (!existing || existing.ownerPersonID !== organization.ownerPersonID) throw new Error(this.text.organizationLoadFailed);
+				if (!existing || existing.ownerPersonID !== organization.ownerPersonID) throw new CRMLocalizedError(this.text.organizationLoadFailed);
 				return updateCRMOrganization(organization.id, organizationPayload({
 					...organization, ownerPersonID: existing.ownerPersonID, ownerCircleID: existing.ownerCircleID
 				}));
@@ -463,18 +463,18 @@ export class CRMPageController {
 	}
 
 	private async mutate(operation: (assertCurrent: () => void) => Promise<unknown>, changed: readonly CRMReadPart[]): Promise<void> {
-		if (fixtureMode) throw new Error(this.text.fixtureModeReadOnly);
-		if (!this.hasData || this.isLoading || this.permissionDenied) throw new Error(this.text.loading);
+		if (fixtureMode) throw new CRMLocalizedError(this.text.fixtureModeReadOnly);
+		if (!this.hasData || this.isLoading || this.permissionDenied) throw new CRMLocalizedError(this.text.loading);
 		const generation = this.generation;
 		const assertCurrent = () => {
-			if (generation !== this.generation) throw new Error(this.text.processingFailed);
+			if (generation !== this.generation) throw new CRMLocalizedError(this.text.processingFailed);
 		};
 		this.mutationVersion += 1;
 		this.pendingMutations += 1;
 		this.isSaving = true;
 		const pending = this.mutationQueue.then(async () => {
 			assertCurrent();
-			if (this.permissionDenied) throw new Error(this.errorMessage);
+			if (this.permissionDenied) throw new CRMLocalizedError(this.errorMessage);
 			this.error = null;
 			try {
 				await operation(assertCurrent);
@@ -482,7 +482,7 @@ export class CRMPageController {
 				if (generation !== this.generation) throw error;
 				if (isPermissionDenial(error)) this.applyError(error);
 				if (error instanceof CRMRelationshipContactCreateError) throw error;
-				throw new Error(crmErrorMessage(error, this.text));
+				throw new CRMLocalizedError(crmErrorMessage(error, this.text));
 			}
 			assertCurrent();
 			try {
@@ -521,7 +521,7 @@ export class CRMPageController {
 		for (const opportunity of data.opportunities) {
 			const currencies = [opportunity.amount, opportunity.settledAmount].flatMap((money) => (money ? [money.currency] : []));
 			if (currencies.some((code) => !catalogue.some((entry) => entry.code === code))) {
-				throw new Error(this.text.currencyUnavailable);
+				throw new CRMLocalizedError(this.text.currencyUnavailable);
 			}
 		}
 	}

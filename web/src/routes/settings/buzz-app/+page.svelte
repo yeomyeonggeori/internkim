@@ -16,10 +16,10 @@
 
 <svelte:head><title>{text.title}</title></svelte:head>
 
-<main class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
-	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] max-sm:pb-[calc(var(--app-mobile-nav-height)+var(--app-safe-bottom)+1.5rem)] sm:px-6">
+<main data-page-scroll class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
+	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] sm:px-6">
 		<header class="grid gap-2">
-			<h1 class="text-2xl font-semibold">{text.title}</h1>
+			<h1 data-page-header class="text-2xl font-semibold">{text.title}</h1>
 			<p class="text-muted-foreground">{text.description}</p>
 		</header>
 		<BuzzAppConnection />

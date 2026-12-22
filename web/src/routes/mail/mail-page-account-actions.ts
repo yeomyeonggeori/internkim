@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { fetchMailAccount, fetchMailBootstrap, saveMailAccount, testMailAccount } from './mail-api';
 import { createMailAccountDraft, emptyMailAccount, isPasswordNeededAgain, isSameMailAccount, mailAccountDraftPayload } from './mail-account-draft';
 import { mailMessageListQuery } from './mail-message-page-cache';
@@ -65,7 +66,7 @@ export async function saveMailAccountDraft(controller: MailPageControllerState, 
 		await controller.loadMail();
 		controller.isSettingsOpen = false;
 	} catch (error) {
-		controller.settingsMessage = error instanceof Error ? error.message : text.settingsSheet.saveFailed;
+		controller.settingsMessage = userFacingFailure('Saving the mail account failed', error, { failed: text.settingsSheet.saveFailed });
 	} finally {
 		controller.isSavingAccount = false;
 	}
@@ -78,7 +79,7 @@ export async function testMailAccountDraft(controller: MailPageControllerState, 
 		await testMailAccount(mailAccountDraftPayload(controller.accountDraft), controller.mailErrors(text.settingsSheet.testFailed));
 		controller.settingsMessage = text.settingsSheet.testSucceeded;
 	} catch (error) {
-		controller.settingsMessage = error instanceof Error ? error.message : text.settingsSheet.testFailed;
+		controller.settingsMessage = userFacingFailure('Testing the mail account failed', error, { failed: text.settingsSheet.testFailed });
 	} finally {
 		controller.isTestingAccount = false;
 	}

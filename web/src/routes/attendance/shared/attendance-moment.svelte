@@ -1,7 +1,6 @@
 <script lang="ts">
 	import BedIcon from '@lucide/svelte/icons/bed';
-	import LogInIcon from '@lucide/svelte/icons/log-in';
-	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import { ClockInIcon, ClockOutIcon } from '$lib/attendance/clock-icons';
 	import PalmtreeIcon from '@lucide/svelte/icons/palmtree';
 	import { companyDateOf } from '$lib/company-time';
 	import { deviceTimeZone } from '$lib/time-zone/viewer-time-zone';
@@ -37,9 +36,9 @@
 <span class="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap">
 	{#if isAtWork}
 		{#if location}<LocationLabel name={location} />{/if}
-		{#if latestAt}<span class="text-foreground inline-flex items-center gap-1 tabular-nums" aria-label={`${text.clockIn} ${momentOf(latestAt)}`}><LogInIcon class="text-muted-foreground size-3.5" />{momentOf(latestAt)}</span>{/if}
+		{#if latestAt}<span class="text-foreground inline-flex items-center gap-1 tabular-nums" aria-label={`${text.clockIn} ${momentOf(latestAt)}`}><ClockInIcon class="text-muted-foreground size-3.5" />{momentOf(latestAt)}</span>{/if}
 	{:else if status === 'done'}
-		{#if latestAt}<span class="inline-flex items-center gap-1 tabular-nums" aria-label={`${text.clockOut} ${momentOf(latestAt)}`}><LogOutIcon class="size-3.5" />{momentOf(latestAt)}</span>{/if}
+		{#if latestAt}<span class="inline-flex items-center gap-1 tabular-nums" aria-label={`${text.clockOut} ${momentOf(latestAt)}`}><ClockOutIcon class="size-3.5" />{momentOf(latestAt)}</span>{/if}
 	{:else if status === 'away'}
 		<span class="inline-flex items-center gap-1"><PalmtreeIcon class="size-3.5" />{text.onLeave}</span>
 	{:else}

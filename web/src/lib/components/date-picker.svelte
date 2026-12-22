@@ -98,6 +98,7 @@
 			minValue={minimumDate}
 			maxValue={maximumDate}
 			captionLayout="dropdown"
+			locale={localeCode}
 		/>
 		{#if clearable && selectedDate}
 			<div class="border-t p-2">

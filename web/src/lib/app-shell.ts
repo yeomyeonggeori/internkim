@@ -14,7 +14,8 @@ const appShellSections = [
 	'/files/',
 	'/data-room/',
 	'/runs/',
-	'/assistant/'
+	'/assistant/',
+	'/more/'
 ];
 
 const fullScreenSections = ['/handoff/'];

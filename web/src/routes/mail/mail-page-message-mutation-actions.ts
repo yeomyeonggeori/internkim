@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { moveMailMessage, updateMailMessageFlags } from './mail-api';
 import { mailPageMessageKey } from './mail-message-detail-cache';
 import { removeMessageFromPageCache, updateMessageInPageCache } from './mail-message-page-cache';
@@ -116,7 +117,7 @@ async function moveMessageOptimistically(controller: MailPageControllerState, te
 		) {
 			controller.selectedMessage = previousSelectedMessage;
 		}
-		controller.errorMessage = error instanceof Error ? error.message : text.errors.moveMessage;
+		controller.errorMessage = userFacingFailure('Moving the mail message failed', error, { failed: text.errors.moveMessage });
 	}
 }
 
@@ -145,7 +146,7 @@ export async function setMailMessageRead(controller: MailPageControllerState, te
 			controller.readInView = previousReadInView;
 			controller.mailboxes = adjustMailboxCounts(controller.mailboxes, message.mailbox, 0, -unseenDelta);
 			controller.onCacheUpdated?.();
-			controller.errorMessage = error instanceof Error ? error.message : text.errors.updateMessageFlags;
+			controller.errorMessage = userFacingFailure('Updating the mail read flag failed', error, { failed: text.errors.updateMessageFlags });
 		}
 	});
 }

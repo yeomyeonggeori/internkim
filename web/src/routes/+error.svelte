@@ -3,11 +3,13 @@
 	import PageFailureNotice from '$lib/components/page-failure-notice.svelte';
 	import PageNotFoundNotice from '$lib/components/page-not-found-notice.svelte';
 
-	const detail = $derived(`${page.status}${page.error?.message ? ` · ${page.error.message}` : ''}`);
+	$effect(() => {
+		if (page.status !== 404) console.warn('the page failed to load', page.status, page.error);
+	});
 </script>
 
 {#if page.status === 404}
 	<PageNotFoundNotice />
 {:else}
-	<PageFailureNotice {detail} />
+	<PageFailureNotice />
 {/if}

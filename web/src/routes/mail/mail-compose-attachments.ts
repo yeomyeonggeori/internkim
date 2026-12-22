@@ -11,7 +11,6 @@ export type ComposeAttachment = {
 	previewAddress: string;
 	state: ComposeAttachmentState;
 	failure: ComposeAttachmentFailure | null;
-	failureReason: string;
 	sentBytes: number;
 	stagedObject: string;
 };
@@ -40,10 +39,10 @@ export function namedInRefusal(attachments: ComposeAttachment[], refusal: string
 	return attachments.filter((attachment) => attachment.stagedObject !== '' && refusal.includes(attachment.stagedObject));
 }
 
-export function markedToAttachAgain(attachments: ComposeAttachment[], refused: ComposeAttachment[], refusal: string): ComposeAttachment[] {
+export function markedToAttachAgain(attachments: ComposeAttachment[], refused: ComposeAttachment[]): ComposeAttachment[] {
 	const refusedIDs = new Set(refused.map((attachment) => attachment.id));
 	return attachments.map((attachment) =>
-		refusedIDs.has(attachment.id) ? { ...attachment, state: 'error', failure: 'attachAgain', failureReason: refusal } : attachment
+		refusedIDs.has(attachment.id) ? { ...attachment, state: 'error', failure: 'attachAgain' } : attachment
 	);
 }
 
@@ -63,7 +62,6 @@ function attachmentOf(file: File, id: string, previewAddress: string, fits: bool
 		previewAddress,
 		state: fits ? 'uploading' : 'error',
 		failure: fits ? null : 'overLimit',
-		failureReason: '',
 		sentBytes: 0,
 		stagedObject: ''
 	};

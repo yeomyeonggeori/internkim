@@ -1,3 +1,5 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
+import { CRMLocalizedError } from './crm-error-text';
 import { cloneCRMVocabulary, type CRMVocabulary } from './crm-definitions';
 
 type SaveCRMVocabulary = (vocabulary: CRMVocabulary) => Promise<void> | void;
@@ -11,7 +13,8 @@ export class CRMDefinitionsDraft {
 	constructor(
 		private readonly remoteVocabulary: () => CRMVocabulary,
 		private readonly saveVocabulary: SaveCRMVocabulary,
-		private readonly blankNameMessage: () => string
+		private readonly blankNameMessage: () => string,
+		private readonly saveFailedMessage: () => string
 	) {}
 
 	get isSaving(): boolean {
@@ -46,7 +49,7 @@ export class CRMDefinitionsDraft {
 				await this.saveVocabulary(cloneCRMVocabulary(this.value));
 			} while (this.hasPendingEdit);
 		} catch (error) {
-			this.errorMessage = error instanceof Error ? error.message : String(error);
+			this.errorMessage = userFacingFailure('crm vocabulary save failed', error, { failed: error instanceof CRMLocalizedError ? error.message : this.saveFailedMessage() });
 			this.value = cloneCRMVocabulary(this.remoteVocabulary());
 		} finally {
 			this.isFlushing = false;

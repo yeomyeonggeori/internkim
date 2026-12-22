@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { crmErrorMessage } from './crm-error-text';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { untrack } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
@@ -135,7 +137,7 @@
 			});
 			open = false;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.requiredField;
+			errorMessage = userFacingFailure('crm opportunity save failed', error, { failed: crmErrorMessage(error, text) });
 		} finally {
 			isSaving = false;
 		}
@@ -157,7 +159,7 @@
 					await onArchive(opportunity.id);
 					open = false;
 				} catch (error) {
-					errorMessage = error instanceof Error ? error.message : text.requiredField;
+					errorMessage = userFacingFailure('crm opportunity save failed', error, { failed: crmErrorMessage(error, text) });
 					open = true;
 				} finally {
 					isSaving = false;

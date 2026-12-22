@@ -46,7 +46,7 @@
 								<p class="break-words text-xs text-muted-foreground">{text.quickAddLeftOut.replace('{values}', outcome.leftOut.join(', '))}</p>
 							{/if}
 						{:else}
-							<p class="break-words text-xs text-muted-foreground" title={outcome.reason}>{text.quickAddRefusedReason}</p>
+							<p class="break-words text-xs text-muted-foreground">{text.quickAddRefusedReason}</p>
 						{/if}
 					</div>
 				</li>

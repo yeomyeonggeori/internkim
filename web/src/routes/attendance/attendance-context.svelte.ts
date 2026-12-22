@@ -10,6 +10,7 @@ import {
 	type UpdateAttendanceEventRequest
 } from './attendance-api';
 import type { AttendanceWriteResult } from '$lib/attendance/attendance-write';
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { readPersistedAttendanceFilters, writePersistedAttendanceFilters } from './attendance-storage';
 import { clearCachedAttendanceSummaries, readCachedAttendanceSummary, writeCachedAttendanceSummary } from './attendance-summary-cache';
 import { currentMonthInTimeZone } from './shared/attendance-date';
@@ -238,7 +239,7 @@ export class AttendanceState {
 		} catch (error) {
 			if (this.isDisposed) return;
 			this.serverClockSync.invalidateLoadTarget(currentMonthSummaryLoadTarget);
-			this.errorMessage = error instanceof Error ? error.message : this.loadFailedMessage;
+			this.errorMessage = userFacingFailure('attendance summary failed to load', error, { failed: this.loadFailedMessage });
 			this.summary = null;
 			this.currentMonthSummary = null;
 			this.isShowingCachedSummary = false;

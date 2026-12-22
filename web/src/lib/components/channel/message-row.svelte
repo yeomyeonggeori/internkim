@@ -12,6 +12,7 @@
 	import type { ChannelMessage } from './channel-api';
 	import type { MessageCopy } from './message-copy';
 	import type { MessagePicture } from './channel-attachments';
+	import type { MessagePresentation } from './message-presentation';
 	import { downloadAttachment } from './attachment-download';
 	import ReplyIcon from '@lucide/svelte/icons/reply';
 	import { tick, type Snippet } from 'svelte';
@@ -30,6 +31,7 @@
 		hasFooter,
 		copyable,
 		pictures,
+		presentation = 'bubble',
 		onReply,
 		onEdit,
 		onCopy,
@@ -54,6 +56,7 @@
 		hasFooter: boolean;
 		copyable: MessageCopy;
 		pictures: MessagePicture[];
+		presentation?: MessagePresentation;
 		onReply: () => void;
 		onEdit: () => void;
 		onCopy: (wanted: MessageCopy) => void;
@@ -85,7 +88,8 @@
 				? copyable.picture
 				: undefined
 	);
-	const hasHeader = $derived(startsGroup && !mine && senderName !== '');
+	const isDocument = $derived(presentation === 'document');
+	const hasHeader = $derived(startsGroup && !mine && !isDocument && senderName !== '');
 
 	function notePictureUnderPointer(event: PointerEvent): void {
 		const touched = event.target;
@@ -165,7 +169,7 @@
 			use:openThreadOnTap={{ onOpen: onReply, disabled: !canReply || !isSettled }}
 		>
 			<Message.Root align={mine ? 'end' : 'start'}>
-				{#if !mine}
+				{#if !mine && !isDocument}
 					{#if startsGroup}
 						{@render avatar()}
 					{:else}

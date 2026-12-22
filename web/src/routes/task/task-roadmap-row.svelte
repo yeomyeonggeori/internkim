@@ -16,7 +16,6 @@
 	import { formatTaskRoadmapPeriod, formatTaskRoadmapShortDate, type TaskRoadmapBar, type TaskRoadmapRow } from './task-roadmap-model';
 	import type { TaskChildProgress } from './task-relationships';
 	import { taskStatusIcon } from './task-status-style';
-	import { statusIconClass } from './task-style';
 	import { taskText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 
@@ -51,7 +50,7 @@
 	let StatusIcon = $derived(taskStatusIcon(row.task.status));
 	let barColorStyle = $derived(`--roadmap-bar-color: ${typeColor}; color: color-mix(in oklch, var(--roadmap-bar-color) 45%, var(--foreground))`);
 	let labelPlace = $derived(bar.kind === 'span' ? taskRoadmapLabelPlace(bar, dayCount) : 'inside');
-	let barFillStyle = $derived(`background: color-mix(in oklch, var(--roadmap-bar-color) 8%, var(--background)); border-color: color-mix(in oklch, var(--roadmap-bar-color) 45%, var(--border))`);
+	let barFillStyle = $derived(`background: color-mix(in oklch, var(--roadmap-bar-color) 22%, var(--background))`);
 
 	function moveToLabel(dateLabel: string): string {
 		return text.roadmap.moveToDate.replace('{date}', dateLabel);
@@ -76,7 +75,7 @@
 			{#snippet child({ props })}
 				<button type="button" {...props} onclick={openTask} data-roadmap-title={row.task.id}>
 					<Item.Media>
-						<span class="flex shrink-0" role="img" aria-label={statusLabel}><StatusIcon class={cn('size-3.5', statusIconClass(row.task.status))} aria-hidden="true" /></span>
+						<span class="flex shrink-0" role="img" aria-label={statusLabel}><StatusIcon class="size-3.5 text-muted-foreground" aria-hidden="true" /></span>
 						<PersonAvatar name={row.task.ownerName} memberID={row.task.ownerID} class="size-6" />
 					</Item.Media>
 					<Item.Content class="min-w-0">
@@ -108,7 +107,7 @@
 			<div class="absolute inset-y-0 z-[1] my-auto h-7" style={`${taskRoadmapSpanStyle(bar, dayCount)}; ${barColorStyle}`} data-roadmap-slide="move">
 				<button
 					type="button"
-					class={cn('absolute inset-0 rounded-[min(var(--radius-md),12px)] border bg-clip-padding transition-shadow outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50', canUpdate && 'cursor-grab active:cursor-grabbing', selected && 'ring-2 ring-[var(--roadmap-bar-color)]')}
+					class={cn('absolute inset-0 rounded-[min(var(--radius-md),12px)] transition-shadow outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50', canUpdate && 'cursor-grab active:cursor-grabbing', selected && 'ring-2 ring-[var(--roadmap-bar-color)]')}
 					style={barFillStyle}
 					title={row.task.content}
 					aria-label={`${row.task.content}, ${formatTaskRoadmapPeriod(bar)}`}

@@ -19,7 +19,7 @@ test('attachments still uploading show as attachments, never as their file names
 	await page.goto(`/messenger?channel=${channel.id}`);
 	await waitForHydration(page);
 
-	await page.locator('input[type="file"]').first().setInputFiles([
+	await page.locator('.channel-composer input[type="file"]').first().setInputFiles([
 		{ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(onePixelPNG, 'base64') },
 		{ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') }
 	]);

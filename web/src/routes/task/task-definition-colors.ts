@@ -1,4 +1,5 @@
 import { normalizeColor, paletteColorAt } from '$lib/color-picker-palette';
+import { readableTextColor } from '$lib/readable-text-color';
 import type { TaskDefinitions } from './task-types';
 
 export const unknownDefinitionColor = '#64748b';
@@ -15,7 +16,7 @@ export function taskTypeColor(type: string | null, definitions: TaskDefinitions)
 
 export function taskDefinitionBadgeStyle(color: string): string {
 	if (!color) return '';
-	return `background: ${color}; color: #ffffff;`;
+	return `background: ${color}; color: ${readableTextColor(color)};`;
 }
 
 function definitionColor(

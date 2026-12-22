@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 	import { Switch } from '$lib/components/ui/switch';
 	import { invokeTool } from '$lib/public-api-call';
@@ -21,7 +22,7 @@
 			onChange(document.documentID, shouldBePublic);
 			toast.success(shouldBePublic ? text.published : text.withdrawn);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.loadFailed);
+			toast.error(userFacingFailure('Changing the document publication failed', error, { failed: text.loadFailed }));
 		} finally {
 			isSaving = false;
 		}

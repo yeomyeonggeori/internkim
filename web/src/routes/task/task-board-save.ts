@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { moveTaskOnBoard } from './task-api';
 import type { TaskBoardMoveRequest } from './task-board-drag';
 import type { LoadTask } from './task-load-tracker';
@@ -45,5 +46,5 @@ export async function saveTaskBoardMove(input: TaskBoardSaveInput): Promise<Task
 }
 
 function errorMessage(error: unknown, fallbackMessage: string): string {
-	return error instanceof Error ? error.message : fallbackMessage;
+	return userFacingFailure('task board request failed', error, { failed: fallbackMessage });
 }

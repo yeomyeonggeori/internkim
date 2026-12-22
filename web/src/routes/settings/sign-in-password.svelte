@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
@@ -57,7 +58,7 @@
 
 	function messageOf(error: unknown): string {
 		if (error instanceof WrongPasswordError) return text.currentPasswordWrong;
-		return error instanceof Error ? error.message : text.passwordChangeFailed;
+		return userFacingFailure('settings sign in password request failed', error, { failed: text.passwordChangeFailed });
 	}
 </script>
 

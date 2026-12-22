@@ -8,17 +8,21 @@
 
 	let {
 		ref = $bindable(null),
+		overlayRef = $bindable(null),
 		class: className,
 		portalProps,
+		overlayProps,
 		children,
 		...restProps
 	}: DrawerPrimitive.ContentProps & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
+		overlayProps?: WithoutChildrenOrChild<DrawerPrimitive.OverlayProps>;
+		overlayRef?: HTMLElement | null;
 	} = $props();
 </script>
 
 <DrawerPortal {...portalProps}>
-	<DrawerOverlay />
+	<DrawerOverlay bind:ref={overlayRef} {...overlayProps} />
 	<DrawerPrimitive.Content
 		bind:ref
 		data-slot="drawer-content"

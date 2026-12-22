@@ -18,6 +18,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-solid: var(--destructive-solid);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -79,6 +80,7 @@
     --accent: hsl(240 4.8% 95.9%);
     --accent-foreground: hsl(240 5.9% 10%);
     --destructive: hsl(0 72.2% 50.6%);
+    --destructive-solid: hsl(0 58% 49%);
     --destructive-foreground: hsl(0 0% 98%);
     --success: hsl(142 76% 36%);
     --success-foreground: hsl(0 0% 100%);

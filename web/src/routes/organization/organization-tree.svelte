@@ -144,7 +144,7 @@
 
 </script>
 
-<div class="flex h-full min-h-0 flex-col border-r bg-background" data-testid="organization-sidebar">
+<div class="flex h-full min-h-0 flex-col border-r" data-testid="organization-sidebar">
 	<div class="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-4" bind:this={treeElement} data-testid="organization-tree">
 		<div class="hover:bg-accent/50 flex min-h-11 items-center gap-1 rounded-md pr-1 pl-2 sm:min-h-9">
 			<button

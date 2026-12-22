@@ -6,12 +6,11 @@
 		text: string;
 		attachments: ChannelOutgoingAttachment[];
 		mentions: DraftMentions;
+		isTemporary?: boolean;
 	};
 </script>
 
 <script lang="ts">
-	import * as Attachment from '$lib/components/ui/attachment/index.js';
-	import FileAttachment from '$lib/components/file-attachment.svelte';
 	import * as Popover from '$lib/components/ui/popover/index.js';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import ComposerFormatButtons from './composer-format-buttons.svelte';
@@ -26,14 +25,16 @@
 	import ComposerEditor from './composer-editor.svelte';
 	import ComposerEditBanner from './composer-edit-banner.svelte';
 	import VoiceButton from './voice-button.svelte';
-	import type { VoiceInput } from '$lib/voice/voice-input.svelte';
+	import { spokenInto } from '$lib/voice/spoken-draft';
+	import { VoiceInput } from '$lib/voice/voice-input.svelte';
 	import { ComposerMessageEdit, type MessageEditTarget, type StashedDraft } from './composer-message-edit.svelte';
 	import { keepComposerDraft, readComposerDraft } from './composer-draft-storage';
 	import type { EditOutcome } from './message-edit';
 	import type { ComposerFormat } from './composer-formatting';
 	import { canChangeMessages } from './channel-api';
-	import { formatAttachmentSize } from './channel-attachments';
-	import { PendingAttachments, type PendingAttachment } from './composer-pending-attachments.svelte';
+	import { filesChosenIn } from './channel-attachments';
+	import { PendingAttachments } from './composer-pending-attachments.svelte';
+	import PendingAttachmentList from './pending-attachment-list.svelte';
 	import { openOnceKeyboardDismissed } from './keyboard-dismissal';
 	import type { MentionCandidate, MentionPerson } from '$lib/messenger/mention-candidates';
 	import { mentionKeyAction } from '$lib/messenger/mention-draft';
@@ -46,8 +47,8 @@
 	import CaseSensitiveIcon from '@lucide/svelte/icons/case-sensitive';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import CropIcon from '@lucide/svelte/icons/crop';
-	import PlusIcon from '@lucide/svelte/icons/plus';
 	import SmilePlusIcon from '@lucide/svelte/icons/smile-plus';
+	import SquareIcon from '@lucide/svelte/icons/square';
 	import { feelHaptic } from '$lib/native-shell/haptics';
 	import { hideKeyboardAccessoryBarInside } from '$lib/native-shell/keyboard-accessory-bar';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -67,7 +68,10 @@
 		onCancelEdit,
 		onTyping,
 		onCapture,
-		voice
+		hearsRequester = false,
+		onSpoken,
+		isStoppable = false,
+		onStop
 	}: {
 		name: string;
 		placeholder: string;
@@ -82,7 +86,10 @@
 		onCancelEdit?: () => void;
 		onTyping?: () => void;
 		onCapture?: () => void;
-		voice?: VoiceInput;
+		hearsRequester?: boolean;
+		onSpoken?: (spoken: string) => void;
+		isStoppable?: boolean;
+		onStop?: () => void;
 	} = $props();
 
 	const text = createPageText(channelText);
@@ -96,16 +103,15 @@
 	let isLocalSending = $state(false);
 	let submitGeneration = 0;
 	const isCurrentlySending = $derived(isSending || isLocalSending);
+	const offersStop = $derived(isStoppable && onStop !== undefined);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
 	const messageEdit = new ComposerMessageEdit();
+	const voice = new VoiceInput(hear);
+	const hasContent = $derived(value.trim() !== '' || pendingAttachments.items.length > 0);
+	const canSend = $derived(!disabled && !isCurrentlySending && hasContent && pendingAttachments.isReady);
 
-	function pendingDescription(pending: PendingAttachment): string {
-		if (pending.state === 'processing') return text.attachmentPreparing;
-		if (pending.state === 'error') return text.attachmentCannotBeSent;
-		return formatAttachmentSize(pending.sizeBytes);
-	}
 	let shownDraftKey: string | undefined = undefined;
 	let showsFormatToolbar = $state(false);
 	const formatToggleLabel = $derived(showsFormatToolbar ? text.hideFormatting : text.showFormatting);
@@ -120,9 +126,18 @@
 		enterkeyhint: typesOnTouchKeyboard.current ? 'enter' : 'send',
 		...(mentions.isOpen ? { 'aria-activedescendant': `mention-row-${name}-${mentions.active}` } : {})
 	});
-	export async function sendSpoken(spoken: string): Promise<void> {
-		value = spoken;
+	function stop(): void {
+		feelHaptic('touch');
+		onStop?.();
+	}
+
+	async function hear(spoken: string): Promise<void> {
+		const isWholeMessage = !hasContent;
+		value = spokenInto(value, spoken);
+		keepTypedDraft();
 		await tick();
+		if (!isWholeMessage) return composerEditor?.focus();
+		onSpoken?.(spoken);
 		form?.requestSubmit();
 	}
 
@@ -221,16 +236,18 @@
 		showsSelectionFormatting = false;
 		selectionAnchor = null;
 		activeFormats = [];
-		await onSend({ text: trimmed, attachments, mentions: outgoingMentions }).finally(() => {
-			if (submitGeneration === generation) isLocalSending = false;
-		});
+		await onSend({ text: trimmed, attachments, mentions: outgoingMentions })
+			.catch(() => restoreUnsent(trimmed, attachments))
+			.finally(() => {
+				if (submitGeneration === generation) isLocalSending = false;
+			});
 	}
 
-	function filesFromInput(event: Event): File[] {
-		if (!(event.currentTarget instanceof HTMLInputElement)) return [];
-		const files = Array.from(event.currentTarget.files ?? []);
-		event.currentTarget.value = '';
-		return files;
+	function restoreUnsent(unsentText: string, attachments: ChannelOutgoingAttachment[]): void {
+		if (value !== '') return;
+		value = unsentText;
+		keepTypedDraft();
+		void pendingAttachments.add(attachments.map(({ content, filename, contentType }) => new File([content], filename, { type: contentType })));
 	}
 
 	function chooseFilesOnPhone(): void {
@@ -239,7 +256,7 @@
 	}
 
 	function handleFilesSelected(event: Event): Promise<void> {
-		return pendingAttachments.add(filesFromInput(event));
+		return pendingAttachments.add(filesChosenIn(event));
 	}
 
 	function handleInput(): void {
@@ -312,6 +329,9 @@
 		return true;
 	}
 
+	$effect(() => {
+		if (hearsRequester) return voice.watch();
+	});
 	onMount(() => {
 		showsFormatToolbar = isFormatToolbarShown();
 	});
@@ -343,19 +363,7 @@
 			<ComposerEditBanner originalText={messageEdit.original.text} onCancel={() => onCancelEdit?.()} />
 		{:else if pendingAttachments.items.length > 0}
 			<InputGroup.Addon align="block-start" class="composer-attachments">
-				<Attachment.Group class="w-full">
-					{#each pendingAttachments.items as pending (pending.id)}
-						<FileAttachment
-							name={pending.filename}
-							state={pending.state}
-							size="sm"
-							imageAddress={pending.isImage ? pending.previewURL : undefined}
-							description={pendingDescription(pending)}
-							failure={pending.failure}
-							onRemove={() => pendingAttachments.remove(pending.id)}
-						/>
-					{/each}
-				</Attachment.Group>
+				<PendingAttachmentList {pendingAttachments} />
 			</InputGroup.Addon>
 		{/if}
 		<ComposerEditor
@@ -383,7 +391,7 @@
 					onpointerdown={(event) => event.preventDefault()}
 					{disabled}
 				>
-					<PlusIcon />
+					<PaperclipIcon />
 				</InputGroup.Button>
 			</InputGroup.Addon>
 		{/if}
@@ -483,53 +491,88 @@
 			</InputGroup.Button>
 		{/if}
 	{:else}
-		{@const offersVoice = voice !== undefined && voice.state !== 'unavailable' && (voice.state !== 'ready' || (value.trim().length === 0 && pendingAttachments.items.length === 0))}
-		<span class={['send-slot', className]}>
-			<span class="send-slot-face" data-shown={!offersVoice} inert={offersVoice}>
-				<InputGroup.Button
-					type="submit"
-					variant="default"
-					size="icon-sm"
-					onclick={() => feelHaptic('touch')}
-					onpointerdown={(event) => event.preventDefault()}
-					disabled={disabled ||
-						(value.trim().length === 0 && pendingAttachments.items.length === 0) ||
-						!pendingAttachments.isReady ||
-						isCurrentlySending}
-				>
-					<ArrowUpIcon />
-					<span class="sr-only">{text.send}</span>
-				</InputGroup.Button>
-			</span>
-			{#if voice}
-				<span class="send-slot-face" data-shown={offersVoice} inert={!offersVoice}>
+		{@const showsVoice = hearsRequester && voice.state !== 'unavailable'}
+		{@const showsSend = offersStop || canSend}
+		<span class={['send-row', className]}>
+			{#if showsVoice}
+				<span class="voice-place" data-beside-send={showsSend}>
 					<VoiceButton {voice} label={text.askByVoice} disabled={disabled || isCurrentlySending} />
 				</span>
 			{/if}
+			<span class="send-face" data-shown={showsSend} inert={!showsSend}>
+				{#if offersStop}
+					<InputGroup.Button
+						type="button"
+						variant="default"
+						size="icon-sm"
+						aria-label={text.stop}
+						onclick={stop}
+						onpointerdown={(event) => event.preventDefault()}
+						{disabled}
+					>
+						<SquareIcon class="fill-current" />
+					</InputGroup.Button>
+				{:else}
+					<InputGroup.Button
+						type="submit"
+						variant="default"
+						size="icon-sm"
+						onclick={() => feelHaptic('touch')}
+						onpointerdown={(event) => event.preventDefault()}
+						disabled={!canSend}
+					>
+						<ArrowUpIcon />
+						<span class="sr-only">{text.send}</span>
+					</InputGroup.Button>
+				{/if}
+			</span>
 		</span>
 	{/if}
 {/snippet}
 
 <style>
-	.send-slot {
-		display: inline-grid;
-		place-items: center;
+	.send-row {
+		--send-row-gap: 0.25rem;
+		display: inline-flex;
+		gap: var(--send-row-gap);
 	}
 
-	.send-slot-face {
-		grid-area: 1 / 1;
+	.voice-place,
+	.send-face {
 		display: inline-grid;
+	}
+
+	.voice-place {
+		transform: translateX(calc(100% + var(--send-row-gap)));
+		transition: transform 200ms var(--ease-out-strong);
+	}
+
+	.voice-place[data-beside-send='true'] {
+		transform: none;
+	}
+
+	.send-face {
 		transition: opacity 140ms var(--ease-out-strong), transform 140ms var(--ease-out-strong);
 	}
 
-	.send-slot-face[data-shown='false'] {
+	.send-face :global(button:disabled) {
+		opacity: 1;
+	}
+
+	.send-face[data-shown='false'] {
+		visibility: hidden;
 		opacity: 0;
 		transform: scale(0.8);
 		pointer-events: none;
+		transition: opacity 140ms var(--ease-out-strong), transform 140ms var(--ease-out-strong), visibility 0s 140ms;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.send-slot-face[data-shown='false'] {
+		.voice-place {
+			transition: none;
+		}
+
+		.send-face[data-shown='false'] {
 			transform: none;
 		}
 	}
@@ -552,7 +595,7 @@
 		}
 		.channel-composer :global(.composer-input) {
 			display: grid;
-			grid-template-columns: 36px minmax(0, 1fr) 36px;
+			grid-template-columns: 36px minmax(0, 1fr) auto;
 			align-items: end;
 			min-height: 0;
 			height: auto;
@@ -576,6 +619,9 @@
 		}
 		.channel-composer :global(.composer-send-end) {
 			grid-column: 3;
+		}
+		.send-row {
+			--send-row-gap: 0rem;
 		}
 		.channel-composer :global(.composer-input button) {
 			width: 36px;

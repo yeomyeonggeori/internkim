@@ -1,22 +1,176 @@
 <script lang="ts">
-	import Channel from '$lib/components/channel/channel.svelte';
-	import * as Card from '$lib/components/ui/card/index.js';
+	import SidebarPrimaryAction from '$lib/components/sidebar-primary-action.svelte';
+	import SideSheet from '$lib/components/side-sheet.svelte';
+	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
+	import UnreadBadge from '$lib/components/unread-badge.svelte';
+	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
+	import { messengerUnread } from '$lib/messenger/unread-total.svelte';
+	import { appShellText } from '$lib/i18n/app-shell-text';
+	import { pageComposer } from '$lib/components/page-composer.svelte';
+	import { onMount, untrack } from 'svelte';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
+	import AgentSessionView from '$lib/components/agent-session-view.svelte';
+	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
+	import { relativeTime } from '$lib/components/channel/channel-time';
+	import * as Sheet from '$lib/components/ui/sheet/index.js';
+	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import MenuIcon from '@lucide/svelte/icons/menu';
+	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
+	import { sessionsOf, type AssistantSession } from './assistant-sessions';
 
 	const text = createPageText(channelText);
+
+	let agentChannelID = $state<string | undefined>(undefined);
+	let sessions = $state<AssistantSession[]>([]);
+	let hasLoadedSessions = $state(false);
+	let hasSessionsFailed = $state(false);
+	let isSessionSheetOpen = $state(false);
+	let sessionRootID = $state<string | null>(sessionInAddress());
+
+
+	function sessionInAddress(): string | null {
+		return page.url.searchParams.get('session') || null;
+	}
+
+	function sessionInLocation(): string | null {
+		return new URL(location.href).searchParams.get('session') || null;
+	}
+
+	async function loadSessions(): Promise<void> {
+		agentChannelID ??= await ensureAgentConversation();
+		sessions = sessionsOf(await fetchChannelConversation(agentChannelID));
+		hasLoadedSessions = true;
+	}
+
+	function refreshSessions(): void {
+		loadSessions().then(
+			() => (hasSessionsFailed = false),
+			() => (hasSessionsFailed = true)
+		);
+	}
+
+	function keepSessionInAddress(rootID: string | null): void {
+		if (sessionInLocation() === rootID) return;
+		const address = new URL(location.href);
+		if (rootID) address.searchParams.set('session', rootID);
+		else address.searchParams.delete('session');
+		replaceState(address, page.state);
+	}
+
+	function chooseSession(rootID: string | null): void {
+		sessionRootID = rootID;
+		isSessionSheetOpen = false;
+	}
+
+	$effect(() => {
+		const rootID = sessionRootID;
+		untrack(() => keepSessionInAddress(rootID));
+	});
+
+	$effect(() => {
+		const rootID = sessionInAddress();
+		untrack(() => {
+			if (rootID !== sessionRootID) sessionRootID = rootID;
+		});
+	});
+
+	$effect(() => {
+		const rootID = sessionRootID;
+		if (!rootID || !hasLoadedSessions) return;
+		if (!untrack(() => sessions).some((session) => session.rootID === rootID)) refreshSessions();
+	});
+
+	onMount(refreshSessions);
+
+	const shellText = createPageText(appShellText);
+	const hasUnreadElsewhere = $derived(
+		[...messengerUnread.agentSessions].some(([rootID, count]) => rootID !== sessionRootID && count > 0)
+	);
+
+	function sessionUnreadLabel(rootID: string): string {
+		return unreadBadgeLabel({ status: 'exact', value: messengerUnread.agentSessions.get(rootID) ?? 0 });
+	}
+
+	let sessionView = $state<AgentSessionView | null>(null);
+	let isAgentWorkingInSession = $state(false);
+
+	$effect.pre(() =>
+		pageComposer.direct({
+			placeholder: shellText.askAgent,
+			send: async (message) => {
+				await sessionView?.sendFromOutside(message);
+			},
+			get isStoppable() {
+				return isAgentWorkingInSession;
+			},
+			stop: () => sessionView?.stopSessionWork()
+		})
+	);
 </script>
 
 <svelte:head>
 	<title>{text.title}</title>
 </svelte:head>
 
-<div class="flex min-h-0 w-full flex-1 justify-center sm:p-4">
-	<Card.Root class="flex min-h-0 w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-none border-x-0 sm:rounded-xl sm:border-x">
-		<Card.Header class="gap-1 border-b py-3 sm:py-4">
-			<Card.Title>{text.title}</Card.Title>
-			<Card.Description class="hidden sm:block">{text.description}</Card.Description>
-		</Card.Header>
-		<Channel />
-	</Card.Root>
+<svelte:window onfocus={refreshSessions} />
+
+{#snippet sessionList()}
+	<Sidebar.Menu class="gap-0.5 p-2">
+		{#each sessions as session (session.rootID)}
+			<Sidebar.MenuItem>
+				<Sidebar.MenuButton
+					size="lg"
+					isActive={session.rootID === sessionRootID}
+					class="h-auto flex-col items-start justify-center gap-0.5"
+					onclick={() => chooseSession(session.rootID)}
+				>
+					<span class="flex w-full items-center gap-2">
+						<span class="min-w-0 flex-1 truncate">{session.title}</span>
+						<UnreadBadge label={sessionUnreadLabel(session.rootID)} srLabel={shellText.unreadAgentMessages} />
+					</span>
+					<span class="text-muted-foreground text-xs font-normal">{relativeTime(session.lastActivityAt)}</span>
+				</Sidebar.MenuButton>
+			</Sidebar.MenuItem>
+		{/each}
+	</Sidebar.Menu>
+	{#if hasSessionsFailed && sessions.length === 0}
+		<p class="text-muted-foreground px-4 py-2 text-sm">{text.loadConversationsFailed}</p>
+	{/if}
+{/snippet}
+
+<Sheet.Root bind:open={isSessionSheetOpen}>
+	<SideSheet title={text.chatSessionsTitle} class="w-72">
+		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
+	</SideSheet>
+</Sheet.Root>
+
+<div class="flex min-h-0 w-full flex-1 max-sm:-mt-(--app-safe-top) max-sm:[--session-top-inset:calc(var(--app-safe-top)+4rem)]">
+	<aside class="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
+		<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
+		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
+	</aside>
+	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-[calc(var(--app-safe-top)+0.75rem)] left-3">
+			<MenuIcon />
+			{#if hasUnreadElsewhere}
+				<UnreadBadge dot class="absolute top-0.5 right-0.5" />
+			{/if}
+		</FloatingCircleButton>
+		{#if sessionRootID}
+			<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-[calc(var(--app-safe-top)+0.75rem)] right-3">
+				<SquarePenIcon />
+			</FloatingCircleButton>
+		{/if}
+		<AgentSessionView
+			bind:this={sessionView}
+			channelID={agentChannelID}
+			isComposerOutsideOnPhone
+			bind:sessionRootID
+			bind:isAgentWorkingInSession
+			composerPlaceholder={shellText.askAgent}
+		/>
+	</div>
 </div>

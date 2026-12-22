@@ -60,6 +60,7 @@ export function createCalendarPageController(context: CalendarPageControllerCont
 		getLocale: context.getLocale,
 		getCacheScope: context.getCacheScope,
 		errorFallback: () => context.text.error,
+		accessDeniedFallback: () => context.text.accessDenied,
 		holidayErrorFallback: () => context.text.holidayLoadError,
 		getCalendarEvents: () => eventStore.getAllEvents(),
 		getVisibleEvents: () => context.state.visibleEvents,

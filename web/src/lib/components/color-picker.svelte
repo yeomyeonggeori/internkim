@@ -6,7 +6,7 @@
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { cn } from '$lib/utils';
 	import { hexToHSL, hslToHex } from '$lib/color-hsl';
-	import { colorPickerPalette, normalizeColor, paletteSaturation } from '$lib/color-picker-palette';
+	import { colorPickerPalette, normalizeColor, paletteColumnCount, paletteSaturation } from '$lib/color-picker-palette';
 
 	type Props = {
 		value: string;
@@ -28,7 +28,6 @@
 		class: className
 	}: Props = $props();
 
-	const columnCount = 8;
 	const trackClass =
 		'[&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-track]]:bg-[image:var(--slider-track)]';
 	const lowestLightness = 20;
@@ -67,8 +66,8 @@
 		const step = {
 			ArrowRight: 1,
 			ArrowLeft: -1,
-			ArrowDown: columnCount,
-			ArrowUp: -columnCount
+			ArrowDown: paletteColumnCount,
+			ArrowUp: -paletteColumnCount
 		}[event.key];
 		if (step === undefined) return;
 		event.preventDefault();
@@ -120,7 +119,7 @@
 {/snippet}
 
 {#snippet palette(gridGapClass: string, swatchShapeClass: string)}
-	<div class={cn('grid grid-cols-8', gridGapClass)}>
+	<div class={cn('grid', gridGapClass)} style:grid-template-columns={`repeat(${paletteColumnCount}, minmax(0, 1fr))`}>
 		{#each colorPickerPalette as paletteColor, index (paletteColor)}
 			<button
 				bind:this={swatchButtons[index]}
@@ -182,7 +181,7 @@
 					{@render sliders()}
 				</div>
 			</div>
-			{@render palette('gap-1.5', 'size-6')}
+			{@render palette('gap-1.5', 'h-6 w-full')}
 		</Popover.Content>
 	</Popover.Root>
 {/if}

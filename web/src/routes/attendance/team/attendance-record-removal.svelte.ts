@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import type { AttendanceWriteOutcome, AttendanceWriteResult } from '$lib/attendance/attendance-write';
 import type { RemoveAttendanceEventRequest } from '../attendance-api';
 import type { AttendanceEvent, AttendanceSummary } from '../attendance-context.svelte';
@@ -60,8 +61,9 @@ export class AttendanceRecordRemovalState {
 			this.isOpen = false;
 			this.completedOutcome = result.outcome;
 		} catch (failure) {
-			this.errorMessage =
-				failure instanceof Error ? failure.message : this.dependencies.processingFailedMessage;
+			this.errorMessage = userFacingFailure('attendance record removal failed', failure, {
+				failed: this.dependencies.processingFailedMessage
+			});
 		} finally {
 			this.isSaving = false;
 		}

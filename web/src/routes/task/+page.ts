@@ -28,8 +28,8 @@ export const load: PageLoad = async ({ parent, depends, url }) => {
 	const cached = lastSeenTask(taskScope, taskWindow);
 	const lastTask = cached.state ? { ...cached, summary: mergeTaskSummary(cached.state, taskWeeklySummaryOf(cached.state, taskWeek.code)) } : cached;
 	const taskRead = fetchTaskState(taskScope, taskWindow).then(
-		(state) => ({ state, error: '', denied: false }),
-		(error: unknown) => ({ state: null, error: error instanceof Error ? error.message : String(error), denied: error instanceof ToolRefused && (error.status === 401 || error.status === 403) })
+		(state) => ({ state, error: null, denied: false }),
+		(error: unknown) => ({ state: null, error, denied: error instanceof ToolRefused && (error.status === 401 || error.status === 403) })
 	);
 	const taskViewer = { memberID: member.memberID, email: session.email, name: member.name, isAdmin: member.role === 'admin' };
 	const taskPreviewRead = taskStatePreview(taskScope, taskViewer, taskWindow).catch(() => null);

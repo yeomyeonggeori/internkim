@@ -104,21 +104,30 @@ for (const width of everyScreen) {
 	}
 }
 
+async function chooseParticipantOnPhone(page: Page, name: string): Promise<void> {
+	await page.getByRole('button', { name: /일정 도구$/ }).click();
+	await page.getByRole('menuitem', { name: /^참여자/ }).click();
+	await page.getByRole('searchbox').fill(name);
+	await page.getByRole('menuitemradio', { name: new RegExp(name) }).click();
+}
+
+async function chooseParticipantOnDesktop(page: Page, name: string): Promise<void> {
+	await page.getByRole('combobox', { name: '참여자 선택', exact: true }).click();
+	await page.getByRole('combobox').last().fill('존재하지않는참여자');
+	await expect(page.getByText('결과가 없습니다', { exact: true })).toBeVisible();
+	await page.getByRole('combobox').last().fill(name);
+	await page.getByRole('option', { name: new RegExp(name) }).click();
+	await page.keyboard.press('Escape');
+}
+
 for (const width of everyScreen) {
 	test(`calendar empty participant filter has a reset and search-empty at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		const response = await prepare(page, 'month');
 		await page.goto('/example-co/calendar?date=2026-10-06');
 		await expect(page.getByRole('button', { name: /제품 점검/ }).first()).toBeVisible();
-		if (width < smallBreakpointWidth) await page.getByRole('button', { name: /일정 도구$/ }).click();
-		await page.getByRole('combobox', { name: '참여자 선택', exact: true }).click();
-		await page.getByRole('combobox').last().fill('존재하지않는참여자');
-		await expect(page.getByText('결과가 없습니다', { exact: true })).toBeVisible();
-		if (!before) await expect(page.locator('[data-slot="command-empty"] [data-slot="empty"]')).toBeVisible();
-		await capture(page, 'participant-search-empty', width);
-		await page.getByRole('combobox').last().fill('박예시2');
-		await page.getByRole('option', { name: /박예시2/ }).click();
-		await page.keyboard.press('Escape');
+		if (width < smallBreakpointWidth) await chooseParticipantOnPhone(page, '박예시2');
+		else await chooseParticipantOnDesktop(page, '박예시2');
 		await expect(page.getByRole('button', { name: /제품 점검/ })).toHaveCount(0);
 		if (!before) await expect(page.getByTestId('calendar-filter-empty')).toBeVisible();
 		await capture(page, 'filter-empty', width);
@@ -149,13 +158,13 @@ test('calendar refresh and permission failures are never presented as empty', as
 	await capture(page, 'refresh-pending', 1280);
 	response.status = 503;
 	response.gate.release();
-	await expect(page.locator('.calendar-load-warning')).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: '일정을 불러오지 못했습니다.' })).toBeVisible();
 	await expect(page.getByRole('button', { name: /제품 점검/ }).first()).toBeVisible();
 	await expect(page.locator('.calendar-stage [data-slot="empty"]:visible')).toHaveCount(0);
 	await capture(page, 'refresh-error', 1280);
 	response.status = 403;
 	await page.getByRole('button', { name: '새로고침', exact: true }).first().click();
-	await expect(page.getByText('일정 조회 권한이 없습니다', { exact: true })).toBeVisible();
+	await expect(page.getByText('일정을 볼 권한이 없습니다.', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /제품 점검/ })).toHaveCount(0);
 	await expect(page.locator('.calendar-stage [data-slot="empty"]:visible')).toHaveCount(0);
 	await expect(page.locator('[data-calendar-loading-status]')).toHaveCount(0);

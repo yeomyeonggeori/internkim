@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { updateTaskParent, updateTaskParents } from './task-api';
 import type { LoadTask } from './task-load-tracker';
 import type { Task } from './task-types';
@@ -41,7 +42,7 @@ export class TaskRelationshipController {
 		try {
 			await record();
 		} catch (error) {
-			this.setErrorMessage(error instanceof Error ? error.message : this.fallbackMessage());
+			this.setErrorMessage(userFacingFailure('task relationship update failed', error, { failed: this.fallbackMessage() }));
 			this.release(taskIDs);
 			return false;
 		}

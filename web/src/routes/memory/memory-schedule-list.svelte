@@ -1,7 +1,8 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import ListPaginationFooter from '$lib/components/list-pagination-footer.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import * as Card from '$lib/components/ui/card';
 	import * as Field from '$lib/components/ui/field';
@@ -179,8 +180,10 @@
 		</Card.Action>
 	</Card.Header>
 	<Card.Content class="grid min-w-0 gap-4 px-0">
-		{#if hasLoadError || actionErrorMessage}
-			<Field.Error class="px-4">{hasLoadError ? text.scheduleLoadFailed : actionErrorMessage}</Field.Error>
+		{#if hasLoadError}
+			<PageNotice icon={TriangleAlertIcon} title={text.scheduleLoadFailed} action={{ run: refreshSchedules, isRunning: isLoading }} />
+		{:else if actionErrorMessage}
+			<Field.Error class="px-4">{actionErrorMessage}</Field.Error>
 		{/if}
 		<MemoryScheduleTable {text} {schedules} isLoading={isAwaitingSchedules} {hasLoadError} includeExpired={includeExpiredSchedules} canEdit={hasAnsweredThisVisit} {openEditDialog} {confirmDeleteSchedule} />
 	</Card.Content>

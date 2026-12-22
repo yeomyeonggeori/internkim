@@ -1,5 +1,7 @@
 <script lang="ts">
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
@@ -41,6 +43,8 @@
 	}
 
 </script>
+
+{#if settingsState.loadError}<PageNotice icon={TriangleAlertIcon} title={settingsState.loadError} />{/if}
 
 <Card.Root data-testid="company-holiday-settings">
 	<Card.Header>
@@ -121,9 +125,6 @@
 			</div>
 		{/if}
 
-		{#if settingsState.loadError}
-			<p class="text-sm text-destructive" role="alert">{settingsState.loadError}</p>
-		{/if}
 		{#if !settingsState.hasLoadedHolidays && !settingsState.loadError && settingsState.holidays.length === 0}
 			<div role="status" aria-busy="true" class="flex items-center gap-3 border border-transparent p-3">
 				<span class="sr-only">{text.companyHolidays.loading}</span>

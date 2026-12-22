@@ -29,7 +29,8 @@
 		now,
 		isPending,
 		onclick,
-		action
+		action,
+		isCompact = false
 	}: {
 		name: string;
 		email: string;
@@ -41,6 +42,7 @@
 		isPending: boolean;
 		onclick: () => void;
 		action: Snippet;
+		isCompact?: boolean;
 	} = $props();
 
 	const text = createPageText(attendanceText);
@@ -119,7 +121,20 @@
 	{/each}
 {/snippet}
 
-{#if shifts.length || isPending}
+{#if isCompact}
+	<Card.Content class="grid gap-3 px-0 py-0">
+		<div class="flex items-center justify-between gap-3">
+			{@render identity()}
+			{#if isPending}
+				<Skeleton class="h-5 w-20" aria-hidden="true" />
+			{:else if shifts.length}
+				<span class="text-lg leading-none font-semibold" aria-label={text.workTime}><DurationText minutes={workedMinutes} size="inherit" tone="default" /></span>
+			{/if}
+		</div>
+		{@render progress(barClass)}
+		{@render actionOnceKnown()}
+	</Card.Content>
+{:else if shifts.length || isPending}
 	<OwnAttendanceCardFrame {identity} {workedTime} {progress} shifts={shiftRows} action={actionOnceKnown} />
 {:else}
 	<Card.Content class="py-3 sm:py-4">

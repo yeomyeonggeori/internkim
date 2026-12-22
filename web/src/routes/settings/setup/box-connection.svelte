@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onDestroy, onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Collapsible from '$lib/components/ui/collapsible';
@@ -61,7 +62,7 @@
 		try {
 			await boxesRead.read();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box connection request failed', error, { failed: text.boxFailed });
 		}
 	}
 
@@ -113,7 +114,7 @@
 		try {
 			await work();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box connection request failed', error, { failed: text.boxFailed });
 		} finally {
 			connectingKey = '';
 		}
@@ -150,7 +151,7 @@
 			modelKey = '';
 			isChangingModelKey = false;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.boxFailed;
+			errorMessage = userFacingFailure('settings setup box connection request failed', error, { failed: text.boxFailed });
 		} finally {
 			isSendingModelKey = false;
 		}

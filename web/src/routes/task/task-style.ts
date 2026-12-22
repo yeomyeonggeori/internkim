@@ -10,46 +10,17 @@ export function statusBadgeClass(status: string): string {
 	return 'bg-muted text-muted-foreground dark:bg-muted border-transparent';
 }
 
-type StatusTone = { icon: string; fill: string };
-
-const mutedTone: StatusTone = { icon: 'text-muted-foreground', fill: 'bg-muted-foreground' };
-
-function statusToneOf(status: string): StatusTone {
-	if (isTaskStatusCompleted(status)) return { icon: 'text-success', fill: 'bg-success' };
-	if (isTaskStatusInProgress(status)) return { icon: 'text-[#0284c7]', fill: 'bg-[#0284c7]' };
-	if (isTaskStatusPlanned(status)) return { icon: 'text-[#d97706]', fill: 'bg-[#d97706]' };
-	if (isTaskStatusRequested(status)) return { icon: 'text-[#64748b]', fill: 'bg-[#64748b]' };
-	if (isTaskStatusPaused(status)) return { icon: 'text-[#7c3aed]', fill: 'bg-[#7c3aed]' };
-	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return { icon: 'text-[#dc2626]', fill: 'bg-[#dc2626]' };
-	return mutedTone;
-}
-
-export function statusIconClass(status: string): string {
-	return statusToneOf(status).icon;
-}
-
-export function statusFillClass(status: string): string {
-	return statusToneOf(status).fill;
-}
+const sizeTones: Record<string, string> = {
+	XS: 'bg-[#b3d4f0] text-[#12304a]',
+	S: 'bg-[#6caee0] text-[#0a2338]',
+	M: 'bg-[#ebc351] text-[#33260a]',
+	L: 'bg-[#e08a3c] text-[#2e1605]',
+	XL: 'bg-[#c63535] text-white',
+	XXL: 'bg-[#7a1f1f] text-white'
+};
 
 export function sizeBadgeClass(size: string): string {
-	const baseClass = 'rounded-md border border-transparent tabular-nums text-white shadow-none';
-	switch (size) {
-		case 'XS':
-			return `${baseClass} bg-[#6b7280]`;
-		case 'S':
-			return `${baseClass} bg-[#2563eb]`;
-		case 'M':
-			return `${baseClass} bg-success`;
-		case 'L':
-			return `${baseClass} bg-[#d97706]`;
-		case 'XL':
-			return `${baseClass} bg-[#dc2626]`;
-		case 'XXL':
-			return `${baseClass} bg-[#991b1b]`;
-		default:
-			return `${baseClass} bg-muted-foreground`;
-	}
+	return `rounded-md border border-transparent tabular-nums shadow-none ${sizeTones[size] ?? 'bg-muted-foreground text-white'}`;
 }
 
 export function compareOptionalDate(left: string | undefined, right: string | undefined): number {

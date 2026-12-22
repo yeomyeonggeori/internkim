@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import FileAttachment from '$lib/components/file-attachment.svelte';
 	import { downloadProgress, receivingProgress } from '$lib/files/download-progress.svelte';
 	import { formatFileSize } from '$lib/files/view';
@@ -21,7 +22,7 @@
 	}
 
 	function rememberFailure(partID: string, failure: unknown) {
-		const reason = failure instanceof Error ? failure.message : '';
+		const reason = userFacingFailure('Downloading a mail attachment failed', failure, { failed: text.errors.loadAttachment });
 		failureByPartID = new Map(failureByPartID).set(partID, reason);
 	}
 

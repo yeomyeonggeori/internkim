@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import DecisionTable from './decision-table.svelte';
 	import ExchangeView from './exchange-view.svelte';
@@ -29,7 +32,7 @@
 	}
 
 	function loadErrorOf(error: unknown): string {
-		return error instanceof Error && error.message ? error.message : text.exchangeLoadError;
+		return userFacingFailure('Loading the model call failed', error, { failed: text.exchangeLoadError });
 	}
 </script>
 
@@ -72,6 +75,6 @@
 		</ExchangeView>
 	{:catch error}
 		{@render knownCall()}
-		<p class="text-xs text-destructive">{loadErrorOf(error)}</p>
+		<PageNotice icon={TriangleAlertIcon} title={loadErrorOf(error)} />
 	{/await}
 {/if}

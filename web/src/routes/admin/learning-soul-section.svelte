@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -50,8 +53,8 @@
 	onMount(async () => {
 		try {
 			await Promise.all([loadSoul(), loadHistory()]);
-		} catch {
-			errorMessage = text.failed;
+		} catch (error) {
+			errorMessage = userFacingFailure('the learning soul could not be loaded', error, { failed: text.failed });
 		}
 	});
 	async function loadSoul(): Promise<void> {
@@ -71,8 +74,8 @@
 			showSoul(loadedSoul);
 			history = loadedHistory;
 			errorMessage = '';
-		} catch {
-			errorMessage = text.failed;
+		} catch (error) {
+			errorMessage = userFacingFailure('the learning soul could not be reloaded', error, { failed: text.failed });
 		}
 	}
 	function showSoul(loaded: SoulRevision): void {
@@ -159,6 +162,8 @@
 	}
 </script>
 
+{#if errorMessage}<PageNotice icon={TriangleAlertIcon} title={errorMessage} />{/if}
+
 <Card.Root>
 	<Card.Header>
 		<Card.Title>{text.title}</Card.Title>
@@ -166,7 +171,6 @@
 		{#if !draft && (current || !errorMessage)}<Card.Action><Button variant="outline" size="sm" disabled={!current} onclick={startEditing}>{text.edit}</Button></Card.Action>{/if}
 	</Card.Header>
 	<Card.Content class="grid gap-4">
-		{#if errorMessage}<p class="text-sm text-destructive">{errorMessage}</p>{/if}
 		{#if draft}
 			<Field.Group>
 				<div class="grid gap-5">

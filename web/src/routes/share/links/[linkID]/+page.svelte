@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
@@ -54,7 +55,7 @@
 			accessCode = '';
 			await load();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('share links linkID request failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -74,7 +75,7 @@
 			const parameters = new URLSearchParams({ documentID, download: '1' });
 			await savedDownload(await fetch(`${endpoint}?${parameters}`, { cache: 'no-store' }), fileName);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('share links linkID request failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -85,14 +86,14 @@
 			await load();
 			errorMessage = '';
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('share links linkID request failed', error, { failed: text.failure });
 		}
 	}
 
 	async function resumeSession() {
 		await load().catch((error: unknown) => {
 			if (error instanceof DataRoomRefused && (error.status === 401 || error.status === 403)) return;
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('share links linkID request failed', error, { failed: text.failure });
 		});
 	}
 

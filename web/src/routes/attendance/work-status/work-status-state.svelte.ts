@@ -11,6 +11,7 @@ import type { AttendanceWriteEvent } from '$lib/attendance/attendance-write';
 import { readCachedWorkStatusRows, writeCachedWorkStatusRows } from './work-status-cache';
 import type { AttendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';
 import { attendanceCacheGeneration } from '../attendance-cache-generation';
+import { userFacingFailure } from '$lib/user-facing-failure';
 
 export class WorkStatusState {
 	payload = $state<AttendanceWorkStatus | null>(null);
@@ -26,7 +27,7 @@ export class WorkStatusState {
 	private monthRequest: { period: 'month'; anchor: string } | undefined;
 	private savedAttendanceEvents: AttendanceWriteEvent[] = [];
 
-	constructor(private readonly cacheScope = '') {}
+	constructor(private readonly loadFailedMessage: string, private readonly cacheScope = '') {}
 
 	dispose(): void {
 		this.isDisposed = true;
@@ -78,7 +79,7 @@ export class WorkStatusState {
 			this.adopt(merged ?? { ...answered, rows: mergedRows }, rowsAsOf);
 		} catch (error) {
 			if (requestSequence !== this.requestSequence || cacheGeneration !== attendanceCacheGeneration()) return;
-			this.errorMessage = error instanceof Error ? error.message : String(error);
+			this.errorMessage = userFacingFailure('work status failed to load', error, { failed: this.loadFailedMessage });
 		} finally {
 			if (requestSequence === this.requestSequence) this.isLoading = false;
 		}

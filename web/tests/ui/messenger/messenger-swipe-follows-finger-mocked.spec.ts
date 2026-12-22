@@ -56,21 +56,23 @@ async function dragTo(start: Locator, fromClientX: number, toClientX: number, st
 	}
 }
 
-async function flick(target: Locator, fromClientX: number, toClientX: number) {
-	await target.evaluate(
-		async (element, { fromClientX, toClientX }) => {
-			const clientY = element.getBoundingClientRect().top + 4;
-			const at = (type: string, clientX: number) =>
-				new PointerEvent(type, { pointerId: 11, pointerType: 'touch', isPrimary: true, clientX, clientY, bubbles: true });
-			element.dispatchEvent(at('pointerdown', fromClientX));
-			const steps = 4;
+async function slideSheet(sheet: Locator, across: number, down: number, stepMilliseconds: number) {
+	await sheet.evaluate(
+		async (element, { across, down, stepMilliseconds }) => {
+			const steps = 8;
+			const send = (type: string, share: number) => {
+				const finger = new Touch({ identifier: 11, target: element, clientX: 280 + across * share, clientY: 300 + down * share });
+				const touches = type === 'touchend' ? [] : [finger];
+				element.dispatchEvent(new TouchEvent(type, { touches, changedTouches: [finger], bubbles: true, cancelable: true }));
+			};
+			send('touchstart', 0);
 			for (let step = 1; step <= steps; step++) {
-				await new Promise((resolve) => setTimeout(resolve, 8));
-				element.dispatchEvent(at('pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps));
+				await new Promise((resolve) => setTimeout(resolve, stepMilliseconds));
+				send('touchmove', step / steps);
 			}
-			element.dispatchEvent(at('pointerup', toClientX));
+			send('touchend', 1);
 		},
-		{ fromClientX, toClientX }
+		{ across, down, stepMilliseconds }
 	);
 }
 
@@ -193,8 +195,7 @@ test.describe('a swipe on a phone follows the finger', () => {
 		const channelList = await openChannelListByButton(page);
 		const width = (await channelList.boundingBox())?.width ?? 0;
 
-		await dragTo(channelList, 260, 260 - width * 0.4, 50);
-		await touch(channelList, 'pointerup', 260 - width * 0.4);
+		await slideSheet(channelList, -width * 0.4, 0, 50);
 
 		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
 	});
@@ -204,8 +205,7 @@ test.describe('a swipe on a phone follows the finger', () => {
 		const channelList = await openChannelListByButton(page);
 		const width = (await channelList.boundingBox())?.width ?? 0;
 
-		await dragTo(channelList, 280, 280 - width * 0.6, 50);
-		await touch(channelList, 'pointerup', 280 - width * 0.6);
+		await slideSheet(channelList, -width * 0.6, 0, 50);
 
 		await expect(channelList).toHaveCount(0);
 	});
@@ -214,9 +214,18 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await openChannelOnPhone(page);
 		const channelList = await openChannelListByButton(page);
 
-		await flick(channelList, 260, 180);
+		await slideSheet(channelList, -80, 0, 8);
 
 		await expect(channelList).toHaveCount(0);
+	});
+
+	test('the channel list stays open while a finger scrolls it up and down', async ({ page }) => {
+		await openChannelOnPhone(page);
+		const channelList = await openChannelListByButton(page);
+
+		await slideSheet(channelList, -60, 180, 16);
+
+		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
 	});
 
 	test('the thread slides off over the channel still drawn beneath it', async ({ page }) => {

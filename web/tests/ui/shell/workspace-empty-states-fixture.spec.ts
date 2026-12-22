@@ -160,7 +160,7 @@ for (const status of [503, 403]) for (const scene of ['files', 'memory', 'runs']
 		await prepareWorkspaceLoading(page, fixture);
 		await page.goto(`/example-co/${scene}`);
 		if (scene === 'runs') await expect(page.getByText('작업 목록을 불러오지 못했습니다.', { exact: true })).toBeVisible();
-		else await expect(page.getByRole('alert').first()).toBeVisible();
+		else await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
 		await capture(page, scene, status === 403 ? 'denied' : 'error');
 	});
@@ -180,7 +180,7 @@ test('files keep loaded records through a failed refresh instead of switching to
 	await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
 	fixture.statuses.set('person.files.list', 503);
 	fixture.release('person.files.list');
-	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	await expect(file).toBeVisible();
 	await expect(page.locator('[data-slot="empty"]:visible')).toHaveCount(0);
 	await capture(page, 'files', 'retained-error');
@@ -200,7 +200,7 @@ for (const status of [503, 403]) for (const kind of ['skills', 'learned-skills']
 		await card.scrollIntoViewIfNeeded();
 		fixture.statuses.set(kind === 'skills' ? 'person.skills.list' : 'person.agent_learning.skills.list', status);
 		await card.getByRole('button', { name: '새로고침', exact: true }).click();
-		await expect(card.getByRole('alert')).toBeVisible();
+		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		if (status === 403) await expect(card.getByText(name, { exact: true })).toHaveCount(0);
 		else await expect(card.getByText(name, { exact: true })).toBeVisible();
 		await expect(card.locator('[data-slot="empty"]')).toHaveCount(0);
@@ -239,14 +239,14 @@ for (const deniedBy of ['newer-refresh', 'history']) {
 			await card.getByRole('button', { name: '더 고치지 않게', exact: true }).click();
 			await expect.poll(() => reads).toBe(3);
 		}
-		await expect(card.getByRole('alert')).toBeVisible();
+		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		await expect(skill).toHaveCount(0);
 		await expect(card.getByRole('button', { name: '새로고침', exact: true })).toBeEnabled();
 		fixture.statuses.clear();
 		releaseOlder();
 		await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 		await expect(skill).toHaveCount(0);
-		await expect(card.getByRole('alert')).toBeVisible();
+		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		await card.getByRole('button', { name: '새로고침', exact: true }).click();
 		await expect(skill).toBeVisible();
 		const previousActions = actions;
@@ -275,7 +275,7 @@ test('learned skills denial ends loading while a sibling hangs and allows a new 
 	fixture.statuses.set('person.agent_learning.skills.list', 403);
 	await card.getByRole('button', { name: '새로고침', exact: true }).click();
 	await expect.poll(() => settingsReads).toBe(2);
-	await expect(card.getByRole('alert')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	await expect(skill).toHaveCount(0);
 	await expect(card.getByRole('button', { name: '새로고침', exact: true })).toBeEnabled();
 	fixture.statuses.clear();
@@ -284,5 +284,5 @@ test('learned skills denial ends loading while a sibling hangs and allows a new 
 	releaseSettings();
 	await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 	await expect(skill).toBeVisible();
-	await expect(card.getByRole('alert')).toHaveCount(0);
+	await expect(page.locator('[data-slot="notice"]').filter({ hasText: '배운 절차를 불러오지 못했습니다.' })).toHaveCount(0);
 });

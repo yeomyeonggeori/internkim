@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button, buttonVariants } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -39,7 +40,7 @@
 		try {
 			if ((await openPageOutsideTheAppInNewTab(subscriptionCheckoutURL())) === 'blocked') toast.error(text.subscribeFailed);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.subscribeFailed);
+			toast.error(userFacingFailure('settings billing plan card request failed', error, { failed: text.subscribeFailed }));
 		} finally {
 			isOpeningCheckout = false;
 		}
@@ -50,7 +51,7 @@
 		try {
 			if ((await goToPageOutsideTheApp(await billingPortalURL())) === 'opened-in-browser') isOpeningPortal = false;
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.managePaymentFailed);
+			toast.error(userFacingFailure('settings billing plan card request failed', error, { failed: text.managePaymentFailed }));
 			isOpeningPortal = false;
 		}
 	}

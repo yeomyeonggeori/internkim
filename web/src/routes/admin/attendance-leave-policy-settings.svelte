@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { localizedLeaveTypeName } from '$lib/i18n/leave-type-name';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import AttendanceLeaveBalanceTracking from './attendance-leave-balance-tracking.svelte';
@@ -12,7 +14,7 @@
 		createLeaveType,
 		leaveTypeIsValid
 	} from './attendance-leave-policy-model';
-	import { apiErrorMessage } from './admin-api';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { attendanceLeavePolicyRead } from '../settings/settings-reads';
 	import { updateAttendanceLeavePolicy } from './attendance-settings-api';
 	import {
@@ -56,7 +58,7 @@
 			show(await attendanceLeavePolicyRead.read());
 			isFresh = true;
 		} catch (error) {
-			loadError = apiErrorMessage(error, text.attendanceSettings.loadError);
+			loadError = userFacingFailure('admin attendance leave policy settings request failed', error, { failed: text.attendanceSettings.loadError });
 		}
 	});
 
@@ -97,7 +99,7 @@
 			leaveYearStart = savedLeaveYearStart(policy);
 			message = text.attendanceSettings.saveSuccess;
 		} catch (error) {
-			message = apiErrorMessage(error, text.attendanceSettings.saveError);
+			message = userFacingFailure('admin attendance leave policy settings request failed', error, { failed: text.attendanceSettings.saveError });
 		} finally {
 			isSaving = false;
 		}
@@ -196,7 +198,7 @@
 			validationAttempted = false;
 			message = text.attendanceSettings.saveSuccess;
 		} catch (error) {
-			message = apiErrorMessage(error, text.attendanceSettings.saveError);
+			message = userFacingFailure('admin attendance leave policy settings request failed', error, { failed: text.attendanceSettings.saveError });
 		} finally {
 			isSaving = false;
 		}
@@ -222,7 +224,7 @@
 			removalConfirmationOpen = false;
 			message = text.attendanceSettings.removeSuccess;
 		} catch (error) {
-			message = apiErrorMessage(error, text.attendanceSettings.removeError);
+			message = userFacingFailure('admin attendance leave policy settings request failed', error, { failed: text.attendanceSettings.removeError });
 		} finally {
 			isSaving = false;
 		}
@@ -230,6 +232,7 @@
 </script>
 
 <div data-testid="attendance-leave-policy-settings" class="@container/leave space-y-5">
+	{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 	{#if policy || isLoading}
 		<AttendanceLeaveBalanceTracking
 			mode={balanceTrackingMode}
@@ -251,7 +254,7 @@
 			{policy}
 			pendingDraft={draft && !draft.id ? draft : null}
 			selectedID={draft?.id ?? ''}
-			message={message || loadError}
+			{message}
 			{isLoading}
 			{isLocked}
 			{text}

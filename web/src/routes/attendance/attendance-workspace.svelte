@@ -46,8 +46,8 @@
 	const text = createPageText(attendanceText);
 	const attendance = untrack(() => new AttendanceState(text.loadFailed, cacheScope, myAttendanceToday.refresh));
 	const attendanceView = new AttendanceViewState(ensureSelectedAdminView);
-	const workStatus = untrack(() => new WorkStatusState(cacheScope));
-	const teamState = untrack(() => new AttendanceTeamState(cacheScope));
+	const workStatus = untrack(() => new WorkStatusState(text.workStatus.loadFailed, cacheScope));
+	const teamState = untrack(() => new AttendanceTeamState(text.teamLoadFailed, cacheScope));
 	const isAdmin = $derived(myAttendanceToday.summary?.isAdmin ?? false);
 
 	function refreshLoadedSummary(): Promise<void> {
@@ -231,7 +231,7 @@ let contentPane = $state<HTMLDivElement>();
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1">
-	<div bind:this={contentPane} class="min-w-0 flex-1 overflow-y-auto p-3 max-sm:-mt-[var(--app-safe-top)] max-sm:pt-[calc(var(--app-safe-top)+0.75rem)] md:p-6">
+	<div bind:this={contentPane} data-page-scroll class="min-w-0 flex-1 overflow-y-auto p-3 max-sm:-mt-[var(--app-safe-top)] max-sm:pt-[calc(var(--app-safe-top)+0.75rem)] md:p-6">
 		{@render children()}
 	</div>
 </div>

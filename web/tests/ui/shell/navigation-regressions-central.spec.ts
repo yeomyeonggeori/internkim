@@ -19,9 +19,9 @@ for (const width of everyPhoneScreen) {
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/calendar-compact-${width}.png` });
 		await page.getByRole('button', { name: /일정 도구$/ }).click();
-		await expect(page.getByRole('combobox', { name: '참여자 선택', exact: true })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: /^참여자/ })).toBeVisible();
 		if (output) await page.screenshot({ path: `${output}/calendar-tools-${width}.png` });
-		await page.getByRole('button', { name: '설정', exact: true }).click();
+		await page.getByRole('menuitem', { name: '설정', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 	});
 }
@@ -39,42 +39,6 @@ test('task startup leaves attendance reads to the clock menu', async ({ page }) 
 	await expect(page.locator('[data-app-rail-profile-menu]')).toBeVisible();
 	await expect.poll(() => attendanceReads.some(path => path.endsWith('/attendance_current_get/invoke'))).toBe(true);
 	await expect(page.locator('[data-app-rail-profile-menu]').getByRole('menuitem', { name: /출근|퇴근/ }).first()).toBeVisible();
-	await page.keyboard.press('Escape');
-	await page.keyboard.press('/');
-	await expect(page.getByRole('dialog').getByRole('option', { name: /출근|퇴근/ }).first()).toBeVisible();
-});
-
-test('a cold command palette loads its clock actions', async ({ page }) => {
-	let attendanceReads = 0;
-	page.on('request', request => {
-		if (new URL(request.url()).pathname.endsWith('/attendance_current_get/invoke')) attendanceReads++;
-	});
-	await signInToTheTaskBoard(page);
-	expect(attendanceReads).toBe(0);
-	await page.keyboard.press('/');
-	await expect.poll(() => attendanceReads).toBe(1);
-	await expect(page.getByRole('dialog').getByRole('option', { name: /출근 ·/ }).first()).toBeVisible();
-});
-
-test('calendar search changes dates both inside the calendar and from another route', async ({ page }) => {
-	await page.clock.setFixedTime(new Date('2026-06-15T12:00:00+09:00'));
-	await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
-	const [eventID] = await seedCalendarEvents([{ title: '검색으로 이동하는 팔월', startISO: '2026-08-12T09:00:00+09:00', endISO: '2026-08-12T10:00:00+09:00' }]);
-	try {
-		await signInToCalendar(page);
-		for (const fromTask of [false, true]) {
-			if (fromTask) {
-				await page.goto(`/${exampleCompanySlug}/task`);
-				await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
-				await waitForHydration(page);
-			}
-			await page.keyboard.press('/');
-			await page.getByPlaceholder('검색').fill('검색으로 이동하는 팔월');
-			await page.getByRole('option').filter({ hasText: '검색으로 이동하는 팔월' }).first().click();
-			await expect(page.locator('.calendar-toolbar-title')).toContainText('8월');
-			await expect(page.locator(`[data-calendar-event-id="${eventID}"]:visible`).first()).toBeVisible();
-		}
-	} finally { await cleanupCalendarEvents([eventID]); }
 });
 
 test('calendar keys do not mutate an event behind the settings sheet', async ({ page }) => {

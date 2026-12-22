@@ -1,7 +1,9 @@
 <script lang="ts">
 	import type { CalendarModelEvent as DayTaskEvent } from './calendar-event-model';
 	import type { CalendarLocaleText } from '../text';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import CalendarDraftPopover from './calendar-draft-popover.svelte';
+	import CalendarDraftSheet from './calendar-draft-sheet.svelte';
 	import type { DraftPopoverState } from './calendar-draft-popover-state';
 	import type { CalendarParticipant } from './calendar-participants';
 
@@ -34,6 +36,7 @@
 		updatePopover
 	}: Props = $props();
 
+	const isMobile = new IsMobile();
 	let lastPopover: DraftPopoverState | null = null;
 	const renderedPopover = $derived.by(() => {
 		if (popover) lastPopover = popover;
@@ -55,6 +58,8 @@
 		cancel: text.draftPopover.cancel,
 		complete: text.draftPopover.complete,
 		delete: text.draftPopover.delete,
+		start: text.draftPopover.start,
+		end: text.draftPopover.end,
 		startDate: text.draftPopover.startDate,
 		endDate: text.draftPopover.endDate,
 		startTime: text.draftPopover.startTime,
@@ -63,7 +68,21 @@
 	});
 </script>
 
-{#if popover && renderedPopover}
+{#if renderedPopover && isMobile.current}
+	<CalendarDraftSheet
+		open={popover !== null}
+		popover={renderedPopover}
+		{localeCode}
+		{calendarOptions}
+		{participantCandidates}
+		dialogLabel={renderedPopover.mode === 'edit' ? text.editEvent : text.newEvent}
+		text={popoverText}
+		{updatePopover}
+		{savePopover}
+		{cancelPopover}
+		{deletePopover}
+	/>
+{:else if popover && renderedPopover}
 	<CalendarDraftPopover
 		popover={renderedPopover}
 		{localeCode}

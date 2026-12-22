@@ -122,6 +122,7 @@ export const crmText = {
 			color: '색상',
 			done: '완료',
 			nameRequired: '이름을 입력하세요.',
+			saveFailed: '정의를 저장하지 못했습니다.',
 			emptyList: '아직 없습니다.',
 			saving: '저장 중입니다.'
 		},
@@ -410,6 +411,7 @@ export const crmText = {
 			color: 'Color',
 			done: 'Done',
 			nameRequired: 'Enter a name.',
+			saveFailed: 'Could not save the definitions.',
 			emptyList: 'None yet.',
 			saving: 'Saving.'
 		},

@@ -55,6 +55,7 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "host_diagnostics_get", Handler: Service.invokeHostDiagnosticsTool},
 	{ToolName: hostUpdateToolName, Handler: Service.invokeHostUpdateTool},
 	{ToolName: hostRunStopToolName, Handler: Service.invokeHostRunStopTool},
+	{ToolName: hostSessionStopToolName, Handler: Service.invokeHostSessionStopTool},
 	{ToolName: pluginAddToolName, Handler: Service.invokePluginAddTool},
 	{ToolName: pluginUpdateToolName, Handler: Service.invokePluginUpdateTool},
 	{ToolName: pluginDirectoryListToolName, Handler: Service.invokePluginDirectoryListTool},

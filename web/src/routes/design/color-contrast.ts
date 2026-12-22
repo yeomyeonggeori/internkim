@@ -1,4 +1,4 @@
-type RGB = [number, number, number];
+import { rgbContrastRatio, type RGB } from '$lib/readable-text-color';
 
 export type ContrastGrade = 'AAA' | 'AA' | 'AA large' | 'fail';
 
@@ -24,21 +24,11 @@ export function rgbOf(color: string): RGB | undefined {
 	return [red, green, blue];
 }
 
-function channelLuminance(channel: number): number {
-	const value = channel / 255;
-	return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
-
-function relativeLuminance([red, green, blue]: RGB): number {
-	return 0.2126 * channelLuminance(red) + 0.7152 * channelLuminance(green) + 0.0722 * channelLuminance(blue);
-}
-
 export function contrastRatio(foreground: string, background: string): number | undefined {
 	const foregroundRGB = rgbOf(foreground);
 	const backgroundRGB = rgbOf(background);
 	if (!foregroundRGB || !backgroundRGB) return undefined;
-	const [lighter, darker] = [relativeLuminance(foregroundRGB), relativeLuminance(backgroundRGB)].sort((a, b) => b - a);
-	return (lighter + 0.05) / (darker + 0.05);
+	return rgbContrastRatio(foregroundRGB, backgroundRGB);
 }
 
 export function contrastGrade(ratio: number): ContrastGrade {

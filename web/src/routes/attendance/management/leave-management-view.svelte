@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import { Badge } from '$lib/components/ui/badge';
@@ -34,6 +37,7 @@
 	const isMobile = new MediaQuery('(max-width: 639px)');
 	let showsEmployeeDetail = $state(false);
 	let requestedEmployeeEmail = $state('');
+	const isRetryingEmployee = $derived(isMobile.current && management.payload?.detail?.employee.email !== requestedEmployeeEmail);
 	const balanceTrackingMode = $derived(management.payload?.balanceTrackingMode ?? management.arrived.balanceTrackingMode);
 	const isUnlimited = $derived(balanceTrackingMode === 'unlimited');
 	const employees = $derived<ListedLeaveEmployee[]>(management.payload?.employees ?? management.arrived.employees ?? []);
@@ -111,10 +115,8 @@
 		{#if !isMobile.current || !showsEmployeeDetail || management.errorMessage}{@render managementActions()}{/if}
 	</header>
 
-	{#if management.errorMessage}
-		<p class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-			{management.errorMessage}
-		</p>
+	{#if management.errorMessage && !(isMobile.current && showsEmployeeDetail)}
+		<PageNotice icon={TriangleAlertIcon} title={management.errorMessage} />
 	{/if}
 
 	{#if !management.errorMessage || management.payload}<div class="grid min-h-0 gap-5 xl:grid-cols-[minmax(28rem,1fr)_minmax(30rem,1.2fr)]" aria-busy={management.isLoading}>
@@ -239,9 +241,7 @@
 
 		{#snippet employeeDetails()}
 		<div class="min-w-0 space-y-5">
-			{#if isMobile.current && management.errorMessage && management.payload?.detail?.employee.email !== requestedEmployeeEmail}
-				<p role="alert" class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{management.errorMessage}</p>
-				<Button variant="outline" onclick={() => void management.selectEmployee(requestedEmployeeEmail)}>{text.management.refresh}</Button>
+			{#if management.errorMessage && isRetryingEmployee}
 			{:else if isMobile.current && management.selectedEmployeeEmail !== requestedEmployeeEmail}
 				<Empty.Root><Empty.Header><Empty.Description>{text.management.selectEmployeePrompt}</Empty.Description></Empty.Header></Empty.Root>
 			{:else if selectedEmployee && (management.payload?.detail || management.isLoading)}
@@ -391,6 +391,9 @@
 			<Sheet.Root bind:open={showsEmployeeDetail}>
 				<Sheet.Content side="right" class="w-full gap-0 p-0">
 					<Sheet.Header class="border-b p-3 pr-14 text-left"><Sheet.Title>{text.management.title}</Sheet.Title><Sheet.Description class="break-all">{requestedEmployeeEmail}</Sheet.Description>{@render managementActions()}</Sheet.Header>
+					{#if management.errorMessage}
+						<NoticeStrip icon={TriangleAlertIcon} title={management.errorMessage} action={{ run: () => management.selectEmployee(requestedEmployeeEmail) }} />
+					{/if}
 					<div class="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-[max(1rem,var(--app-safe-bottom))]">{@render employeeDetails()}</div>
 				</Sheet.Content>
 			</Sheet.Root>

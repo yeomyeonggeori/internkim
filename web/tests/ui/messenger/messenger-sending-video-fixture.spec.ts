@@ -5,12 +5,12 @@ test('a QuickTime video is put in the store as an H.264 MP4', async ({ page }) =
 	expectStoredVideo(await sendFixtureVideo(page, 'sample-h264.mov', 'video/quicktime'));
 });
 
-test('a video the browser cannot convert says so and holds the send button', async ({ page }) => {
+test('a video the browser cannot convert says so and offers no send button', async ({ page }) => {
 	await openVideoChannel(page);
 	await attachFile(page, 'broken.mp4', 'video/mp4', Buffer.from('not a video'));
 
 	await expect(page.getByText('보낼 수 없는 파일입니다')).toBeVisible();
-	await expect(page.getByRole('button', { name: '보내기' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: '보내기' })).toBeHidden();
 
 	await page.getByRole('button', { name: '첨부 제거' }).click();
 	await expect(page.getByText('broken.mp4')).toHaveCount(0);

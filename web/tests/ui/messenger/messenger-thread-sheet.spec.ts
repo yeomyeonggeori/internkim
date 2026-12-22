@@ -361,7 +361,7 @@ test.describe('messenger thread on a phone', () => {
 		await expect(page.getByText(unansweredText)).toBeHidden();
 		await expect(page.getByRole('dialog', { name: '글타래' })).toHaveCount(0);
 
-		const composer = await page.getByRole('combobox', { name: '답글을 입력하세요' }).boundingBox();
+		const composer = await page.getByRole('combobox', { name: '답글 보내기' }).boundingBox();
 		const navigation = await page.locator('.internkim-app-mobile-navigation').boundingBox();
 		if (composer === null || navigation === null) throw new Error('the thread composer or the app navigation has no layout box');
 		expect(composer.y + composer.height).toBeLessThanOrEqual(navigation.y);

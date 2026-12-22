@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import ViewTabs, { type ViewTab, type ViewTabsMenu } from '$lib/components/view-tabs.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
@@ -86,8 +88,9 @@
 	<Tabs.Root
 		value={attendanceView.selected}
 		onValueChange={selectView}
-		class="mx-auto min-h-0 w-full max-w-7xl min-w-0 flex-1 gap-4 max-sm:gap-3 max-sm:pb-[calc(var(--app-safe-bottom)+var(--app-mobile-nav-height)+0.75rem)]"
+		class="mx-auto min-h-0 w-full max-w-7xl min-w-0 flex-1 gap-4 max-sm:gap-3"
 	>
+	<div data-page-header class="shrink-0">
 	<ViewTabs
 		tabs={visibleTabs}
 		value={attendanceView.selected}
@@ -97,9 +100,9 @@
 		select={selectView}
 		class="shrink-0 max-sm:flex max-sm:w-full"
 	/>
+	</div>
 {#if myAttendanceToday.loadFailure && (!myAttendanceToday.summary || myAttendanceToday.isShowingStored)}
-	<p role="alert" class="mt-3 text-sm text-destructive">{myAttendanceToday.loadFailure}</p>
-	<Button variant="outline" size="sm" onclick={() => myAttendanceToday.refresh()}>{text.refresh}</Button>
+	<PageNotice icon={TriangleAlertIcon} title={myAttendanceToday.loadFailure} action={{ run: () => myAttendanceToday.refresh() }} />
 {/if}
 {#if myAttendanceToday.summary || !myAttendanceToday.loadFailure}
 	<Tabs.Content value="status" class="min-h-0 min-w-0">
@@ -122,10 +125,7 @@
 			{#if attendanceView.selected === 'approvals'}
 				<LazyComponentView loader={leaveApprovalView} props={{}} fallback={openingApprovals}>
 					{#snippet failed(error, retry)}
-						<div class="flex flex-col items-start gap-2">
-							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.approval.loadFailed}</p>
-							<Button variant="outline" size="sm" onclick={retry}>{text.approval.refresh}</Button>
-						</div>
+						<PageNotice icon={TriangleAlertIcon} title={userFacingFailure('approval view failed to load', error, { failed: text.approval.loadFailed })} action={{ run: retry }} />
 					{/snippet}
 				</LazyComponentView>
 			{/if}
@@ -134,10 +134,7 @@
 			{#if attendanceView.selected === 'leaveManagement'}
 				<LazyComponentView loader={leaveManagementView} props={{}} fallback={openingLeaveManagement}>
 					{#snippet failed(error, retry)}
-						<div class="flex flex-col items-start gap-2">
-							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.management.loadFailed}</p>
-							<Button variant="outline" size="sm" onclick={retry}>{text.management.refresh}</Button>
-						</div>
+						<PageNotice icon={TriangleAlertIcon} title={userFacingFailure('management view failed to load', error, { failed: text.management.loadFailed })} action={{ run: retry }} />
 					{/snippet}
 				</LazyComponentView>
 			{/if}
@@ -146,10 +143,7 @@
 			{#if attendanceView.selected === 'handWritten'}
 				<LazyComponentView loader={handWrittenView} props={{}} fallback={openingHandWritten}>
 					{#snippet failed(error, retry)}
-						<div class="flex flex-col items-start gap-2">
-							<p role="alert" class="text-sm text-destructive">{error instanceof Error && error.message ? error.message : text.handWritten.loadFailed}</p>
-							<Button variant="outline" size="sm" onclick={retry}>{text.handWritten.refresh}</Button>
-						</div>
+						<PageNotice icon={TriangleAlertIcon} title={userFacingFailure('handWritten view failed to load', error, { failed: text.handWritten.loadFailed })} action={{ run: retry }} />
 					{/snippet}
 				</LazyComponentView>
 			{/if}

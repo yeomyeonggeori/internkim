@@ -10,7 +10,7 @@ const directory: UsersResponse = { records: [{ memberID: 'sample-member', name: 
 let read: () => Promise<UsersResponse>;
 let role: () => Promise<string>;
 let savedGroups: OrgGroup[][] = [];
-mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback, deleteOrganizationGroup: async () => directory, saveOrganizationGroups: async (groups: OrgGroup[]) => { savedGroups.push(groups); return { ...directory, availableGroups: groups }; }, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
+mock.module('../../../src/routes/organization/organization-api', () => ({ fetchOrganizationDirectory: () => read(), organizationApiErrorMessage: (error: unknown, fallback: string) => fallback, deleteOrganizationGroup: async () => directory, saveOrganizationGroups: async (groups: OrgGroup[]) => { savedGroups.push(groups); return { ...directory, availableGroups: groups }; }, saveOrganizationProfiles: async () => directory, saveOwnOrganizationProfile: async () => ({}) }));
 mock.module('$lib/supabase-session', () => ({ isSupabaseConfigured: () => true, supabaseMemberRole: () => role() }));
 mock.module('$lib/signed-in-email', () => ({ signedInEmail: async () => 'sample@example.com' }));
 mock.module('svelte-sonner', () => ({ toast: { error: () => {} } }));
@@ -143,6 +143,6 @@ test('a failed team read leaves the remembered teams visible and closed to editi
 	const controller = controllerRememberingOneTeam();
 	await controller.load();
 	expect(controller.groups).toEqual([rememberedTeam]);
-	expect(controller.errorMessage).toBe('offline');
+	expect(controller.loadErrorMessage).toBe(organizationDirectoryText.ko.loadError);
 	expect(controller.canManageTeams).toBe(false);
 });

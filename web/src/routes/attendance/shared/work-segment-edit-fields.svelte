@@ -80,7 +80,7 @@
 			<span class="text-[11px] font-medium text-muted-foreground">{text.records.removeAction}</span>
 			{#if onStartRemove}
 				<Button
-					variant="destructive"
+					variant="outline"
 					size="xs"
 					disabled={isSaving || startDisabled}
 					onclick={onStartRemove}
@@ -92,7 +92,7 @@
 			{/if}
 			{#if onEndRemove && endTime !== undefined}
 				<Button
-					variant="destructive"
+					variant="outline"
 					size="xs"
 					disabled={isSaving || endDisabled}
 					onclick={onEndRemove}

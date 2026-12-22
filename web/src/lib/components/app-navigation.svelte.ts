@@ -17,6 +17,7 @@ import ActivityIcon from '@lucide/svelte/icons/activity';
 import { appSectionIcons } from '$lib/components/app-section-icons';
 import CircleHelpIcon from '@lucide/svelte/icons/circle-help';
 import CogIcon from '@lucide/svelte/icons/cog';
+import SproutIcon from '@lucide/svelte/icons/sprout';
 import { withReturnPath } from '$lib/return-path';
 
 type AdminSession = {
@@ -44,6 +45,13 @@ class AppNavigation {
 	displayUserName = $derived(this.userName || text.workspace);
 
 	apps = $derived<AppRailItem[]>([
+		{
+			href: this.link('/assistant/'),
+			label: text.internKim,
+			icon: SproutIcon,
+			badgeCount: messengerUnread.agentTotal,
+			badgeCountLabel: text.unreadAgentMessages
+		},
 		{
 			href: this.link('/messenger/'),
 			label: text.messenger,
@@ -78,6 +86,10 @@ class AppNavigation {
 			: []),
 		{ href: this.link('/settings/'), label: text.settings, icon: CogIcon }
 	]);
+
+	mobilePrimaryItems = $derived(this.appsAt(['/assistant', '/messenger', '/task', '/calendar']));
+	mobileMoreItems = $derived([...this.appsAt(['/attendance', '/mail', '/organization', '/crm', '/data-room']), ...this.workspace]);
+	morePath = $derived(this.link('/more/'));
 
 	contactItem = $derived<AppRailItem>({ href: feedbackFormURL, label: text.contact, icon: CircleHelpIcon });
 
@@ -159,6 +171,10 @@ class AppNavigation {
 			location.replace(redirectURL);
 		}
 	};
+
+	private appsAt(paths: string[]): AppRailItem[] {
+		return paths.flatMap((path) => this.apps.filter((item) => routePathOf(item.href).replace(/\/$/, '') === path));
+	}
 
 	private clearSession() {
 		this.loadGeneration += 1;

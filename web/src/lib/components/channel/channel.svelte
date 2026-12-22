@@ -16,6 +16,7 @@
 	import FailedMessageActions from './failed-message-actions.svelte';
 	import ReportDialog from './report-dialog.svelte';
 	import { ReportFlow } from './report-flow.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { messageReportTargetOf } from './message-report-target';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
@@ -42,6 +43,9 @@
 	import TypingBubble from './typing-bubble.svelte';
 	import { bubbleArrival, takeOverLiveBubble } from './bubble-arrival';
 	import AgentErrorBubble from './agent-error-bubble.svelte';
+	import type { MessagePresentation } from './message-presentation';
+	import * as sessionWork from '$lib/messenger/session-work';
+	import { temporarySessions } from '$lib/messenger/temporary-sessions.svelte';
 	import { typingPeople, typistsOf } from './typing-people';
 	import SenderAvatar from './sender-avatar.svelte';
 	import MessageCaptureBar from './message-capture-bar.svelte';
@@ -71,8 +75,7 @@
 		fetchChannelConversation,
 		applyCustomEmoji,
 		sendChannelAnswer,
-		sendChannelMessage,
-		sendServerSignedMessage,
+		sendOutgoingMessage,
 		stageChannelAttachments,
 		keepChannelAttachment,
 		type ChannelInteraction,
@@ -92,9 +95,11 @@
 	import DownloadBadge from './download-badge.svelte';
 	import { messageActionsFor } from './channel-message-actions';
 	import { agentPicture } from '$lib/agent-picture';
+	import { dayPeriodOf } from './session-greeting';
 	import { agentName } from '$lib/messenger/messenger-people';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
 	import type { DraftMentions } from '$lib/messenger/mention-draft';
+	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
@@ -156,7 +161,6 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { loadHistoryUntilHeld, revealMessageElement } from './message-reveal';
 	import { dismissKeyboardOnScrollBack } from './keyboard-dismissal';
-	import { VoiceInput } from '$lib/voice/voice-input.svelte';
 	import { speechPlayback } from '$lib/voice/speech-playback.svelte';
 
 	let {
@@ -175,6 +179,13 @@
 		threadSwipe = new ThreadSwipeBack(),
 		hearsEveryChange = false,
 		composerReplacement,
+		sessionRootID = $bindable(null),
+		composerPlaceholder,
+		greetingName = '',
+		isComposerOutsideOnPhone = false,
+		isSessionView = false,
+		showsDates = true,
+		isAgentWorkingInSession = $bindable(false),
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -192,11 +203,21 @@
 		threadSwipe?: ThreadSwipeBack;
 		hearsEveryChange?: boolean;
 		composerReplacement?: Snippet;
+		sessionRootID?: string | null;
+		composerPlaceholder?: string;
+		greetingName?: string;
+		isComposerOutsideOnPhone?: boolean;
+		isSessionView?: boolean;
+		showsDates?: boolean;
+		isAgentWorkingInSession?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
 	const text = createPageText(channelText);
 	const messageReport = new ReportFlow();
+	const isPhone = new IsMobile();
+	const greetingByPeriod = { morning: () => text.greetingMorning, afternoon: () => text.greetingAfternoon, evening: () => text.greetingEvening };
+	const greeting = $derived(greetingByPeriod[dayPeriodOf(new Date().getHours())]());
 	const idleRefreshIntervalMs = isSupabaseConfigured() ? 30_000 : 5000;
 
 	let messages = $state<ChannelMessage[]>([]);
@@ -227,18 +248,8 @@
 	let isEditingInThread = $state(false);
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
-	const voice = new VoiceInput(askAloud);
-	const hearsTheRequester = $derived(isWithTheAgent && !isGroup);
+	const hearsTheRequester = $derived(isActive && isWithTheAgent && !isGroup);
 	let spokenQuestion: string | null = null;
-
-	$effect(() => {
-		if (isActive && hearsTheRequester) return voice.watch();
-	});
-
-	async function askAloud(spoken: string): Promise<void> {
-		spokenQuestion = spoken;
-		await conversationComposer?.sendSpoken(spoken);
-	}
 
 	function speakTheAnswerAmong(latest: ChannelMessage[]): void {
 		if (spokenQuestion === null) return;
@@ -346,13 +357,16 @@
 		sender: () => currentUser,
 		stage: stageChannelAttachments,
 		keep: keepChannelAttachment,
-		deliver: (entry, attachments) =>
-			attachments
-				? sendChannelMessage(entry.draft.text, attachments, entry.channelID, entry.threadRootID, entry.draft.mentions, {
-						sendID: entry.sendID,
-						sentAt: entry.message.sentAt
-					})
-				: sendServerSignedMessage(entry.draft.text, entry.draft.attachments, entry.channelID, entry.threadRootID),
+		deliver: async (entry, attachments) => {
+			const sentID = await sendOutgoingMessage(entry.draft, attachments, entry.channelID, entry.threadRootID, {
+				sendID: entry.sendID,
+				sentAt: entry.message.sentAt,
+				isTemporary: entry.draft.isTemporary
+			});
+			if (entry.draft.isTemporary && sentID && entry.channelID) {
+				temporarySessions.begin({ conversationID: entry.channelID, threadRootID: sentID });
+			}
+		},
 		hold: heldMessages.hold,
 		keepFailed: heldMessages.keepFailed,
 		replaceFailed: heldMessages.replaceFailed,
@@ -392,7 +406,16 @@
 
 	const visibleMessages = $derived(timelineMessages(shownMessages, repliesByRoot));
 
-	const timeline = $derived(datedTimeline(groupConsecutiveMessages(visibleMessages)));
+	const timeline = $derived(
+		datedTimeline(groupConsecutiveMessages(isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages)).filter(
+			(item) => showsDates || item.kind !== 'date'
+		)
+	);
+
+	function messagesNotYetRead(list: ChannelMessage[]): ChannelMessage[] {
+		const readIDs = new Set(messages.map((message) => message.id));
+		return list.filter((message) => !readIDs.has(message.id));
+	}
 
 	const capture = createMessageCapture(() => visibleMessages.map((message) => message.id));
 
@@ -428,7 +451,9 @@
 	});
 
 	const threadTimeline = $derived(
-		openThreadRoot ? datedTimeline([standaloneGroup(openThreadRoot), ...groupConsecutiveMessages(threadReplies)]) : []
+		openThreadRoot
+			? datedTimeline([standaloneGroup(openThreadRoot), ...groupConsecutiveMessages(threadReplies)]).filter((item) => showsDates || item.kind !== 'date')
+			: []
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
@@ -436,6 +461,14 @@
 		withWorkAwaited(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), isAgentWorking)
 	);
 	const workShownInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
+
+	$effect(() => {
+		isAgentWorkingInSession = isSessionView && workShownInThread.length > 0;
+	});
+
+	function presentationOf(mine: boolean): MessagePresentation {
+		return isSessionView && !mine ? 'document' : 'bubble';
+	}
 	const peopleShownTyping = $derived(
 		typingPeople(typing.typerExternalIDsIn(), messages, participants).filter(
 			(person) => workShownInTimeline.length === 0 || person.externalID !== agent?.externalID
@@ -747,11 +780,25 @@
 	}
 
 	function openThread(rootMessage: ChannelMessage) {
-		rememberOpenedThread(rootMessage.id);
+		if (!isSessionView) rememberOpenedThread(rootMessage.id);
 		openThreadRoot = rootMessage;
 		openThreadChannelID = channelId;
 		threadAnchor.reset();
 		threadScroller?.scrollTo({ top: 0 });
+	}
+
+	export function sendFromOutside(draft: OutgoingMessage): Promise<void> {
+		return openThreadRoot ? sendThreadReply(draft) : sendToConversation(draft);
+	}
+
+	export async function stopSessionWork(): Promise<void> {
+		if (!channelId || !openThreadRoot) return;
+		try {
+			await sessionWork.stopSessionWork({ conversationID: channelId, threadRootID: openThreadRoot.id });
+		} catch (failure) {
+			console.warn('the session work did not stop', failure);
+			toast.error(text.stopFailed);
+		}
 	}
 
 	async function sendThreadReply(draft: OutgoingMessage) {
@@ -845,7 +892,36 @@
 		return true;
 	}
 
+	let rootIDsBeforeSessionStart: Set<string> | undefined;
+
+	function rootIDsOf(list: ChannelMessage[]): Set<string> {
+		return new Set(list.filter((message) => !message.threadRootId).map((message) => message.id));
+	}
+
+	$effect(() => {
+		if (!isSessionView) return;
+		const wantedRoot = sessionRootID ? visibleMessages.find((message) => message.id === sessionRootID) : undefined;
+		untrack(() => {
+			if (!wantedRoot) {
+				if (openThreadRoot) dismissThread();
+				return;
+			}
+			if (openThreadRoot?.id !== wantedRoot.id) openThread(wantedRoot);
+		});
+	});
+
+	$effect(() => {
+		if (!isSessionView) return;
+		const shown = messages;
+		const rootsBefore = rootIDsBeforeSessionStart;
+		const startedRoot = rootsBefore && shown.findLast((message) => !message.threadRootId && isMine(message) && !rootsBefore.has(message.id));
+		if (!startedRoot) return;
+		rootIDsBeforeSessionStart = undefined;
+		sessionRootID = startedRoot.id;
+	});
+
 	async function sendToConversation(draft: OutgoingMessage) {
+		if (isSessionView) rootIDsBeforeSessionStart ??= rootIDsOf(messages);
 		const targetChannelID = channelId;
 		const key = sendingKeyOf(targetChannelID);
 		sendingCountByChannel.set(key, (sendingCountByChannel.get(key) ?? 0) + 1);
@@ -861,12 +937,22 @@
 		}
 	}
 
+	$effect(() => {
+		if (!channelId || !hasLoadedOnce) return;
+		const question = agentQuestion.take(channelId);
+		if (question) void sendToConversation(question);
+	});
+
 	async function sendAgain(messageID: string) {
 		await outgoing.retry(messageID);
 		scheduleRefresh();
 	}
 
 	function closeThread() {
+		if (isSessionView) {
+			sessionRootID = null;
+			return;
+		}
 		leaveOpenedThreadThroughHistory();
 		dismissThread();
 	}
@@ -892,7 +978,7 @@
 	});
 
 	$effect(() => {
-		if (threadRootIDInHistory() !== undefined || untrack(() => openThreadRoot) === null) return;
+		if (isSessionView || threadRootIDInHistory() !== undefined || untrack(() => openThreadRoot) === null) return;
 		if (!untrack(rememberThreadOpenedWhileLeaving)) dismissThread();
 	});
 
@@ -955,6 +1041,7 @@
 			}
 			const cached = getCachedMessages(activeChannelID);
 			if (cached) {
+				currentUserID ||= getCachedReaderID();
 				messages = cached;
 				messagesChannelID = activeChannelID;
 				lastConversationSignature = conversationSignature(cached);
@@ -1070,6 +1157,8 @@
 		choice?.kind === 'choosing' ? choice.card.options : []
 	)}
 	{@const mine = isMine(message)}
+	{@const presentation = presentationOf(mine)}
+	{@const bodyTime = presentation === 'document' ? documentTimeStamp : timeStamp}
 	{@const loneImage =
 		attachments.length === 1 && attachments[0].kind === 'image' && attachments[0].source && !attachments[0].isUploading
 			? attachments[0]
@@ -1079,8 +1168,8 @@
 			? attachments[0]
 			: undefined}
 	{#if message.isError}
-		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause}>
-			{@render timeStamp(message)}
+		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause} {presentation}>
+			{@render bodyTime(message)}
 		</AgentErrorBubble>
 	{:else if bodyText}
 		<ChannelTextBubble
@@ -1088,8 +1177,9 @@
 			source={applyCustomEmoji(bodyText, message.customEmoji, customEmoji.nameToURL)}
 			mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
 			footer={choice && !surface ? choiceFooter : undefined}
+			{presentation}
 		>
-			{#if attachments.length === 0}{@render timeStamp(message)}{/if}
+			{#if attachments.length === 0}{@render bodyTime(message)}{/if}
 		</ChannelTextBubble>
 		{@const previewLink = firstLinkIn(bodyText)}
 		{#if previewLink}
@@ -1171,6 +1261,12 @@
 	</div>
 {/snippet}
 
+{#snippet documentTimeStamp(message: ChannelMessage)}
+	<time class="text-muted-foreground/70 text-[11px] tabular-nums">
+		{clockTime(message.sentAt)}{#if message.editedAt}&nbsp;· {text.edited}{/if}
+	</time>
+{/snippet}
+
 {#snippet threadChip(message: ChannelMessage, thread: ThreadSummary)}
 	<div class="group-data-[align=end]/message:self-end flex w-fit items-center gap-1.5">
 		<CornerDownRightIcon class="text-border size-4 shrink-0" />
@@ -1234,6 +1330,7 @@
 			pictures
 		)}
 		{pictures}
+		presentation={presentationOf(isMine(message))}
 		onReply={() => openThread(message)}
 		onEdit={() => {
 			isEditingInThread = !isInTimeline;
@@ -1274,16 +1371,18 @@
 		<div transition:bubbleArrival data-live-bubble={agent?.externalID} data-continues-above={work.continuesAbove || undefined} class="data-continues-above:-mt-4">
 			<div class="py-1">
 				<Message.Root align="start">
-					{#if work.continuesAbove}
-						<Message.Avatar />
-					{:else}
-						<SenderAvatar person={profileOf(agent)}>
-							<PersonAvatar name={agentName()} image={agentPicture} />
-						</SenderAvatar>
+					{#if !isSessionView}
+						{#if work.continuesAbove}
+							<Message.Avatar />
+						{:else}
+							<SenderAvatar person={profileOf(agent)}>
+								<PersonAvatar name={agentName()} image={agentPicture} />
+							</SenderAvatar>
+						{/if}
 					{/if}
 					<Message.Content>
 						{#if !work.continuesAbove}{@render liveRowName(agentName())}{/if}
-						<LiveWorkBubble steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
+						<LiveWorkBubble presentation={presentationOf(false)} steps={work.steps} label={text.working} screen={isMyBrowser(work) ? { href: screenPathOf(page.url.pathname), label: text.showScreen } : undefined} />
 					</Message.Content>
 				</Message.Root>
 			</div>
@@ -1296,10 +1395,10 @@
 		<div transition:bubbleArrival data-live-bubble={person.externalID}>
 			<div class="py-1">
 				<Message.Root align="start">
-					{@render senderAvatar(person)}
+					{#if !isSessionView}{@render senderAvatar(person)}{/if}
 					<Message.Content>
 						{@render liveRowName(person.name)}
-						<TypingBubble {label} />
+						<TypingBubble {label} presentation={presentationOf(false)} />
 					</Message.Content>
 				</Message.Root>
 			</div>
@@ -1341,10 +1440,11 @@
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
+			data-page-scroll={isComposerOutsideOnPhone || undefined}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
-			class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
+			class={['@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]', isSessionView && 'max-sm:pt-(--session-top-inset,4rem) max-sm:[mask-image:linear-gradient(to_bottom,transparent,black_var(--session-top-inset,4rem))]']}
 		>
 			{#if openThreadRoot}
 				{@render typingRows(peopleTypingInThread, threadActivity)}
@@ -1374,24 +1474,27 @@
 				onDone={threadCapture.end}
 			/>
 		{/if}
-		<div class={threadCapture.isCapturing ? 'hidden' : 'contents'}>
+		<div class={threadCapture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else}
+		{:else if !(isComposerOutsideOnPhone && isPhone.current)}
 		{#key cacheGeneration}<ChannelComposer
 			bind:this={threadComposer}
 			isSending={isThreadSending}
 			name="thread"
-			placeholder={text.threadComposerPlaceholder}
+			placeholder={composerPlaceholder ?? text.threadComposerPlaceholder}
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? editingMessage : undefined}
 			draftKey={threadDraftKey}
 			onSend={sendThreadReply}
+			isStoppable={isAgentWorkingInSession}
+			onStop={isSessionView ? stopSessionWork : undefined}
 			onSaveEdit={saveMessageEdit}
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce(openThreadRoot?.id)}
 			onCapture={threadCapture.begin}
+			hearsRequester={hearsTheRequester}
 		/>{/key}
 		{/if}
 		</div>
@@ -1412,6 +1515,16 @@
 			<div class="h-full"></div>
 		{:else if loadFailed && shownMessages.length === 0}
 			<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
+		{:else if isSessionView && timeline.length === 0}
+			<Empty.Root class="h-full pb-[var(--dock-height)]">
+				<Empty.Header>
+					<PersonAvatar name={agentName()} image={agentPicture} class="size-14" />
+					<div class="mt-4 grid gap-1">
+						{#if greetingName}<p class="text-muted-foreground text-lg leading-snug">{greeting.replace('{name}', greetingName)}</p>{/if}
+						<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{text.description}</Empty.Title>
+					</div>
+				</Empty.Header>
+			</Empty.Root>
 		{:else if shownMessages.length === 0}
 			<Empty.Root class="h-full pb-[var(--dock-height)]">
 				<Empty.Header>
@@ -1435,13 +1548,16 @@
 				{/if}
 				<div
 					bind:this={scrollContainer}
+					data-page-scroll={isComposerOutsideOnPhone || undefined}
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
 					class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
 				>
-					{@render typingRows(peopleShownTyping, activity)}
-					{@render liveWorkRows(workShownInTimeline)}
+					{#if !isSessionView}
+						{@render typingRows(peopleShownTyping, activity)}
+						{@render liveWorkRows(workShownInTimeline)}
+					{/if}
 					{@render timelineRows(reversedTimeline, true)}
 				</div>
 				{#if capture.isCapturing}
@@ -1469,17 +1585,17 @@
 				onDone={capture.end}
 			/>
 		{/if}
-		<div class={capture.isCapturing ? 'hidden' : 'contents'} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
+		<div class={capture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
-		{:else}
+		{:else if !(isComposerOutsideOnPhone && isPhone.current)}
 		{#key cacheGeneration}
 		<ChannelComposer
 			bind:this={conversationComposer}
 			disabled={isAwaitingChannel}
 			{isSending}
 			name="conversation"
-			placeholder={text.composerPlaceholder}
+			placeholder={composerPlaceholder ?? text.composerPlaceholder}
 			{participants}
 			{isGroup}
 			editing={isEditingInThread ? undefined : editingMessage}
@@ -1489,7 +1605,8 @@
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce()}
 			onCapture={capture.begin}
-			voice={hearsTheRequester ? voice : undefined}
+			hearsRequester={hearsTheRequester}
+			onSpoken={(spoken) => (spokenQuestion = spoken)}
 		/>
 		{/key}
 		{/if}

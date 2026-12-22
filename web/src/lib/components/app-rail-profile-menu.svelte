@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AppRailAttendanceItem from '$lib/components/app-rail-attendance-item.svelte';
+	import AppProfileMenuItems from '$lib/components/app-profile-menu-items.svelte';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import type { AppRailProfileMenuLabels } from '$lib/components/app-rail-types';
@@ -16,15 +16,13 @@
 		isAccountPending,
 		userEmail,
 		userMemberID,
-		labels,
-		logOut
+		labels
 	}: {
 		displayUserName: string;
 		isAccountPending: boolean;
 		userEmail: string;
 		userMemberID?: string;
 		labels: AppRailProfileMenuLabels;
-		logOut: () => void | Promise<void>;
 	} = $props();
 </script>
 
@@ -72,21 +70,7 @@
 			class="w-(--bits-dropdown-menu-anchor-width) min-w-56 rounded-lg"
 			data-app-rail-profile-menu
 		>
-			<DropdownMenu.Label class="p-0 font-normal">
-				<div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-					<PersonAvatar name={displayUserName} email={userEmail} memberID={userMemberID ?? ''} class="size-8 rounded-lg" />
-					<div class="grid flex-1 text-start text-sm leading-tight">
-						<span class="truncate font-medium">{displayUserName}</span>
-						<span class="truncate text-xs">{userEmail || labels.activeWorkspace}</span>
-					</div>
-				</div>
-			</DropdownMenu.Label>
-			<DropdownMenu.Separator />
-			<AppRailAttendanceItem />
-			<DropdownMenu.Separator />
-			<DropdownMenu.Item variant="destructive" onclick={logOut}>
-				{labels.logOut}
-			</DropdownMenu.Item>
+			<AppProfileMenuItems {displayUserName} {userEmail} {userMemberID} workspaceLabel={labels.activeWorkspace} />
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>
 </Sidebar.MenuItem>

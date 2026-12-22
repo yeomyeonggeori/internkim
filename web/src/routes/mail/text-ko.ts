@@ -3,7 +3,7 @@ export const mailTextKo = {
 	pageName: '메일',
 	transportLabel: 'IMAP / SMTP',
 	settings: '메일 설정',
-	compose: '작성',
+	compose: '새 메일',
 	checkingMail: '메일을 확인하는 중...',
 	checkingMailDescription: '계정 상태와 메일함을 확인하고 있습니다.',
 	mailboxes: '메일함',

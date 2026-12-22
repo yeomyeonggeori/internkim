@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import PersonWorkStandard from './person-work-standard.svelte';
 	import { ToolRefused } from '$lib/public-api-call';
@@ -24,7 +27,7 @@
 		await Promise.all([teamState.refresh(), myAttendanceToday.refresh()]);
 	});
 	setAttendanceState(recordState);
-	const standardState = new WorkStatusState();
+	const standardState = new WorkStatusState(text.workStatus.loadFailed);
 	setWorkStatusState(standardState);
 	recordState.load = async () => { await load(); };
 	let month = $state('');
@@ -86,7 +89,7 @@
 				rememberedPersonMonths.delete(memoryKey);
 				show(undefined);
 			}
-			error = reason instanceof Error ? reason.message : String(reason);
+			error = userFacingFailure('person attendance month failed to load', reason, { failed: text.loadFailed });
 		} finally {
 			if (!disposed && request === sequence) loading = false;
 		}
@@ -114,8 +117,9 @@
 </script>
 
 {#if error}
-	<p role="alert" class="text-sm text-destructive">{error}</p>
-	<button type="button" class="text-sm underline" onclick={() => load()}>Retry</button>
+	<div class="-mx-4">
+		<NoticeStrip icon={TriangleAlertIcon} title={error} action={{ run: () => load() }} />
+	</div>
 {/if}
 {#if shownSummary}
 	<div aria-busy={loading}>

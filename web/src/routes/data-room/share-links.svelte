@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { z } from 'zod';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Empty from '$lib/components/ui/empty';
@@ -80,7 +81,7 @@
 		try {
 			await Promise.all([dataRoomLinksRead.refresh().then(chooseShareableCircle), dataRoomCirclesRead.refresh()]);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Loading the sharing settings failed', error, { failed: text.failure });
 		}
 	}
 
@@ -101,7 +102,7 @@
 			);
 			await dataRoomLinksRead.refresh();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Creating the share link failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -115,7 +116,7 @@
 			if (createdLink?.linkID === linkID) createdLink = null;
 			await Promise.all([dataRoomLinksRead.refresh(), dataRoomCirclesRead.refresh()]);
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Revoking the share link failed', error, { failed: text.failure });
 		} finally {
 			isBusy = false;
 		}
@@ -126,7 +127,7 @@
 			await navigator.clipboard.writeText(shareURL);
 			isCopied = true;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failure;
+			errorMessage = userFacingFailure('Copying the share link failed', error, { failed: text.failure });
 		}
 	}
 </script>

@@ -106,3 +106,10 @@ export async function fileToAttachment(file: File): Promise<ChannelOutgoingAttac
 	const content = await cleanPictureOf(file, messagePictureBounds);
 	return { filename: content.name, contentType: content.type || 'application/octet-stream', content };
 }
+
+export function filesChosenIn(event: Event): File[] {
+	if (!(event.currentTarget instanceof HTMLInputElement)) return [];
+	const files = Array.from(event.currentTarget.files ?? []);
+	event.currentTarget.value = '';
+	return files;
+}

@@ -1,30 +1,31 @@
 <script lang="ts">
+	import { iconSwap } from '$lib/components/icon-swap';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
-	import { floatingAction } from '$lib/stores/floating-action.svelte';
-	import type { ComponentProps, Snippet } from 'svelte';
+	import { getFloatingAction } from '$lib/stores/floating-action.svelte';
+	import { cn } from '$lib/utils';
 
-	type Props = ComponentProps<typeof TooltipIconButton> & {
-		label: string;
-		children: Snippet;
-	};
-
-	let { label, children, ref = $bindable(null), ...buttonProps }: Props = $props();
-
-	$effect(() => {
-		floatingAction.isPresent = true;
-		return () => {
-			floatingAction.isPresent = false;
-		};
-	});
+	const floatingAction = getFloatingAction();
+	const action = $derived(floatingAction.latest);
 </script>
 
-<TooltipIconButton
-	bind:ref
-	{label}
-	side="left"
-	class="internkim-app-floating-action size-14 rounded-full shadow-lg transition-shadow hover:bg-primary hover:shadow-xl [&_svg:not([class*='size-'])]:size-5"
-	size="icon"
-	{...buttonProps}
->
-	{@render children()}
-</TooltipIconButton>
+{#if action}
+	<TooltipIconButton
+		bind:ref={floatingAction.element}
+		label={action.label}
+		side="left"
+		size="icon"
+		data-shown={floatingAction.isShown || undefined}
+		inert={!floatingAction.isShown}
+		class={cn(
+			"internkim-app-floating-action size-14 rounded-full shadow-lg hover:bg-primary hover:shadow-xl [&_svg:not([class*='size-'])]:size-5",
+			action.isPhoneOnly && 'sm:hidden'
+		)}
+		{...action.attributes}
+	>
+		<span class="grid">
+			{#key action.icon}
+				<span class="col-start-1 row-start-1" transition:iconSwap><action.icon /></span>
+			{/key}
+		</span>
+	</TooltipIconButton>
+{/if}

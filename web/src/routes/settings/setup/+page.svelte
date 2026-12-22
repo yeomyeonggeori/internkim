@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { onMount } from 'svelte';
 	import type { HostSetupStatus } from '$lib/company/host-setup';
@@ -14,12 +17,13 @@
 	let status = $state<HostSetupStatus | null>(hostSetupStatusRead.value ?? null);
 	let isLoading = $state(true);
 	let errorMessage = $state('');
+	let loadError = $state('');
 
 	onMount(async () => {
 		try {
 			status = await hostSetupStatusRead.read();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.failed;
+			loadError = userFacingFailure('host setup page failed', error, { failed: text.failed });
 		} finally {
 			isLoading = false;
 		}
@@ -34,6 +38,7 @@
 			<h1 class="text-2xl font-semibold">{text.title}</h1>
 			<p class="text-muted-foreground">{text.description}</p>
 		</header>
+		{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 		{#if errorMessage}<p role="alert" class="text-sm text-destructive">{errorMessage}</p>{/if}
 		{#if status || isLoading}
 			<div class="flex items-center gap-1 text-sm">

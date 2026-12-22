@@ -6,6 +6,7 @@
 	import { Field, FieldDescription, FieldGroup, FieldLabel, FieldSeparator } from '$lib/components/ui/field';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { withReturnPath } from '$lib/return-path';
 	import { cloudflareLoginURLFor, type WebAuthSession } from '$lib/web-auth-session';
 	import FingerprintIcon from '@lucide/svelte/icons/fingerprint';
@@ -17,6 +18,7 @@
 	import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
 	import { isSupabaseConfigured, signInWithSupabase } from '$lib/supabase-session';
 	import { signInWithPasskey } from '$lib/supabase-passkey';
+	import { SignInIcon } from '$lib/session-icons';
 
 	let { children, session, returnPath }: { children?: Snippet; session: WebAuthSession | null; returnPath: string } = $props();
 
@@ -64,7 +66,7 @@
 			buzzIdentity.secretHex = await work();
 			location.reload();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.webSessionUnavailable;
+			errorMessage = userFacingFailure('the web sign-in failed', error, { failed: text.signInFailed });
 			busy = false;
 		}
 	}
@@ -139,7 +141,7 @@
 								<p class="text-sm text-destructive">{errorMessage}</p>
 							{/if}
 							<Button type="submit" class="w-full" disabled={busy || password.length === 0} aria-busy={busy}>
-								{#if busy}<Spinner aria-hidden="true" />{/if}
+								{#if busy}<Spinner aria-hidden="true" />{:else}<SignInIcon />{/if}
 								{text.signInWithPassword}
 							</Button>
 							{#if servesCompanies}

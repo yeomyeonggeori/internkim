@@ -86,7 +86,7 @@ test('attendance error is terminal and retry can show content', async ({ page })
 	fixture.current.fail = true;
 	await fixture.install(page);
 	await page.goto('/example-co/attendance');
-	await expect(page.getByRole('alert').filter({ hasText: '샘플 응답' })).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	await expect(page.getByTestId('attendance-pending')).toHaveCount(0);
 	await capture(page, 'initial-error', 1280);
 	fixture.current.fail = false;

@@ -5,7 +5,10 @@
 	import { Input } from '$lib/components/ui/input';
 	import * as Select from '$lib/components/ui/select';
 	import LoaderIcon from '@lucide/svelte/icons/loader';
-	import { apiErrorMessage, fetchWorkspaceSettings, updateWorkspaceSettings } from './admin-api';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { fetchWorkspaceSettings, updateWorkspaceSettings } from './admin-api';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import type { AdminPageText, WorkspaceLanguage, WorkspaceSettings } from './admin-types';
 
 	type SettingsSectionProps = {
@@ -19,6 +22,7 @@
 	let workspaceSettings = $state<WorkspaceSettings>({ timeZone: '', language: 'ko' });
 	let workspaceSettingsDraft = $state<WorkspaceSettings>({ timeZone: '', language: 'ko' });
 	let workspaceSettingsMessage = $state('');
+	let loadError = $state('');
 	let isLoadingWorkspaceSettings = $state(false);
 	let isSavingWorkspaceSettings = $state(false);
 
@@ -48,11 +52,12 @@
 
 		isLoadingWorkspaceSettings = true;
 		workspaceSettingsMessage = '';
+		loadError = '';
 		try {
 			workspaceSettings = normalizeWorkspaceSettings(await fetchWorkspaceSettings(adminBaseURL, text.settings.loadError));
 			workspaceSettingsDraft = { ...workspaceSettings };
-		} catch {
-			workspaceSettingsMessage = text.settings.loadError;
+		} catch (error) {
+			loadError = userFacingFailure('the workspace settings could not be loaded', error, { failed: text.settings.loadError });
 		} finally {
 			isLoadingWorkspaceSettings = false;
 		}
@@ -68,13 +73,15 @@
 			workspaceSettingsDraft = { ...workspaceSettings };
 			workspaceSettingsMessage = text.settings.saveSuccess;
 		} catch (error) {
-			workspaceSettingsMessage = apiErrorMessage(error, text.settings.saveError);
+			workspaceSettingsMessage = userFacingFailure('admin settings section request failed', error, { failed: text.settings.saveError });
 		} finally {
 			isSavingWorkspaceSettings = false;
 		}
 	}
 
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Header class="border-b pb-4">

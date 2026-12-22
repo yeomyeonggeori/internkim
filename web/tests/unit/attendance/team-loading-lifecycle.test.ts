@@ -15,7 +15,7 @@ function page(teamKey = 'team-0'): AttendanceTeamPage {
 
 test('same-page team refresh retains loaded cards and reports transient failure', async () => {
 	const read = spyOn(api, 'invokeTool').mockResolvedValue(page());
-	const state = new AttendanceTeamState();
+	const state = new AttendanceTeamState('Could not load team attendance.');
 	await state.loadTeams();
 	const gate = Promise.withResolvers<AttendanceTeamPage>();
 	read.mockReturnValue(gate.promise);
@@ -25,13 +25,13 @@ test('same-page team refresh retains loaded cards and reports transient failure'
 	gate.reject(new Error('temporary outage'));
 	await refresh;
 	expect(state.teams).toHaveLength(1);
-	expect(state.error).toBe('temporary outage');
+	expect(state.error).toBe('Could not load team attendance.');
 	expect(state.isLoadingTeams).toBe(false);
 });
 
 test('team and filter changes clear foreign rows while stale requests cannot restore them', async () => {
 	const read = spyOn(api, 'invokeTool').mockResolvedValue(page());
-	const state = new AttendanceTeamState();
+	const state = new AttendanceTeamState('Could not load team attendance.');
 	state.selectedTeamKey = 'team-0';
 	await state.loadMembers();
 	const older = Promise.withResolvers<AttendanceTeamPage>();
@@ -50,7 +50,7 @@ test('team and filter changes clear foreign rows while stale requests cannot res
 
 test('authorization refusal clears previously visible cards and member data', async () => {
 	const read = spyOn(api, 'invokeTool').mockResolvedValue(page());
-	const state = new AttendanceTeamState();
+	const state = new AttendanceTeamState('Could not load team attendance.');
 	await state.loadTeams();
 	state.selectedTeamKey = 'team-0';
 	await state.loadMembers();
@@ -64,7 +64,7 @@ test('authorization refusal clears previously visible cards and member data', as
 test('leaving a team retires its pending read without a stuck dashboard busy state', async () => {
 	const pending = Promise.withResolvers<AttendanceTeamPage>();
 	spyOn(api, 'invokeTool').mockReturnValue(pending.promise);
-	const state = new AttendanceTeamState();
+	const state = new AttendanceTeamState('Could not load team attendance.');
 	state.selectedTeamKey = 'team-0';
 	const reading = state.loadMembers();
 	expect(state.isLoadingMembers).toBe(true);

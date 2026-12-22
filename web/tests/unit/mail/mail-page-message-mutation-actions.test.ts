@@ -135,7 +135,7 @@ describe('mail page message mutation actions', () => {
 		expect(controller.messages).toEqual([inboxMessage, archiveMessage]);
 		expect(controller.selectedMessage).toEqual(inboxMessage);
 		expect(controller.mailboxes).toEqual(mailboxes);
-		expect(controller.errorMessage).toBe('network down');
+		expect(controller.errorMessage).toBe(mailText.ko.errors.moveMessage);
 	});
 
 	test('optimistically marks message read and decrements unseen count, rolling back on failure', async () => {
@@ -162,7 +162,7 @@ describe('mail page message mutation actions', () => {
 		expect(controller.messages[0].isRead).toBe(false);
 		expect(controller.selectedMessage?.isRead).toBe(false);
 		expect(controller.mailboxes[0].unseen).toBe(3);
-		expect(controller.errorMessage).toBe('flag failed');
+		expect(controller.errorMessage).toBe(mailText.ko.errors.updateMessageFlags);
 	});
 
 	test('rolls back only the failed move when overlapping moves settle out of order', async () => {
@@ -228,7 +228,7 @@ describe('mail page message mutation actions', () => {
 			{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 },
 			{ name: 'Archive', displayName: 'Archive', unseen: 1, total: 1 }
 		]);
-		expect(controller.errorMessage).toBe('move A failed');
+		expect(controller.errorMessage).toBe(mailText.ko.errors.moveMessage);
 
 		refreshMailboxes.resolve([
 			{ name: 'INBOX', displayName: 'INBOX', unseen: 1, total: 2 },

@@ -3,7 +3,6 @@
 	import CirclePlusIcon from '@lucide/svelte/icons/circle-plus';
 	import { taskStatusIcon } from './task-status-style';
 	import { taskDayMomentOf, taskMomentOf, type TaskMoment } from './task-date-range';
-	import { statusFillClass } from './task-style';
 	import { taskStatus } from './task-status';
 	import { buildTaskTimeline, type TaskTimelineEvent } from './task-timeline';
 	import type { TaskTimelineText } from './task-editor-types';
@@ -46,10 +45,7 @@
 			{@const [before, after] = sentenceOf(event).split('{date}')}
 			<li class="relative flex items-center gap-3 py-1.5 text-sm">
 				<span
-					class={[
-						'z-[1] grid size-7 shrink-0 place-items-center rounded-full ring-4 ring-background',
-						event.kind === 'created' && !event.requesterName ? 'bg-muted text-muted-foreground' : [statusFillClass(statusOfEvent(event)), 'text-white']
-					]}
+					class="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground ring-4 ring-background"
 					aria-hidden="true"
 				>
 					{#if event.kind === 'created' && !event.requesterName}

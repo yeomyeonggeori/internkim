@@ -33,6 +33,14 @@ test.describe('before any script runs', () => {
 		});
 	}
 
+	for (const path of ['/assistant', '/messenger', '/task']) {
+		test(`${path} arrives with one message field on a phone`, async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.goto(`${company}${path}`);
+			await expect(page.locator('.channel-composer').filter({ visible: true })).toHaveCount(1);
+		});
+	}
+
 	test('the calendar leaves the month to the viewer, whose date the server does not know', async ({ page }) => {
 		await page.goto(`${company}/calendar`);
 		await expect(page.getByRole('button', { name: '오늘', exact: true })).toBeVisible();

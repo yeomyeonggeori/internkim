@@ -1,5 +1,7 @@
 <script lang="ts">
 	import HashIcon from '@lucide/svelte/icons/hash';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Empty from '$lib/components/ui/empty';
@@ -9,6 +11,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { joinChannel, type OpenChannel } from '$lib/messenger/messenger-api';
 	import { openChannelsRead } from '$lib/messenger/open-channels';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 
 	let {
@@ -33,7 +36,7 @@
 		let active = true;
 		loadError = '';
 		openChannelsRead.refresh().catch((failure: unknown) => {
-			if (active) loadError = failure instanceof Error ? failure.message : text.loadOpenChannelsFailed;
+			if (active) loadError = userFacingFailure('the open channels did not load', failure, { failed: text.loadOpenChannelsFailed });
 		});
 		return () => { active = false; };
 	});
@@ -51,7 +54,7 @@
 			open = false;
 			onJoined(channel.id);
 		} catch (failure) {
-			toast.error(failure instanceof Error ? failure.message : text.joinChannelFailed);
+			toast.error(userFacingFailure('the channel was not joined', failure, { failed: text.joinChannelFailed }));
 		} finally {
 			joiningID = null;
 		}
@@ -65,8 +68,9 @@
 		</Dialog.Header>
 		<div class="flex min-h-40 flex-col gap-4">
 			{#if loadError}
-				<p role="alert" class="text-sm text-destructive">{loadError}</p>
-				<Button variant="outline" onclick={() => retryRevision += 1}>{text.retry}</Button>
+				<div class="-mx-4">
+					<NoticeStrip icon={TriangleAlertIcon} title={loadError} action={{ run: () => (retryRevision += 1) }} />
+				</div>
 			{:else if !channels}
 				<div role="status" aria-busy="true" class="-mx-2">
 					<span class="sr-only">{text.loadingChannels}</span>

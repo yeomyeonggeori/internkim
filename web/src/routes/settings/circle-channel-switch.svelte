@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
@@ -46,7 +47,7 @@
 			await onChanged();
 			isAdding = false;
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.circleChannelFailed);
+			toast.error(userFacingFailure('settings circle channel switch request failed', error, { failed: text.circleChannelFailed }));
 		} finally {
 			isSaving = false;
 		}
@@ -69,7 +70,7 @@
 			await invokeTool('circle_channel_delete', { circleID: circle.id, name: confirmedName });
 			await onChanged();
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.circleChannelFailed);
+			toast.error(userFacingFailure('settings circle channel switch request failed', error, { failed: text.circleChannelFailed }));
 		}
 	}
 </script>

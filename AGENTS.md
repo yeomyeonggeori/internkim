@@ -445,7 +445,9 @@ and delete the duplicates.
 - Local loop, in order, under the lock below: `supabase db reset` (schema
   plus fixtures), `supabase test db` (pgTAP), `cd web && bun run dev`. The reset
   alone gives a company you can sign into — `member1@example.com` /
-  `seed-password`.
+  `seed-password`. The messenger needs a company computer too:
+  `web/scripts/local-company-computer.sh bun run dev` runs the dev server beside
+  a local Buzz relay and chatd, with sample conversations in `example-co`.
 - One machine has one local stack, so anything using it, dev servers too, runs
   under `tools/with-local-plane <command>`. It queues a second worktree behind
   the first, starts the stack, and stops it after fifteen idle minutes.
@@ -658,9 +660,6 @@ header says what a new release must pass before it is taken.
 - Deterministic runtime code may validate, normalize, enforce schemas,
   orchestrate retries, and record diagnostics, but must not compose fallback
   sentences for users.
-- Exact control acknowledgements for slash commands, such as stop/stop-all, may
-  use deterministic system responses; do not expand that exception to task
-  judgment, failure explanation, recovery direction, or confirmation wording.
 - When a failure requires judgment, request structured output first, then use it
   as input to an LLM-generated user reply.
 - For real task failures, do not fully suppress the user reply. Try local LLM

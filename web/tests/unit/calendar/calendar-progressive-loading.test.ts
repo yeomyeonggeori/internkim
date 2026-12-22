@@ -134,7 +134,7 @@ test('event failures finish without waiting for a holiday provider', async () =>
 	const reading = state.loader.loadEvents(start, end);
 	state.pendingEvents.reject(new Error('event API failed'));
 	await reading;
-	expect(state.error()).toBe('event API failed');
+	expect(state.error()).toBe('events failed');
 	expect(state.loading()).toBe(false);
 	state.pendingHolidays.resolve(holidays);
 	await state.pendingHolidays.promise;

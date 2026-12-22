@@ -18,7 +18,7 @@ class InboxFeed {
 	entries = $state<InboxEntry[]>([]);
 	isLoading = $state(false);
 	hasLoaded = $state(false);
-	error = $state('');
+	hasFailed = $state(false);
 	hasMoreBefore = $state(false);
 	isLoadingOlder = $state(false);
 	hasOlderFailed = $state(false);
@@ -53,11 +53,11 @@ class InboxFeed {
 			this.hasMoreBefore = answer.hasMoreBefore;
 			this.hasOlderFailed = false;
 			this.hasLoaded = true;
-			this.error = '';
+			this.hasFailed = false;
 			return scope;
 		} catch (failure) {
 			console.warn('the inbox did not load', failure);
-			if (sequence === this.readSequence) this.error = failure instanceof Error ? failure.message : String(failure);
+			if (sequence === this.readSequence) this.hasFailed = true;
 			return undefined;
 		} finally {
 			if (sequence === this.readSequence) this.isLoading = false;
@@ -96,7 +96,7 @@ class InboxFeed {
 		this.entries = [];
 		this.hasLoaded = false;
 		this.isLoading = false;
-		this.error = '';
+		this.hasFailed = false;
 		this.hasMoreBefore = false;
 		this.isLoadingOlder = false;
 		this.hasOlderFailed = false;
@@ -142,8 +142,8 @@ export class MessengerInboxState {
 		return this.everything.isLoading;
 	}
 
-	get error(): string {
-		return this.everything.error;
+	get hasFailed(): boolean {
+		return this.everything.hasFailed;
 	}
 
 	private shownUnread(): InboxEntry[] {

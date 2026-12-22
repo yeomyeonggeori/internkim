@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -51,7 +52,7 @@
 		try {
 			await work();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.claimFailed;
+			errorMessage = userFacingFailure('auth claim request failed', error, { failed: text.claimFailed });
 		} finally {
 			busy = false;
 		}

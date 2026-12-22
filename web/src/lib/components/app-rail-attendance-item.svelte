@@ -4,6 +4,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from '../../routes/attendance/text';
 	import { onDestroy, tick } from 'svelte';
+	import { ClockInIcon, ClockOutIcon, MoveWorkLocationIcon } from '$lib/attendance/clock-icons';
 
 	const text = createPageText(attendanceText);
 	let clockOutElement = $state<HTMLElement | null>(null);
@@ -54,12 +55,14 @@
 			disabled={myAttendanceToday.nextKind === 'clock_out' || myAttendanceToday.isSubmitting || myAttendanceToday.isShowingStored}
 			onclick={() => void myAttendanceToday.clock('clock_in', myAttendanceToday.locations[0]?.id ?? '').catch(() => undefined)}
 		>
+			<ClockInIcon />
 			{text.clockIn}
 		</DropdownMenu.Item>
 	{:else if myAttendanceToday.nextKind === 'clock_out'}
 		<DropdownMenu.Sub>
 			<DropdownMenu.SubTrigger>
-				{text.clockIn}
+				<MoveWorkLocationIcon />
+				{text.moveWorkLocation}
 			</DropdownMenu.SubTrigger>
 			<DropdownMenu.SubContent>
 				<DropdownMenu.Label>{text.location}</DropdownMenu.Label>
@@ -76,6 +79,7 @@
 		disabled={myAttendanceToday.nextKind === 'clock_in' || myAttendanceToday.isSubmitting || myAttendanceToday.isShowingStored}
 		onclick={() => void myAttendanceToday.clock('clock_out', '').catch(() => undefined)}
 	>
+		<ClockOutIcon />
 		{text.clockOut}
 	</DropdownMenu.Item>
 {:else if myAttendanceToday.loadFailure}

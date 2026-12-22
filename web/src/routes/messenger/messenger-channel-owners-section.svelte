@@ -15,6 +15,7 @@
 	import { avatarPresenceOf } from '$lib/messenger/member-presence.svelte';
 	import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
 	import { toast } from 'svelte-sonner';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 
 	let {
 		expanded = $bindable(false),
@@ -87,7 +88,7 @@
 
 	function refusalText(failure: unknown, fallback: string): string {
 		if (failure instanceof MessengerRefusal && failure.reason === 'not-owner') return text.notChannelOwner;
-		return failure instanceof Error ? failure.message : fallback;
+		return userFacingFailure('the channel owners did not change', failure, { failed: fallback });
 	}
 </script>
 

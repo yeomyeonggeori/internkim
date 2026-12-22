@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
@@ -22,13 +23,15 @@
 	import KeyIcon from '@lucide/svelte/icons/key-round';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 
 	const keys = $derived(personalAccessTokensRead.value ?? []);
-	let hasLoadError = $state(false);
+	let loadError = $state('');
 	let keyName = $state('');
 	let keyPermission = $state<PublicAPIPermission>(fullPublicAPIPermission);
 	let isWorking = $state(false);
@@ -54,12 +57,11 @@
 	}
 
 	async function load(isAfterChange = false) {
-		hasLoadError = false;
+		loadError = '';
 		try {
 			await (isAfterChange ? personalAccessTokensRead.refresh() : personalAccessTokensRead.read());
-		} catch {
-			hasLoadError = true;
-			toast.error(text.personalAccessTokensLoadFailed);
+		} catch (error) {
+			loadError = userFacingFailure('the personal access tokens could not be loaded', error, { failed: text.personalAccessTokensLoadFailed });
 		}
 	}
 
@@ -76,7 +78,7 @@
 			toast.success(text.personalAccessTokenIssued);
 			await load(true);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.personalAccessTokenFailed);
+			toast.error(userFacingFailure('settings personal access tokens request failed', error, { failed: text.personalAccessTokenFailed }));
 		} finally {
 			isWorking = false;
 		}
@@ -89,7 +91,7 @@
 			toast.success(text.personalAccessTokenRevoked);
 			await load(true);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.personalAccessTokenFailed);
+			toast.error(userFacingFailure('settings personal access tokens request failed', error, { failed: text.personalAccessTokenFailed }));
 		} finally {
 			forgettingName = '';
 		}
@@ -97,6 +99,8 @@
 
 	onMount(load);
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Header>
@@ -155,11 +159,10 @@
 			</div>
 		</Field.Field>
 
-		{#if personalAccessTokensRead.value === undefined && !hasLoadError}
+		{#if personalAccessTokensRead.value === undefined && !loadError}
 			<PendingRow label={text.personalAccessTokens} />
 		{:else}
-			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.personalAccessTokensLoadFailed}</p>{/if}
-			{#if keys.length === 0 && !hasLoadError}
+			{#if keys.length === 0 && !loadError}
 				<Empty.Root class="min-h-16 p-3">
 					<Empty.Header><Empty.Title>{text.noPersonalAccessTokens}</Empty.Title></Empty.Header>
 				</Empty.Root>

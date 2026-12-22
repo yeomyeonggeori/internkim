@@ -89,7 +89,7 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		await page.goto(`/messenger?channel=${channelID}`);
 		await page.getByText('스레드 원글').click();
 		const threadSheet = page.getByRole('dialog', { name: '글타래' });
-		await expect(threadSheet.getByRole('combobox', { name: '답글을 입력하세요' })).toBeVisible();
+		await expect(threadSheet.getByRole('combobox', { name: '답글 보내기' })).toBeVisible();
 		const files = await carrying(page, { files: [picture('thread.png')] });
 		const threadBody = threadSheet.locator('.channel-composer').locator('..');
 
@@ -99,7 +99,7 @@ test.describe('messenger attachments by dropping and pasting', () => {
 		await dragOnto(threadBody, files, ['drop']);
 		await expect(threadSheet.getByText('여기에 놓으면 첨부됩니다')).toBeHidden();
 		await expect(threadSheet.locator('.channel-composer').getByText('thread.webp')).toBeVisible();
-		const conversationComposer = page.locator('.channel-composer').filter({ has: page.getByRole('combobox', { name: '메시지를 입력하세요' }) });
+		const conversationComposer = page.locator('.channel-composer').filter({ has: page.getByRole('combobox', { name: '메시지 보내기' }) });
 		await expect(conversationComposer).toHaveCount(1);
 		await expect(conversationComposer.getByRole('button', { name: '첨부 제거' })).toHaveCount(0);
 	});

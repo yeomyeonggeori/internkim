@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import * as Field from '$lib/components/ui/field';
@@ -21,7 +22,7 @@
 		try {
 			if ((await openPageOutsideTheAppInNewTab(subscriptionCheckoutURL(page.url.pathname))) === 'blocked') errorMessage = text.subscribeFailed;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.subscribeFailed;
+			errorMessage = userFacingFailure('settings setup subscribe instead request failed', error, { failed: text.subscribeFailed });
 		} finally {
 			isOpeningCheckout = false;
 		}

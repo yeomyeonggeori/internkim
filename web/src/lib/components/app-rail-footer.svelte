@@ -14,8 +14,7 @@
 		isAccountPending,
 		userEmail,
 		userMemberID,
-		labels,
-		logOut
+		labels
 	}: {
 		contactItem: AppRailItem;
 		hostUpdateLabels: { label: string; updatingLabel: string };
@@ -25,7 +24,6 @@
 		userEmail: string;
 		userMemberID?: string;
 		labels: AppRailProfileMenuLabels;
-		logOut: () => void | Promise<void>;
 	} = $props();
 </script>
 
@@ -40,7 +38,6 @@
 			{userEmail}
 			{userMemberID}
 			{labels}
-			{logOut}
 		/>
 	</Sidebar.Menu>
 </Sidebar.Footer>

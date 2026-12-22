@@ -21,15 +21,20 @@ function seoulDateShifted(date: string, offsetDays: number): string {
 	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(day);
 }
 
-function seoulDateAfter(offsetDays: number): string {
-	return seoulDateShifted(seoulDateToday(), offsetDays);
+function isWeekend(date: string): boolean {
+	return [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
-const movedFrom = seoulDateAfter(40);
-const movedTo = seoulDateAfter(41);
-const takenBackDate = seoulDateAfter(43);
-const correctedFrom = seoulDateAfter(-10);
-const correctedTo = seoulDateAfter(-9);
+function weekdayFrom(date: string, stepDays: 1 | -1): string {
+	const next = seoulDateShifted(date, stepDays);
+	return isWeekend(next) ? weekdayFrom(next, stepDays) : next;
+}
+
+const movedFrom = weekdayFrom(seoulDateShifted(seoulDateToday(), 40), 1);
+const movedTo = weekdayFrom(movedFrom, 1);
+const takenBackDate = weekdayFrom(movedTo, 1);
+const correctedTo = weekdayFrom(seoulDateShifted(seoulDateToday(), -9), -1);
+const correctedFrom = weekdayFrom(correctedTo, -1);
 
 function approvedWholeDay(date: string, note: string, memberID = member1ID) {
 	return {

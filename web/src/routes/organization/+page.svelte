@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SideSheet from '$lib/components/side-sheet.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
@@ -9,6 +10,8 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import NetworkIcon from '@lucide/svelte/icons/network';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { onMount } from 'svelte';
@@ -35,7 +38,7 @@
 	let isCompactOrg = $derived(orgContainerWidth > 0 ? orgContainerWidth < 960 : detailSheetViewport.current);
 	const controller = new OrganizationDirectoryController(adminBaseURL, text, adminPageText, () => currentLocale.value, page.data.workspaceScope ?? '');
 
-	const isAwaitingTeams = $derived(!controller.hasTeams && !controller.errorMessage);
+	const isAwaitingTeams = $derived(!controller.hasTeams && !controller.loadErrorMessage);
 	const orderedRecords = $derived([
 		...controller.records.filter((record) => controller.isOwnRecord(record)),
 		...controller.records.filter((record) => !controller.isOwnRecord(record))
@@ -118,7 +121,7 @@
 
 				<div class="grid min-h-0 min-w-0 grid-cols-1">
 					<div class="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-						<div class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
+						<div data-page-header="inset" class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
 							{#if controller.canManage}
 								<Button type="button" size="icon" variant="outline" aria-label={text.inviteMember} onclick={() => (isInviteOpen = true)}>
 									<UserPlusIcon />
@@ -172,13 +175,16 @@
 								{/snippet}
 							</FilterCombobox>
 						</div>
-						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-organization-scroll data-testid="organization-list-scroll">
+						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-page-scroll data-organization-scroll data-testid="organization-list-scroll">
+							{#if controller.loadErrorMessage}
+								<PageNotice icon={TriangleAlertIcon} title={controller.loadErrorMessage} action={{ run: () => controller.loadDirectory() }} />
+							{/if}
 							{#if controller.errorMessage}
 								<p role="alert" class="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{controller.errorMessage}</p>
 							{/if}
 							{#if controller.isLoading}
 								<OrganizationLoadingSkeleton label={text.title} organizationName={text.allOrganizations} />
-							{:else if controller.organizationSections.every((section) => section.records.length === 0) && !controller.errorMessage}
+							{:else if controller.organizationSections.every((section) => section.records.length === 0) && !controller.loadErrorMessage}
 								<Empty.Root>
 									<Empty.Header><Empty.Title>{controller.query.trim() || controller.groupID ? text.noMatches : text.empty}</Empty.Title></Empty.Header>
 									{#if controller.query.trim() || controller.groupID}
@@ -204,11 +210,7 @@
 	</div>
 
 	<Sheet.Root bind:open={isOrganizationSheetOpen}>
-		<Sheet.Content side="left" class="grid w-[min(20rem,90vw)] grid-rows-[auto_minmax(0,1fr)] gap-0 p-0 pt-[calc(var(--app-safe-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden" closeLabel={text.closeDetail}>
-			<Sheet.Header class="sr-only">
-				<Sheet.Title>{text.openOrganizations}</Sheet.Title>
-				<Sheet.Description>{text.allOrganizations}</Sheet.Description>
-			</Sheet.Header>
+		<SideSheet title={text.openOrganizations} description={text.allOrganizations} class="w-[min(20rem,90vw)] pt-[calc(var(--app-safe-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden">
 			<OrganizationOrganizationTree
 				tree={controller.organizationTree}
 				canManage={controller.canManageTeams}
@@ -224,7 +226,7 @@
 				onMove={(groupID, insertionIndex, depth) => controller.moveOrganization(groupID, insertionIndex, depth)}
 				onDelete={(groupID) => controller.organizationEdit.requestDelete(groupID)}
 			/>
-		</Sheet.Content>
+		</SideSheet>
 	</Sheet.Root>
 
 	{#if controller.selectedRecord}

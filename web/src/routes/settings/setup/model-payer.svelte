@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import * as Field from '$lib/components/ui/field';
@@ -25,7 +26,7 @@
 		try {
 			onChanged(await forgetModelKey());
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.removeModelKeyFailed;
+			errorMessage = userFacingFailure('settings setup model payer request failed', error, { failed: text.removeModelKeyFailed });
 		}
 	}
 

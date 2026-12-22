@@ -88,14 +88,14 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 const directMessageNames = (page: Page) =>
 	page.locator('[data-reorder-key]').filter({ has: page.locator('[data-sidebar="menu-button"]') }).allInnerTexts();
 
-test('direct conversations run newest message first under the conversation with the agent, and one that hears a message rises', async ({ page }) => {
+test('direct conversations run newest message first without the conversation with the agent, and one that hears a message rises', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
 	await signInToTheCompanyApp(page, conversations, sockets);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/messenger?channel=channel-notice');
 	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '최견본']);
 
 	await page.evaluate(() => {
 		const animate = Element.prototype.animate;
@@ -111,7 +111,7 @@ test('direct conversations run newest message first under the conversation with 
 		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-choi', messageID: 'arrived-choi', authorExternalID: choiExternalID } }));
 	}
 
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['최견본', '박예시']);
 	const slidRows = (await page.locator('body').getAttribute('data-slid-rows')) ?? '';
 	expect(slidRows.split(' ').toSorted()).toEqual(['dm-choi', 'dm-park']);
 });
@@ -124,7 +124,7 @@ test('while the pointer rests on the direct conversations they hold still, and t
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/messenger?channel=channel-notice');
 	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '최견본']);
 	const listReads = () => asked.filter((capability) => capability === 'person.conversations.list').length;
 	const listReadsBefore = listReads();
 
@@ -136,7 +136,7 @@ test('while the pointer rests on the direct conversations they hold still, and t
 	}
 	await expect.poll(listReads).toBeGreaterThan(listReadsBefore);
 	await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-	expect(await directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	expect(await directMessageNames(page)).toEqual(['박예시', '최견본']);
 
 	const newcomerExternalID = 'e'.repeat(64);
 	const listReadsBeforeNewcomer = listReads();
@@ -145,11 +145,11 @@ test('while the pointer rests on the direct conversations they hold still, and t
 		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-newcomer', messageID: 'arrived-newcomer', authorExternalID: newcomerExternalID } }));
 	}
 	await expect.poll(listReads).toBeGreaterThan(listReadsBeforeNewcomer);
-	await expect.poll(() => directMessageNames(page)).toHaveLength(4);
-	expect(await directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본', '새 대화']);
+	await expect.poll(() => directMessageNames(page)).toHaveLength(3);
+	expect(await directMessageNames(page)).toEqual(['박예시', '최견본', '새 대화']);
 
 	await page.mouse.move(800, 400);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '새 대화', '최견본', '박예시']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['새 대화', '최견본', '박예시']);
 });
 
 test('a direct conversation nobody has spoken in shows only while it is open, and stays once a message arrives', async ({ page }) => {
@@ -162,24 +162,24 @@ test('a direct conversation nobody has spoken in shows only while it is open, an
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/messenger?channel=channel-notice');
 	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '최견본']);
 
 	await page.goto('/messenger?channel=dm-quiet');
 	await waitForHydration(page);
 	await expect.poll(() => directMessageNames(page)).toContain('조용한 대화');
 
 	await page.locator('[data-sidebar="menu-item"]').filter({ hasText: '공지' }).click();
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '최견본']);
 
 	const quiet = conversations.find((conversation) => conversation.id === 'dm-quiet');
 	if (quiet) Object.assign(quiet, { hasNoMessages: false, lastMessageAt: '2026-11-16T12:00:00.000Z' });
 	for (const socket of sockets) {
 		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-quiet', messageID: 'arrived-quiet', authorExternalID: 'f'.repeat(64) } }));
 	}
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '조용한 대화', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['조용한 대화', '박예시', '최견본']);
 });
 
-test('a direct conversation pinned from its menu stays under the agent in pin order, past a newer message, until it is unpinned', async ({ page }) => {
+test('a direct conversation pinned from its menu stays on top in pin order, past a newer message, until it is unpinned', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
 	const pinned: string[] = [];
@@ -187,18 +187,13 @@ test('a direct conversation pinned from its menu stays under the agent in pin or
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/messenger?channel=channel-notice');
 	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '최견본']);
 	const row = (id: string) => page.locator(`[data-reorder-key="${id}"]`);
 	const pinnedMark = (id: string) => row(id).getByRole('img', { name: '고정됨' });
 
-	await row('dm-agent').click({ button: 'right' });
-	await expect(page.getByRole('menuitem', { name: '이 대화 알림 끄기' })).toBeVisible();
-	await expect(page.getByRole('menuitem', { name: '고정하기' })).toHaveCount(0);
-	await page.keyboard.press('Escape');
-
 	await row('dm-choi').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '고정하기' }).click();
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['최견본', '박예시']);
 	await expect(pinnedMark('dm-choi')).toBeVisible();
 	await expect(pinnedMark('dm-park')).toHaveCount(0);
 	expect(pinned).toEqual(['dm-choi']);
@@ -208,24 +203,24 @@ test('a direct conversation pinned from its menu stays under the agent in pin or
 	await expect.poll(() => pinned).toEqual(['dm-choi', 'dm-park']);
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	await page.mouse.move(800, 400);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['최견본', '박예시']);
 
 	conversations.push({ id: 'dm-newcomer', name: '새 대화', kind: 'dm', isPrivate: true, participantExternalIDs: [readerExternalID, 'e'.repeat(64)], lastMessageAt: '2026-11-17T09:00:00.000Z' });
 	for (const socket of sockets) {
 		socket.send(JSON.stringify({ kind: 'deliver', event: { kind: 'message.arrived', conversationID: 'dm-newcomer', messageID: 'arrived-newcomer', authorExternalID: 'e'.repeat(64) } }));
 	}
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '최견본', '박예시', '새 대화']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['최견본', '박예시', '새 대화']);
 
 	await row('dm-choi').click({ button: 'right' });
 	await page.getByRole('menuitem', { name: '고정 해제' }).click();
 	await page.mouse.move(800, 400);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '새 대화', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '새 대화', '최견본']);
 	await expect(pinnedMark('dm-choi')).toHaveCount(0);
 	expect(pinned).toEqual(['dm-park']);
 
 	await page.reload();
 	await waitForHydration(page);
-	await expect.poll(() => directMessageNames(page)).toEqual(['김인턴', '박예시', '새 대화', '최견본']);
+	await expect.poll(() => directMessageNames(page)).toEqual(['박예시', '새 대화', '최견본']);
 	await expect(pinnedMark('dm-park')).toBeVisible();
 });
 

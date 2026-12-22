@@ -64,7 +64,7 @@ async function openChannel(page: Page): Promise<DraftMentionsFixture> {
 }
 
 function composerOf(page: Page): Locator {
-	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	return page.getByRole('combobox', { name: '메시지 보내기' });
 }
 
 async function writeDraftCallingOnPark(page: Page): Promise<void> {

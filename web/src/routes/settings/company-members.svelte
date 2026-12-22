@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import * as Card from '$lib/components/ui/card';
 	import * as Dialog from '$lib/components/ui/dialog';
@@ -48,29 +51,31 @@
 	let busyMemberID = $state('');
 	let issued = $state<MemberInvitation | null>(null);
 	let errorMessage = $state('');
+	let loadError = $state('');
 
-	const isLoading = $derived(companyPeopleRead.value === undefined && errorMessage === '');
+	const isLoading = $derived(companyPeopleRead.value === undefined && loadError === '');
 
 	onMount(async () => {
 		try {
 			await companyPeopleRead.read();
 		} catch (error) {
-			errorMessage = unavailableMessageOf(error);
+			loadError = unavailableMessageOf(error);
 		}
 	});
 
 	async function readTheChangedDirectory() {
 		errorMessage = '';
+		loadError = '';
 		invalidateCompanyDirectoryCache();
 		try {
 			await companyPeopleRead.refresh();
 		} catch (error) {
-			errorMessage = unavailableMessageOf(error);
+			loadError = unavailableMessageOf(error);
 		}
 	}
 
 	function unavailableMessageOf(error: unknown): string {
-		return error instanceof Error ? error.message : text.membersUnavailable;
+		return userFacingFailure('settings company members request failed', error, { failed: text.membersUnavailable });
 	}
 
 	function tabledMemberOf(person: RecordPerson): TabledMember {
@@ -101,7 +106,7 @@
 			leaving = null;
 			await readTheChangedDirectory();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.removeFailed;
+			errorMessage = userFacingFailure('settings company members request failed', error, { failed: text.removeFailed });
 		} finally {
 			isRemoving = false;
 		}
@@ -119,7 +124,7 @@
 			issued = await resetMemberPassword(resetting.id);
 			resetting = null;
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.resetPasswordFailed;
+			errorMessage = userFacingFailure('settings company members request failed', error, { failed: text.resetPasswordFailed });
 		} finally {
 			busyMemberID = '';
 		}
@@ -138,7 +143,7 @@
 			wiping = null;
 			toast.success(text.wipeMessagesDone.replace('{count}', String(wiped.deletedCount)));
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : text.wipeMessagesFailed;
+			errorMessage = userFacingFailure('settings company members request failed', error, { failed: text.wipeMessagesFailed });
 		} finally {
 			busyMemberID = '';
 		}
@@ -193,9 +198,11 @@
 	</div>
 {/snippet}
 
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
+
 <Card.Root>
 	<Card.Content class="grid gap-4">
-		<MemberTable {members} {isLoading} hasLoadError={Boolean(errorMessage)} text={tableText} extraHeaders={actionsHeader} extraCells={actionsCell} mobileAction={memberActions} extraColumnCount={1} />
+		<MemberTable {members} {isLoading} hasLoadError={Boolean(loadError)} text={tableText} extraHeaders={actionsHeader} extraCells={actionsCell} mobileAction={memberActions} extraColumnCount={1} />
 		<div>
 			<Button type="button" variant="outline" onclick={() => (isInviteOpen = true)}>
 				<UserPlusIcon />

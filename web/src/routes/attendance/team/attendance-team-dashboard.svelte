@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { displayPersonName } from '$lib/person-name.svelte';
  import ListPaginationFooter from "$lib/components/list-pagination-footer.svelte";
 	import { supabaseAttendanceTodaySummary } from '$lib/attendance/supabase-attendance';
@@ -6,7 +9,6 @@
 	import { buildTeamRowsForDates } from './team-status-table-model';
 	import { companyDateOf, companyTimeOf } from '$lib/company-time';
 	import { deviceTimeZone } from '$lib/time-zone/viewer-time-zone';
-	import OwnAttendanceStrip from './own-attendance-strip.svelte';
 	import TeamStatusDayProgress from './team-status-day-progress.svelte';
 	import TeamPersonMonth from './team-person-month.svelte';
 	import { ToolRefused } from '$lib/public-api-call';
@@ -30,7 +32,8 @@
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
- import OwnClockAction from './own-clock-action.svelte';
+ import OwnAttendanceCard from './own-attendance-card.svelte';
+	import { memberStatusName, ownAttendance } from './own-attendance.svelte';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
 	import * as InputGroup from '$lib/components/ui/input-group';
@@ -57,12 +60,6 @@
 	const text = createPageText(attendanceText);
 	const teamState = getAttendanceTeamState();
 	const attendanceView = getAttendanceViewState();
-	const isOwnDayPending = $derived(!myAttendanceToday.summary);
-	const ownEmail = $derived(myAttendanceToday.summary?.currentUserEmail ?? appNavigation.userEmail);
-	const ownName = $derived(appNavigation.displayUserName);
-	const ownStatusKind = $derived(myAttendanceToday.activeLeave ? 'away' : myAttendanceToday.status === 'working' ? 'working' : myAttendanceToday.status === 'finished' ? 'done' : 'not_started');
-	const ownStatus = $derived(statusName(ownStatusKind));
-	const ownLocation = $derived(myAttendanceToday.day.activeSegment?.locationName ?? '—');
 	const companyTotals = $derived(teamState.companySummary);
 	const teamError = $derived(myAttendanceToday.summary ? teamState.error : '');
 	const areTeamsPending = $derived(!teamState.hasLoadedTeams && !teamError);
@@ -99,7 +96,6 @@
     const progressDate = $derived(companyDateOf(progressNow, myAttendanceToday.summary?.timeZone ?? 'UTC'));
     const progressTime = $derived(companyTimeOf(progressNow, myAttendanceToday.summary?.timeZone ?? 'UTC'));
     const todayDays = $derived(new Map((todaySummary ? buildTeamRowsForDates([progressDate], todaySummary, text, progressDate, todaySummary, progressTime, progressNow) : []).map(row => [row.memberID, row.days[0]])));
-    const ownDay = $derived(myAttendanceToday.summary ? buildTeamRowsForDates([progressDate], myAttendanceToday.summary, text, progressDate, myAttendanceToday.summary, progressTime, progressNow).find(row => row.email === ownEmail)?.days[0] : undefined);
     let todayError = $state('');
     let todayLoading = $state(false);
     let todayScope = '';
@@ -112,7 +108,7 @@
         if (scope !== todayScope) { todaySummary = null; todayScope = scope; }
         todayError = '';
         todayLoading = Boolean(requester && members.length);
-        if (requester && members.length) void supabaseAttendanceTodaySummary(members.map(member => ({memberID:member.memberID,email:member.email,displayName:member.name})), requester).then(summary => {if(active) todaySummary = summary;}).catch(error => {if(active) { if(error instanceof ToolRefused && [401, 403].includes(error.status)) todaySummary = null; todayError = error instanceof Error ? error.message : String(error); }}).finally(() => {if(active) todayLoading = false;});
+        if (requester && members.length) void supabaseAttendanceTodaySummary(members.map(member => ({memberID:member.memberID,email:member.email,displayName:member.name})), requester).then(summary => {if(active) todaySummary = summary;}).catch(error => {if(active) { if(error instanceof ToolRefused && [401, 403].includes(error.status)) todaySummary = null; todayError = userFacingFailure('team today summary failed to load', error, { failed: text.teamLoadFailed }); }}).finally(() => {if(active) todayLoading = false;});
         return () => {active = false;};
     });
 
@@ -165,7 +161,7 @@
     function openOwnRecord(): void {
         const own = myAttendanceToday.summary;
         if (!own?.currentMemberID) return;
-        selectedMember = {memberID: own.currentMemberID, name: ownName, email: ownEmail, teamKey: '', status: ownStatusKind, latestAt: myAttendanceToday.day.clockIn?.occurredAt ?? null, location: ownLocation === '—' ? null : ownLocation};
+        selectedMember = {memberID: own.currentMemberID, name: ownAttendance.name, email: ownAttendance.email, teamKey: '', status: ownAttendance.statusKind, latestAt: myAttendanceToday.day.clockIn?.occurredAt ?? null, location: ownAttendance.location};
         sheetOpen = true;
     }
 
@@ -175,13 +171,6 @@
 		}).format(new Date(instant));
 	}
 
-	function statusName(status: string): string {
-		if (status === 'working') return text.working;
-		if (status === 'done') return text.finished;
-		if (status === 'away') return text.onLeave;
-		if (status === 'needs_checkout') return text.working;
-		return text.teamNotStarted;
-	}
 
 
 	function selectTeam(key: string, status: MemberStatusFilter | '' = ''): void {
@@ -219,13 +208,8 @@
 </script>
 	<div class="mx-auto flex w-full max-w-7xl flex-col gap-6 max-sm:gap-4" data-testid="attendance-team-dashboard" aria-busy={areTeamsPending || teamState.isLoadingTeams || teamState.isLoadingMembers}>
 
-        {#if myAttendanceToday.loadFailure && !myAttendanceToday.isShowingStored}<p role="alert" class="text-sm text-destructive">{myAttendanceToday.loadFailure}</p>{/if}
-        <Card.Root class="gap-0 py-0" data-testid="attendance-own-strip" aria-busy={isOwnDayPending || myAttendanceToday.isLoading}>
-            {#if isOwnDayPending}<AttendancePending />{/if}
-            <OwnAttendanceStrip name={ownName} email={ownEmail} status={ownStatusKind} statusLabel={ownStatus} day={ownDay} location={ownLocation === '—' ? null : ownLocation} now={progressNow} isPending={isOwnDayPending} onclick={openOwnRecord}>
-                {#snippet action()}<OwnClockAction />{/snippet}
-            </OwnAttendanceStrip>
-        </Card.Root>
+        {#if myAttendanceToday.loadFailure && !myAttendanceToday.isShowingStored}<PageNotice icon={TriangleAlertIcon} title={myAttendanceToday.loadFailure} action={{ run: () => myAttendanceToday.refresh() }} />{/if}
+        <OwnAttendanceCard openRecord={openOwnRecord} />
         {#if !teamState.selectedTeamKey && (companyTotals || areTeamsPending)}
 			<AttendanceCompanyMetrics summary={companyTotals} onSelect={(status) => selectTeam(companyScopeKey, status)} />
         {/if}
@@ -243,8 +227,7 @@
 
 		{#if !teamState.selectedTeamKey}
 			{#if teamError}
-				<p role="alert" class="text-sm text-destructive">{text.teamLoadFailed} {teamError}</p>
-				<Button variant="outline" size="sm" onclick={() => teamState.loadTeams()}>{text.refresh}</Button>
+				<PageNotice icon={TriangleAlertIcon} title={teamError} action={{ run: () => teamState.loadTeams() }} />
 			{/if}
 			{#if areTeamsPending}
 				<AttendancePending />
@@ -306,11 +289,10 @@
 				</Select.Root>
 			</div>
 			{#if teamState.memberError}
-				<p role="alert" class="text-sm text-destructive">{teamState.memberError}</p>
-				<Button variant="outline" size="sm" onclick={() => teamState.loadMembers()}>{text.refresh}</Button>
+				<PageNotice icon={TriangleAlertIcon} title={teamState.memberError} action={{ run: () => teamState.loadMembers() }} />
 			{/if}
 			{#if areMembersPending || teamState.members.length || !teamState.memberError}
-				{#if todayError}<p role="alert" class="text-sm text-destructive">{todayError}</p>{/if}
+				{#if todayError}<PageNotice icon={TriangleAlertIcon} title={todayError} />{/if}
 				<Card.Root class={cn('gap-0 py-0', teamState.isShowingEarlierMembers && 'opacity-60')} data-testid="team-employee-page">
 					<Card.Content class="flex flex-col gap-0.5 p-2">
 						{#if areMembersPending}<AttendancePending />{/if}
@@ -359,7 +341,7 @@
 					<Sheet.Description>{openedMember.email}{openedMember.teamKey ? ' · ' + (teamState.teams.find(team => team.teamKey === openedMember?.teamKey) ? teamName(teamState.teams.find(team => team.teamKey === openedMember?.teamKey)!) : '') : ''}</Sheet.Description>
 				</Sheet.Header>
 				<div class="space-y-4 px-4">
-					{#if openedMember.status !== 'not_started'}<Badge>{statusName(openedMember.status)}</Badge>{/if}
+					{#if openedMember.status !== 'not_started'}<Badge>{memberStatusName(openedMember.status, text)}</Badge>{/if}
 					<p class="flex items-center gap-2 text-sm"><Clock3Icon class="size-4" />{openedMember.latestAt ? timeOf(openedMember.latestAt) : '—'}</p>
 					{#if isOpenedLocationPending && openedMember.status === 'working'}
 						<Skeleton class="h-5 w-12" aria-hidden="true" />

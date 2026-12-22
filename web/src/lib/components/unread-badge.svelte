@@ -29,7 +29,7 @@
 		tone === 'muted'
 			? 'bg-muted text-muted-foreground border-0'
 			: tone === 'destructive'
-				? 'bg-destructive text-destructive-foreground border-0'
+				? 'bg-destructive-solid text-destructive-foreground border-0'
 				: tone === 'outline'
 					? 'bg-transparent text-foreground border border-border'
 					: 'bg-brand text-brand-foreground border-0'

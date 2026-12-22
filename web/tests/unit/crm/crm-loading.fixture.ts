@@ -128,7 +128,7 @@ test('base currency failure is observed even while the directory remains pending
 	await controller.load(owner.email);
 	expect(controller.hasData).toBe(false);
 	expect(controller.isLoading).toBe(false);
-	expect(controller.errorMessage).toBe('base currency unavailable');
+	expect(controller.errorMessage).toBe(crmText.en.processingFailed);
 	controller.dispose();
 	pending.resolve({ records: [], availableGroups: [] });
 });
@@ -297,7 +297,7 @@ test('a fast failure keeps the page loading until the answers still on their way
 	await loading;
 	expect(controller.hasData).toBe(true);
 	expect(controller.organizations[0].name).toBe('Sample Account');
-	expect(controller.errorMessage).toBe('base currency unavailable');
+	expect(controller.errorMessage).toBe(crmText.en.processingFailed);
 	expect(controller.areContactsUnread).toBe(false);
 });
 
@@ -312,7 +312,7 @@ test('failed contacts are never called empty or remembered, and a late directory
 	const controller = new CRMPageController(crmText.en);
 	await controller.load(owner.email);
 	expect(controller.hasData).toBe(true);
-	expect(controller.errorMessage).toBe('contacts unavailable');
+	expect(controller.errorMessage).toBe(crmText.en.processingFailed);
 	expect(controller.areContactsUnread).toBe(true);
 	lateDirectory.resolve({ records: [owner], availableGroups: [] });
 	await lateDirectory.promise;

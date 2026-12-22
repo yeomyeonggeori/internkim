@@ -1,17 +1,19 @@
 <script lang="ts">
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
 	import {
 		forgetPasskey,
 		isPasskeySupported,
-		passkeyFailureText,
 		refusalOf,
 		registerPasskey,
 		type Passkey
 	} from '$lib/supabase-passkey';
 	import FingerprintIcon from '@lucide/svelte/icons/fingerprint';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { toast } from 'svelte-sonner';
 	import PendingRow from './pending-row.svelte';
 	import { passkeysRead } from './settings-reads';
@@ -22,7 +24,7 @@
 	const isKnownUnsupported = typeof window !== 'undefined' && !isPasskeySupported();
 
 	const passkeys = $derived(passkeysRead.value ?? []);
-	let hasLoadError = $state(false);
+	let loadError = $state('');
 	let removingID = $state('');
 	let isRegistering = $state(false);
 
@@ -40,12 +42,11 @@
 	}
 
 	async function load(isAfterChange = false) {
-		hasLoadError = false;
+		loadError = '';
 		try {
 			await (isAfterChange ? passkeysRead.refresh() : passkeysRead.read());
-		} catch {
-			hasLoadError = true;
-			toast.error(text.passkeysLoadFailed);
+		} catch (error) {
+			loadError = userFacingFailure('the passkeys could not be loaded', error, { failed: text.passkeysLoadFailed });
 		}
 	}
 
@@ -58,7 +59,7 @@
 		} catch (error) {
 			const refusal = refusalOf(error);
 			if (refusal === 'already-registered') toast.error(text.passkeyAlreadyRegistered);
-			else if (refusal === 'failed') toast.error(passkeyFailureText(text.passkeyFailed, error));
+			else if (refusal === 'failed') toast.error(userFacingFailure('the passkey could not be registered', error, { failed: text.passkeyFailed }));
 		} finally {
 			isRegistering = false;
 		}
@@ -71,7 +72,7 @@
 			toast.success(text.passkeyRemoved);
 			await load(true);
 		} catch (error) {
-			toast.error(error instanceof Error ? error.message : text.passkeyFailed);
+			toast.error(userFacingFailure('settings sign in passkeys request failed', error, { failed: text.passkeyFailed }));
 		} finally {
 			removingID = '';
 		}
@@ -79,6 +80,8 @@
 
 	onMount(load);
 </script>
+
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
 <Card.Root>
 	<Card.Header>
@@ -89,10 +92,9 @@
 		{#if isKnownUnsupported}
 			<p class="text-sm text-muted-foreground">{text.passkeysUnsupported}</p>
 		{:else}
-			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.passkeysLoadFailed}</p>{/if}
-			{#if passkeysRead.value === undefined && !hasLoadError}
+			{#if passkeysRead.value === undefined && !loadError}
 				<PendingRow label={text.passkeys} />
-			{:else if passkeys.length === 0 && !hasLoadError}
+			{:else if passkeys.length === 0 && !loadError}
 				<Empty.Root class="min-h-16 p-3"><Empty.Header><Empty.Title>{text.noPasskeys}</Empty.Title></Empty.Header></Empty.Root>
 			{:else}
 				<ul class="grid gap-2">

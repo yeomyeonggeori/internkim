@@ -101,7 +101,7 @@ describe('a file attached to a mail being written', () => {
 		sendsRefused = 1;
 
 		await controller.sendMessage();
-		expect(controller.composeMessage).toBe('the mail server refused');
+		expect(controller.composeMessage).toBe('Could not send message.');
 		expect(controller.isComposeOpen).toBe(true);
 		await controller.sendMessage();
 

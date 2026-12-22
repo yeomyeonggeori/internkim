@@ -8,8 +8,8 @@ describe('an inbox this device remembers as empty', () => {
 		expect(reported).toEqual({
 			hasLoadedRememberedEntry: true,
 			hasLoadedBeforeAnswer: false,
-			afterFailure: { hasLoaded: false, error: 'the inbox is broken' },
-			afterAnswer: { hasLoaded: true, error: '' }
+			afterFailure: { hasLoaded: false, hasFailed: true },
+			afterAnswer: { hasLoaded: true, hasFailed: false }
 		});
 	}, ownProcessTimeoutMilliseconds);
 });

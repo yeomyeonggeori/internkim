@@ -17,6 +17,10 @@
 	import { taskByID, taskHistory, taskStatePreview } from '$lib/task/task-state';
 	import { taskWindowKey, type TaskWindow } from '$lib/task/task-window';
 	import { ToolRefused } from '$lib/public-api-call';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import { subscribeTaskWrites } from '$lib/task/task-live-refresh';
 	import { supersededLoadIsNotAFailure, type TaskLoadOptions } from './task-load-tracker';
 	import { createTaskReadSession, readCoversWrite, type TaskReadContext } from './task-read-session';
@@ -57,6 +61,7 @@
 		taskReportModelLoader.current()?.createTaskReportSections ?? null
 	);
 	let paneError = $state('');
+	let definitionsError = $state('');
 	let pendingTaskID = $state('');
 	let focusedTask = $state<Task | null>(null);
 	let isLoading = $state(true);
@@ -130,6 +135,7 @@
 				cacheSavedAt = 0;
 				relationshipHistory = null;
 				paneError = '';
+				definitionsError = '';
 				pendingTaskID = page.url.searchParams.get('task') ?? '';
 			}
 			selectedWeek = shownWeek;
@@ -220,10 +226,14 @@
 		return promise;
 	}
 
+	function loadFailure(reason: string, error: unknown): string {
+		return userFacingFailure(reason, error, { failed: text.loadError });
+	}
+
 	function readTask(scope: string, window: TaskWindow) {
 		return fetchTaskState(scope, window).then(
-			state => ({ state, error: '', denied: false }),
-			(error: unknown) => ({ state: null, error: error instanceof Error ? error.message : String(error), denied: error instanceof ToolRefused && (error.status === 401 || error.status === 403) })
+			state => ({ state, error: null, denied: false }),
+			(error: unknown) => ({ state: null, error, denied: error instanceof ToolRefused && (error.status === 401 || error.status === 403) })
 		);
 	}
 
@@ -251,7 +261,7 @@
 		} catch (error) {
 			if (scope !== taskScope) return false;
 			if (generation !== taskSnapshotGeneration()) return readRelationshipHistory(scope);
-			relationshipHistoryError = error instanceof Error ? error.message : text.loadError;
+			relationshipHistoryError = loadFailure('task relationship history load failed', error);
 			return false;
 		}
 	}
@@ -281,17 +291,17 @@
 				summary = null;
 				cacheSavedAt = 0;
 				stateReadGeneration = -1;
-				errorMessage = loaded.error || text.loadError;
+				errorMessage = loadFailure('task read denied', loaded.error);
 				return false;
 			}
 			if (!loaded.state && !taskState) summary = null;
-			if (!loaded.state) throw new Error(loaded.error || text.loadError);
+			if (!loaded.state) throw loaded.error;
 			stateReadGeneration = readGeneration;
 			applyTaskState(loaded.state, true);
 			return true;
 		} catch (error) {
 			if (!isCurrent()) return supersededLoadIsNotAFailure;
-			errorMessage = error instanceof Error ? error.message : text.loadError;
+			errorMessage = loadFailure('task read failed', error);
 			if (!taskState) summary = null;
 			return false;
 		} finally {
@@ -330,7 +340,7 @@
 		}
 		void taskByID(taskID).then(
 			(task) => { if (scope === taskScope) focusedTask = task; },
-			(error: unknown) => { if (scope === taskScope) errorMessage = error instanceof Error ? error.message : text.loadError; }
+			(error: unknown) => { if (scope === taskScope) errorMessage = loadFailure('task detail load failed', error); }
 		);
 	}
 
@@ -372,7 +382,7 @@
 	function selectReport() {
 		paneError = '';
 		const scope = taskScope;
-		void loadReport().catch(error => { if (scope === taskScope) paneError = error instanceof Error ? error.message : text.loadError; });
+		void loadReport().catch(error => { if (scope === taskScope) paneError = loadFailure('task report load failed', error); });
 	}
 
 	async function loadReport(): Promise<void> {
@@ -384,8 +394,8 @@
 
 	function openDefinitions() {
 		isDefinitionsOpen = true;
-		paneError = '';
-		if (!TaskDefinitionsEditor) void taskDefinitionsEditorLoader.load().then(editor => { TaskDefinitionsEditor = editor; }, error => { paneError = error instanceof Error ? error.message : text.loadError; });
+		definitionsError = '';
+		if (!TaskDefinitionsEditor) void taskDefinitionsEditorLoader.load().then(editor => { TaskDefinitionsEditor = editor; }, error => { definitionsError = loadFailure('task definitions load failed', error); });
 	}
 
 	function refreshAfterTaskWrite(heardGeneration: number): void {
@@ -408,11 +418,9 @@
 </svelte:head>
 
 <main data-task-ready={!isLoading && !errorMessage && isStateFresh} data-task-progress={isLoading ? summary ? 'tasks' : 'skeleton' : cacheSavedAt ? 'snapshot' : 'ready'} class="min-w-0 flex-1 bg-background text-foreground">
-	<div class="flex w-full min-w-0 flex-col gap-6 px-3 py-6 [--task-board-gutter:0.75rem] max-sm:gap-4 max-sm:py-4">
+	<div class="flex w-full min-w-0 flex-col gap-6 px-3 py-6 [--task-board-gutter:0.75rem] max-sm:gap-4 max-sm:pt-2.5 max-sm:pb-4">
 		{#if errorMessage}
-			<div class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-				{errorMessage}
-			</div>
+			<PageNotice icon={TriangleAlertIcon} title={errorMessage} />
 		{/if}
 
 		{#key data.taskScope}
@@ -458,12 +466,16 @@
 			<TaskReportView {sections} {summary} text={text.report} isAwaitingPeople={isRefreshing && !summary?.peopleReady} showEmpty={isStateFresh && !isLoading && !errorMessage} />
 		</div>
 	{/if}
-	{#if paneError}<p role="alert" class="text-sm text-destructive">{paneError}</p><button class="mt-2 text-sm underline" onclick={selectReport}>{text.retryHistory}</button>
+	{#if paneError}
+		<PageNotice icon={TriangleAlertIcon} title={paneError} action={{ run: selectReport }} />
 	{:else if !errorMessage && (!TaskReportView || !isWindowShown)}<TaskReportFrame label={text.loading} text={text.report} members={knownSummary?.members ?? []} arePeopleKnown={knownSummary?.peopleReady ?? false} {hasWeeklyDistance} />{/if}
 {/snippet}
 
 <Sheet.Root bind:open={isDefinitionsOpen}>
 	<Sheet.Content class="w-full gap-0 overflow-y-auto sm:max-w-3xl">
+		{#if definitionsError && !TaskDefinitionsEditor}
+			<NoticeStrip icon={TriangleAlertIcon} title={definitionsError} />
+		{/if}
 		<Sheet.Header class="border-b">
 			<Sheet.Title>{text.settings.definitions}</Sheet.Title>
 		</Sheet.Header>
@@ -476,9 +488,7 @@
 					text={text.definitions}
 					{loadTask}
 				/>
-			{:else if paneError}
-				<p role="alert" class="text-sm text-destructive">{paneError}</p>
-			{:else}
+			{:else if !definitionsError}
 				<span role="status" aria-busy="true" class="sr-only">{text.loading}</span>
 				<div class="grid gap-3" aria-hidden="true">
 					<Skeleton class="h-5 w-24" />

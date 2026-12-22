@@ -44,7 +44,7 @@ for (const width of everyLayoutBand) {
 		await fits(page);
 		if (width < smallBreakpointWidth) {
 			const titleLabel = toolbar.locator('.calendar-toolbar-title');
-			const more = toolbar.getByRole('button', { name: '월 일정 도구', exact: true });
+			const more = toolbar.getByRole('button', { name: /일정 도구$/ });
 			const todayButton = toolbar.getByRole('button', { name: '오늘', exact: true });
 			for (const control of [titleLabel, more, todayButton]) await expect(control).toBeVisible();
 			const [title, moreBox, today] = await boxesAtOnce(page, [titleLabel, more, todayButton]);
@@ -59,17 +59,13 @@ for (const width of everyLayoutBand) {
 			await screenshot(page, `calendar-compact-${width}`);
 			await more.click();
 			await expect(page.getByRole('tab', { name: '주', exact: true })).toBeVisible();
-			const participant = page.getByRole('combobox', { name: '참여자 선택', exact: true });
-			await expect(participant).toBeVisible();
+			await expect(page.getByRole('menuitem', { name: /^참여자/ })).toBeVisible();
 			await screenshot(page, `calendar-tools-${width}`);
-			await participant.click();
-			await expect(page.getByRole('combobox').last()).toBeVisible();
-			await page.keyboard.press('Escape');
-			await page.getByRole('button', { name: '설정', exact: true }).click();
+			await page.getByRole('menuitem', { name: '설정', exact: true }).click();
 			await expect(page.getByRole('dialog')).toBeVisible();
 			await fits(page);
 		} else {
-			await expect(toolbar.getByRole('button', { name: '월 일정 도구', exact: true })).toBeHidden();
+			await expect(toolbar.getByRole('button', { name: /일정 도구$/ })).toBeHidden();
 			await expect(toolbar.getByRole('combobox', { name: '참여자 선택', exact: true })).toBeVisible();
 			await screenshot(page, `calendar-compact-${width}`);
 		}
@@ -210,7 +206,7 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	expect(statusBarBackdrop.top).toBe(0);
 	expect(statusBarBackdrop.height).toBeGreaterThanOrEqual(47);
 	expect(statusBarBackdrop.backgroundImage).toContain('linear-gradient');
-	const lastLabelBottom = await navigation.locator('a, button').last().locator('span').evaluate(label => label.getBoundingClientRect().bottom);
+	const lastLabelBottom = await navigation.locator('a, button').last().locator('span').last().evaluate(label => label.getBoundingClientRect().bottom);
 	expect(844 - lastLabelBottom).toBeGreaterThanOrEqual(34);
 	const tabsUnderTheScreenEdge = await navigation.locator('a, button').evaluateAll(items =>
 		items.map(item => {
@@ -219,93 +215,22 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 		})
 	);
 	expect(tabsUnderTheScreenEdge).toEqual([true, true, true, true, true]);
-
-	await waitForHydration(page);
-	await navigation.locator('button').last().click();
-	const sheetContent = page.locator('[data-slot="sheet-content"]');
-	const sheetOverlay = page.locator('[data-slot="sheet-overlay"]');
-	await expect(sheetContent).toBeVisible();
-	await expect(sheetOverlay).toBeVisible();
-	const sidebarLayering = await page.evaluate(() => {
-		const overlay = document.querySelector('[data-slot="sheet-overlay"]');
-		const content = document.querySelector('[data-slot="sheet-content"]');
-		const firstItem = content?.querySelector('button, a');
-		if (!overlay || !content || !firstItem) return null;
-		const overlayBounds = overlay.getBoundingClientRect();
-		const contentBounds = content.getBoundingClientRect();
-		const firstItemBounds = firstItem.getBoundingClientRect();
-		return {
-			overlayTop: overlayBounds.top,
-			overlayZIndex: Number(getComputedStyle(overlay).zIndex),
-			contentTop: contentBounds.top,
-			contentZIndex: Number(getComputedStyle(content).zIndex),
-			firstItemTop: firstItemBounds.top,
-			topLeftHitSlot: document.elementFromPoint(16, 20)?.getAttribute('data-slot'),
-			topRightHitSlot: document.elementFromPoint(374, 20)?.closest('[data-slot="sheet-content"]')?.getAttribute('data-slot')
-		};
-	});
-	expect(sidebarLayering).not.toBeNull();
-	expect(sidebarLayering?.overlayTop).toBe(0);
-	expect(sidebarLayering?.contentTop).toBe(0);
-	expect(sidebarLayering?.firstItemTop).toBeGreaterThanOrEqual(47);
-	expect(sidebarLayering?.overlayZIndex).toBeGreaterThan(statusBarBackdrop.zIndex);
-	expect(sidebarLayering?.contentZIndex).toBeGreaterThan(sidebarLayering?.overlayZIndex ?? 0);
-	expect(sidebarLayering?.topLeftHitSlot).toBe('sheet-overlay');
-	expect(sidebarLayering?.topRightHitSlot).toBe('sheet-content');
-
-	const sheetUnderTheStatusBar = await sheetContent.evaluate((sheet) => {
-		const fade = sheet.querySelector('[data-sheet-status-bar-fade]');
-		const scroller = fade?.nextElementSibling;
-		if (!fade || !scroller) return null;
-		return {
-			fadeBackground: getComputedStyle(fade).backgroundImage,
-			fadeHeight: fade.getBoundingClientRect().height,
-			scrollerTop: scroller.getBoundingClientRect().top
-		};
-	});
-	expect(sheetUnderTheStatusBar?.fadeBackground).toContain('linear-gradient');
-	expect(sheetUnderTheStatusBar?.fadeHeight).toBe(47);
-	expect(sheetUnderTheStatusBar?.scrollerTop, 'the sheet scrolls under the status bar, where the fade covers it').toBe(0);
 });
 
-async function swipeAcross(page: Page, from: number, to: number, y: number) {
-	await page.locator('[data-slot="sheet-content"]').evaluate(
-		(sheet, { from, to, y }) => {
-			const at = (type: string, x: number, pointY: number) =>
-				new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: pointY, bubbles: true });
-			sheet.dispatchEvent(at('pointerdown', from, y));
-			for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', from + ((to - from) * step) / 6, y));
-			window.dispatchEvent(at('pointerup', to, y));
-		},
-		{ from, to, y }
-	);
-}
-
-test('a side sheet closes when it is swiped toward its edge, and stays when the swipe is up and down', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+test('a page starts below the status bar and scrolls beneath it', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 500 });
 	await routeCalendarShellAPI(page);
-	await page.route('**/api/v1/tools/event_list/invoke', route => route.fulfill({ json: { result: { events: [] } } }));
-	await page.route('**/api/v1/tools/company_settings_get/invoke', route => route.fulfill({ json: { result: { timeZone: 'Asia/Seoul' } } }));
-	await page.goto('/calendar/');
-	await expect(page.locator('.calendar-toolbar')).toBeVisible();
-	await waitForHydration(page);
-	const navigation = page.locator('.internkim-app-mobile-navigation');
-	await navigation.locator('button').last().click();
-	const sheetContent = page.locator('[data-slot="sheet-content"]');
-	await expect(sheetContent).toBeVisible();
-
-	await page.locator('[data-slot="sheet-content"]').evaluate((sheet) => {
-		const at = (type: string, y: number) =>
-			new PointerEvent(type, { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: 200, clientY: y, bubbles: true });
-		sheet.dispatchEvent(at('pointerdown', 300));
-		for (let step = 1; step <= 6; step += 1) window.dispatchEvent(at('pointermove', 300 + step * 30));
-		window.dispatchEvent(at('pointerup', 480));
-	});
-	await expect(sheetContent).toBeVisible();
-
-	await swipeAcross(page, 150, 160, 400);
-	await expect(sheetContent).toBeVisible();
-
-	await swipeAcross(page, 150, 330, 400);
-	await expect(sheetContent).toBeHidden();
+	const session = await page.context().newCDPSession(page);
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+	await page.goto('/more/');
+	const scrollArea = page.locator('[data-app-shell-scroll]');
+	const firstCard = scrollArea.getByRole('link').first();
+	await expect(firstCard).toBeVisible();
+	const topOf = (locator: Locator) => locator.evaluate(element => element.getBoundingClientRect().top);
+	const topAtRest = await topOf(firstCard);
+	expect(topAtRest).toBeGreaterThanOrEqual(47);
+	expect(await topOf(scrollArea)).toBe(0);
+	await scrollArea.evaluate((element, distance) => element.scrollTo({ top: distance }), topAtRest - 20);
+	await expect.poll(() => topOf(firstCard)).toBeLessThan(47);
 });
+

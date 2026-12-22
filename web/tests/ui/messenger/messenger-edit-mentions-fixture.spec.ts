@@ -65,7 +65,7 @@ async function stopHoveringTheMessage(page: Page) {
 }
 
 function composerOf(page: Page) {
-	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	return page.getByRole('combobox', { name: '메시지 보내기' });
 }
 
 async function startEditing(page: Page) {
@@ -109,7 +109,7 @@ test('a person whose name the edit removes is no longer called on', async ({ pag
 
 test('a person picked in the composer is highlighted there before the message is sent', async ({ page }) => {
 	await openChannel(page);
-	const composer = page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	const composer = page.getByRole('combobox', { name: '메시지 보내기' });
 
 	await composer.click();
 	await composer.pressSequentially('@최');
@@ -177,11 +177,11 @@ test('Escape while editing in a thread ends the edit and leaves the thread open'
 
 test('attaching files is not offered while a message is being edited', async ({ page }) => {
 	await openChannel(page);
-	await expect(page.getByRole('button', { name: '파일 첨부' })).not.toHaveCount(0);
+	await expect(page.locator('.channel-composer').getByRole('button', { name: '파일 첨부' })).not.toHaveCount(0);
 
 	await startEditing(page);
 
-	await expect(page.getByRole('button', { name: '파일 첨부' })).toHaveCount(0);
+	await expect(page.locator('.channel-composer').getByRole('button', { name: '파일 첨부' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: '대화 캡처' })).toHaveCount(0);
 });
 

@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { toast } from 'svelte-sonner';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -41,8 +44,8 @@
 		try {
 			show(await agentIdentityRead.read());
 			isFresh = true;
-		} catch {
-			loadError = text.loadFailed;
+		} catch (error) {
+			loadError = userFacingFailure('the agent identity could not be loaded', error, { failed: text.loadFailed });
 		}
 	});
 
@@ -107,10 +110,11 @@
 	}
 </script>
 
+{#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
+
 <Card.Root>
 	<Card.Header><Card.Title>{text.title}</Card.Title><Card.Description>{text.description}</Card.Description></Card.Header>
 	<Card.Content class="grid gap-4">
-		{#if loadError}<p class="text-sm text-destructive">{loadError}</p>{/if}
 		{#if saved || !loadError}
 			<Field.Group>
 				{#if !saved}<p role="status" aria-busy="true" aria-label={text.title} class="sr-only"></p>{/if}

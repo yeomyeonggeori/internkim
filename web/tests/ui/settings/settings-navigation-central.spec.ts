@@ -63,7 +63,7 @@ test('on a phone settings is a list, an entry opens its page, and back returns t
 
 	await list.getByRole('link', { name: '개발자', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: '개발자' })).toBeVisible();
-	await page.getByRole('main').getByRole('link', { name: '설정', exact: true }).click();
+	await page.getByRole('link', { name: '뒤로', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${settingsPath}$`));
 	await expect(list.getByRole('link', { name: '개발자', exact: true })).toBeVisible();
 });

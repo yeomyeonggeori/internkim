@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -114,8 +115,8 @@
 				timezone: deviceTimeZone()
 			});
 			await goto(pathAfterFounding(whereTheyWereGoing));
-		} catch {
-			errorMessage = text.createFailed;
+		} catch (error) {
+			errorMessage = userFacingFailure('the company could not be founded', error, { failed: text.createFailed });
 			scheduleAddressCheck();
 		} finally {
 			isFounding = false;

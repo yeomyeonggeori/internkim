@@ -105,7 +105,7 @@ test('a thread opens at its latest reply, holds its place for new replies, and f
 	await expect(threadSheet.getByRole('button', { name: '새 메시지 2개' })).toBeVisible();
 	await expect(threadSheet.locator('[data-message-id="reply-new-2"]')).not.toBeInViewport();
 
-	await threadSheet.getByRole('combobox', { name: '답글을 입력하세요' }).fill('내 답글');
+	await threadSheet.getByRole('combobox', { name: '답글 보내기' }).fill('내 답글');
 	await threadSheet.getByRole('button', { name: '보내기' }).click();
 	await expect(threadSheet.locator('[data-message-id^="reply-"]').filter({ hasText: '내 답글' })).toBeInViewport();
 	await expect(threadSheet.getByRole('button', { name: /새 메시지|최신 메시지로/ })).toBeHidden();

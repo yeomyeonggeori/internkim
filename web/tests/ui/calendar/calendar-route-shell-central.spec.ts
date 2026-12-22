@@ -160,7 +160,7 @@ test.describe('calendar route shell', () => {
 			await page.goto(calendarEmbedPath);
 
 			await expect(page.locator(`[data-calendar-event-id="${eventID}"]:visible`).first()).toBeVisible();
-			await expect(page.getByRole('status')).toHaveText(
+			await expect(page.locator('[data-slot="notice"]')).toContainText(
 				'공휴일을 불러오지 못했습니다. 일반 일정은 계속 사용할 수 있습니다.'
 			);
 		} finally {

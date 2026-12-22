@@ -1,4 +1,7 @@
 <script lang="ts">
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -46,7 +49,7 @@
 		} catch (error) {
 			if (generation !== loadGeneration) return;
 			if (isRunsAccessDenied(error)) forgetApprovals();
-			loadError = text.approvalsLoadError;
+			loadError = userFacingFailure('Loading the approvals failed', error, { failed: text.approvalsLoadError });
 		} finally {
 			if (generation === loadGeneration) isLoading = false;
 		}
@@ -90,10 +93,10 @@
 </svelte:head>
 
 <main class="flex min-h-full w-full self-start flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-	<div class="flex flex-wrap items-center justify-between gap-3">
+	<div data-page-header class="flex min-h-9 flex-wrap items-center justify-between gap-3">
 		<h1 class="text-xl font-semibold">{text.approvalsTitle}</h1>
 		<div class="flex items-center gap-2">
-			<Button href={taskListPathOf(page.url.pathname)} variant="ghost" size="sm">
+			<Button href={taskListPathOf(page.url.pathname)} variant="ghost" size="sm" class="max-sm:hidden">
 				<ArrowLeftIcon data-icon="inline-start" />
 				{text.backToList}
 			</Button>
@@ -105,9 +108,7 @@
 	</div>
 
 	{#if loadError}
-		<Card.Root size="sm" class="border-destructive/30">
-			<Card.Content class="text-sm text-destructive">{loadError}</Card.Content>
-		</Card.Root>
+		<PageNotice icon={TriangleAlertIcon} title={loadError} />
 		{/if}
 		{#if !approvals}
 			{#if !loadError}

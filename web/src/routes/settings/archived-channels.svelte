@@ -19,6 +19,8 @@
 		type ArchivedChannel
 	} from '$lib/messenger/messenger-api';
 	import { onMount } from 'svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { archivedChannelsRead } from './settings-reads';
 	import { settingsRole } from './settings-role.svelte';
 	import { companySettingsText } from './text';
@@ -94,9 +96,9 @@
 			<p class="text-sm text-muted-foreground">{role.isAdmin ? text.allArchivedChannelsDescription : text.archivedChannelsDescription}</p>
 		{/if}
 	</header>
+	{#if hasLoadError}<PageNotice icon={TriangleAlertIcon} title={text.archivedChannelsLoadFailed} />{/if}
 	<Card.Root>
 		<Card.Content>
-			{#if hasLoadError}<p role="alert" class="text-sm text-destructive">{text.archivedChannelsLoadFailed}</p>{/if}
 			{#if channels || !hasLoadError}
 				<Table.Root>
 					<Table.Header>

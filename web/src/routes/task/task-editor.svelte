@@ -15,6 +15,8 @@
 	import { buildTaskChildProgress } from './task-relationships';
 	import TaskEditorFields from './task-editor-fields.svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import Link2Icon from '@lucide/svelte/icons/link-2';
 	import XIcon from '@lucide/svelte/icons/x';
@@ -79,7 +81,6 @@
 		relationshipsReady: boolean;
 		relationshipsLoadingLabel: string;
 		relationshipsError: string;
-		relationshipsRetryLabel: string;
 		loadRelationships: () => Promise<boolean>;
 	};
 
@@ -126,7 +127,6 @@
 		relationshipsReady,
 		relationshipsLoadingLabel,
 		relationshipsError,
-		relationshipsRetryLabel,
 		loadRelationships
 	}: Props = $props();
 
@@ -212,9 +212,6 @@
 		{:else if requestedRelationshipTaskID !== taskDraft.id}
 			{@render relationshipsRequest(false)}
 		{:else if hasRelationshipData}
-				{#if !relationshipsReady && relationshipsError}
-					<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
-			{/if}
 			<TaskRelationshipsSection
 				task={taskDraft}
 				{tasks}
@@ -233,8 +230,7 @@
 				{allowTaskSwitching}
 			/>
 			{:else}
-				{#if relationshipsError}<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
-				{:else}{@render relationshipsRequest(true)}{/if}
+				{#if !relationshipsError}{@render relationshipsRequest(true)}{/if}
 		{/if}
 	{:else if taskDraft}
 		{#if !hasRelationshipData && requestedRelationshipTaskID !== draftRelationshipKey}
@@ -254,9 +250,7 @@
 				onSetParent={setDraftParent}
 				onSetChildren={(childTaskIDs) => (draftChildTaskIDs = childTaskIDs)}
 			/>
-		{:else if relationshipsError}
-			<p role="status" class="text-sm text-destructive">{relationshipsError}</p><Button variant="outline" class="self-start" onclick={loadRelationships}>{relationshipsRetryLabel}</Button>
-		{:else}
+		{:else if !relationshipsError}
 			{@render relationshipsRequest(true)}
 		{/if}
 	{/if}
@@ -278,6 +272,9 @@
 		)}
 		showCloseButton={false}
 	>
+		{#if taskDraft && relationshipsError}
+			<NoticeStrip icon={TriangleAlertIcon} title={relationshipsError} action={{ run: loadRelationships }} />
+		{/if}
 		{#if taskDraft && isViewingTask}
 			<Sheet.Header class="gap-3 border-b px-6 pt-4 pb-4 pr-4">
 				<div class="flex items-start gap-1">

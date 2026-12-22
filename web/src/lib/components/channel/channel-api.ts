@@ -30,6 +30,7 @@ import {
 } from '$lib/messenger/messenger-api';
 import type { AttachmentKind } from '$lib/messenger/attachment-kind';
 import { buzzIdentity } from '$lib/stores/buzz-identity.svelte';
+import type { OutgoingMessage } from './channel-composer.svelte';
 
 export type ChannelParticipant = {
 	id: string;
@@ -94,6 +95,7 @@ export type ChannelMessage = {
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
+	isTemporary?: boolean;
 	interaction?: ChannelInteraction;
 	reactions?: ChannelMessageReaction[];
 	attachments?: ChannelMessageAttachment[];
@@ -285,8 +287,20 @@ export async function sendChannelMessage(
 	replyToRootID: string | undefined,
 	mentions: ChannelMentions | undefined,
 	send: ChannelSend
-): Promise<void> {
-	await bridgeSendMessage(message, channelID, replyToRootID, attachments, mentions, undefined, send);
+): Promise<string> {
+	return bridgeSendMessage(message, channelID, replyToRootID, attachments, mentions, undefined, send);
+}
+
+export async function sendOutgoingMessage(
+	draft: OutgoingMessage,
+	kept: ChannelKeptAttachment[] | undefined,
+	channelID: string | undefined,
+	replyToRootID: string | undefined,
+	send: ChannelSend
+): Promise<string | undefined> {
+	if (kept) return sendChannelMessage(draft.text, kept, channelID, replyToRootID, draft.mentions, send);
+	await sendServerSignedMessage(draft.text, draft.attachments, channelID, replyToRootID);
+	return undefined;
 }
 
 export async function sendChannelAnswer(

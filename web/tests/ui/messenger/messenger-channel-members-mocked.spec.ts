@@ -16,7 +16,7 @@ async function openChannel(page: Page, width: number) {
 		members: memberNames.map((name, index) => ({ externalID: `person-${index}`, name, role: index === 0 ? 'owner' : 'member' }))
 	}], []);
 	await page.goto(`/messenger?channel=${channelID}`);
-	await expect(page.getByRole('combobox', { name: '메시지를 입력하세요' })).toBeVisible();
+	await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
 }
 
 for (const width of everyScreen) {

@@ -88,6 +88,7 @@ type Message = {
 	isError?: boolean;
 	isRawError?: boolean;
 	failureCause?: FailureCause;
+	isTemporary?: boolean;
 };
 type Mentions = { externalIDs: string[]; isEveryone: boolean };
 type Conversation = {
@@ -342,6 +343,7 @@ function messageOf(post: MessengerPost, people: MessengerPeople, viewer: Viewer)
 		isError: post.isError,
 		isRawError: post.isRawError,
 		failureCause: post.failureCause,
+		isTemporary: post.isTemporary,
 		reactions: post.reactions.map((reaction) => ({
 			emoji: glyphOfEmojiName(reaction.emoji) ?? reaction.emoji,
 			value: reaction.emoji,
@@ -426,9 +428,9 @@ export async function bridgeSendMessage(
 	mentions?: Mentions,
 	answer?: MessengerAnswer,
 	send?: MessengerSend
-): Promise<void> {
+): Promise<string> {
 	if (!channelID) throw new Error('choose a conversation first');
-	await writePost(channelID, text, replyToRootID, attachments, mentions, answer, send);
+	return (await writePost(channelID, text, replyToRootID, attachments, mentions, answer, send)).id;
 }
 
 export async function bridgeEditMessage(

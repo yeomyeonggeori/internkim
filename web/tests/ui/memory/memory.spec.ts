@@ -177,7 +177,7 @@ test.describe('memory facts', () => {
 		});
 		await page.goto('/memory/');
 
-		await expect(page.getByRole('alert')).toHaveText(/기억을 불러오지 못했습니다\.|Memories could not be loaded\./);
+		await expect(page.getByRole('status')).toHaveText(/기억을 불러오지 못했습니다\.|Memories could not be loaded\./);
 		await expect(page.getByText('private backend detail')).toHaveCount(0);
 	});
 

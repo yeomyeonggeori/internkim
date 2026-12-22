@@ -17,7 +17,8 @@
 	import CalendarStage from './calendar-stage.svelte';
 	import CalendarToolbar from './calendar-toolbar.svelte';
 	import type { TimelineRangePreviewSegment } from './calendar-timeline-preview';
-	import CalendarLoadWarning from './calendar-load-warning.svelte';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import CalendarXIcon from '@lucide/svelte/icons/calendar-x';
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
 
@@ -146,7 +147,7 @@
 </script>
 
 <main class="calendar-page relative flex min-h-0 w-full flex-1 flex-col" aria-busy={isLoading}>
-	<CalendarLoadWarning message={loadErrorMessage} />
+	{#if loadErrorMessage}<PageNotice icon={CalendarXIcon} title={loadErrorMessage} />{/if}
 	<CalendarToolbar
 		{currentMonthTitle}
 		{toolbarDate}

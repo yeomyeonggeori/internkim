@@ -160,7 +160,7 @@ for (const status of [401, 403]) for (const target of ['memory', 'files', 'mail'
 			await fact.click();
 			fixture.statuses.set('person.memory.facts', status);
 			await page.getByRole('main').getByRole('button', { name: '새로고침', exact: true }).click();
-			await expect(page.getByRole('alert')).toBeVisible();
+			await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 			await expect(fact).toHaveCount(0);
 			await expect(page.locator('#memory-layers-title')).toHaveCount(0);
 		} else if (target === 'files') {
@@ -170,7 +170,7 @@ for (const status of [401, 403]) for (const target of ['memory', 'files', 'mail'
 			await expect(page.locator('article:has-text("Fixture preview")')).toBeVisible();
 			fixture.statuses.set('person.files.list', status);
 			await page.getByRole('region', { name: '파일', exact: true }).getByRole('button', { name: '새로고침', exact: true }).click();
-			await expect(page.getByRole('alert')).toBeVisible();
+			await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 			await expect(entry).toHaveCount(0);
 			await expect(page.locator('article:has-text("Fixture preview")')).toHaveCount(0);
 		} else if (target === 'mail') {
@@ -178,7 +178,7 @@ for (const status of [401, 403]) for (const target of ['memory', 'files', 'mail'
 			await expect(message).toBeVisible();
 			await page.route('**/api/v1/tools/mail_message_list/invoke', route => route.fulfill({ status, json: { error: 'Fixture access denied' } }));
 			await page.getByRole('button', { name: '새로고침', exact: true }).click();
-			await expect(page.getByRole('alert')).toBeVisible();
+			await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 			await expect(message).toHaveCount(0);
 		} else if (target === 'runs') {
 			await expect(page.locator('main tbody').first()).toBeVisible();
@@ -208,7 +208,7 @@ test('developer and public data-room first-read failures do not masquerade as em
 	await page.getByText('개인 액세스 토큰', { exact: true }).scrollIntoViewIfNeeded();
 	await capture(page, 'settings-developer', 1280, 'error');
 	await page.goto(`/share/${companyID}`);
-	await expect(page.getByRole('alert')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	if (phase === 'after') {
 		await expect(page.getByText(/^(No documents yet\.|보관된 자료가 없습니다\.)$/)).toHaveCount(0);
 		await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);

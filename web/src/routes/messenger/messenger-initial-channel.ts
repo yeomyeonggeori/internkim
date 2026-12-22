@@ -1,5 +1,6 @@
 import type { ChannelSummary } from '$lib/components/channel/channel-api';
 import { shownConversations } from '$lib/messenger/hidden-direct-messages';
+import { isAgentDirectMessage } from '$lib/messenger/agent-direct-message';
 import { linkedMessageIDOf } from './messenger-linked-message';
 
 export type InitialChannel =
@@ -22,7 +23,7 @@ export function initialChannelOf(question: InitialChannelQuestion): InitialChann
 		: undefined;
 	if (requested) return { kind: 'requested', conversation: requested, linkedMessageID: linkedMessageIDOf(question.url) };
 	if (requestedID && !question.isListSettled) return { kind: 'awaited' };
-	const shown = shownConversations(question.conversations);
+	const shown = shownConversations(question.conversations).filter((conversation) => !isAgentDirectMessage(conversation));
 	const rememberedID = requestedID ?? question.lastChannelID;
 	const remembered = rememberedID ? shown.find((conversation) => conversation.id === rememberedID) : undefined;
 	return { kind: 'usual', conversation: remembered ?? question.firstChannel ?? shown[0] };

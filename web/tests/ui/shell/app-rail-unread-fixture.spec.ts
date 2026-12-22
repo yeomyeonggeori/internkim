@@ -28,7 +28,7 @@ function companyConversations(): Conversation[] {
 	];
 }
 
-async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], reads: { conversations: number }): Promise<void> {
+async function signInToTheCompanyApp(page: Page, conversations: Conversation[], sockets: WebSocketRoute[], reads: { conversations: number; inbox: number }): Promise<void> {
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
 		const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -61,7 +61,10 @@ async function signInToTheCompanyApp(page: Page, conversations: Conversation[], 
 			}
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
 			if (message.capability === 'person.messages.list') return answer({ messages: [], hasMoreBefore: false });
-			if (message.capability === 'person.inbox.list') return answer({ items: [] });
+			if (message.capability === 'person.inbox.list') {
+				reads.inbox += 1;
+				return answer({ items: [] });
+			}
 			answer({});
 		});
 	});
@@ -96,7 +99,7 @@ function hearMessageFromPark(conversations: Conversation[], sockets: WebSocketRo
 test('a direct message that arrives while another page is open shows a dot on the folded rail, and the icon and the mark move once', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
-	const reads = { conversations: 0 };
+	const reads = { conversations: 0, inbox: 0 };
 	await signInToTheCompanyApp(page, conversations, sockets, reads);
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/example-co/memory');
@@ -104,7 +107,7 @@ test('a direct message that arrives while another page is open shows a dot on th
 	const dot = messengerRailItem(page).getByTestId('app-rail-nav-dot');
 	await expect(messengerRailItem(page)).toBeVisible();
 	await expect.poll(() => sockets.length).toBeGreaterThan(0);
-	await expect.poll(() => reads.conversations).toBeGreaterThan(0);
+	await expect.poll(() => Math.min(reads.conversations, reads.inbox)).toBeGreaterThan(0);
 	await expect(dot).toHaveCount(0);
 	await recordRailMotion(page);
 
@@ -129,7 +132,7 @@ test('a direct message that arrives while another page is open shows a dot on th
 test('on an expanded rail only the count moves when a direct message arrives', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
-	const reads = { conversations: 0 };
+	const reads = { conversations: 0, inbox: 0 };
 	await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'expanded'));
 	await signInToTheCompanyApp(page, conversations, sockets, reads);
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -137,7 +140,7 @@ test('on an expanded rail only the count moves when a direct message arrives', a
 	await waitForHydration(page);
 	await expect(messengerRailItem(page)).toBeVisible();
 	await expect.poll(() => sockets.length).toBeGreaterThan(0);
-	await expect.poll(() => reads.conversations).toBeGreaterThan(0);
+	await expect.poll(() => Math.min(reads.conversations, reads.inbox)).toBeGreaterThan(0);
 	await recordRailMotion(page);
 
 	hearMessageFromPark(conversations, sockets, 1, 'arrived-park-1');
@@ -153,7 +156,7 @@ function mailRailItem(page: Page): Locator {
 test('the mail rail item shows unseen inbox mail on the expanded rail and skips mailbox calls when unconfigured', async ({ page }) => {
 	const conversations = companyConversations();
 	const sockets: WebSocketRoute[] = [];
-	const reads = { conversations: 0 };
+	const reads = { conversations: 0, inbox: 0 };
 	await page.addInitScript(() => localStorage.setItem('internkim.app-rail-mode', 'expanded'));
 	await signInToTheCompanyApp(page, conversations, sockets, reads);
 	await page.route('**/api/member/mail-account', (route) =>

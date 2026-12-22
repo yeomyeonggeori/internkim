@@ -1,4 +1,7 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { onMount } from 'svelte';
 	import GuestRoom from '$lib/data-room/guest-room.svelte';
@@ -25,7 +28,7 @@
 			room = sharedDataRoomSchema.parse(await publicDataRoomRead(`/api/v1/data-room/${companyID}`));
 			void previewRead.then((preview) => (websitePreview = preview));
 		} catch (error) {
-			failure = error instanceof Error ? error.message : text.loadFailed;
+			failure = userFacingFailure('Loading the shared data room failed', error, { failed: text.loadFailed });
 		}
 	}
 
@@ -34,7 +37,7 @@
 		try {
 			await publicDataRoomDownload(companyID, documentID, fileName);
 		} catch (error) {
-			failure = error instanceof Error ? error.message : text.loadFailed;
+			failure = userFacingFailure('Downloading from the shared data room failed', error, { failed: text.loadFailed });
 		}
 	}
 
@@ -45,6 +48,7 @@
 	><title>{text.sharedRoom}</title><meta name="robots" content="noindex,nofollow" /></svelte:head
 >
 
+{#if failure}<NoticeStrip icon={TriangleAlertIcon} title={failure} />{/if}
 {#if room}
 	<GuestRoom
 		{room}
@@ -69,9 +73,3 @@
 		</div>
 	</GuestRoomFrame>
 {/if}
-{#if failure}<p
-		role="alert"
-		class="bg-background text-destructive fixed inset-x-4 bottom-4 mx-auto max-w-md rounded-lg border p-3 text-sm shadow-lg"
-	>
-		{failure}
-	</p>{/if}

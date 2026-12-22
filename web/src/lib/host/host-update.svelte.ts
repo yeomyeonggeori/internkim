@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { ToolRefused } from '$lib/public-api-call';
 import { readHostVersion, readHostWhileItMayBeAway, startHostUpdate } from './host-update-client';
 import {
@@ -97,8 +98,8 @@ class HostUpdate {
 }
 
 function refusalOf(failure: unknown, text: HostUpdateRefusalText): string {
-	if (failure instanceof ToolRefused) return refusalMessageOf(failure.errorCode, text.refusals, failure.message);
-	return failure instanceof Error && failure.message ? failure.message : text.startFailed;
+	const known = failure instanceof ToolRefused ? refusalMessageOf(failure.errorCode, text.refusals, '') : '';
+	return known || userFacingFailure('the host update could not be started', failure, { failed: text.startFailed });
 }
 
 export const hostUpdate = new HostUpdate();

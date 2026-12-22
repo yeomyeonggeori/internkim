@@ -34,9 +34,9 @@ test('a failed read behind the last attendance view says so and offers a refresh
 	);
 	await page.reload();
 	await expect(ownStrip).toBeVisible();
-	await expect(page.getByRole('alert').filter({ hasText: 'Temporarily unavailable' })).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]')).toBeVisible();
 	await page.unroute(/\/api\/v1\/tools\/attendance_current_get\/invoke$/);
-	await page.getByRole('button', { name: '근태 새로고침', exact: true }).first().click();
-	await expect(page.getByRole('alert').filter({ hasText: 'Temporarily unavailable' })).toHaveCount(0);
+	await page.locator('[data-slot="notice"]').getByRole('button', { name: '다시 시도', exact: true }).click();
+	await expect(page.locator('[data-slot="notice"]')).toHaveCount(0);
 	await expect(ownStrip.getByRole('button', { name: /^(출근|퇴근)$/ })).toBeEnabled();
 });

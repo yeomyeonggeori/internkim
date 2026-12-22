@@ -47,10 +47,7 @@ test('own clock actions become usable while every team history input remains pen
 		await page.goto(`/${exampleCompanySlug}/attendance`);
 		await expect.poll(() => pending.length).toBeGreaterThan(0);
 		await expect(page.getByTestId('attendance-own-strip').getByRole('button', { name: /출근|퇴근/ }).first()).toBeVisible();
-		actions.push({ action: 'open palette', time: Date.now() });
-		await page.keyboard.press('/');
-		await expect(page.getByRole('dialog').getByRole('option', { name: /^(출근 ·|퇴근)/ }).first()).toBeVisible();
-		actions.push({ action: 'clock option visible', time: Date.now() });
+		actions.push({ action: 'clock button visible', time: Date.now() });
 		console.log(JSON.stringify({ ownReads, answers, actions, initiators, events: await page.evaluate(() => Reflect.get(window, 'clockReadinessEvents')) }));
 		expect(ownReads).toHaveLength(1);
 		expect(pending).toContain('/api/v1/tools/attendance_team_dashboard_get/invoke');

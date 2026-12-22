@@ -1,3 +1,4 @@
+import { userFacingFailure } from '$lib/user-facing-failure';
 import { writable } from 'svelte/store';
 import { createScopedCache } from '$lib/cache/scoped-cache';
 import { createInFlightPreload, createPersistentCache } from '$lib/cache/persistent-cache';
@@ -653,7 +654,7 @@ class MailPageController {
 				if (this.cacheScope) clearMailScopeCache(this.cacheScope);
 			}
 			this.hasLoadedAccount = true;
-			this.errorMessage = error instanceof Error ? error.message : this.text.errors.loadMail;
+			this.errorMessage = userFacingFailure('Loading mail failed', error, { failed: this.text.errors.loadMail });
 		} finally {
 			this.isLoading = false;
 			this.isSyncing = false;

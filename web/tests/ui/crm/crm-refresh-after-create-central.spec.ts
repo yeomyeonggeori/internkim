@@ -30,8 +30,8 @@ test('reports a refresh failure without losing a successful create', async ({ pa
 	await sheet.getByRole('button', { name: '추가', exact: true }).click();
 
 	await expect(sheet).not.toBeVisible();
-	await expect(page.getByRole('status')).toContainText('CRM 서비스에 저장했습니다.');
-	await expect(page.getByRole('alert')).toContainText('저장했지만 목록을 새로 불러오지 못했습니다.');
+	await expect(page.getByRole('status').filter({ hasText: 'CRM 서비스에 저장했습니다.' })).toContainText('CRM 서비스에 저장했습니다.');
+	await expect(page.locator('[data-slot="notice"]')).toContainText('저장했지만 목록을 새로 불러오지 못했습니다.');
 
 	const admin = centralPlaneAdminClient();
 	const created = await admin

@@ -23,7 +23,8 @@
 	const draft = new CRMDefinitionsDraft(
 		() => vocabulary,
 		(next) => onSave(next),
-		() => text.nameRequired
+		() => text.nameRequired,
+		() => text.saveFailed
 	);
 
 	let isBusy = $derived(isSaving || draft.isSaving);

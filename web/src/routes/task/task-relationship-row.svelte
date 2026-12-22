@@ -9,7 +9,6 @@
 	import {
 		isTaskStatusCompleted
 	} from './task-status';
-	import { statusIconClass } from './task-style';
 	import { taskStatusIcon } from './task-status-style';
 	import { taskDefinitionLabel } from './task-workspace-model';
 	import { taskDateRangeText } from './task-date-range';
@@ -80,7 +79,7 @@
 	{/if}
 
 	<span
-		class={`pointer-events-none relative z-[1] inline-flex size-5 shrink-0 items-center justify-center ${statusIconClass(task.status)}`}
+		class="pointer-events-none relative z-[1] inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground"
 		aria-label={statusLabel(task.status)}
 		data-relationship-status-kind={statusKind}
 	>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageNotice from '$lib/components/page-notice.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from '../text';
 	import { formatWorkStatusDuration } from '../work-status/work-status-format';
@@ -51,7 +53,7 @@
 	</div>
 
 	{#if workStatus.errorMessage}
-		<p class="text-[10px] text-destructive">{text.workStatus.loadFailed}</p>
+		<PageNotice icon={TriangleAlertIcon} title={workStatus.errorMessage} />
 	{/if}
 	{#if status || isPending}
 		{#if isPending}<AttendancePending />{/if}
