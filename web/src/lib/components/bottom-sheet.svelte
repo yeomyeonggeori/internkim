@@ -35,12 +35,12 @@
 	}
 </script>
 
-<Drawer.Root bind:open={() => open, (isOpen) => !isOpen && void dismiss()} shouldScaleBackground={false}>
+<Drawer.Root bind:open={() => open, (isOpen) => !isOpen && void dismiss()} shouldScaleBackground={false} repositionInputs={false}>
 	<Drawer.Content
 		{...contentProps}
 		bind:ref={sheetElement}
 		bind:overlayRef={overlayElement}
-		class={cn('bottom-sheet data-[vaul-drawer-direction=bottom]:max-h-[90dvh]', className)}
+		class={cn('bottom-sheet data-[vaul-drawer-direction=bottom]:bottom-(--app-viewport-bottom,0px) data-[vaul-drawer-direction=bottom]:max-h-[min(90dvh,calc(var(--app-viewport-height,100dvh)-var(--app-safe-top)-0.5rem))]', className)}
 		overlayProps={{ class: 'bg-black/40 supports-backdrop-filter:backdrop-blur-none', onclick: () => void dismiss() }}
 		interactOutsideBehavior="ignore"
 	>

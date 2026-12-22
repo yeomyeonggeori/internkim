@@ -19,7 +19,7 @@
 	}
 </script>
 
-<BottomSheet {open} {title} onDismiss={() => (isConfirmingEnd = true)} class="[--session-top-inset:2rem]">
+<BottomSheet {open} {title} onDismiss={() => (isConfirmingEnd = true)} class="pb-[var(--app-viewport-safe-bottom,var(--app-safe-bottom))] [--session-top-inset:2rem]">
 	<div class="absolute inset-x-0 top-0 z-20 h-11" aria-hidden="true"></div>
 	<div data-vaul-no-drag class="flex min-h-0 flex-1 flex-col">
 		<AgentSessionView {channelID} bind:sessionRootID composerPlaceholder={text.askAgent} showsDates={false} />

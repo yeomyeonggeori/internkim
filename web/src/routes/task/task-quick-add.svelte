@@ -63,7 +63,7 @@
 			event.preventDefault();
 			quickAddPanel.textareaElement?.focus();
 		}}
-		class="pb-[max(0.75rem,var(--app-safe-bottom))]"
+		class="pb-[max(0.75rem,var(--app-viewport-safe-bottom,var(--app-safe-bottom)))]"
 	>
 		{@render panel()}
 	</BottomSheet>
