@@ -88,6 +88,8 @@ async function fromTheAgent<T>(request: Promise<T>): Promise<T> {
 	}
 }
 
+const directConversationType = 'direct';
+export const directSessionsKeptPerSpeaker = 20;
 const firstReconnectDelayMilliseconds = 250;
 const longestReconnectDelayMilliseconds = 5_000;
 
@@ -135,6 +137,7 @@ export class BlueclawACPClient {
 	private isClosed = false;
 	private readonly bindingBySpeaker = new Map<string, SessionBinding>();
 	private readonly catalogBySession = new Map<string, string>();
+	private readonly sessionsAtWork = new Set<string>();
 	private readonly toolProgress: ToolProgress;
 
 	constructor(settings: ACPSessionSettings) {
@@ -198,14 +201,19 @@ export class BlueclawACPClient {
 	): Promise<StopReason> {
 		const agent = await fromTheAgent(this.agent());
 		const sessionID = await fromTheAgent(this.sessionFor(agent, requester, addressing));
-		const answer = await fromTheAgent(
-			agent.prompt({
-				sessionId: sessionID,
-				prompt: [{ type: 'text', text: message }],
-				...(facts ? { _meta: { [messageMetaKey]: messageMetaFrom(facts) } } : {})
-			})
-		);
-		return answer.stopReason;
+		this.sessionsAtWork.add(sessionID);
+		try {
+			const answer = await fromTheAgent(
+				agent.prompt({
+					sessionId: sessionID,
+					prompt: [{ type: 'text', text: message }],
+					...(facts ? { _meta: { [messageMetaKey]: messageMetaFrom(facts) } } : {})
+				})
+			);
+			return answer.stopReason;
+		} finally {
+			this.sessionsAtWork.delete(sessionID);
+		}
 	}
 
 	async settleDuringTurn(
@@ -283,8 +291,11 @@ export class BlueclawACPClient {
 		requester: Requester,
 		addressing: Addressing
 	): Promise<string> {
-		const binding = this.bindingBySpeaker.get(speakerKey(addressing.conversationID, requester.email));
+		const speaker = speakerKey(addressing, requester.email);
+		const binding = this.bindingBySpeaker.get(speaker);
 		if (binding) {
+			this.bindingBySpeaker.delete(speaker);
+			this.bindingBySpeaker.set(speaker, binding);
 			await this.keepCatalogCurrent(agent, binding);
 			return binding.sessionID;
 		}
@@ -297,9 +308,26 @@ export class BlueclawACPClient {
 		});
 		this.catalogBySession.set(opened.sessionId, catalogKeyOf(catalog));
 		const sessionBinding: SessionBinding = { sessionID: opened.sessionId, requester, addressing, catalogTicket };
-		this.bindingBySpeaker.set(speakerKeyOf(sessionBinding), sessionBinding);
+		this.bindingBySpeaker.set(speaker, sessionBinding);
 		await this.settings.sessions.save(sessionBinding);
+		await this.closeOldestDirectSessions(agent, sessionBinding);
 		return opened.sessionId;
+	}
+
+	private async closeOldestDirectSessions(agent: ClientSideConnection, opened: SessionBinding): Promise<void> {
+		if (opened.addressing.conversationType !== directConversationType) return;
+		const ofTheSpeaker = [...this.bindingBySpeaker.values()].filter((binding) => isSameSpeaker(binding, opened));
+		const oldest = ofTheSpeaker.slice(0, -directSessionsKeptPerSpeaker).filter((binding) => !this.sessionsAtWork.has(binding.sessionID));
+		for (const binding of oldest) await this.closeSession(agent, binding);
+	}
+
+	private async closeSession(agent: ClientSideConnection, binding: SessionBinding): Promise<void> {
+		this.bindingBySpeaker.delete(speakerKeyOf(binding));
+		this.catalogBySession.delete(binding.sessionID);
+		await this.settings.sessions.forget(binding);
+		await agent.closeSession({ sessionId: binding.sessionID }).catch((failure) => {
+			this.settings.report?.(`session ${binding.sessionID} would not close: ${String(failure)}`);
+		});
 	}
 
 	private asTheClient(): Client {
@@ -352,34 +380,33 @@ export class BlueclawACPClient {
 	private async deliverChunk(sessionID: string, content: ContentBlock, delivery: Delivery): Promise<void> {
 		const binding = this.sessionBindingOf(sessionID);
 		const outcome = binding
-			? await attemptPost(() => this.post(content, binding.requester, addressedBy(binding, delivery), delivery))
+			? await attemptPost(() => this.post(content, binding, delivery))
 			: { reason: `this relay holds no session ${sessionID}, so it has no conversation to post in` };
 		await this.tellTheAgent(delivery, outcome);
 	}
 
 	private async post(
 		content: ContentBlock,
-		requester: Requester,
-		addressing: Addressing,
+		binding: SessionBinding,
 		delivery: Delivery
 	): Promise<string> {
-		const post = this.posterOf(content, requester, addressing, delivery);
+		const addressing = addressedBy(binding, delivery);
+		const post = this.posterOf(content, binding, addressing, delivery);
 		if (!delivery.deliveryID) return post();
 		if (!delivery.isFinal) return this.toolProgress.postAlong(delivery.deliveryID, addressing, post);
 		return this.toolProgress.postFinal(delivery.deliveryID, addressing, post);
 	}
 
-	private posterOf(content: ContentBlock, requester: Requester, addressing: Addressing, delivery: Delivery): () => Promise<string> {
-		if (content.type === 'text') return () => this.postText(content.text, requester, addressing, delivery);
+	private posterOf(content: ContentBlock, binding: SessionBinding, addressing: Addressing, delivery: Delivery): () => Promise<string> {
+		if (content.type === 'text') return () => this.postText(content.text, binding, addressing, delivery);
 		if (content.type === 'resource_link') {
-			return () => this.settings.postFileToConversation(addressing, requester.email, workspaceFileOf(content));
+			return () => this.settings.postFileToConversation(addressing, binding.requester.email, workspaceFileOf(content));
 		}
 		throw new Error(`this relay posts text and files, so a ${content.type} block did not reach the person`);
 	}
 
-	private async postText(text: string, requester: Requester, addressing: Addressing, delivery: Delivery): Promise<string> {
-		const binding = this.bindingBySpeaker.get(speakerKey(addressing.conversationID, requester.email));
-		const question = binding ? await this.textOfQuestion(text, binding, delivery) : text;
+	private async postText(text: string, binding: SessionBinding, addressing: Addressing, delivery: Delivery): Promise<string> {
+		const question = await this.textOfQuestion(text, binding, delivery);
 		return this.settings.postToConversation(addressing, { message: question, facts: delivery.reply });
 	}
 
@@ -460,8 +487,21 @@ export class BlueclawACPClient {
 
 const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
 
-export function speakerKey(conversationID: string, requesterEmail: string): string {
-	return JSON.stringify([conversationID, requesterEmail.trim().toLowerCase()]);
+export function sessionPlaceOf(addressing: Addressing): string {
+	const { conversationID, conversationType, replyTargetID } = addressing;
+	return JSON.stringify(conversationType === directConversationType && replyTargetID ? [conversationID, replyTargetID] : [conversationID]);
+}
+
+function speakerKey(addressing: Addressing, requesterEmail: string): string {
+	return JSON.stringify([sessionPlaceOf(addressing), emailKeyOf(requesterEmail)]);
+}
+
+function emailKeyOf(requesterEmail: string): string {
+	return requesterEmail.trim().toLowerCase();
+}
+
+function isSameSpeaker(one: SessionBinding, other: SessionBinding): boolean {
+	return one.addressing.conversationID === other.addressing.conversationID && emailKeyOf(one.requester.email) === emailKeyOf(other.requester.email);
 }
 
 function catalogKeyOf(catalog: McpServerEntry[]): string {
@@ -469,7 +509,7 @@ function catalogKeyOf(catalog: McpServerEntry[]): string {
 }
 
 export function speakerKeyOf(binding: Pick<SessionBinding, 'requester' | 'addressing'>): string {
-	return speakerKey(binding.addressing.conversationID, binding.requester.email);
+	return speakerKey(binding.addressing, binding.requester.email);
 }
 
 async function attemptPost(post: () => Promise<string>): Promise<PostOutcome> {
