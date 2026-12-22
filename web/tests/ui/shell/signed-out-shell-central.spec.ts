@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { exampleCompanySlug } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
+import { everyScreen } from '../support/screen-widths';
 
 test.use({ locale: 'ko-KR' });
 
-for (const width of [390, 1280]) {
+for (const width of everyScreen) {
 	test(`only a signed-in person is offered the field for asking Intern Kim at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 844 });
 		const askField = page.getByLabel('김인턴에게 요청하기', { exact: true }).filter({ visible: true });
