@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import BottomSheet from '$lib/components/bottom-sheet.svelte';
 	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import XIcon from '@lucide/svelte/icons/x';
 	import { TaskQuickAddController } from './task-quick-add-controller.svelte';
 	import type { TaskQuickCreateController } from './task-quick-create-controller.svelte';
 	import TaskQuickAddPanel from './task-quick-add-panel.svelte';
 	import { quickAddOverlayClass, quickAddPanelClass } from './task-quick-add-style';
 	import { taskText } from './text';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 
 	type TaskPageText = PageText<typeof taskText>;
@@ -21,6 +22,7 @@
 	let { quickTask, hasMembers, text }: Props = $props();
 
 	const quickAddPanel = new TaskQuickAddController();
+	const isMobile = new IsMobile();
 
 	let launcherLabel = $derived(quickAddPanel.isOpen ? text.quickAddClose : text.quickAddTitle);
 	let panelClass = $derived(quickAddPanelClass(quickAddPanel.isPanelVisible));
@@ -39,9 +41,33 @@
 	});
 </script>
 
-<svelte:window onkeydown={quickAddPanel.handleKeydown} />
+<svelte:window onkeydown={(event) => !isMobile.current && quickAddPanel.handleKeydown(event)} />
 
-{#if quickAddPanel.isPanelMounted}
+{#snippet panel()}
+	<TaskQuickAddPanel
+		{quickTask}
+		{hasMembers}
+		{text}
+		bind:textareaElement={quickAddPanel.textareaElement}
+		bind:submitButtonElement={quickAddPanel.submitButtonElement}
+	/>
+{/snippet}
+
+{#if isMobile.current}
+	<BottomSheet
+		id="task-quick-add-panel"
+		open={quickAddPanel.isOpen}
+		title={text.quickAddTitle}
+		onDismiss={closeQuickAddPanel}
+		onOpenAutoFocus={(event) => {
+			event.preventDefault();
+			quickAddPanel.textareaElement?.focus();
+		}}
+		class="pb-[max(0.75rem,var(--app-safe-bottom))]"
+	>
+		{@render panel()}
+	</BottomSheet>
+{:else if quickAddPanel.isPanelMounted}
 	<button
 		type="button"
 		class={overlayClass}
@@ -56,20 +82,14 @@
 		aria-describedby="task-quick-add-description"
 		class={panelClass}
 	>
-		<TaskQuickAddPanel
-			{quickTask}
-			{hasMembers}
-			{text}
-			bind:textareaElement={quickAddPanel.textareaElement}
-			bind:submitButtonElement={quickAddPanel.submitButtonElement}
-		/>
+		{@render panel()}
 	</div>
 {/if}
 
 <PageFloatingAction
 	bind:ref={quickAddPanel.launcherElement}
 	label={launcherLabel}
-	icon={quickAddPanel.isOpen ? XIcon : PlusIcon}
+	icon={PlusIcon}
 	data-task-quick-add-launcher
 	aria-controls="task-quick-add-panel"
 	aria-expanded={quickAddPanel.isOpen}
@@ -78,11 +98,14 @@
 />
 
 <style>
-	:global([data-task-quick-add-launcher][aria-expanded='true']) {
-		pointer-events: none;
-		opacity: 0;
-		transform: scale(0.92);
+	@media (min-width: 640px) {
+		:global([data-task-quick-add-launcher][aria-expanded='true']) {
+			pointer-events: none;
+			opacity: 0;
+			transform: scale(0.92);
+		}
 	}
+
 	:global(body:has([data-slot='sheet-content'][data-state='open']) [data-task-quick-add-launcher][aria-expanded='false']),
 	:global(body:has([data-slot='sheet-content'][data-open]) [data-task-quick-add-launcher][aria-expanded='false']) {
 		pointer-events: none;

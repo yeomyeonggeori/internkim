@@ -1,6 +1,10 @@
 import { isDraftPopoverKeptOnDismiss } from './calendar-draft-popover-state';
 import type { DraftPopoverState } from './calendar-draft-popover-state';
 
+const draftPopoverLayers = ['popover-content', 'mobile-sheet-overlay', 'drawer-content', 'drawer-overlay', 'select-content']
+	.map((slot) => `[data-slot="${slot}"]`)
+	.join(', ');
+
 export type CalendarDraftPopoverDismissOptions = {
 	stageElement: HTMLElement;
 	getDraftPopover: () => DraftPopoverState | null;
@@ -69,9 +73,7 @@ export function installCalendarDraftPopoverDismiss(options: CalendarDraftPopover
 }
 
 function isDraftPopoverElement(element: Element): boolean {
-	return Boolean(
-		element.closest('[data-slot="popover-content"], [data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="select-content"]')
-	);
+	return Boolean(element.closest(draftPopoverLayers));
 }
 
 function isDraftPopoverTarget(target: EventTarget | null): boolean {

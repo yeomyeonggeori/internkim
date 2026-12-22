@@ -78,6 +78,8 @@ export type CalendarLocaleText = {
 		cancel: string;
 		complete: string;
 		delete: string;
+		start: string;
+		end: string;
 		startDate: string;
 		endDate: string;
 		startTime: string;
@@ -183,6 +185,8 @@ export const calendarText: Record<'ko' | 'en', CalendarLocaleText> = {
 			cancel: '취소',
 			complete: '완료',
 			delete: '삭제',
+			start: '시작',
+			end: '종료',
 			startDate: '시작 날짜',
 			endDate: '종료 날짜',
 			startTime: '시작 시간',
@@ -297,6 +301,8 @@ export const calendarText: Record<'ko' | 'en', CalendarLocaleText> = {
 			cancel: 'Cancel',
 			complete: 'Done',
 			delete: 'Delete',
+			start: 'Starts',
+			end: 'Ends',
 			startDate: 'Start date',
 			endDate: 'End date',
 			startTime: 'Start time',

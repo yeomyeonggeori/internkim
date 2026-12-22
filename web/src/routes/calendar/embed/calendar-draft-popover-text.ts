@@ -16,6 +16,8 @@ export type DraftPopoverText = {
 	cancel: string;
 	complete: string;
 	delete: string;
+	start: string;
+	end: string;
 	startDate: string;
 	endDate: string;
 	startTime: string;

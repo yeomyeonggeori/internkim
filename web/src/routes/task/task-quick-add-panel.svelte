@@ -42,30 +42,31 @@
 <h2 id="task-quick-add-title" class="sr-only">{text.quickAddTitle}</h2>
 
 {#if quickTask.failure}
-	<div role="alert" class="rounded-2xl border border-destructive/30 bg-popover/95 px-4 py-3 text-xs text-destructive shadow-xl backdrop-blur-xl">
+	<div role="alert" class="px-4 py-2 text-xs text-destructive sm:rounded-2xl sm:border sm:border-destructive/30 sm:bg-popover/95 sm:py-3 sm:shadow-xl sm:backdrop-blur-xl">
 		<p class="font-medium">{quickTask.failure}</p>
 	</div>
 {/if}
 
 {#if quickTask.outcomes}
-	<div class="rounded-2xl border border-border/70 bg-popover/95 px-4 py-2.5 shadow-xl backdrop-blur-xl">
+	<div class="border-b px-4 py-1 sm:rounded-2xl sm:border sm:border-border/70 sm:bg-popover/95 sm:py-2.5 sm:shadow-xl sm:backdrop-blur-xl">
 		<TaskQuickAddOutcomes outcomes={quickTask.outcomes} {text} />
 	</div>
 {/if}
 
-<div class="flex flex-col overflow-hidden rounded-[22px] border border-border bg-popover/95 text-popover-foreground shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl transition-colors focus-within:border-foreground/30 dark:border-foreground/15 dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75)]">
-	<div class="px-4 pt-4 pb-2 sm:px-5 sm:pt-4">
+<div class="flex flex-col overflow-hidden text-popover-foreground sm:rounded-[22px] sm:border sm:border-border sm:bg-popover/95 sm:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.45)] sm:backdrop-blur-xl sm:transition-colors sm:focus-within:border-foreground/30 sm:dark:border-foreground/15 sm:dark:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.75)]">
+	<div class="px-4 pt-3 pb-2 sm:px-5 sm:pt-4">
 		<textarea
 			bind:this={textareaElement}
 			rows={2}
-			class="field-sizing-content max-h-44 min-h-[48px] w-full resize-none border-0 bg-transparent text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60 sm:min-h-[54px] sm:text-[15px]"
+			class="field-sizing-content max-h-44 min-h-24 w-full resize-none border-0 bg-transparent text-base leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/60 sm:min-h-[54px] sm:text-[15px]"
 			placeholder={text.quickAddPlaceholder}
 			bind:value={quickTask.note}
 			onkeydown={submitOnModifierEnter}
 		></textarea>
 	</div>
 
-	<div class="flex items-center justify-end gap-2 px-3.5 pt-1 pb-3 sm:px-4 sm:pb-3.5">
+	<div class="flex items-end justify-end gap-3 px-4 pt-1 sm:items-center sm:gap-2 sm:pb-3.5">
+		<p class="flex-1 text-xs leading-relaxed text-muted-foreground sm:hidden">{text.quickAddHint}</p>
 		<KbdGroup class="hidden sm:inline-flex">
 			<Kbd>{submitModifierKey}</Kbd>
 			<Kbd>↵</Kbd>
@@ -92,7 +93,7 @@
 
 <p
 	id="task-quick-add-description"
-	class="px-2 text-center text-xs leading-relaxed text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] dark:text-muted-foreground/80"
+	class="hidden px-2 text-center text-xs leading-relaxed text-white/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] sm:block dark:text-muted-foreground/80"
 >
 	{text.quickAddHint}
 </p>

@@ -7,6 +7,7 @@ import {
 	type CalendarParticipant
 } from './calendar-participants';
 import { localDateKey } from '$lib/local-day';
+import { calendarDateTimeRangeChangesForStart } from './calendar-date-time-range';
 
 export type { DraftPopoverAnchor } from './calendar-draft-popover-anchor-types';
 
@@ -74,6 +75,28 @@ export function draftPopoverAllDayChanges(popover: DraftPopoverState, allDay: bo
 		allDay,
 		startTime: defaultTimedStartTime,
 		endTime: defaultTimedEndTime
+	};
+}
+
+export function draftPopoverStartChanges(
+	popover: DraftPopoverState,
+	changes: { startDateKey?: string; startTime?: string }
+): Partial<DraftPopoverState> {
+	const range = calendarDateTimeRangeChangesForStart(
+		{
+			startDateKey: popover.dateKey,
+			endDateKey: popover.endDateKey,
+			startTime: popover.startTime,
+			endTime: popover.endTime,
+			allDay: popover.allDay
+		},
+		changes
+	);
+	return {
+		dateKey: range.startDateKey,
+		endDateKey: range.endDateKey,
+		startTime: range.startTime,
+		endTime: range.endTime
 	};
 }
 

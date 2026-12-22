@@ -10,7 +10,7 @@
 	}: HTMLAttributes<HTMLDivElement> & { children?: Snippet } = $props();
 </script>
 
-<div class="animate-in fade-in-0 fixed inset-0 z-(--layer-panel-popout) bg-black/40 duration-200" aria-hidden="true"></div>
+<div data-slot="mobile-sheet-overlay" class="animate-in fade-in-0 fixed inset-0 z-(--layer-panel-popout) bg-black/40 duration-200" aria-hidden="true"></div>
 <div
 	{...surfaceProps}
 	data-menu-sheet

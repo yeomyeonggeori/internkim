@@ -1,8 +1,7 @@
 const panelBaseClass = [
-	'fixed inset-x-3 bottom-[calc(var(--app-viewport-bottom,0px)+var(--app-viewport-safe-bottom,var(--app-safe-bottom))+var(--app-mobile-nav-height,0px)+var(--app-ask-dock-height,0px)+0.75rem)] z-[55]',
-	'flex max-h-[min(80dvh,calc(var(--app-viewport-height,100dvh)-var(--app-safe-top)-2rem))] flex-col gap-2.5',
-	'transition-all duration-200 ease-out',
-	'sm:inset-x-auto sm:bottom-8 sm:left-1/2 sm:w-[min(600px,calc(100vw-3rem))] sm:-translate-x-1/2'
+	'fixed bottom-8 left-1/2 z-[55] flex w-[min(600px,calc(100vw-3rem))] -translate-x-1/2 flex-col gap-2.5',
+	'max-h-[min(80dvh,calc(var(--app-viewport-height,100dvh)-var(--app-safe-top)-2rem))]',
+	'transition-all duration-200 ease-out'
 ].join(' ');
 
 export function quickAddPanelClass(isVisible: boolean): string {

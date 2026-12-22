@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import ChevronsUpDownIcon from '@lucide/svelte/icons/chevrons-up-down';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
@@ -105,6 +104,7 @@
 					<Command.Item
 						value={calendarParticipantOptionLabel(candidate, candidates)}
 						keywords={[displayPersonName(candidate.name), candidate.email ?? '']}
+						data-checked={selectedKeys.has(calendarParticipantKey(candidate))}
 						onSelect={() => toggleParticipant(candidate)}
 					>
 						<PersonAvatar
@@ -114,9 +114,6 @@
 							class="size-5"
 						/>
 						<span class="truncate">{calendarParticipantOptionLabel(candidate, candidates, displayPersonName(candidate.name))}</span>
-						{#if selectedKeys.has(calendarParticipantKey(candidate))}
-							<CheckIcon class="ml-auto size-4" />
-						{/if}
 					</Command.Item>
 				{/each}
 			</Command.List>
