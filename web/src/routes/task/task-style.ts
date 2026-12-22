@@ -11,8 +11,8 @@ export function statusBadgeClass(status: string): string {
 }
 
 const sizeTones: Record<string, string> = {
-	XS: 'bg-[#9bd3ad] text-[#14351f]',
-	S: 'bg-[#5fb37c] text-[#0c2415]',
+	XS: 'bg-[#b3d4f0] text-[#12304a]',
+	S: 'bg-[#6caee0] text-[#0a2338]',
 	M: 'bg-[#ebc351] text-[#33260a]',
 	L: 'bg-[#e08a3c] text-[#2e1605]',
 	XL: 'bg-[#c63535] text-white',
