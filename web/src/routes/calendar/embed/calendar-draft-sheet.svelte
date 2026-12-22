@@ -4,6 +4,7 @@
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import ClockIcon from '@lucide/svelte/icons/clock';
 	import MapPinIcon from '@lucide/svelte/icons/map-pin';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import BottomSheet from '$lib/components/bottom-sheet.svelte';
@@ -74,18 +75,19 @@
 	class="calendar-draft-popover"
 >
 	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
-		<Input
-			bind:ref={titleInput}
-			value={popover.title}
-			aria-label={text.title}
-			placeholder={text.titlePlaceholder}
-			autocomplete="off"
-			class="h-14 rounded-none border-0 bg-transparent px-4 text-xl font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
-			oninput={(event) => updatePopover({ title: event.currentTarget.value })}
-			onkeydown={saveOnEnter}
-		/>
-		<Separator class="my-2" />
-
+		<div class={rowClass}>
+			<PencilIcon class={iconClass} aria-hidden="true" />
+			<Input
+				bind:ref={titleInput}
+				value={popover.title}
+				aria-label={text.title}
+				placeholder={text.title}
+				autocomplete="off"
+				class={plainFieldClass}
+				oninput={(event) => updatePopover({ title: event.currentTarget.value })}
+				onkeydown={saveOnEnter}
+			/>
+		</div>
 		<div class={rowClass}>
 			<ClockIcon class={iconClass} aria-hidden="true" />
 			<Label for="draft-all-day" class="flex-1 text-base font-normal">{text.allDay}</Label>
