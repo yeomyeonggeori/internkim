@@ -648,6 +648,7 @@ html, body {
   }
   .messenger-channel-list [data-sidebar='menu-badge'] {
     top: 50%;
+    right: 12px;
     translate: 0 -50%;
   }
   .messenger-channel-list [data-sidebar='group-action'] {

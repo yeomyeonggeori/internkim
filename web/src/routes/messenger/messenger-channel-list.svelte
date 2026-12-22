@@ -107,9 +107,9 @@
 	}
 
 	const givesWayToMenuClass =
-		'md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0 md:group-has-[[data-sidebar=menu-action][data-state=open]]/menu-item:opacity-0';
+		'group-hover/menu-item:opacity-0 [@media(hover:hover)]:group-focus-within/menu-item:opacity-0 group-has-[[data-sidebar=menu-action][data-state=open]]/menu-item:opacity-0';
 	const stepsAsideForMenuClass =
-		'md:group-hover/menu-item:-translate-x-6 md:group-focus-within/menu-item:-translate-x-6 md:group-has-[[data-sidebar=menu-action][data-state=open]]/menu-item:-translate-x-6';
+		'group-hover/menu-item:-translate-x-6 [@media(hover:hover)]:group-focus-within/menu-item:-translate-x-6 group-has-[[data-sidebar=menu-action][data-state=open]]/menu-item:-translate-x-6';
 
 	function switchPinned(channel: ChannelSummary) {
 		const notice = channelOrder.isPinned(channel.id) ? text.unpinFailed : text.pinFailed;
