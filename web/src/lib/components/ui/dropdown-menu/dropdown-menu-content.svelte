@@ -3,7 +3,7 @@
 	import DropdownMenuPortal from './dropdown-menu-portal.svelte';
 	import { DropdownMenu as DropdownMenuPrimitive } from 'bits-ui';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
-	import MobileSheetSurface from '$lib/components/ui/mobile-sheet/mobile-sheet-surface.svelte';
+	import MobileSheetSurface from '$lib/components/mobile-sheet-surface.svelte';
 	import type { ComponentProps } from 'svelte';
 
 	let {

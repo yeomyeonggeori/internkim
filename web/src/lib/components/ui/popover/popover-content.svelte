@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Popover as PopoverPrimitive } from "bits-ui";
 	import PopoverPortal from "./popover-portal.svelte";
-	import MobileSheetSurface from "$lib/components/ui/mobile-sheet/mobile-sheet-surface.svelte";
+	import MobileSheetSurface from "$lib/components/mobile-sheet-surface.svelte";
 	import { IsMobile } from "$lib/hooks/is-mobile.svelte";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import type { ComponentProps } from "svelte";
