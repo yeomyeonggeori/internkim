@@ -229,7 +229,7 @@
 </Card.Root>
 
 <div class="flex flex-col items-end gap-2">
-	<Button type="button" variant="destructive" onclick={requestLogOut}><SignOutIcon />{text.logOut}</Button>
+	<Button type="button" variant="outline" onclick={requestLogOut}><SignOutIcon />{text.logOut}</Button>
 	{#if profile}
 		{@const email = profile.email}
 		<Button type="button" variant="ghost" class="text-destructive" onclick={() => requestAccountDeletion(email)}>
