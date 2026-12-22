@@ -16,7 +16,6 @@
 	import { formatTaskRoadmapPeriod, formatTaskRoadmapShortDate, type TaskRoadmapBar, type TaskRoadmapRow } from './task-roadmap-model';
 	import type { TaskChildProgress } from './task-relationships';
 	import { taskStatusIcon } from './task-status-style';
-	import { statusIconClass } from './task-style';
 	import { taskText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
 
@@ -76,7 +75,7 @@
 			{#snippet child({ props })}
 				<button type="button" {...props} onclick={openTask} data-roadmap-title={row.task.id}>
 					<Item.Media>
-						<span class="flex shrink-0" role="img" aria-label={statusLabel}><StatusIcon class={cn('size-3.5', statusIconClass(row.task.status))} aria-hidden="true" /></span>
+						<span class="flex shrink-0" role="img" aria-label={statusLabel}><StatusIcon class="size-3.5 text-muted-foreground" aria-hidden="true" /></span>
 						<PersonAvatar name={row.task.ownerName} memberID={row.task.ownerID} class="size-6" />
 					</Item.Media>
 					<Item.Content class="min-w-0">

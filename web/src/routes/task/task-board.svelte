@@ -13,7 +13,6 @@
 	import { taskBoardViewportHeight } from './task-board-viewport-height';
 	import { buildTaskBoard, isTaskBoardStatus, isTaskPastItsEnd, type TaskBoardWeekPosition } from './task-board-model';
 	import { taskStatusIcon } from './task-status-style';
-	import { statusIconClass } from './task-style';
 	import { buildTaskChildProgressByParent, type TaskChildProgress } from './task-relationships';
 	import {
 		canCreateTaskInColumn,
@@ -148,9 +147,9 @@
 					ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 					ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 				>
-					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2', column.tasks.length === 0 && !isPending && '@max-[559px]/task:border-b-0')}>
+					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2 max-sm:pr-0.5', column.tasks.length === 0 && !isPending && '@max-[559px]/task:border-b-0')}>
 						<div class="flex min-w-0 items-center gap-2">
-							<StatusIcon class={cn('size-4 shrink-0', statusIconClass(column.status))} aria-hidden="true" />
+							<StatusIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 							<h3 class="truncate text-sm font-semibold text-foreground">{statusLabel(column.status)}</h3>
 							{#if isPending}
 								<Skeleton class="h-[18px] w-5 rounded-[6px]" aria-hidden="true" />

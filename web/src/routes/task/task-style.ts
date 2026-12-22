@@ -10,28 +10,6 @@ export function statusBadgeClass(status: string): string {
 	return 'bg-muted text-muted-foreground dark:bg-muted border-transparent';
 }
 
-type StatusTone = { icon: string; fill: string };
-
-const mutedTone: StatusTone = { icon: 'text-muted-foreground', fill: 'bg-muted-foreground' };
-
-function statusToneOf(status: string): StatusTone {
-	if (isTaskStatusCompleted(status)) return { icon: 'text-success', fill: 'bg-success' };
-	if (isTaskStatusInProgress(status)) return { icon: 'text-[#0284c7]', fill: 'bg-[#0284c7]' };
-	if (isTaskStatusPlanned(status)) return { icon: 'text-[#d97706]', fill: 'bg-[#d97706]' };
-	if (isTaskStatusRequested(status)) return { icon: 'text-[#64748b]', fill: 'bg-[#64748b]' };
-	if (isTaskStatusPaused(status)) return { icon: 'text-[#7c3aed]', fill: 'bg-[#7c3aed]' };
-	if (isTaskStatusRejected(status) || isTaskStatusStopped(status)) return { icon: 'text-[#dc2626]', fill: 'bg-[#dc2626]' };
-	return mutedTone;
-}
-
-export function statusIconClass(status: string): string {
-	return statusToneOf(status).icon;
-}
-
-export function statusFillClass(status: string): string {
-	return statusToneOf(status).fill;
-}
-
 export function sizeBadgeClass(size: string): string {
 	const baseClass = 'rounded-md border border-transparent tabular-nums text-white shadow-none';
 	switch (size) {

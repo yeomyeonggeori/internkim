@@ -6,7 +6,6 @@
 	import * as ButtonGroup from '$lib/components/ui/button-group';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { isTaskStatusCompleted, taskStatus } from './task-status';
-	import { statusIconClass } from './task-style';
 	import type { TaskEditorOption } from './task-editor-types';
 
 	type Props = {
@@ -37,7 +36,7 @@
 			<RotateCcwIcon />
 			{reopenLabel}
 		{:else}
-			<CircleCheckIcon class={statusIconClass(taskStatus.completed)} />
+			<CircleCheckIcon />
 			{completeLabel}
 		{/if}
 	</Button>

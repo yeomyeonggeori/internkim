@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { taskStatusIcon } from './task-status-style';
-	import { statusIconClass } from './task-style';
 	import { Badge } from '$lib/components/ui/badge';
 	import DefinitionBadge from '$lib/components/definition-badge.svelte';
 	import PersonChip from '$lib/components/person-chip.svelte';
@@ -93,7 +92,7 @@
 			data-task-relationship-task={parentTask.id}
 			onclick={() => parentTask && onOpenTask(parentTask)}
 		>
-			<span class={`mt-0.5 inline-flex shrink-0 ${statusIconClass(parentTask.status)}`}>
+			<span class="mt-0.5 inline-flex shrink-0 text-muted-foreground">
 				<ParentStatusIcon class="size-4" />
 			</span>
 			<span class="min-w-0 break-words leading-5">{parentTask.content}</span>
