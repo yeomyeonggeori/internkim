@@ -217,3 +217,20 @@ test('the app keeps clear of the status bar and home indicator and its tabs answ
 	expect(tabsUnderTheScreenEdge).toEqual([true, true, true, true, true]);
 });
 
+test('a page starts below the status bar and scrolls beneath it', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 500 });
+	await routeCalendarShellAPI(page);
+	const session = await page.context().newCDPSession(page);
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+	await page.goto('/more/');
+	const scrollArea = page.locator('[data-app-shell-scroll]');
+	const firstCard = scrollArea.getByRole('link').first();
+	await expect(firstCard).toBeVisible();
+	const topOf = (locator: Locator) => locator.evaluate(element => element.getBoundingClientRect().top);
+	const topAtRest = await topOf(firstCard);
+	expect(topAtRest).toBeGreaterThanOrEqual(47);
+	expect(await topOf(scrollArea)).toBe(0);
+	await scrollArea.evaluate((element, distance) => element.scrollTo({ top: distance }), topAtRest - 20);
+	await expect.poll(() => topOf(firstCard)).toBeLessThan(47);
+});
+

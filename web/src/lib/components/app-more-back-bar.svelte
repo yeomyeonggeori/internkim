@@ -8,17 +8,17 @@
 	import { moreItemAbove } from '$lib/components/more-navigation';
 
 	const text = createPageText(appShellText);
-	const defaultTop = 12;
+	const defaultTop = 'calc(var(--app-page-top, 0px) + 12px)';
 	const itemAbove = $derived(moreItemAbove(page.url.pathname, appNavigation.mobileMoreItems.map((item) => item.href)));
 	let frame = $state<HTMLElement | null>(null);
 	let top = $state(defaultTop);
 
-	function topBesideHeaderOf(container: HTMLElement, circle: HTMLElement): number {
+	function topBesideHeaderOf(container: HTMLElement, circle: HTMLElement): string {
 		const header = container.querySelector<HTMLElement>('[data-app-shell-scroll] [data-page-header]');
 		if (!header) return defaultTop;
 		const headerBox = header.getBoundingClientRect();
 		const containerTop = container.getBoundingClientRect().top;
-		return headerBox.top - containerTop + (headerBox.height - circle.offsetHeight) / 2;
+		return `${headerBox.top - containerTop + (headerBox.height - circle.offsetHeight) / 2}px`;
 	}
 
 	$effect(() => {
@@ -34,6 +34,6 @@
 	});
 </script>
 
-<FloatingCircleButton bind:ref={frame} href={itemAbove ?? appNavigation.morePath} label={itemAbove ? text.goBack : text.backToMore} style="top: {top}px" class="left-3">
+<FloatingCircleButton bind:ref={frame} href={itemAbove ?? appNavigation.morePath} label={itemAbove ? text.goBack : text.backToMore} style="top: {top}" class="left-3">
 	<ArrowLeftIcon />
 </FloatingCircleButton>

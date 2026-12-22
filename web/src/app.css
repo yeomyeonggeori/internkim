@@ -908,9 +908,17 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 }
 
 @media (max-width: 639px) {
-  [data-app-shell-scroll][data-more-page]:has([data-page-header]) {
-    --app-safe-top: 0px;
-    padding-top: 0;
+  [data-app-column] {
+    --app-page-top: var(--app-safe-top);
+  }
+
+  [data-app-column]:has(> [data-slot='notice']) {
+    --app-page-top: 0px;
+    padding-top: var(--app-safe-top);
+  }
+
+  [data-app-shell-scroll] {
+    --app-safe-top: var(--app-page-top);
   }
 
   [data-app-shell-scroll][data-more-page] [data-page-header] {
@@ -922,7 +930,7 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
   }
 
   [data-app-shell-scroll][data-more-page]:not(:has([data-page-header])) {
-    --app-safe-top: 3.5rem;
+    --app-safe-top: calc(var(--app-page-top) + 3.5rem);
   }
 }
 

@@ -147,20 +147,20 @@
 	</SideSheet>
 </Sheet.Root>
 
-<div class="flex min-h-0 w-full flex-1">
+<div class="flex min-h-0 w-full flex-1 max-sm:-mt-(--app-safe-top) max-sm:[--session-top-inset:calc(var(--app-safe-top)+4rem)]">
 	<aside class="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
 		<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</aside>
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
-		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-3 left-3">
+		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-[calc(var(--app-safe-top)+0.75rem)] left-3">
 			<MenuIcon />
 			{#if hasUnreadElsewhere}
 				<UnreadBadge dot class="absolute top-0.5 right-0.5" />
 			{/if}
 		</FloatingCircleButton>
 		{#if sessionRootID}
-			<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-3 right-3">
+			<FloatingCircleButton label={text.newChat} onclick={() => chooseSession(null)} class="top-[calc(var(--app-safe-top)+0.75rem)] right-3">
 				<SquarePenIcon />
 			</FloatingCircleButton>
 		{/if}

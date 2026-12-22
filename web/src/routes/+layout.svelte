@@ -347,7 +347,7 @@
 					<AppRail session={data.session} {workspaceScope} />
 				</EffectErrorBoundary>
 			{/if}
-			<div class="flex min-w-0 flex-1 flex-col max-sm:pt-(--app-safe-top)">
+			<div data-app-column class="flex min-w-0 flex-1 flex-col">
 				<BrowserUpdateNotice />
 				{#if !isEmbeddedFrame()}
 					<header data-app-chrome class="internkim-app-header max-sm:hidden">
@@ -412,7 +412,7 @@
 				{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
 				<div class="relative flex min-h-0 flex-1">
-					<div data-app-shell-scroll data-more-page={isMorePage || undefined} class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0 max-sm:[--app-safe-top:0px] max-sm:data-more-page:[--app-safe-top:3rem] max-sm:data-more-page:pt-(--app-safe-top) max-sm:pb-(--app-content-bottom-inset) sm:pb-0">
+					<div data-app-shell-scroll data-more-page={isMorePage || undefined} class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0 max-sm:pt-(--app-safe-top) max-sm:pb-(--app-content-bottom-inset) sm:pb-0">
 						{#if usesWebAuthGate(page.url.pathname)}
 							<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 								{@render contained()}
