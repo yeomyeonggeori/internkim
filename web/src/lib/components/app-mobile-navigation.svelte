@@ -43,11 +43,13 @@
 		data-sveltekit-preload-data="hover"
 		data-sveltekit-replacestate
 		onclick={() => feelHaptic('selection')}
-		class="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium leading-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[active=true]:text-foreground data-[active=true]:font-semibold"
+		class="group/tab flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium leading-none text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground data-[active=true]:font-semibold data-[active=true]:text-foreground"
 	>
-		<span class="relative">
-			<Icon class="size-5 shrink-0" />
-			<UnreadBadge label={unreadBadgeLabel({ status: 'exact', value: item.badgeCount ?? 0 })} srLabel={item.badgeCountLabel} class="absolute -top-1.5 left-3" />
+		<span class="grid h-7 w-12 place-items-center rounded-full transition-[background-color,transform] duration-150 ease-(--ease-out-strong) group-hover/tab:bg-foreground/5 group-focus-visible/tab:ring-2 group-focus-visible/tab:ring-ring group-active/tab:scale-95 group-data-[active=true]/tab:bg-foreground/10 motion-reduce:transition-[background-color] motion-reduce:group-active/tab:scale-100">
+			<span class="relative">
+				<Icon class="size-5 shrink-0" />
+				<UnreadBadge label={unreadBadgeLabel({ status: 'exact', value: item.badgeCount ?? 0 })} srLabel={item.badgeCountLabel} class="absolute -top-1.5 left-3" />
+			</span>
 		</span>
 		<span class="max-w-full truncate">{item.label}</span>
 	</a>
