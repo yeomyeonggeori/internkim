@@ -57,7 +57,6 @@ func scheduleToolBody(request capabilities.ToolInvokeRequest, upstream scheduleT
 	for field, value := range scheduleDeliveryBinding(request.Context) {
 		document[field] = value
 	}
-	document["isApproved"] = requesterApprovedThisCall(request)
 	return json.Marshal(document)
 }
 

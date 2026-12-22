@@ -21,10 +21,9 @@ var signedScheduleContracts = map[string]signedScheduleContract{
 	"schedule_cancel": {"scheduleToolCancelInputSchema", "scheduleToolCancelOutputSchema"},
 }
 
-// The conversation a schedule answers in, and whether its requester approved
-// it, are facts the runtime holds, so capabilityd fills these on the way
-// through and the model never sees them.
-var scheduleRuntimeFields = []string{"platform", "conversationID", "replyTargetID", "isApproved"}
+// The conversation a schedule answers in is a fact the runtime holds, so
+// capabilityd fills these on the way through and the model never sees them.
+var scheduleRuntimeFields = []string{"platform", "conversationID", "replyTargetID"}
 
 // The catalog descriptor and the signed schedule contract are written in two
 // repositories, and a field only one of them knows is the failure this catches:

@@ -308,6 +308,7 @@ func TestMessageSendIntoTheAnsweredConversationNeedsNoApproval(t *testing.T) {
 
 type answeredConversationCase struct {
 	Name                           string          `json:"name"`
+	IsScheduledRun                 bool            `json:"isScheduledRun"`
 	ConversationType               string          `json:"conversationType"`
 	ChannelID                      string          `json:"channelID"`
 	Input                          json.RawMessage `json:"input"`
@@ -335,26 +336,11 @@ func TestCapabilitydAndTheTurnGateAgreeOnTheAnsweredConversation(t *testing.T) {
 				ConversationID:   "conversation-1",
 				ConversationType: answeredCase.ConversationType,
 				ChannelID:        answeredCase.ChannelID,
+				IsScheduledRun:   answeredCase.IsScheduledRun,
 			},
 		}
 		if sendsIntoTheAnsweredConversation(request) != answeredCase.LandsInTheAnsweredConversation {
 			t.Errorf("%s: blueclaw's turn gate says %v and capabilityd disagrees", answeredCase.Name, answeredCase.LandsInTheAnsweredConversation)
-		}
-	}
-}
-
-func TestMessageSendIntoTheAnsweredConversationExcludesScheduledRuns(t *testing.T) {
-	for _, input := range []string{
-		`{"targetType":"currentThread","message":"안내"}`,
-		`{"targetType":"directMessage","message":"안내"}`,
-	} {
-		request := capabilities.ToolInvokeRequest{
-			ToolName: "message_send",
-			Input:    json.RawMessage(input),
-			Context:  capabilities.ToolInvokeContext{ConversationID: "conversation-1", ConversationType: "direct", IsScheduledRun: true},
-		}
-		if sendsIntoTheAnsweredConversation(request) {
-			t.Fatalf("a scheduled run has no conversation being answered, yet %s passed", input)
 		}
 	}
 }
