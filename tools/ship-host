@@ -422,7 +422,7 @@ def host_install_script(shipment):
     if not shipment.options.is_host_only:
         return f"{INSTALL_LINE} --version {shipment.tag}"
     kept = kept_package_path(shipment.tag, shipment.host_architecture)
-    return f"set -e; dpkg --configure -a; apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y {kept}"
+    return f"set -e; dpkg --configure -a || true; apt-get update -qq; DEBIAN_FRONTEND=noninteractive apt-get install -y {kept}"
 
 
 def upgrade_host(shipment):

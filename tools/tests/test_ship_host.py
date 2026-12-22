@@ -610,6 +610,10 @@ class SshFlakeTest(unittest.TestCase):
         script = ship_host.host_install_script(shipment_with(ScriptedCommands(), HOST_ONLY))
         self.assertLess(script.index("dpkg --configure -a"), script.index("apt-get install"))
 
+    def test_a_release_that_never_came_up_does_not_keep_its_replacement_out(self):
+        script = ship_host.host_install_script(shipment_with(ScriptedCommands(), HOST_ONLY))
+        self.assertIn("dpkg --configure -a || true;", script)
+
     def test_keeping_the_package_twice_keeps_it_once(self):
         script = ship_host.keep_package_script("/tmp/staged.deb", "/var/cache/kept.deb")
         self.assertIn("if [ -f /tmp/staged.deb ]", script)
