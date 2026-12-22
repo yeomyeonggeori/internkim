@@ -665,7 +665,8 @@ function isRecord(offered: unknown): offered is Record<string, unknown> {
 
 const postToConversation = conversationPoster({
 	askChatd: (capability, body) => dispatch.askChatd(capability, body),
-	tellBrowsers
+	tellBrowsers,
+	isWithdrawn: (conversationID, messageID) => withdrawnMessages.has(conversationID, messageID)
 });
 
 const editInConversation = conversationEditor({
@@ -741,6 +742,7 @@ const inboundTurns: InboundTurns = new InboundTurns({
 		directoryPath: `${relayStateDirectory}/inbound`,
 		report: (line) => console.log(`inbound: ${line}`)
 	}),
+	postToConversation,
 	work: workShownToBrowsers,
 	report: (line) => console.log(`acp: ${line}`)
 });

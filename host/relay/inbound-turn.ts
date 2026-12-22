@@ -1,7 +1,7 @@
 import { doublingDelayMilliseconds } from './failure';
 import { RequestError } from '@agentclientprotocol/sdk';
-import { AwaitedPrompts } from './awaited-prompts';
-import { AgentUnreachable, sessionPlaceOf, type BlueclawACPClient, type MessageFacts } from './acp-session';
+import { AwaitedPrompts, directConversationType } from './awaited-prompts';
+import { AgentUnreachable, sessionPlaceOf, type BlueclawACPClient, type MessageFacts, type PostToConversation } from './acp-session';
 import { readInboundMessage, type InboundMessage } from './inbound-message';
 import type { InboundQueue, QueuedInboundEvent } from './inbound-queue';
 import type { WorkWatcher } from './tool-progress';
@@ -9,6 +9,7 @@ import type { WorkWatcher } from './tool-progress';
 export type InboundTurnSettings = {
 	client: BlueclawACPClient;
 	queue: InboundQueue;
+	postToConversation: PostToConversation;
 	work?: WorkWatcher;
 	waitBeforeRetrying?: (milliseconds: number) => Promise<void>;
 	report?: (line: string) => void;
@@ -125,14 +126,14 @@ export class InboundTurns {
 				return;
 			}
 			this.unreachedInARow.delete(event.key);
-			await this.giveItAnotherGo(event, failure);
+			await this.giveItAnotherGo(event, inbound, failure);
 		}
 	}
 
 	private async forget(key: string): Promise<void> {
+		await this.settings.queue.forget(key);
 		this.unreachedInARow.delete(key);
 		this.awaitedPrompts.end(key);
-		await this.settings.queue.forget(key);
 	}
 
 	private async waitForTheAgent(event: QueuedInboundEvent, failure: AgentUnreachable): Promise<void> {
@@ -144,10 +145,11 @@ export class InboundTurns {
 		await this.waitBeforeRetrying(unreached);
 	}
 
-	private async giveItAnotherGo(event: QueuedInboundEvent, failure: unknown): Promise<void> {
+	private async giveItAnotherGo(event: QueuedInboundEvent, inbound: InboundMessage, failure: unknown): Promise<void> {
 		const attempts = await this.settings.queue.recordAttempt(event.key);
 		const attempted = { ...event, attempts };
 		if (this.settings.queue.hasExhausted(attempted)) {
+			await this.sayItFailed(inbound, described(failure));
 			await this.forget(event.key);
 			this.settings.report?.(
 				`dropped ${event.key} after ${attempts} attempts: ${described(failure)}`
@@ -156,6 +158,14 @@ export class InboundTurns {
 		}
 		this.settings.report?.(`${event.key} failed on attempt ${attempts}: ${described(failure)}`);
 		await this.waitBeforeRetrying(attempts);
+	}
+
+	private async sayItFailed({ addressing }: InboundMessage, reason: string): Promise<void> {
+		if (addressing.conversationType !== directConversationType) return;
+		const facts = { failureNotice: { message: reason }, isRawFailure: true };
+		await this.settings.postToConversation(addressing, { message: reason, facts }).catch((failure) => {
+			this.settings.report?.(`the failure was not told: ${described(failure)}`);
+		});
 	}
 
 	private waitBeforeRetrying(attempts: number): Promise<void> {
