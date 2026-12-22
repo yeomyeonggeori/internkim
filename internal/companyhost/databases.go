@@ -54,6 +54,7 @@ func DatabasePreparationStatements(password string) string {
 		`SELECT 'CREATE DATABASE ` + blueclaw.BuzzRelayDatabaseName + ` OWNER ` + databaseRoleName + `'`,
 		`  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '` + blueclaw.BuzzRelayDatabaseName + `')\gexec`,
 		`ALTER DATABASE ` + blueclaw.BlueclawDatabaseName + ` SET synchronous_commit TO local;`,
+		`ALTER DATABASE ` + blueclaw.BuzzRelayDatabaseName + ` SET search_path TO public;`,
 		``,
 	}, "\n")
 }

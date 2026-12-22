@@ -284,6 +284,13 @@ func TestOnlyTheMessengersCommitsWaitForTheStandby(t *testing.T) {
 	}
 }
 
+func TestTheMessengerNeverReadsTheSchemaNamedAfterItsRole(t *testing.T) {
+	statements := DatabasePreparationStatements("secret")
+	if !strings.Contains(statements, "ALTER DATABASE buzz SET search_path TO public;") {
+		t.Fatalf("PostgreSQL looks in the schema named after the role first, so the relay would migrate internkim instead of public:\n%s", statements)
+	}
+}
+
 func TestAPasswordCarryingAnApostropheIsQuotedRatherThanEndingTheStatement(t *testing.T) {
 	statements := DatabasePreparationStatements("it's")
 	if !strings.Contains(statements, "PASSWORD 'it''s'") {
