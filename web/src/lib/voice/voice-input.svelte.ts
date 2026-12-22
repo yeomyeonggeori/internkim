@@ -1,3 +1,4 @@
+import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 import { readSpeechStatus, transcribed } from './speech';
 import { startRecording, type RecordingSession } from './recording';
 
@@ -21,6 +22,7 @@ export class VoiceInput {
 	constructor(private readonly heard: (text: string) => Promise<void>) {}
 
 	watch(): () => void {
+		if (isInsideTauriPhoneShell()) return () => {};
 		this.#isWatching = true;
 		void this.#readStatus();
 		return () => {
