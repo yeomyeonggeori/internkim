@@ -75,7 +75,7 @@
 {/snippet}
 
 {#if presentation === 'document'}
-	<div class="grid w-full min-w-0 gap-2">
+	<div class="grid w-full min-w-0 grid-cols-1 gap-2">
 		{@render failureNote()}
 		{@render children?.()}
 	</div>

@@ -336,7 +336,7 @@
 	</EffectErrorBoundary>
 {/if}
 
-<Tooltip.Provider delayDuration={120}>
+<Tooltip.Provider>
 {#if data.session?.authenticated && usesWebAuthGate(page.url.pathname) && data.hasConsented === false && !firstSignInConsent.isAccepted}
 	<FirstSignInConsent />
 {:else if usesAppShell(page.url.pathname)}

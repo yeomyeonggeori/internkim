@@ -17,7 +17,7 @@
 		data-shown={floatingAction.isShown || undefined}
 		inert={!floatingAction.isShown}
 		class={cn(
-			"internkim-app-floating-action size-14 rounded-full shadow-lg hover:bg-primary hover:shadow-xl [&_svg:not([class*='size-'])]:size-5",
+			"internkim-app-floating-action size-14 rounded-full shadow-lg transition-[opacity,scale,visibility,box-shadow] duration-200 ease-(--ease-out-strong) motion-reduce:transition-[opacity,visibility] hover:bg-primary hover:shadow-xl [&_svg:not([class*='size-'])]:size-5",
 			action.isPhoneOnly && 'sm:hidden'
 		)}
 		{...action.attributes}
