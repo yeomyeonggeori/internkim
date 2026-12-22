@@ -1,5 +1,6 @@
 <script lang="ts">
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import NoticeStrip from '$lib/components/notice-strip.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
@@ -114,8 +115,8 @@
 		{#if !isMobile.current || !showsEmployeeDetail || management.errorMessage}{@render managementActions()}{/if}
 	</header>
 
-	{#if management.errorMessage}
-		<PageNotice icon={TriangleAlertIcon} title={management.errorMessage} action={isRetryingEmployee ? { run: () => void management.selectEmployee(requestedEmployeeEmail) } : undefined} />
+	{#if management.errorMessage && !(isMobile.current && showsEmployeeDetail)}
+		<PageNotice icon={TriangleAlertIcon} title={management.errorMessage} />
 	{/if}
 
 	{#if !management.errorMessage || management.payload}<div class="grid min-h-0 gap-5 xl:grid-cols-[minmax(28rem,1fr)_minmax(30rem,1.2fr)]" aria-busy={management.isLoading}>
@@ -390,6 +391,9 @@
 			<Sheet.Root bind:open={showsEmployeeDetail}>
 				<Sheet.Content side="right" class="w-full gap-0 p-0">
 					<Sheet.Header class="border-b p-3 pr-14 text-left"><Sheet.Title>{text.management.title}</Sheet.Title><Sheet.Description class="break-all">{requestedEmployeeEmail}</Sheet.Description>{@render managementActions()}</Sheet.Header>
+					{#if management.errorMessage}
+						<NoticeStrip icon={TriangleAlertIcon} title={management.errorMessage} action={{ run: () => management.selectEmployee(requestedEmployeeEmail) }} />
+					{/if}
 					<div class="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-[max(1rem,var(--app-safe-bottom))]">{@render employeeDetails()}</div>
 				</Sheet.Content>
 			</Sheet.Root>

@@ -488,7 +488,7 @@
 					text={text.definitions}
 					{loadTask}
 				/>
-			{:else if !paneError}
+			{:else if !definitionsError}
 				<span role="status" aria-busy="true" class="sr-only">{text.loading}</span>
 				<div class="grid gap-3" aria-hidden="true">
 					<Skeleton class="h-5 w-24" />
