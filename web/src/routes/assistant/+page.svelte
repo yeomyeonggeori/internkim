@@ -126,7 +126,7 @@
 				<Sidebar.MenuButton
 					size="lg"
 					isActive={session.rootID === sessionRootID}
-					class="flex-col items-start justify-center gap-0.5"
+					class="h-auto flex-col items-start justify-center gap-0.5"
 					onclick={() => chooseSession(session.rootID)}
 				>
 					<span class="flex w-full items-center gap-2">
