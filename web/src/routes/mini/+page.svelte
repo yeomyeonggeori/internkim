@@ -8,6 +8,7 @@
 	import { kimMiniText } from '$lib/kimmini/text';
 	import LandingFooter from '$lib/landing/landing-footer.svelte';
 	import LandingHeader from '$lib/landing/landing-header.svelte';
+	import LandingSearchLinks from '$lib/landing/landing-search-links.svelte';
 	import { docsURL } from '$lib/landing/links';
 	import KimMiniHero from './kim-mini-hero.svelte';
 	import KimMiniTurntable from './kim-mini-turntable.svelte';
@@ -25,6 +26,8 @@
 {#snippet sectionHeading(id: string, title: string)}
 	<h2 {id} class="mx-auto max-w-3xl text-center text-3xl leading-tight font-bold tracking-tight break-keep text-balance sm:text-5xl">{title}</h2>
 {/snippet}
+
+<LandingSearchLinks />
 
 <div class="bg-background text-foreground min-h-dvh">
 	<LandingHeader />

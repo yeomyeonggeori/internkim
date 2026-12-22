@@ -47,7 +47,7 @@
 	import { toast } from 'svelte-sonner';
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { appShellText } from '$lib/i18n/app-shell-text';
-	import { currentLocale, initializeLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
+	import { currentLocale, followLocaleOfAddress, initializeLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { isEmbeddedFrame } from '$lib/embedded';
@@ -81,6 +81,7 @@
 	const text = createPageText(appShellText);
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
+	$effect.pre(() => followLocaleOfAddress(page.url.pathname));
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
 	const isKnownSignedOut = $derived(data.session?.authenticated === false);
