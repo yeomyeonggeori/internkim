@@ -65,12 +65,12 @@ test('explicit retry recovers personal settings without showing defaults after f
 	});
 
 	const settings = personalSettings(page);
-	await expect(settings.getByText('Could not load your settings.')).toBeVisible();
-	await expect(settings.getByRole('button', { name: 'Try again' })).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').filter({ hasText: 'Could not load your settings.' })).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').getByRole('button', { name: 'Try again' })).toBeVisible();
 	await expect(settings.getByLabel('What to call me')).toHaveCount(0);
 	await expect(settings.getByLabel('Time to receive it')).toHaveCount(0);
 
-	await settings.getByRole('button', { name: 'Try again' }).click();
+	await page.locator('[data-slot="notice"]').getByRole('button', { name: 'Try again' }).click();
 	await expect(settings.getByLabel('What to call me')).toHaveValue('Sample');
 	await expect(settings.getByRole('group', { name: 'Morning briefing' }).getByLabel('Time to receive it')).toHaveValue('11:00');
 });
@@ -92,7 +92,7 @@ test('online recovery uses one request and focus after loading preserves edits',
 	});
 
 	const settings = personalSettings(page);
-	await expect(settings.getByText('Could not load your settings.')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').filter({ hasText: 'Could not load your settings.' })).toBeVisible();
 	await Promise.all([
 		page.evaluate(() => window.dispatchEvent(new Event('online'))),
 		page.evaluate(() => window.dispatchEvent(new Event('online')))
@@ -119,7 +119,7 @@ test('focus recovery reloads settings after a failed initial load', async ({ pag
 	});
 
 	const settings = personalSettings(page);
-	await expect(settings.getByText('Could not load your settings.')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').filter({ hasText: 'Could not load your settings.' })).toBeVisible();
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await expect(settings.getByLabel('What to call me')).toHaveValue('Sample');
 	await expect.poll(() => requestNumber).toBe(2);

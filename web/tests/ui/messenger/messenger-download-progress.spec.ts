@@ -108,7 +108,7 @@ test.describe('a download inside the iPhone app that downloads by itself', () =>
 		expect(handedOver).toMatchObject({ mediaType: 'application/pdf' });
 		await expect(fileCard(page).getByRole('img', { name: '받았습니다' })).toBeVisible();
 		await expect(fileCard(page).getByRole('progressbar')).toHaveCount(0);
-		await expect(fileCard(page).getByText('PDF · 23.1 MB')).toBeVisible();
+		await expect(fileCard(page).getByText('23.1 MB')).toBeVisible();
 		await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 		expect(await invocationsOf(page, 'plugin:share-sheet|present')).toEqual([]);
 	});

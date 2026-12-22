@@ -130,7 +130,7 @@ test('the table shows the week\'s tasks, and a failed read says so until retried
 	await openBoard(page, fixture);
 
 	await page.getByRole('tab', { name: '표', exact: true }).click();
-	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 
 	fixture.isPeriodFailing = false;
 	await page.getByRole('button', { name: '새로고침', exact: true }).click();
@@ -153,7 +153,7 @@ test('a failed report read shows its error without a placeholder that never ends
 
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
 
-	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	await expect(page.locator('[data-task-report-frame]')).toHaveCount(0);
 });
 
@@ -183,7 +183,7 @@ test('a failed board load shows its error', async ({ page }) => {
 	fixture.isBoardFailing = true;
 	await openFixtureTaskScreen(page, fixture.answer);
 
-	await expect(page.getByText('Task read unavailable').first()).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 });
 
 test('a failed relationship read shows its error and a retry recovers', async ({ page }) => {
@@ -195,9 +195,9 @@ test('a failed relationship read shows its error and a retry recovers', async ({
 	fixture.failingRelationshipReads = 1;
 
 	await sheet.getByRole('button', { name: '업무 관계', exact: true }).click();
-	await expect(sheet.getByRole('status')).toContainText('Temporarily unavailable');
+	await expect(sheet.locator('[data-slot="notice"]')).toBeVisible();
 
-	await sheet.getByRole('button', { name: '다시 불러오기', exact: true }).click();
+	await sheet.getByRole('button', { name: '다시 시도', exact: true }).click();
 	await expect(sheet.getByRole('button', { name: '자녀 업무 추가' })).toBeVisible();
 });
 

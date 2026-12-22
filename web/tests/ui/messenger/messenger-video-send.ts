@@ -32,7 +32,7 @@ export async function openVideoChannel(page: Page): Promise<{ stored: Promise<St
 }
 
 export async function attachFile(page: Page, name: string, mimeType: string, buffer: Buffer): Promise<void> {
-	await page.locator('input[type="file"]').first().setInputFiles([{ name, mimeType, buffer }]);
+	await page.locator('.channel-composer input[type="file"]').first().setInputFiles([{ name, mimeType, buffer }]);
 }
 
 export async function sendFixtureVideo(page: Page, name: string, mimeType: string): Promise<StoredAttachment> {

@@ -159,7 +159,7 @@ test('the inbox opens first on desktop with the newest item already shown instea
 	const fixture = await openMessenger(page, 1280);
 
 	const panel = inboxPanel(page);
-	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*글타래\s*광장.*로그인 화면 고쳤어요/s, /최견본.*채널\s*광장/s, /박예시.*개인 메시지 · 박예시.*감사합니다/s]);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*글타래\s*광장.*로그인 화면 고쳤어요/s, /최견본.*채널\s*광장/s, /박예시.*개인 메시지.*감사합니다/s]);
 	const inboxButton = page.getByRole('button', { name: '수신함', exact: true });
 	await expect(inboxButton).toHaveAttribute('data-active', 'true');
 	await expect(page.getByText('항목을 고르세요')).toHaveCount(0);
@@ -364,7 +364,7 @@ test('the inbox shows what arrived and names each place once the channel list an
 	fixture.release('person.conversations.list');
 
 	await expect(entries.first().getByRole('button').first()).toBeEnabled();
-	await expect(entries).toHaveText([/글타래\s*광장/, /채널\s*광장/, /개인 메시지 · 박예시/]);
+	await expect(entries).toHaveText([/글타래\s*광장/, /채널\s*광장/, /개인 메시지/]);
 });
 
 test('choosing a channel from the sidebar leaves the inbox', async ({ page }) => {
@@ -689,7 +689,7 @@ test('a muted conversation leaves both the inbox list and the inbox badge', asyn
 	await openMessenger(page, 1280, new MutedChannelInboxFixture());
 
 	const panel = inboxPanel(page);
-	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*개인 메시지 · 박예시.*감사합니다/s]);
+	await expect(panel.locator('[data-inbox-entry]')).toHaveText([/박예시.*개인 메시지.*감사합니다/s]);
 	await expect(
 		page.getByRole('listitem').filter({ has: page.getByRole('button', { name: '수신함', exact: true }) }).locator('[data-sidebar="menu-badge"]')
 	).toHaveCount(0);

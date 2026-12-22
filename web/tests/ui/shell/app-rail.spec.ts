@@ -188,19 +188,19 @@ test.describe('app rail', () => {
 		await expect(page.locator(appRailSelector)).toBeHidden();
 		const bottomNavigation = mobileBottomNavigation(page);
 		await expect(bottomNavigation).toBeVisible();
-		await expect(bottomNavigation.getByRole('button', { name: '더보기', exact: true })).toBeVisible();
+		await expect(bottomNavigation.getByRole('link', { name: '더보기', exact: true })).toBeVisible();
 	});
 
-	test('reaches the messenger from the first tab of the bottom navigation', async ({ page }) => {
+	test('opens the bottom navigation with the agent, then the messenger', async ({ page }) => {
 		await page.setViewportSize({ width: 444, height: 866 });
 		await page.goto('/memory/');
 
-		const firstTab = mobileBottomNavigation(page).getByRole('link').first();
-		await expect(firstTab).toHaveAttribute('aria-label', '메신저');
-		await expect(firstTab).toHaveAttribute('href', '/messenger');
+		const tabs = mobileBottomNavigation(page).getByRole('link');
+		await expect(tabs.nth(0)).toHaveAttribute('href', '/assistant');
+		await expect(tabs.nth(1)).toHaveAttribute('href', '/messenger');
 	});
 
-	test('keeps mail in the more sheet instead of the bottom navigation', async ({ page }) => {
+	test('keeps mail on the more page instead of the bottom navigation', async ({ page }) => {
 		await page.setViewportSize({ width: 444, height: 866 });
 		await page.goto('/memory/');
 
@@ -208,8 +208,8 @@ test.describe('app rail', () => {
 		await expect(bottomNavigation.getByRole('link', { name: '메일' })).toHaveCount(0);
 
 		await openUntilVisible(
-			bottomNavigation.getByRole('button', { name: '더보기', exact: true }),
-			page.getByRole('dialog').getByRole('link', { name: '메일' })
+			bottomNavigation.getByRole('link', { name: '더보기', exact: true }),
+			page.getByRole('main').getByRole('link', { name: '메일' })
 		);
 	});
 
@@ -364,7 +364,7 @@ async function elementOverlap(firstElement: Locator, secondElement: Locator): Pr
 }
 
 function mobileBottomNavigation(page: Page): ReturnType<Page['locator']> {
-	return page.locator('nav[aria-label]').filter({ has: page.getByRole('button', { name: '더보기', exact: true }) });
+	return page.locator('nav[aria-label]').filter({ has: page.getByRole('link', { name: '더보기', exact: true }) });
 }
 
 async function mobileBottomNavigationOverlayMetrics(page: Page): Promise<{

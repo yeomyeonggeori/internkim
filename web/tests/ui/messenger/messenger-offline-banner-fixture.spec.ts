@@ -76,7 +76,7 @@ test('an offline company computer is told once, in words, above the conversation
 	await expect(page.getByRole('alert')).toHaveCount(0);
 
 	companyComputer.isConnected = true;
-	await offlineBanner(page).getByRole('button', { name: '다시 연결' }).click();
+	await offlineBanner(page).getByRole('button', { name: '다시 시도' }).click();
 	await expect(offlineBanner(page)).toHaveCount(0);
 	await expect(rowNamed(page, '공지')).toBeVisible();
 });

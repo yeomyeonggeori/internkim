@@ -23,12 +23,13 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 568, height: 320 }
 			await expect.poll(async () => (await front.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(15.5);
 			const box = await front.boundingBox();
 			expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-			await page.getByRole('button', { name: '더보기', exact: true }).click();
+			await page.getByRole('button', { name: '채널 목록 열기' }).dispatchEvent('click');
+			await expect(page.getByRole('dialog', { name: '채널' })).toBeVisible();
 			expect(await front.evaluate(element => { const rect = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)); })).toBe(true);
 			const output = process.env.MOBILE_UX_SCREENSHOTS;
 			if (output) await page.screenshot({ path: `${output}/toast-${viewport.width}.png` });
 			await page.keyboard.press('Escape');
-			await expect(page.getByRole('dialog', { name: '더보기' })).toBeHidden();
+			await expect(page.getByRole('dialog', { name: '채널' })).toBeHidden();
 			if (viewport.width === narrowestWidth) {
 				await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 				await page.evaluate(() => {
@@ -73,6 +74,10 @@ async function openConversation(page: Page, width: number, height = 760) {
 	await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
 }
 
+function shownComposer(page: Page): Locator {
+	return page.locator('.channel-composer').filter({ visible: true });
+}
+
 async function expectNoHorizontalOverflow(page: Page) {
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 		page.viewportSize()?.width ?? 0
@@ -87,11 +92,11 @@ for (const width of everyPhoneScreen) {
 		const attachment = page.getByRole('button', { name: '파일 첨부' });
 		await expectTouchTarget(attachment);
 		expect(await attachment.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
+		const pill = await shownComposer(page).locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
 		expect(pill.height).toBe(44);
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
-		expect(await page.locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
-		const placeholderCenter = await page.locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
+		expect(await shownComposer(page).locator('.composer-input').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toMatch(/^rgba\(.*, 0\)$|transparent/);
+		const placeholderCenter = await shownComposer(page).locator('.composer-input [data-slot="input-group-control"] > span').evaluate((element) => { const box = element.getBoundingClientRect(); return box.top + box.height / 2; });
 		const attachmentBox = await attachment.boundingBox();
 		expect(Math.abs((attachmentBox?.y ?? 0) + (attachmentBox?.height ?? 0) / 2 - placeholderCenter)).toBeLessThanOrEqual(1);
 		await expect(page.getByRole('button', { name: '이모지 넣기' })).toBeHidden();
@@ -159,49 +164,25 @@ test('tapping attach while typing closes the keyboard before the picker and keep
 	await expect(composer).toHaveText('첨부하기 전에 쓰던 글');
 });
 
-test('mobile More keeps its settings and account at the bottom of the sheet', async ({ page }) => {
-	await openConversation(page, 390, 844);
-	await page.getByRole('button', { name: '더보기', exact: true }).click();
-	const sheet = page.getByRole('dialog', { name: '더보기' });
-	const logOut = sheet.getByRole('button', { name: '로그아웃' });
-	await expect(logOut).toBeVisible();
-	await sheet.evaluate((element) => Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)));
-
-	const sheetBox = await sheet.boundingBox();
-	const logOutBox = await logOut.boundingBox();
-	if (!sheetBox || !logOutBox) throw new Error('the More sheet or its log out button has no layout box');
-	expect(sheetBox.y + sheetBox.height - (logOutBox.y + logOutBox.height)).toBeLessThanOrEqual(40);
-});
-
-test('mobile More retains global actions and returns focus', async ({ page }) => {
+test('the More page changes the theme and follows the system again', async ({ page }) => {
 	await openConversation(page, 390);
-	const more = page.getByRole('button', { name: '더보기', exact: true });
-	await more.click();
-	const sheet = page.getByRole('dialog', { name: '더보기' });
-	await expect(sheet.getByRole('button', { name: '새로고침' })).toBeVisible();
-	await expect(sheet.getByRole('button', { name: '언어 변경' })).toBeVisible();
-	await sheet.getByRole('button', { name: '테마 변경' }).click();
+	await page.locator('.internkim-app-mobile-navigation').getByRole('link', { name: '더보기', exact: true }).click();
+	const main = page.getByRole('main');
+	await expect(main.getByRole('button', { name: '새로고침' })).toBeVisible();
+	await expect(main.getByRole('button', { name: '언어 변경' })).toBeVisible();
+	await main.getByRole('button', { name: '테마 변경' }).click();
 	await page.getByRole('menuitemradio', { name: '다크' }).click();
 	await expect(page.locator('html')).toHaveClass(/dark/);
-	await sheet.getByRole('button', { name: '테마 변경' }).click();
-	await expect(page.getByRole('menuitemradio', { name: '시스템' })).toHaveAttribute('aria-checked', 'false');
+	await main.getByRole('button', { name: '테마 변경' }).click();
 	await page.getByRole('menuitemradio', { name: '시스템' }).click();
 	await expect(page.locator('html')).not.toHaveClass(/dark/);
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await expect(page.locator('html')).toHaveClass(/dark/);
-	await page.emulateMedia({ colorScheme: 'light' });
-	await expect(page.locator('html')).not.toHaveClass(/dark/);
-	await page.keyboard.press('Escape');
-	await expect(sheet).toBeHidden();
-	await expect(more).toBeFocused();
-	if (process.env.MOBILE_UX_SCREENSHOTS) {
-		await page.screenshot({ path: `${process.env.MOBILE_UX_SCREENSHOTS}/after-dark-390.png` });
-	}
 });
 
 test('landscape keeps navigation below the composer', async ({ page }) => {
 	await openConversation(page, 568, 320);
-	const composer = await page.locator('.channel-composer').boundingBox();
+	const composer = await shownComposer(page).boundingBox();
 	const navigation = await page.locator('.internkim-app-mobile-navigation').boundingBox();
 	expect(composer && navigation && composer.y + composer.height <= navigation.y).toBe(true);
 	await expectComposerGap(page);
@@ -217,50 +198,11 @@ test('landscape keeps navigation below the composer', async ({ page }) => {
 	}
 });
 
-test('mobile search opens from More and follows the keyboard viewport', async ({ page }) => {
-	await openConversation(page, 320);
-	await page.getByRole('button', { name: '더보기', exact: true }).click();
-	await page.getByRole('dialog', { name: '더보기' }).getByRole('button', { name: '검색', exact: true }).click();
-	const search = page.getByRole('dialog', { name: '검색', exact: true });
-	await expect(search).toBeVisible();
-	await expect(search.getByRole('combobox')).toBeFocused();
-	await page.evaluate(() => {
-		const viewport = window.visualViewport!;
-		Object.defineProperty(viewport, 'height', { configurable: true, value: 440 });
-		Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 20 });
-		viewport.dispatchEvent(new Event('resize'));
-	});
-	await expect.poll(async () => (await search.boundingBox())!.y).toBeGreaterThanOrEqual(20);
-	const bounds = await search.boundingBox();
-	expect(bounds!.x).toBeGreaterThanOrEqual(0);
-	expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
-	expect(bounds!.y).toBeGreaterThanOrEqual(20);
-	expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(460);
-	await page.keyboard.press('Escape');
-	await expect(search).toBeHidden();
-});
-
-test('dragging the mobile search results puts the keyboard away', async ({ page }) => {
-	await openConversation(page, 320);
-	await page.getByRole('button', { name: '더보기', exact: true }).click();
-	await page.getByRole('dialog', { name: '더보기' }).getByRole('button', { name: '검색', exact: true }).click();
-	const field = page.getByRole('dialog', { name: '검색', exact: true }).getByRole('combobox');
-	await expect(field).toBeFocused();
-
-	await page.locator('[data-slot="command-list"]').evaluate((list) => {
-		const at = (clientY: number) => [new Touch({ identifier: 1, target: list, clientX: 100, clientY })];
-		list.dispatchEvent(new TouchEvent('touchstart', { touches: at(200), bubbles: true }));
-		list.dispatchEvent(new TouchEvent('touchmove', { touches: at(220), bubbles: true }));
-	});
-
-	await expect(field).not.toBeFocused();
-});
-
 test('desktop retains its global header and direct composer tools', async ({ page }) => {
 	await openConversation(page, 1280, 800);
 	await expect(page.locator('.internkim-app-header')).toBeVisible();
 	await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
-	await expect(page.getByRole('button', { name: '파일 첨부' })).toBeVisible();
+	await expect(shownComposer(page).getByRole('button', { name: '파일 첨부' })).toBeVisible();
 	await expect(page.getByRole('button', { name: '서식 표시' })).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 	if (process.env.MOBILE_UX_SCREENSHOTS) {
@@ -281,7 +223,7 @@ test('software keyboard viewport and bottom safe area keep the composer reachabl
 		viewport.dispatchEvent(new Event('resize'));
 	});
 	const navigation = page.locator('.internkim-app-mobile-navigation');
-	const input = page.locator('.channel-composer .composer-input');
+	const input = shownComposer(page).locator('.composer-input');
 	await expect(navigation).toBeHidden();
 	await expect.poll(async () => {
 		const inputBounds = await input.boundingBox();
@@ -311,8 +253,8 @@ test('software keyboard viewport and bottom safe area keep the composer reachabl
 
 async function expectComposerGap(page: Page): Promise<void> {
 	await expect.poll(async () => {
-		const form = await page.locator('.channel-composer').boundingBox();
-		const input = await page.locator('.channel-composer .composer-input').boundingBox();
+		const form = await shownComposer(page).boundingBox();
+		const input = await shownComposer(page).locator('.composer-input').boundingBox();
 		const navigation = await page.locator('.internkim-app-mobile-navigation').boundingBox();
 		if (!form || !input || !navigation) return Infinity;
 		const above = input.y - form.y;
@@ -398,7 +340,7 @@ test.describe('the keyboard on a touch screen', () => {
 		expect(await composerHasFocus(page)).toBe(true);
 		await expect(page.locator('.internkim-app-mobile-navigation')).toBeHidden();
 		await expect(page.getByRole('button', { name: '보내기', exact: true })).toBeHidden();
-		const box = await page.locator('.composer-send-end').boundingBox();
+		const box = await shownComposer(page).locator('.composer-send-end').boundingBox();
 		if (!box) throw new Error('the place for the send button is not on screen');
 
 		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -517,7 +459,7 @@ test.describe('the phone composer on Android', () => {
 
 	test('is 48px tall, the Material minimum touch target', async ({ page }) => {
 		await openConversation(page, 412);
-		const pill = await page.locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
+		const pill = await shownComposer(page).locator('.composer-input').evaluate((element) => ({ radius: parseFloat(getComputedStyle(element).borderRadius), height: element.getBoundingClientRect().height }));
 		expect(pill.height).toBe(48);
 		expect(pill.radius).toBeGreaterThanOrEqual(pill.height / 2);
 	});

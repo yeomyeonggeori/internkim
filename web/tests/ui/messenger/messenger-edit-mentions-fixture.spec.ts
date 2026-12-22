@@ -177,11 +177,11 @@ test('Escape while editing in a thread ends the edit and leaves the thread open'
 
 test('attaching files is not offered while a message is being edited', async ({ page }) => {
 	await openChannel(page);
-	await expect(page.getByRole('button', { name: '파일 첨부' })).not.toHaveCount(0);
+	await expect(page.locator('.channel-composer').getByRole('button', { name: '파일 첨부' })).not.toHaveCount(0);
 
 	await startEditing(page);
 
-	await expect(page.getByRole('button', { name: '파일 첨부' })).toHaveCount(0);
+	await expect(page.locator('.channel-composer').getByRole('button', { name: '파일 첨부' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: '대화 캡처' })).toHaveCount(0);
 });
 

@@ -94,7 +94,7 @@ test('a list that does not load again keeps the people already shown and says it
 	await settingsMenu.getByRole('link', { name: '알림', exact: true }).click();
 	await settingsMenu.getByRole('link', { name: '메신저', exact: true }).click();
 
-	await expect(section.getByRole('alert')).toHaveText('차단한 사람을 불러오지 못했습니다.');
+	await expect(page.getByRole('status').or(section.getByRole('alert')).filter({ hasText: '차단한 사람을 불러오지 못했습니다.' })).toBeVisible();
 	await expect(section.getByRole('row').filter({ hasText: '박예시' })).toBeVisible();
 	await expect(section.getByRole('row').filter({ hasText: '최견본' })).toBeVisible();
 	await expect(section.getByText('차단한 사람이 없습니다.', { exact: true })).toHaveCount(0);

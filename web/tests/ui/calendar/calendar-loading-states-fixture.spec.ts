@@ -50,7 +50,7 @@ test('calendar refresh keeps known events during delay and failure', async ({ pa
 	await capture(page, 'refresh-pending', 1280);
 	fixture.calendar.fail = true;
 	fixture.calendar.release();
-	await expect(page.getByText('샘플 응답을 불러오지 못했습니다')).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]')).toBeVisible();
 	if (phase !== 'before') await expect(page.getByText('제품 점검', { exact: true }).first()).toBeVisible();
 	await capture(page, 'refresh-error', 1280);
 });

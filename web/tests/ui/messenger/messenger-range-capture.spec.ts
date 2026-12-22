@@ -34,7 +34,7 @@ test('a range chosen by clicks after a right click is saved as a PNG', async ({ 
 
 	const bar = page.getByRole('toolbar', { name: '대화 캡처' });
 	await expect(bar).toContainText('캡처할 메시지를 누르세요');
-	await expect(page.getByRole('button', { name: '파일 첨부' })).toBeHidden();
+	await expect(page.locator('.channel-composer').getByRole('button', { name: '파일 첨부' })).toBeHidden();
 
 	await row(page, 2).click();
 	await expect(bar).toContainText('메시지 1개');

@@ -12,6 +12,7 @@
 </script>
 
 <div
+	data-slot="notice"
 	role="status"
 	class="flex min-h-11 shrink-0 items-center gap-2.5 border-b bg-muted px-4 py-1 text-sm text-foreground"
 >

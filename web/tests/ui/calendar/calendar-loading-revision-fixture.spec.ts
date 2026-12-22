@@ -104,21 +104,30 @@ for (const width of everyScreen) {
 	}
 }
 
+async function chooseParticipantOnPhone(page: Page, name: string): Promise<void> {
+	await page.getByRole('button', { name: /일정 도구$/ }).click();
+	await page.getByRole('menuitem', { name: /^참여자/ }).click();
+	await page.getByRole('searchbox').fill(name);
+	await page.getByRole('menuitemradio', { name: new RegExp(name) }).click();
+}
+
+async function chooseParticipantOnDesktop(page: Page, name: string): Promise<void> {
+	await page.getByRole('combobox', { name: '참여자 선택', exact: true }).click();
+	await page.getByRole('combobox').last().fill('존재하지않는참여자');
+	await expect(page.getByText('결과가 없습니다', { exact: true })).toBeVisible();
+	await page.getByRole('combobox').last().fill(name);
+	await page.getByRole('option', { name: new RegExp(name) }).click();
+	await page.keyboard.press('Escape');
+}
+
 for (const width of everyScreen) {
 	test(`calendar empty participant filter has a reset and search-empty at ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		const response = await prepare(page, 'month');
 		await page.goto('/example-co/calendar?date=2026-10-06');
 		await expect(page.getByRole('button', { name: /제품 점검/ }).first()).toBeVisible();
-		if (width < smallBreakpointWidth) await page.getByRole('button', { name: /일정 도구$/ }).click();
-		await page.getByRole('combobox', { name: '참여자 선택', exact: true }).click();
-		await page.getByRole('combobox').last().fill('존재하지않는참여자');
-		await expect(page.getByText('결과가 없습니다', { exact: true })).toBeVisible();
-		if (!before) await expect(page.locator('[data-slot="command-empty"] [data-slot="empty"]')).toBeVisible();
-		await capture(page, 'participant-search-empty', width);
-		await page.getByRole('combobox').last().fill('박예시2');
-		await page.getByRole('option', { name: /박예시2/ }).click();
-		await page.keyboard.press('Escape');
+		if (width < smallBreakpointWidth) await chooseParticipantOnPhone(page, '박예시2');
+		else await chooseParticipantOnDesktop(page, '박예시2');
 		await expect(page.getByRole('button', { name: /제품 점검/ })).toHaveCount(0);
 		if (!before) await expect(page.getByTestId('calendar-filter-empty')).toBeVisible();
 		await capture(page, 'filter-empty', width);

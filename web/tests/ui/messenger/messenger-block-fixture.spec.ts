@@ -133,7 +133,7 @@ function messengerRailDot(page: Page): Locator {
 const rowNamed = (page: Page, name: string) => page.locator('[data-sidebar="menu-item"]').filter({ hasText: name });
 
 function composerOf(page: Page) {
-	return page.getByRole('combobox', { name: '메시지를 입력하세요' });
+	return page.getByRole('combobox', { name: '메시지 보내기' });
 }
 
 test('blocking a partner from the conversation menu takes the row away and closes the composer until unblocked', async ({ page }) => {

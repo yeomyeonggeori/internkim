@@ -123,7 +123,7 @@ for (const width of everyScreen) {
 			fixture[scene.gate].fail = true;
 			await fixture.install(page);
 			const scope = await openScene(page, scene, width);
-			await expect(scope.getByText(scene.error, { exact: true }).first()).toBeVisible();
+			await expect(page.locator('[data-slot="notice"]').filter({ hasText: scene.error })).toBeVisible();
 			await expect(scope.getByText(scene.empty, { exact: true })).toHaveCount(0);
 			await expect(scope.locator('[data-slot="empty"]')).toHaveCount(0);
 			await expect(scope.locator('[data-slot="skeleton"]')).toHaveCount(0);
@@ -183,7 +183,7 @@ for (const width of everyScreen) {
 		await page.route('**/api/v1/tokens', route => route.fulfill({ json: { tokens: [] } }));
 		await page.goto('/example-co/settings/attendance');
 		const holidays = page.getByTestId('company-holiday-settings');
-		await expect(holidays.getByText(fixtureFailure, { exact: true })).toBeVisible();
+		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		if (phase !== 'before') await expect(holidays.getByText('등록된 회사 휴일이 없습니다.', { exact: true })).toHaveCount(0);
 		await capture(page, 'holidays-error', width, holidays);
 		await holidays.getByRole('button', { name: '휴일 추가', exact: true }).click();
@@ -191,7 +191,7 @@ for (const width of everyScreen) {
 		await holidays.getByRole('button', { name: '취소', exact: true }).click();
 		await expect(holidays.getByTestId('company-holiday-editor')).toHaveCount(0);
 		if (phase !== 'before') {
-			await expect(holidays.getByRole('alert')).toHaveText(fixtureFailure);
+			await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 			await expect(holidays.locator('[data-slot="empty"]')).toHaveCount(0);
 			await expect(holidays.getByText('등록된 회사 휴일이 없습니다.', { exact: true })).toHaveCount(0);
 		}

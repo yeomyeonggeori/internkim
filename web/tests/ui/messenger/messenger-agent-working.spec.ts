@@ -6,11 +6,11 @@ const agent = { id: 'person-agent', name: '김인턴', email: 'agent@example.com
 const agentReplyTimeoutMs = 120_000;
 const workingLabel = '김인턴이 작업 중이에요';
 
-async function openAgentConversation(page: Page, messages: object[], kind: 'dm' | 'group' = 'dm') {
+async function openAgentConversation(page: Page, messages: object[]) {
 	await mockDeviceMessenger(
 		page,
 		reader,
-		[{ id: 'channel-agent', name: '김인턴', kind, isWithTheAgent: true }],
+		[{ id: 'channel-agent', name: '김인턴', kind: 'group', isWithTheAgent: true }],
 		messages
 	);
 	await page.route('**/agent/api/dm**', async (route) => {
@@ -84,7 +84,7 @@ test('the working line above the composer shows only while the bubble is scrolle
 
 test('in a group conversation the working bubble carries the agent\'s name, as its messages do', async ({ page }) => {
 	const messages: object[] = [{ id: 'message-earlier', sender: agent, text: '무엇을 도와드릴까요?', sentAt: '2026-09-28T01:00:00Z' }];
-	await openAgentConversation(page, messages, 'group');
+	await openAgentConversation(page, messages);
 
 	await send(page, '다음 주 일정 정리해줘');
 

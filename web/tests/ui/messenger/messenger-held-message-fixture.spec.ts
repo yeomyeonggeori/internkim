@@ -167,7 +167,7 @@ test('a file sent while no company computer serves is held with the message and 
 	await waitForHydration(page);
 
 	companyComputer.isServing = false;
-	await page.locator('input[type="file"]').first().setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
+	await page.locator('.channel-composer input[type="file"]').first().setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('notes') }]);
 	await page.getByRole('combobox', { name: '메시지 보내기' }).fill(written);
 	await page.getByRole('button', { name: '보내기' }).click();
 
