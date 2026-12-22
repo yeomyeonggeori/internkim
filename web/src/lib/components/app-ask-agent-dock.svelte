@@ -80,6 +80,6 @@
 
 <style>
 	.app-ask-agent-dock {
-		bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height));
+		bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-tab-bar-safe-bottom)) + var(--app-mobile-nav-height));
 	}
 </style>

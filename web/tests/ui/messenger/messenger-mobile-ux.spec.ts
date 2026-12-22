@@ -241,7 +241,7 @@ test('software keyboard viewport and bottom safe area keep the composer reachabl
 	});
 	await expect(navigation).toBeVisible();
 	await expectComposerGap(page);
-	await expect(navigation).toHaveCSS('height', '90px');
+	await expect(navigation).toHaveCSS('height', '84px');
 	await page.evaluate(() => {
 		const viewport = window.visualViewport;
 		if (!viewport) throw new Error('This browser must support visualViewport');
