@@ -5,11 +5,13 @@
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import { unreadBadgeLabel } from '$lib/messenger/unread-badge';
 	import { messengerUnread } from '$lib/messenger/unread-total.svelte';
+	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import AgentSessionView from '$lib/components/agent-session-view.svelte';
 	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
@@ -22,6 +24,7 @@
 	import { sessionsOf, type AssistantSession } from './assistant-sessions';
 
 	const text = createPageText(channelText);
+	const unknownSessionTitleWidths = ['w-4/5', 'w-3/5', 'w-2/3', 'w-1/2'];
 
 	let agentChannelID = $state<string | undefined>(undefined);
 	let sessions = $state<AssistantSession[]>([]);
@@ -58,6 +61,24 @@
 		if (rootID) address.searchParams.set('session', rootID);
 		else address.searchParams.delete('session');
 		replaceState(address, page.state);
+	}
+
+	let isLookingForUnread = $state(false);
+
+	afterNavigate(() => {
+		isLookingForUnread = sessionInLocation() === null && !agentQuestion.isPending;
+	});
+
+	$effect(() => {
+		if (!isLookingForUnread) return;
+		const latestUnread = messengerUnread.latestAgentSession;
+		if (latestUnread === undefined && !messengerUnread.hasCounted) return;
+		isLookingForUnread = false;
+		if (latestUnread !== undefined) sessionRootID = latestUnread;
+	});
+
+	function stopLookingForUnread(): void {
+		isLookingForUnread = false;
 	}
 
 	function chooseSession(rootID: string | null): void {
@@ -115,10 +136,18 @@
 	<title>{text.title}</title>
 </svelte:head>
 
-<svelte:window onfocus={refreshSessions} />
+<svelte:window onfocus={refreshSessions} onpointerdown={stopLookingForUnread} onkeydown={stopLookingForUnread} />
 
 {#snippet sessionList()}
 	<Sidebar.Menu class="gap-0.5 p-2">
+		{#if !hasLoadedSessions && !hasSessionsFailed}
+			{#each unknownSessionTitleWidths as width (width)}
+				<div class="flex flex-col gap-0.5 p-2" aria-hidden="true">
+					<div class="flex h-5 items-center"><Skeleton class="h-3.5 {width}" /></div>
+					<div class="flex h-4 items-center"><Skeleton class="h-3 w-14" /></div>
+				</div>
+			{/each}
+		{/if}
 		{#each sessions as session (session.rootID)}
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton

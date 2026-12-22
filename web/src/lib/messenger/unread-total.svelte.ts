@@ -15,7 +15,7 @@ import { conversationList } from './conversation-list.svelte';
 import { keepCachedInbox, readCachedInbox } from './inbox-cache';
 import { isAgentDirectMessage } from './agent-direct-message';
 import { entryRead, inboxChanges, inboxContextKey } from './inbox-changes';
-import { agentUnreadBySession, agentUnreadCount, messengerUnreadTotal } from './unread-total';
+import { agentUnreadBySession, agentUnreadCount, latestUnreadAgentSession, messengerUnreadTotal } from './unread-total';
 import { temporarySessions } from './temporary-sessions.svelte';
 
 type OpenMessenger = {
@@ -30,6 +30,7 @@ class MessengerUnread {
 	readonly total = $derived(messengerUnreadTotal(this.heard.conversations, this.heard.inboxEntries, this.mutedIDs));
 	readonly agentTotal = $derived(agentUnreadCount(conversationList.conversations, this.inboxEntries, temporarySessions.rootIDs));
 	readonly agentSessions = $derived(agentUnreadBySession(conversationList.conversations, this.inboxEntries, temporarySessions.rootIDs));
+	readonly latestAgentSession = $derived(latestUnreadAgentSession(conversationList.conversations, this.inboxEntries, temporarySessions.rootIDs));
 	arrivals = $state(0);
 
 	private stopFollowing: (() => void) | null = null;
@@ -37,7 +38,7 @@ class MessengerUnread {
 	private reading: Promise<void> | null = null;
 	private isRereadWanted = false;
 	private hasReadMuted = false;
-	private hasCounted = $state(false);
+	hasCounted = $state(false);
 
 	follow = (): void => {
 		if (this.stopFollowing) return;

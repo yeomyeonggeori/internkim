@@ -140,6 +140,7 @@
 	import MessageCircleDashedIcon from '@lucide/svelte/icons/message-circle-dashed';
 	import XIcon from '@lucide/svelte/icons/x';
 	import ChannelLoadingSkeleton from './channel-loading-skeleton.svelte';
+	import SessionLoadingSkeleton from './session-loading-skeleton.svelte';
 	import { Spinner } from '$lib/components/ui/spinner/index.js';
 	import { customEmoji } from '$lib/stores/custom-emoji.svelte';
 	import {
@@ -1406,6 +1407,18 @@
 	{/each}
 {/snippet}
 
+{#snippet sessionGreeting()}
+	<Empty.Root class="h-full pb-[var(--dock-height)] max-sm:pt-[calc(var(--app-safe-top)+1.25rem)]">
+		<Empty.Header>
+			<PersonAvatar name={agentName()} image={agentPicture} class="size-14" />
+			<div class="mt-4 grid gap-1">
+				{#if greetingName}<p class="text-muted-foreground text-lg leading-snug">{greeting.replace('{name}', greetingName)}</p>{/if}
+				<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{text.description}</Empty.Title>
+			</div>
+		</Empty.Header>
+	</Empty.Root>
+{/snippet}
+
 {#snippet liveRowName(name: string)}
 	{#if showSenderNames && name}
 		<Message.Header class="-mb-2 px-0">{name}</Message.Header>
@@ -1509,22 +1522,18 @@
 	style:--dock-height="{dockHeight}px" use:receivesFileDrag={fileDrag}>
 	<ConversationFileDropOverlay visible={fileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
-			{#if !hasLoadedOnce}
+			{#if isSessionView && !hasLoadedOnce && !sessionRootID}
+				{@render sessionGreeting()}
+		{:else if isSessionView && !hasLoadedOnce}
+				<SessionLoadingSkeleton label={text.loadingMessages} />
+		{:else if !hasLoadedOnce}
 				<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />
 		{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
 			<div class="h-full"></div>
 		{:else if loadFailed && shownMessages.length === 0}
 			<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
 		{:else if isSessionView && timeline.length === 0}
-			<Empty.Root class="h-full pb-[var(--dock-height)]">
-				<Empty.Header>
-					<PersonAvatar name={agentName()} image={agentPicture} class="size-14" />
-					<div class="mt-4 grid gap-1">
-						{#if greetingName}<p class="text-muted-foreground text-lg leading-snug">{greeting.replace('{name}', greetingName)}</p>{/if}
-						<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{text.description}</Empty.Title>
-					</div>
-				</Empty.Header>
-			</Empty.Root>
+			{@render sessionGreeting()}
 		{:else if shownMessages.length === 0}
 			<Empty.Root class="h-full pb-[var(--dock-height)]">
 				<Empty.Header>
