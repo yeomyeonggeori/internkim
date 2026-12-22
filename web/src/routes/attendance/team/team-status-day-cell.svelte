@@ -140,9 +140,7 @@
 			</Tooltip.Trigger>
 			<Tooltip.Content
 				side="top"
-				sideOffset={6}
-				class="mx-2 grid max-w-64 gap-2 bg-popover px-3 py-2 text-popover-foreground shadow-md ring-1 ring-border duration-150 ease-out data-[side=top]:slide-in-from-bottom-1"
-				arrowClasses="bg-popover fill-popover"
+				class="mx-2 grid max-w-64 gap-2 px-3 py-2"
 			>
 				{@render WorkSegmentTooltip()}
 			</Tooltip.Content>
