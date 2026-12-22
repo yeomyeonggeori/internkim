@@ -119,9 +119,7 @@
 {/snippet}
 
 <Sidebar.Root collapsible="icon" class="absolute h-full">
-	<Sidebar.Header class="p-2 pt-3">
-		<SidebarPrimaryAction label={text.compose} disabled={!canUseMail} onclick={openCompose} />
-	</Sidebar.Header>
+	<SidebarPrimaryAction label={text.compose} disabled={!canUseMail} onclick={openCompose} />
 
 	<Sidebar.Content>
 		<Sidebar.Group>

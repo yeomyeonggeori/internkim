@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AppFloatingActionButton from '$lib/components/app-floating-action-button.svelte';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
-	import PencilIcon from '@lucide/svelte/icons/pencil';
+	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar';
@@ -154,7 +154,7 @@
 		disabled={!page.hasLoadedAccount || !page.account.isConfigured}
 		onclick={page.openCompose}
 	>
-		<PencilIcon />
+		<SquarePenIcon />
 	</AppFloatingActionButton>
 {/if}
 

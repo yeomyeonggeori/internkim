@@ -150,10 +150,8 @@
 </Sheet.Root>
 
 <div class="flex min-h-0 w-full flex-1">
-	<aside class="hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
-		<div class="p-2">
-			<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
-		</div>
+	<aside class="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
+		<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</aside>
 	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
