@@ -82,7 +82,7 @@
 
 	const columnClass = [
 		'task-board-column group flex h-full min-h-0',
-		'shrink-0 snap-start flex-col overflow-hidden rounded-lg border bg-muted/30',
+		'shrink-0 snap-start flex-col overflow-hidden rounded-lg bg-muted/70',
 		'@max-[559px]/task:h-auto'
 	].join(' ');
 	const boardScrollClass = [
@@ -147,7 +147,7 @@
 					ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
 					ondrop={(event) => boardDrag.handleColumnDrop(event, column.status, column.tasks)}
 				>
-					<header class={cn('flex h-11 items-center justify-between gap-3 border-b bg-card pl-3 pr-2 max-sm:pr-0.5', column.tasks.length === 0 && !isPending && '@max-[559px]/task:border-b-0')}>
+					<header class="flex h-11 items-center justify-between gap-3 pl-3 pr-2 max-sm:pr-0.5">
 						<div class="flex min-w-0 items-center gap-2">
 							<StatusIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
 							<h3 class="truncate text-sm font-semibold text-foreground">{statusLabel(column.status)}</h3>
@@ -179,7 +179,7 @@
 					</header>
 
 					<div
-						class={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-3 pt-3 @max-[559px]/task:overflow-visible', column.tasks.length === 0 && !isPending && '@max-[559px]/task:hidden')}
+						class={cn('no-scrollbar relative flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-0.5 pb-2 @max-[559px]/task:overflow-visible', column.tasks.length === 0 && !isPending && '@max-[559px]/task:hidden')}
 						role="list"
 						aria-label={statusLabel(column.status)}
 						ondragover={(event) => boardDrag.handleColumnDragOver(event, column.status, column.tasks)}
@@ -187,7 +187,7 @@
 					>
 						<div class="flex flex-1 flex-col gap-2">
 							{#if isPending}
-								<div class="animate-skeleton-still space-y-1 rounded-md border border-border/80 bg-card px-3 py-2 shadow-xs" aria-hidden="true" data-task-board-card-skeleton>
+								<div class="animate-skeleton-still space-y-1 rounded-md bg-card px-3 py-2 shadow-xs" aria-hidden="true" data-task-board-card-skeleton>
 									<div class="flex h-5 items-center"><Skeleton class="h-4 w-4/5" /></div>
 									<div class="flex h-5 items-center"><Skeleton class="h-3 w-2/5" /></div>
 								</div>

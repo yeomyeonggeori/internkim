@@ -14,10 +14,10 @@
 <ColoredOutlineBadge
 	{color}
 	class={cn(
-		'h-5 gap-1.5 px-1.5 py-0 text-[11px] font-medium shadow-none',
+		'h-5 gap-1.5 border-transparent px-1.5 py-0 text-[11px] font-medium shadow-none',
 		color
-			? 'bg-[color-mix(in_oklch,var(--badge-color)_8%,transparent)] dark:bg-[color-mix(in_oklch,var(--badge-color)_12%,transparent)]'
-			: 'border-border/70 bg-muted/30 text-muted-foreground',
+			? 'bg-[color-mix(in_oklch,var(--badge-color)_14%,transparent)] dark:bg-[color-mix(in_oklch,var(--badge-color)_24%,transparent)]'
+			: 'bg-muted text-muted-foreground',
 		className
 	)}
 >

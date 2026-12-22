@@ -69,7 +69,7 @@
 
 {#if !isViewerKnown}
 	<div class="flex items-center" aria-hidden="true">
-		<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-muted/40 px-2.5 text-xs">
+		<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 text-xs">
 			<span class="text-muted-foreground">{text.participants}</span>
 			<Skeleton class="h-3 w-10" />
 		</span>
@@ -77,7 +77,7 @@
 {:else if hasAnyFilter}
 	<div class="flex flex-wrap items-center gap-1.5 @max-[719px]/task:flex-nowrap @max-[719px]/task:overflow-x-auto @max-[719px]/task:no-scrollbar" data-task-filter-chips>
 		{#each chips as chip (chip.key)}
-			<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-muted/40 pr-1 pl-2.5 text-xs">
+			<span class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-muted pr-1 pl-2.5 text-xs">
 				<span class="text-muted-foreground">{chip.name}</span>
 				<span class="max-w-48 truncate font-medium">{chip.value}</span>
 				<Button variant="ghost" size="icon-xs" class="size-5 rounded-full text-muted-foreground" aria-label={text.removeFilter.replace('{name}', chip.name)} onclick={chip.clear}>
