@@ -369,8 +369,8 @@
   }
 
   :root {
-    --app-mobile-nav-item-height: 3rem;
-    --app-mobile-nav-padding: 0.25rem;
+    --app-mobile-nav-item-height: 2.75rem;
+    --app-mobile-nav-padding: 0.1875rem;
     --app-mobile-nav-bar-height: calc(var(--app-mobile-nav-item-height) + var(--app-mobile-nav-padding) * 2);
     --app-mobile-nav-height: var(--app-mobile-nav-bar-height);
     --app-mobile-nav-width: 100vw;
@@ -382,6 +382,7 @@
     --app-safe-left: var(--app-native-safe-left, env(safe-area-inset-left, 0px));
     --app-floating-action-gap: 0.75rem;
     --app-phone-composer-height: 44px;
+    --app-ask-dock-lift: 0.25rem;
     --app-ask-dock-height: 0px;
     --app-floating-action-size: 3.5rem;
 
@@ -456,7 +457,7 @@
 
   @media (max-width: 639px) {
     :root:has(.app-ask-agent-dock:not([hidden])) {
-      --app-ask-dock-height: calc(var(--app-phone-composer-height) + 1rem);
+      --app-ask-dock-height: calc(var(--app-phone-composer-height) + 1rem + var(--app-ask-dock-lift));
     }
 
     :root {
@@ -940,7 +941,7 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
   :root:has(.app-ask-agent-dock:not([hidden])) .internkim-app-floating-action {
     width: var(--app-phone-composer-height);
     height: var(--app-phone-composer-height);
-    bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + 0.5rem);
+    bottom: calc(var(--app-viewport-bottom, 0px) + var(--app-viewport-safe-bottom, var(--app-safe-bottom)) + var(--app-mobile-nav-height) + 0.5rem + var(--app-ask-dock-lift));
   }
 
   :root:has(.app-ask-agent-dock:not([hidden])):has(.internkim-app-floating-action[data-shown]) .app-ask-agent-dock {
