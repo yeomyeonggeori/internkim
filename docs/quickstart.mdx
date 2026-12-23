@@ -40,7 +40,8 @@ name.
 ![The company sign-up page with a sample administrator address](/images/quickstart/signup-en.png)
 
 The address is the company's path in the web app,
-`https://intern.kim/<company-address>`, and the name its company computer takes.
+`https://intern.kim/<company-address>`, and the name a Kim mini takes once it
+belongs to the company.
 The setup screen opens next. Invite people there once the host is connected, so
 their temporary passwords are shown to you.
 
@@ -86,13 +87,14 @@ restart after a failure. Keep the computer awake. When installation finishes,
 open the printed `/settings/setup` address and choose `Check connection`. See
 [Running the host](/running-the-host) for service checks and logs.
 
-On Linux you can skip the connection file. Run only the first command, and the
-computer shows an eight-character code at `http://<computer>.local:18088/` on
-its own network, or prints it with `sudo internkim box code`. From a browser on
+You can skip the connection file. On Linux run only the first command, and on a
+Mac run `sudo internkim install` after it with no file. The computer shows an
+eight-character code at `http://<computer>.local:18088/` on
+its own network, and `sudo internkim box code` prints it. From a browser on
 the same network, enter the code on the setup page, check that the last four
 characters of the computer's key match the ones its page shows, and confirm. The
 setup page then offers a subscription, which needs no key, or takes an
-OpenRouter key and encrypts it so only that computer can read it.
+OpenRouter key and locks it so only the company's boxes can open it.
 
 </Step>
 
@@ -104,7 +106,8 @@ After the connection check succeeds, use the invitation section on
 `/<company-address>/settings/setup` to add people. The page shows the temporary
 password after each invitation. Hand `https://intern.kim/<company-address>`
 and that password to the person yourself: the page shows them once and mails
-nothing. They can sign in, change the password, and register a passkey.
+nothing. They sign in, agree to the terms and the privacy policy, and can then
+change the password and register a passkey.
 
 ![The invitation dialog filled in with sample values](/images/quickstart/invite-en.png)
 
@@ -117,12 +120,9 @@ Open the reply below your message to see the result. You can also check the new
 item in `Tasks`.
 
 One of two pays for the agent's models, and the subscription decides which. The
-company's credits pay while the subscription is active or trialing, and the
-OpenRouter key entered during installation pays while there is none. The two are
-never mixed: with a subscription and no credits left, a request fails with the
-credits refusal. People use the
-hosted web app and the company's messenger without installing the server
-locally.
+company's credits pay while a subscription is active or trialing, and the
+company's OpenRouter key pays while there is none. The two are never mixed: with
+a subscription and no credits left, a request fails with the credits refusal.
 
 </Step>
 
@@ -132,7 +132,9 @@ locally.
 
 Install the new computer with a new connection file from
 `https://intern.kim/<company-address>/settings/setup`, or with the code it
-shows. It follows the computer that holds the company. Once the setup page says
-it is ready, disconnect the old computer there, and the new one takes the company
+shows. It follows the computer that holds the company. Once the setup page shows
+it as Ready, disconnect the old computer there, and the new one takes the company
 over with its data. Company and member accounts in the hosted service are not
-touched.
+touched. If the old computer is already lost,
+[More than one box](/kim-mini#more-than-one-box) says how a new one brings the
+company back.

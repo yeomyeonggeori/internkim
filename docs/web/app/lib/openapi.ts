@@ -53,6 +53,7 @@ type ApiCopy = {
 		| 'listTools'
 		| 'readTool'
 		| 'speakMCP'
+		| 'speakReadOnlyMCP'
 		| 'invokeTool'
 	| 'previewTool'
 		| 'keepMemberPicture',
@@ -138,6 +139,11 @@ const localizedCopy: Record<ApiDocumentationLanguage, ApiCopy> = {
 				summary: 'MCP로 같은 도구 쓰기',
 				description:
 					'같은 도구를 Model Context Protocol의 Streamable HTTP로 제공합니다. 인증은 다른 곳과 같은 Bearer 토큰이고, 도구 목록과 스키마는 MCP의 tools/list로 받습니다. 그래서 여기에는 그 형식을 적지 않습니다.'
+			},
+			speakReadOnlyMCP: {
+				summary: 'MCP로 조회 도구만 쓰기',
+				description:
+					'`/mcp`와 같은 서버이지만, 더 넓은 권한의 토큰으로 불러도 공개된 조회 도구만 나열하고 실행합니다.'
 			},
 			invokeTool: {
 				summary: '도구 부르기',
@@ -250,6 +256,11 @@ const localizedCopy: Record<ApiDocumentationLanguage, ApiCopy> = {
 				summary: 'Reach the same tools over MCP',
 				description:
 					'The same tools, served over the Model Context Protocol on Streamable HTTP. It takes the same Bearer token as the rest of this API, and a client reads the tool list and the schemas with MCP\'s own tools/list, which is why neither is written out here.'
+			},
+			speakReadOnlyMCP: {
+				summary: 'Reach only the read tools over MCP',
+				description:
+					'The same server as `/mcp`, listing and running only the published read tools, even for a token with a broader permission.'
 			},
 			invokeTool: {
 				summary: 'Invoke a tool',
@@ -564,15 +575,16 @@ function toolByNamePath(copy: ApiCopy) {
 	};
 }
 
-function mcpPath(copy: ApiCopy) {
+function mcpPath(copy: ApiCopy, operationId: 'speakMCP' | 'speakReadOnlyMCP') {
+	const { summary, description } = copy.endpoints[operationId];
 	return {
 		post: {
 			tags: [copy.tags.tools],
-			operationId: 'speakMCP',
-			summary: copy.endpoints.speakMCP.summary,
-			description: copy.endpoints.speakMCP.description,
+			operationId,
+			summary,
+			description,
 			responses: {
-				'200': jsonResponse(copy.endpoints.speakMCP.summary, 'MCPMessage'),
+				'200': jsonResponse(summary, 'MCPMessage'),
 				'401': errorResponse(copy.errors.unauthorized)
 			}
 		}
@@ -1012,7 +1024,8 @@ function createPaths(copy: ApiCopy) {
 		'/diagnostics/{view}': diagnosticsPath(copy),
 		'/tools': listToolsPath(copy),
 		'/tools/{name}': toolByNamePath(copy),
-		'/mcp': mcpPath(copy),
+		'/mcp': mcpPath(copy, 'speakMCP'),
+		'/mcp/read-only': mcpPath(copy, 'speakReadOnlyMCP'),
 		'/tools/{name}/invoke': invokeToolPath(copy),
 		'/tools/{name}/target': previewToolPath(copy)
 	};

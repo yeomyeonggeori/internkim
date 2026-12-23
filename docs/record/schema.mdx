@@ -42,6 +42,12 @@ status words: `is_in_the_record` (not `withdrawn`, so a colleague who left keeps
 their name on what they did), `can_read_the_company` (not `departed` or
 `withdrawn`, which is what `my_member()` asks) and `is_working` (`active`).
 
+A member who deletes their own account goes through `member_withdraw_self` and
+becomes `departed`. Their name stays on what they did. Their address, picture,
+phone number, preferences, devices and private credentials are erased, and the
+address is free for a later invitation. A company's last member and its last
+administrator are refused.
+
 The account's address is the source of truth and `member.email` is its
 projection. Changing someone's address is an update of the account, never a
 re-invitation, so `user_id` never moves.
@@ -53,6 +59,17 @@ headcount the data room shows as `employeeCount` is counted from these rows and
 stored nowhere: active human members who have joined and whose last day has not
 passed. An administrator corrects it by setting `kind` or `departureDate`
 through `person_update`.
+
+## People and teams [#people]
+
+What the organization knows about a person is on `member` too: `job_title`,
+`team_id`, `supervisor_id`, `phone_number`, `joined_at` for the hire date, and
+`status`. `team` is the organization chart, a tree through `parent_id`.
+`person_set` writes a person in two halves, `account_changes` and
+`organization_changes`, and nothing else writes the organization half. A
+member changes only their own phone number and hire date; every other field,
+and anybody else's, is an administrator's. A change that would leave the
+company without an active administrator is refused.
 
 ## A task carries events and CRM activity [#tasks]
 
@@ -74,6 +91,16 @@ There is no CRM activity table either. A task with an `organization_id` is the
 activity, and `opportunity_id` and `contact_id` add context. Deferred
 constraints hold every reference a task names to one company and one
 organization.
+
+## Task guests [#task-guests]
+
+An administrator can invite an email address to read the tasks of one or more
+businesses, the names in `company.task_vocabulary`. `task_invitation` holds the
+address, the businesses, who invited and when it was accepted or revoked, and
+only administrators read it. `task_invitation_board` assembles the guest's
+board in the database from the invited businesses alone, so a task of another
+business, its name, its count and its people never leave it. A business an
+open invitation names cannot leave the task vocabulary.
 
 ## Time and its units [#time]
 
@@ -155,14 +182,19 @@ at a time, and the owner of an approved leave takes it back until it starts.
 ## Credits [#credits]
 
 A company subscribes through Stripe and spends credits through our OpenRouter
-key. Its computer reaches the gateway first and its own key, when it has one,
-only after a call is refused, so a subscription pays before the company does.
-The setup page asks for a key only while no subscription is `active` or
-`trialing`. One credit is the dollars of AI cost the deployment sets in
-`MODEL_CREDIT_DOLLARS`. Stripe
-holds the money and the subscription; the company row keeps the Stripe
-identifiers, `subscription_status` as Stripe names it, and
+key. Its model calls have one payer at a time, and the subscription says which:
+credits while `subscription_status` is `active` or `trialing`, and otherwise the
+company's own OpenRouter key, when its computer holds one. The database sets
+`company.uses_own_model_key` whenever that status changes, and a running computer
+follows within a minute. One credit is the dollars of AI cost the deployment sets in
+`MODEL_CREDIT_DOLLARS`. Stripe holds the money and the subscription; the company
+row keeps the Stripe identifiers, `subscription_status` as Stripe names it, and
 `subscription_ends_at`.
+
+The phone apps sell nothing. A subscription bought through the App Store or
+Google Play before that is settled by the `company_store_*` functions, once per
+store transaction, with `subscription_store` naming the store. A company whose
+subscription is open in one place is refused a second one in another.
 
 A row on `company_credit_entry` is credits given or spent, and the sign of
 `credits` says which. `credit_kind` is `subscription`, which lapses with the
@@ -176,16 +208,16 @@ moves forward, every member's `credits_used` returns to zero. The per-member
 ceiling is `company.rules.creditPolicy.usageLimit`. Only the server writes
 these columns and lines; an administrator reads the ledger.
 
-Stripe's events reach the record through `/api/stripe/webhook` and three
-functions only `service_role` may call. `company_subscription_invoice_paid`
+Stripe's events reach the record through `/api/stripe/webhook` and functions only
+`service_role` may call. `company_subscription_invoice_paid`
 grants an invoice's credits once per Stripe event, and an invoice that opens a
 period first expires what was left and then moves `subscription_ends_at`.
 `company_subscription_changed` writes the status Stripe reports, and a
 subscription that ends as `canceled` expires the subscription credits it left.
 `company_credits_refunded` takes back what a refunded charge's invoice granted,
-in proportion to the part refunded, once per Stripe event. Neither takes a
-balance below zero, so credits already spent stay spent. The company
-is the `company_id` the checkout put in the subscription's metadata, so an
+in proportion to the part refunded, once per Stripe event. None takes a balance
+below zero, so credits already spent stay spent. The company is the
+`company_id` the checkout put in the subscription's metadata, so an
 event that names none belongs to another product and is ignored.
 
 A subscription bills one seat for each human member whose status is `active`,
@@ -199,7 +231,15 @@ paid. Once ten seat-months are waiting to be billed, the next added seat is
 invoiced at once with all of them. A seat given up is not refunded; the next
 period bills the lower count.
 
-A model call spends them through the model gateway the web app answers under
+An administrator can let the company buy credits by itself.
+`company_credit_top_up_setting` says whether, below which balance and for how
+much. A usage line that takes the balance under the threshold asks for a
+top-up, a one-off Stripe invoice on the subscription's card kept in
+`company_credit_top_up`, and the paid invoice grants permanent credits as a
+`purchase` line. A company holds at most one pending top-up and five in thirty
+days, and a charge that fails turns top-ups off.
+
+A model call spends credits through the model gateway the web app answers under
 `/v1`. The `model-gateway` edge function only carries the calls of hosts
 released before it there. The company's box signs in with its host session
 and names the email of the person who asked in the
@@ -207,8 +247,9 @@ and names the email of the person who asked in the
 with that email; a call nobody asked for, or one whose email matches no member,
 is held only to the company's balance. A member calling with their own `ik_`
 token that may write is charged as that member.
-`company_member_credit_refusal` says whether that member may start a call, and
-names the reason when not. The call goes to OpenRouter with our key, and
+`company_model_call_admission` answers in one round trip which member that is,
+whether they may start a call, with the reason when not, and the company's rules.
+The call goes to OpenRouter with our key, and
 `company_credit_usage_charged` writes what it cost once it finishes: subscription
 credits first, then permanent ones, and an `absorbed` line for any part neither
 covers. Part of a credit is charged as a whole one.
@@ -272,7 +313,9 @@ share a key are two fields. The kinds are `profile` (a `company.profile` key,
 
 A field with no row, or a row with no `category_code`, is shown only to readers
 of X. `is_public` puts the field on the company's public page for anyone,
-whatever category holds it; every company starts with its `name` published. `names` holds only what the company chose. The product's own name for a
+whatever category holds it; every company starts with its `name` published. A
+data room document is on the public page from its `public_since`, and one in
+the unclassified category X never is. `names` holds only what the company chose. The product's own name for a
 field stays in the app, and a field the product does not name shows its key.
 A new company takes rows for the fields its data room template places.
 
@@ -280,7 +323,7 @@ A new company takes rows for the fields its data room template places.
 
 The company row holds no seal. The seal, the letterhead logo and any later
 file the service itself reads are data room documents under a fixed name in a
-fixed category, as [document metadata](/docs/data-room/metadata) describes. A
+fixed category, as [document metadata](/data-room/metadata) describes. A
 dated name, `<name>.<YYYY-MM-DD>.<documentID>.<extension>`, has to carry the
 document's `document_date`, and only an administrator writes one, so a member
 who files in the same category cannot put a seal of their own forward. Every
@@ -300,11 +343,15 @@ the service role.
 |---|---|---|
 | `company` | its members | its administrators |
 | `member` | its company | the API only |
-| `credential` | the holder; a messenger identity also their colleagues | the holder |
+| `team` | its company | administrators, through the API |
+| `credential` | the holder; a messenger identity also their colleagues; the company's own credentials its administrators | the server only |
+| `company_model_rule` | its administrators | its administrators |
 | `company_plugin` | its members | its administrators |
 | `message_report` | its administrators, except one reported while another administrator is there | filed by the server after it reads the message from the company computer; resolved by an administrator |
 | `member_block` | the member who made it | the member who made it |
-| `task`, `task_participant` | the company | any member |
+| `task` | the company, except a deal's activity, as [CRM](#crm) says | added by any member; changed or deleted by its requester, its participants and administrators, and by anyone when it is an event open to the company |
+| `task_participant` | whoever reads its task | the API only |
+| `task_invitation` | administrators | the API only |
 | `attendance` | the company | the member, and administrators |
 | `leave` | the company | requested by the member, decided by an administrator |
 | `push_device` | the owner | the owner |
@@ -314,7 +361,7 @@ the service role.
 A team grants its own `<company>/team/<teamID>/…`, a member sits in one team,
 and a path whose second segment no scope defines is denied. A member's circles
 are their rows in `circle_member`, described in
-[Access and sharing](/docs/data-room/access).
+[Access and sharing](/data-room/access).
 
 The agent writes as the member it acts for, with that member's token, so it
 needs no policy of its own.

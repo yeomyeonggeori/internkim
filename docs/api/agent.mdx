@@ -7,7 +7,7 @@ You can also hand internkim a whole task: send a message and let it decide
 which tools the work needs. The message enters through the same
 connector runtime as a messenger message, runs under the token owner's
 identity, and lands in the same task ledger. Both endpoints need a `write`
-token or better; see [permissions](/docs/api#permissions).
+token or better; see [permissions](/api#permissions).
 
 ## Sending a message [#sending-a-message]
 
@@ -67,10 +67,10 @@ still working, and work continues after this HTTP request ends. A reply can
 also carry `attachments` (files the agent produced) and an `interaction` (a
 question, see below).
 
-<Callout title="The reply store is memory">
-Replies are kept in the runtime's memory: the last 50 per conversation,
-across the 2,000 most recent conversations, cleared on restart. Read replies
-as they arrive; treat the task ledger, not this buffer, as the durable record.
+<Callout title="Replies are a buffer">
+The company's computer keeps the last 50 replies per conversation, across the
+2,000 most recent conversations, and a restart does not lose them. Read replies
+as they arrive. The durable record is the task ledger.
 </Callout>
 
 ## Approval [#approval]
@@ -87,9 +87,23 @@ curl https://api.intern.kim/v1/agent/messages \
   --data '{"conversationID":"dm:api:...","message":"approved, go ahead"}'
 ```
 
-An approving answer continues the run; a refusing one ends it. This differs
-from [direct tool invocation](/docs/api/tools#invoking), where the token's
+An approving answer carries out the call that was asked about. After a refusing
+one the agent does not try that call again: it finds another way, or ends saying
+what was not done. This differs
+from [direct tool invocation](/api/tools#invoking), where the token's
 permission stands in for approval and nothing pauses.
+
+## Writing while it works [#while-it-works]
+
+A message sent to the same conversation while a task runs goes to that task, the
+way a messenger message does ([while it works](/using#while-it-works)). The
+agent reads it at the next step, and one that only asks to stop ends the work at
+once. Send an unrelated request without a `conversationID`, so it opens a
+conversation of its own.
+
+`host_run_stop` ends a run by the `taskRunID` its replies carry. Members stop
+their own runs, administrators anyone's, and the stopped task stays in the
+record as cancelled.
 
 ## The same ledger [#the-same-ledger]
 
@@ -104,7 +118,8 @@ behalf.
 | Concern | Where |
 |---|---|
 | Both endpoints, the permission check, conversation and message ID defaults | `handleAgentMessage`, `handleAgentReplies` in `internal/admind/agent_drive.go` |
-| Forwarding to the runtime | `blueclawJSONRequest` in `internal/admind/service.go`, to `POST /connectors/api/events` and `GET /agent/api/replies` |
+| Forwarding to the runtime | `blueclawJSONRequest` in `internal/admind/service_first_admin.go`, to `POST /connectors/api/events` and `GET /agent/api/replies` |
+| A message sent mid-run, and one that asks to stop | `open_task_message.go` and `stop_request.go` in `.dependency/blueclaw/internal/connectors/`; the judgment is `internal/stoprequest` |
 | Route wiring in the runtime | `.dependency/blueclaw/internal/httpserver/router.go` |
 | The `api` connector adapter | `.dependency/blueclaw/internal/connectors/api/api_adapter.go`; identity is resolved from the sender email |
 | The reply buffer | `.dependency/blueclaw/internal/connectors/api/reply_store.go` |

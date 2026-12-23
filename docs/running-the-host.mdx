@@ -26,10 +26,19 @@ checks it against the release's `SHA256SUMS` before the package manager installs
 it. On a Mac it adds our Homebrew tap, `yeomyeonggeori/tap`, and installs the
 `internkim` formula, whose bottle comes from the same GitHub Release and is
 checked against the checksum the formula carries. The second command configures the company, asks for the OpenRouter API key
-unless the computer already holds one, and registers the host services. Without a terminal it reads the key from standard input, or from a private file named with `--model-key-file`. A company that gives no key pays for its models in credits. A computer that holds a key asks the central plane about once a minute whether the company uses it, and a model call made before the first answer is refused with the reason. The setup page shows the payer the computer last heard, and a change of the switch reaches its next model call within about a minute, with no restart. They start with the computer and recover after
+unless the computer already holds one, and registers the host services. Without a terminal it reads the key from standard input,
+or from a private file named with `--model-key-file`. The services start with the computer and recover after
 a service exits. Installation finishes once every service answers and the agent
 holds the company's roster, so a member can write to it right away. Then open the
 printed company setup address and choose Check connection.
+
+While the company subscribes, its credits pay for the agent's models. Without a
+subscription the key on the computer pays, and pressing Enter at the prompt
+leaves the computer without one. A computer that holds a key asks the central
+plane about once a minute which of the two pays, and a model call made before the
+first answer is refused with the reason. The setup page shows the payer the
+computer last heard, and a subscription that starts or ends reaches the next
+model call within about a minute, with no restart.
 
 The second command claims the computer as one of the company's boxes
 and spends the file, so the computer signs in with its own key from then on. It
@@ -47,8 +56,9 @@ company and shows an eight-character code at
 `http://<computer>.local:18088/` on its own network; `sudo internkim box code`
 prints the same code. An administrator on that network enters it on the company
 setup page, checks the last four characters of the computer's key, and confirms.
-The setup page then asks for the OpenRouter key. [Kim mini](/kim-mini)
-describes how the claim works and how Disconnect undoes it.
+Unless a subscription pays for the models, the setup page then asks for the
+OpenRouter key. [Kim mini](/kim-mini) describes how the claim works and how
+Disconnect undoes it.
 
 ## Updating [#updating]
 
@@ -57,8 +67,9 @@ A host is updated by running the installer again, by asking the agent, or from S
 ### With the installer
 
 Run the first command again. On Linux it installs the release the channel now
-points at over the version you have. On macOS Homebrew upgrades the formula and
-restarts the services on it, asking for your password to do so. The company and its
+points at over the version you have. On macOS Homebrew upgrades the formula, as
+`brew upgrade internkim` does, and restarts the services on it, asking for your
+password to do so. The company and its
 data stay in place. The default channel is the latest stable release. On Linux,
 `--channel testing` follows the newest release, prereleases included, and
 `--version` installs one release by its tag, an older one included. A release is
@@ -93,11 +104,14 @@ version the host is on.
 
 ### From Settings
 
-Settings shows every member the installed version, the channel, and the latest
-stable release with its notes. On the administrator tab, an administrator updates
-to that release or goes back to the previous one with a button. The click is the
-confirmation, so no question follows; a dialog says what the restart costs first.
-The call goes through the public API to the same admin gateway, which checks that
+Settings → Host shows every member the installed version, the channel, and the
+latest stable release with its notes. An administrator's Host page also holds the
+company computer card from the setup page, and buttons that update to that
+release or go back to the previous one. While a newer stable release waits, the
+sidebar shows the administrator Update host with its version, and pressing it does the
+same. The click is the confirmation, so no question follows; a dialog says what
+the restart costs first. On a Mac the page shows `brew upgrade internkim` to run
+instead. The call goes through the public API to the same admin gateway, which checks that
 the caller is an administrator and refuses a Mac or a host off the stable channel
 as above. The page then reads the host until it answers on the new version, and
 the gateway keeps the result for it, so nothing is posted to a conversation. The
@@ -152,7 +166,7 @@ last directory holds its backups:
 sudo rm -rf /var/lib/internkim /var/lib/internkim-postgres /var/lib/internkim-cache /var/lib/internkim-backups
 ```
 
-## Check services
+## Check services [#check-services]
 
 On Linux, systemd shows the host service state and logs:
 
@@ -268,9 +282,10 @@ Python runtime, the browser's profiles and the logs.
 
 ### The daily backup
 
-The package runs `internkim backup --keep 7` once a day through
+On Linux the package runs `internkim backup --keep 7` once a day through
 `internkim-backup.timer`. A day the computer was off is caught up when it next
-starts. To keep another number of backups, set `BACKUPS_KEPT` in
+starts. On a Mac nothing schedules a backup, and `sudo internkim backup` makes
+one by hand. To keep another number of backups, set `BACKUPS_KEPT` in
 `/etc/internkim/company-host.env`. To turn the daily backup off:
 
 ```bash
@@ -284,10 +299,11 @@ ever removes archives named `internkim-backup-<time>.tar`.
 
 ### Keep a copy elsewhere
 
-On a box, a snapshot sealed to the company key is also kept in the hosted
-service every fifteen minutes, which the company's other boxes take over from.
-[More than one box](/kim-mini#more-than-one-box) says how. On any other
-computer, an archive on the computer it protects does not survive that computer. It is
+The host keeps its database log and its changed files in the hosted service as
+they are written, sealed to the company key, and another of the company's boxes
+takes over from them. [More than one box](/kim-mini#more-than-one-box) says how.
+An archive is separate from that copy, and one left on the computer it protects
+does not survive that computer. It is
 also unencrypted: it holds the company's keys and its people's files, and the
 directory and every archive in it are readable by root alone. Encrypt it as it
 leaves the computer, to a key that does not live there. With
@@ -303,7 +319,7 @@ The encrypted file can then go to any S3-compatible store with `rclone copy` or
 `aws s3 cp`. A key kept on the host would make the backup readable by anyone who
 had the host, and lost with it.
 
-### Restore onto another computer
+### Restore onto another computer [#restore-onto-another-computer]
 
 Install the package on the new computer with the first command under
 Install, skip `internkim install`, and run `internkim restore` with

@@ -1,73 +1,32 @@
 ---
 title: External plugins
-description: The design for adding another publisher's Agent Plugin to a company's agent, with Google Workspace as the first.
+description: Add another publisher's Agent Plugin to your company's agent, with each person signed in as themselves.
 icon: Blocks
 ---
 
-This page is a design under review. The pull request that builds it rewrites
-the page into a description of how the feature works.
+An administrator can add another publisher's
+[Agent Plugin](https://github.com/agentplugins/agent-plugins-spec) to the
+company's agent. The agent then works in the services its people already use, as
+the person who asked and with that person's consent.
 
-## What a company asks for [#question]
+A plugin carries everything particular to its provider. Its `mcp.json` names the
+servers, the scopes to ask for and any authorization parameter the provider needs
+beyond the standard ones, and its skills say when to reach for each tool and how
+an administrator sets the provider up. The runtime reads only standards: MCP,
+OAuth 2.1 and the metadata a server publishes about itself. No provider's name
+appears in it.
 
-A company wants the agent to work where its people already work: find a thread
-in someone's mail, open a file in their drive, put an event on their calendar.
-The agent should do it as the person who asked, with that person's consent, and
-the company should be able to add the next service the same way, without a
-release of ours that knows the service by name.
+This page is about plugins the company's agent installs. The other direction, the
+InternKim skills in your own Claude Code or Codex, is the [plugin](/plugin).
 
-Three packaging shapes were weighed.
+## Google Workspace [#google]
 
-| Shape | What it extends | Verdict |
-|---|---|---|
-| a Buzz plugin (`manifest.json` and `plugin.js`) | the Buzz desktop app on one person's computer | rejected |
-| a format of our own | whatever we define | rejected |
-| Agent Plugins (`plugin.json`, `skills/`, `mcp.json`) | any agent that reads the layout | chosen |
-
-A Buzz plugin is React code that the Buzz desktop app runs in its own window,
-with access to that person's machine. People here use the intern.kim app and the
-agent runs on the company's computer, so a Buzz plugin would reach neither. Our
-own [plugin](/docs/plugin) is already an Agent Plugins checkout that Blueclaw,
-Claude Code and Codex all load, and a second format would be a second copy of
-the same idea.
-
-A plugin carries everything that is particular to its provider. Its `mcp.json`
-names the servers, the scopes to ask for and any authorization parameter the
-provider needs beyond the standard ones, and its skills say when to reach
-for each tool and how an administrator sets the provider up. The runtime reads
-only standards: MCP, OAuth 2.1 and the metadata a server publishes about
-itself. No provider's name appears in it.
-
-Agent Plugins needs work on our side before an external plugin runs. Blueclaw
-loads skills only from the bundled `.dependency/internkim-plugin/`. Of the MCP
-servers the relay hands it in ACP's `session/new`, it connects only to the
-record catalog (`recordCatalogAddressOf` in
-`.dependency/blueclaw/internal/acpsession/agent.go`). Nothing reads an external
-plugin's `mcp.json`, and nobody can sign in to an external service.
-
-## Why Google Workspace comes first [#google]
-
-Google serves its Workspace products as remote MCP servers over streamable
-HTTP, one per product, signed into with OAuth
-([Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)).
-
-| Server | Address | Reading scopes | Writing scopes |
-|---|---|---|---|
-| Gmail | `gmailmcp.googleapis.com/mcp/v1` | `gmail.readonly` | `gmail.compose`, `gmail.modify` |
-| Drive | `drivemcp.googleapis.com/mcp/v1` | `drive.readonly` | `drive.file` |
-| Calendar | `calendarmcp.googleapis.com/mcp/v1` | `calendar.calendarlist.readonly`, `calendar.events.readonly`, `calendar.events.freebusy` | `calendar.events` |
-| Docs, Sheets, Slides | `docsmcp`, `sheetsmcp`, `slidesmcp` on the same domain | the product's `.readonly` scope with `drive.readonly` | the product's scope with `drive.file` |
-| Chat, Tasks | `chatmcp`, `tasksmcp` on the same domain | the `.readonly` scopes | `chat.messages.create`, `tasks` |
-
-Google requires agents to reach Workspace through these servers or its CLI,
-enforced from 1 February 2027, which settles whether to write a connector of our
-own over the REST APIs. It is also a hard first case, which makes it a good
-test of the general path. Each server publishes its protected resource metadata
-(RFC 9728), naming `accounts.google.com` as its authorization server, and
-answers `tools/list` before anyone signs in. That authorization server offers
-neither of the ways a client can provision itself, so a company enters its own
-client. Calendar's list is 138 KB, most of it input schemas, and three of its
-tools use `$defs` and `$ref`. A meeting link comes from Calendar, whose
-`create_event` and `update_event` take `addGoogleMeetUrl`.
+The directory every company starts with offers `google-workspace`. It reaches
+Google Calendar through Google's own MCP server and carries two skills. `setup`
+walks an administrator through the Google Cloud console once. `meeting` books a
+meeting with a Google Meet link on the requester's own calendar. An event with no
+video link stays on the company calendar unless the requester keeps their
+schedule in Google.
 
 ## What a person sees [#flow]
 
@@ -75,10 +34,10 @@ An administrator writes to the agent once.
 
 > **Administrator:** install the Google Workspace plugin
 >
-> **Agent:** asks to add it, naming the servers, the scopes, the tools to
-> accept and each schema it had to inline; then, following the plugin's setup
-> skill, walks the administrator through Google's console and asks for the
-> client ID and secret with a card that opens the entry page
+> **Agent:** asks to add it, naming the server, the scopes and the tools it would
+> accept; then, following the plugin's setup skill, walks the administrator
+> through Google's console and asks for the client ID and secret with a card that
+> opens the entry page
 
 After that, a colleague asks for a meeting.
 
@@ -97,69 +56,69 @@ anyone's meeting.
 
 The install unit is an Agent Plugins directory at one commit, and it is added by
 asking the agent. `plugin_add` takes
-`{pluginHint?, repository?, commit?, reference?, path?, acceptedTools?}`. An
-administrator names the plugin and nothing else, and
-[Installing by name](#by-name) says how the rest is found. A `commit` is a full hash. Without one, the company's computer reads the commit
-that `reference`, a branch or tag, points to, or the repository's default branch
-when neither is given. That commit is the one the question shows and the one
-installed, so an administrator needs no hash to add a plugin, and
-`plugin_update` moves an installed one the same way. The
-optional `path` names the directory inside the repository that holds the
-plugin, since a marketplace repository keeps several side by side, as ours does
-under `plugins/`. It is an administrator's tool and always asks first. The
-question is written in the administrator's language from the review's facts:
-the plugin, each server with whose sign-in it needs and the scopes it asks
-for, the tools that run without asking, those that ask every time and those
-left out, and the skills. The review itself, with the commit, every tool ID and
-every schema adaptation, is folded beneath the question.
+`{pluginHint?, repository?, commit?, reference?, path?, acceptedTools?, forcedApprovalTools?}`.
+An administrator names the plugin and nothing else, and
+[Installing by name](#by-name) says how the rest is found. A `commit` is a full
+hash. Without one, the company's computer reads the commit that `reference`, a
+branch or tag, points to, or the repository's default branch when neither is
+given. That commit is the one the question shows and the one installed. The
+optional `path` names the directory inside the repository that holds the plugin.
+
+Only an administrator installs one, and the call always asks first. The question
+is written in the administrator's language from the review's facts: the plugin,
+each server with whose sign-in it needs and the scopes it asks for, the tools
+that run without asking, those that ask every time and those left out, and the
+skills. The review itself, with the commit, every tool ID and every schema
+adaptation, is folded beneath the question.
 
 The company's computer fetches the commit as an unprivileged account and keeps
 three things, only regular files and each under a size cap. Nothing from the
-checkout runs.
+checkout runs during the install.
 
 - `plugin.json`, for the name, the version and
-  `extensions["kim.intern"].setupSkill`, the skill to follow after installing;
-- `mcp.json`, taking only `http` entries; a `stdio` entry refuses the install
-  and names the entry. Our settings for a server sit in the extension data
-  Agent Plugins 1.1.0 gives each entry, as `extensions["kim.intern"].oauth`:
-  `scopes`, the scopes the plugin needs from that server, and
-  `authorizationParameters`, a map of the parameters the provider needs in its
-  authorization address beyond the standard ones. Other namespaces are ignored;
+  `extensions["kim.intern"].setupSkill`, the skill to follow after installing.
+- `mcp.json`, whose entries must all be `streamable-http` servers at an `https`
+  address with no `headers`. Any other entry refuses the install and is named.
+  Settings for InternKim sit in the extension data Agent Plugins 1.1.0 gives each
+  entry, as `extensions["kim.intern"].oauth`: `scopes`, the scopes the plugin
+  needs from that server, and `authorizationParameters`, the parameters the
+  provider needs in its authorization address beyond the standard ones. Other
+  namespaces are ignored.
 - `skills/`, each `SKILL.md` held to the 15 KB and 300 line gate the bundled
   skills meet.
 
 A plugin exposes no tool until an administrator approves the review that lists
-it, and `plugin_update` changes which. At the pinned commit, a generator copies each
-accepted tool's schema and the descriptor derived from it into the installed
-plugin, so a tool added upstream stays out until someone accepts it and nothing
-is retyped by hand. The catalog stays the ceiling of what the model sees,
-widened by exactly the tools an administrator approved. Moving to a new commit
-asks again whenever the servers, scopes or accepted tools change, the same
-check Buzz's plugin index calls `accessChanged`.
+it. At the pinned commit, a generator copies each accepted tool's schema and the
+descriptor derived from it into the installed plugin, so a tool added upstream
+stays out until someone accepts it.
 
 | What | Where | Who reads it |
 |---|---|---|
-| the installed plugin: repository, commit, path, servers with their authorization metadata, accepted tools with their copied schemas | a new `company_plugin` table in the record | the company's members; only administrators write |
-| the company's OAuth client for a server, when it has to be kept | a [secret](/docs/secrets#owner) the company owns | the company's administrators, and the box that opens it |
+| the installed plugin: repository, commit, path, servers with their authorization metadata, accepted tools with their copied schemas | `company_plugin` in the record | the company's members; only administrators write |
+| the company's OAuth client for a server, when it has to be kept | a [secret](/secrets#owner) the company owns | the company's administrators, and the box that opens it |
 | a person's grant, the refresh token | a secret that person owns, named after the server and bound to its host | that person, and the box that opens it |
-| the checkout | `/var/lib/internkim-plugins/<plugin>` on the host, owned by root | everyone on the host; each box rebuilds it from the record |
+| the checkout | `/var/lib/internkim-plugins/<plugin>` on the host, owned by root | everyone on the host; each box places it from the record, on install and every two minutes |
 
 A grant is an ordinary secret, so `secret_list` already shows a person what
 they have connected. The checkout is readable by every task user because a
-skill's scripts run as the requester.
+skill's scripts run as the requester. `plugin_delete` removes a plugin with its
+tools and skills.
 
 ### A schema from another publisher [#schemas]
 
 An input schema is copied as its publisher wrote it, and the copy has to pass
-the rule our own schemas keep so that every model provider takes them: no
-`$ref`, no `const`, no numeric enum and no unusual `format`. Calendar's
-`create_event` fails it. At accept time the generator inlines each local,
-non-recursive `$ref`, then drops `$defs` and any `format` a provider cannot
-take. This changes the shape of the schema and nothing it accepts. Each
-adaptation is listed in the folded review and recorded as a diagnostic event
-naming the tool, and the original schema stays in the row beside the copy. A
-recursive or remote `$ref`, a `const` or a numeric enum cannot be inlined, and
-that tool cannot be accepted; install names it.
+the rules InternKim's own schemas keep so that every model provider takes them.
+At accept time the generator:
+
+- inlines each local, non-recursive `$ref` and drops `$defs`;
+- drops every `format` except `date-time`;
+- closes each object to the properties it names.
+
+Each adaptation is listed in the folded review and logged with the tool's name,
+and the original schema stays in the row beside the copy. A recursive or remote
+`$ref`, a `const`, an enum value that is not a string and an object of free keys
+cannot be adapted. A tool with one of them, or with a name longer than 64
+characters once prefixed, cannot be accepted, and the review names it.
 
 ## Installing by name [#by-name]
 
@@ -169,83 +128,71 @@ them.
 
 ### The directory [#directory]
 
-Agent Plugins 1.1.0 defines a plugin and leaves distribution to each client. Its
-maintainers closed the proposal for a marketplace index as out of scope
-([discussion 52](https://github.com/agentplugins/agent-plugins-spec/discussions/52)),
-and the `marketplace.json` files in use today belong to Claude Code and to
-Codex, each with fields of its own. So a directory here has no index file. It is
-a git repository, and its plugins are the directories under `plugins/` that
-hold a `plugin.json`. The name, `displayName`, description and version an
-administrator is shown are read from that manifest at the commit that would be
-installed, so a listing cannot disagree with the plugin it lists.
+A directory is a git repository, and its plugins are the directories under
+`plugins/` that hold a `plugin.json` carrying the directory's own name. There is
+no index file. The name, `displayName`, description and version an administrator
+is shown are read from that manifest at the commit that would be installed, so a
+listing cannot disagree with the plugin it lists. One directory lists at most a
+hundred plugins.
 
 Every company starts with one directory, the `plugins/` folder of the
-`internkim-plugin` repository. Its address is the default of `capabilityd`'s
+[`internkim-plugin`](https://github.com/yeomyeonggeori/internkim-plugin)
+repository. Its address is the default of `internkim-capabilityd`'s
 `--plugin-directory-repository`, and a company hosting from source points that
-elsewhere. The root of that repository is the Intern Kim plugin that Claude Code
-and Codex install, so one repository carries both directions: the root goes out
-to other clients, and `plugins/` holds what Intern Kim installs. A directory
-reads only `plugins/`, so the root plugin is never offered for install into
-Intern Kim and no rule has to exclude it. Publishing a plugin is a change to that
-repository and needs no host release. This repository checks it out at
+elsewhere. Publishing a plugin is a change to that repository and needs no host
+release. The InternKim repository checks it out at
 `.dependency/internkim-plugin`, and `published_plugin_test.go` holds each plugin
 under its `plugins/` to what a company's computer accepts.
 
-Any other repository laid out this way is a directory the moment an
-administrator names it: "what does `https://git.example.com/plugins` offer",
-then "install the calendar one from there". No list of directories is kept. An
-installed plugin already records the repository it came from.
+Any other repository laid out this way is a directory the moment somebody names
+it: "what does `https://git.example.com/plugins` offer", then "install the
+calendar one from there". No list of directories is kept. An installed plugin
+already records the repository it came from.
 
 `plugin_directory_list` takes `{repository?}`. It answers the commit it read
-and, for each plugin, `name`, `displayName`, `description`, `version`, and
-`installedVersion` when the company has it. Every member reads it.
+and, for each plugin, `name`, `displayName`, `description`, `version`, `path`,
+and `installedVersion` when the company has it. Every member reads it.
 
 ### From a name to a plugin [#resolve]
 
 `plugin_add` takes `pluginHint`, resolved by the ladder that resolves a
 person or a task (`internal/capabilityd/hint_resolution.go`). The exact `name`
-resolves. A `displayName` only one plugin carries resolves. One that several
-carry is asked about. When nothing matches, the answer lists what the directory
-offers with each description, and the model reads "구글 워크스페이스" against
-that list as it reads any other sentence. No table of translations or keywords
-exists anywhere, and a plugin published tomorrow is found the same way.
+resolves, and so does a `displayName` only one plugin carries. One that several
+carry, or a near miss, is asked about. When nothing is near, the answer lists what
+the directory offers with each description, and the model reads
+"구글 워크스페이스" against that list as it reads any other sentence.
 
 The commit is the head of the directory's default branch, read once before the
 question, so the commit reviewed is the commit installed. `reference` and
-`commit` still override it. With `repository` and no `pluginHint`,
-`plugin_add` installs the plugin at `path` as before, which is how a
-repository holding one plugin at its root is installed.
+`commit` override it. With `repository` and no `pluginHint`, `plugin_add`
+installs the plugin at `path`, which is how a repository holding one plugin at
+its root is installed.
 
 ### Which tools [#default-tools]
 
-A plugin's skills already name the tools they call, in the
-`kim.intern.tool-references` of each `SKILL.md`, and Blueclaw already
-withholds a skill whose tools are not offered. With `acceptedTools` omitted,
-`plugin_add` accepts the external tools those skills name. A plugin whose
-skills name none gets every tool its servers list. Scopes follow the same rule:
-what the plugin names, and otherwise what the server offers.
+A plugin's skills name the tools they call, in the `kim.intern.tool-references`
+of each `SKILL.md`. With `acceptedTools` omitted, `plugin_add` accepts the
+external tools those skills name. A plugin whose skills name none gets every tool
+its servers list. Scopes follow the same rule: what the plugin names, and
+otherwise what the server's metadata offers.
 
-Accepting everything a server lists was the alternative. Calendar lists far
-more than a meeting needs, and a review too long to read is no consent. A list
-under `extensions` would have been a second copy of what the skills state.
-
-The review shows the result the way it always has: the tools accepted with
-whether each asks first, those not accepted, and those that cannot be accepted
-with the reason. A tool a skill names that its server does not list, or that
-cannot be adapted, is left out and named there, and the install goes on. An
-administrator who wants fewer or more says so, and the agent asks again with
-`acceptedTools`. Every tool not marked read-only still asks on each call.
+The review shows the tools accepted with whether each asks first, those not
+accepted, and those that cannot be accepted with the reason. A tool a skill names
+that its server does not list, or that cannot be adapted, is left out and named
+there, and the install goes on. An administrator who wants fewer or more says so,
+and the agent asks again with `acceptedTools`. `forcedApprovalTools` names
+read-only tools that should ask first too.
 
 ### Straight into setup [#setup]
 
 A plugin names the skill an administrator follows after installing it, as
 `extensions["kim.intern"].setupSkill` in `plugin.json`. Install refuses a name
 that is not one of the plugin's skills. `plugin_add` places the checkout before
-it answers and `skill_search` reads placed skills on every call, so the skill
-can be fetched in the task that installed it. The answer carries `setupSkill`
-as the name `skill_search` fetches it by, `<plugin>:<skill>`, and the agent
-follows it in the same conversation. The skill decides what is left to do: a
-company that already holds the client hears that it is ready.
+it answers, so the skill can be fetched in the task that installed it. The answer
+carries `setupSkill` as the name `skill_search` fetches it by,
+`<plugin>:<skill>`, and the agent follows it in the same conversation. The skill
+decides what is left to do: a company that already holds the client hears that it
+is ready.
 
 ### Moving to a newer version [#update]
 
@@ -253,8 +200,9 @@ Nothing moves by itself. `plugin_directory_list` shows `installedVersion`
 beside `version`, and "update the Google Workspace plugin" is `plugin_update`
 with `reference: HEAD`, the default branch of the repository the plugin was
 installed from. With `acceptedTools` omitted it keeps the tools accepted now
-and adds any the new commit's skills name. The review is asked again, as on
-install.
+and adds any the new commit's skills name. Without `reference` or `commit` it
+stays at the installed commit and changes only which tools are accepted. Either
+way the review is asked again, as on install.
 
 ## The OAuth client [#client]
 
@@ -268,115 +216,93 @@ and takes the first rung of this ladder that the metadata offers.
    is kept.
 2. A `registration_endpoint`: the computer registers itself (RFC 7591) and
    keeps what comes back as a secret the company owns.
-3. Neither: `plugin_add` answers `client_missing` with the host of the token
-   endpoint. The plugin's setup skill walks the administrator through the
-   provider's console and asks for the client with `secret_request`: owned by
-   the company, bound to that host, the client ID readable and the client
-   secret withheld.
+3. Neither: `plugin_add` names the server under `clientMissing`, with the host of
+   the token endpoint and the redirect address the client must allow. The
+   plugin's setup skill walks the administrator through the provider's console
+   and asks for the client with `secret_request`: owned by the company, bound to
+   that host, the client ID readable and the client secret withheld.
 
 The runtime finds a server's client by that binding and nothing else. Google
-lands on the third rung, and the console steps live in the Google Workspace
-plugin's setup skill.
-
-Scopes come from the entry's `kim.intern` `oauth.scopes` when the plugin names them, and
-otherwise from the server's challenge or its protected resource metadata. The
-review shows them either way. A plugin should name them: Calendar's metadata
-lists twelve, full access to every calendar among them.
+lands on the third rung.
 
 ## Signing a person in [#sign-in]
 
-Each person connects their own account once, through a `redirect`
-requirement on the [secrets](/docs/secrets#in) page.
+Each person connects their own account once.
 
 1. A call to a server the requester has not connected is refused with
    `not_connected`, the server's name, and a recovery naming
    `connection_request`. The tool stays listed, so the model can always reach
    the step that connects it.
 2. The model calls `connection_request` with `serverHint`. The company's
-   computer derives the PKCE verifier from the company key and the handoff's
+   computer derives the PKCE verifier from the company key and the hand-over's
    ID, which is also the state value. It builds the authorization address
-   from the metadata, the scopes, the `authorizationParameters` of the entry's
-   `kim.intern` extension copied as they are, and the redirect
-   `https://<zone>/oauth/callback`. Google's plugin names
-   `access_type=offline` there, without which Google issues no refresh token,
-   and `prompt=consent`, so a person who connects again gets one as well.
-3. The person gets the handoff card. The page says what the connection is for
-   and which host it goes to, then sends them to the provider.
+   from the metadata, the scopes, the plugin's `authorizationParameters` copied as
+   they are, and the redirect `https://<zone>/oauth/callback`.
+3. The person gets a card. Its page names the server, the host it goes to and what
+   they would allow, then sends them to the provider.
 4. The person consents, and the provider sends the browser to the callback
-   page. The page finishes the handoff with the code and the state through the
-   connection gateway, the way a handoff page finishes today, and the relay
-   keeps the code on the ended handoff in its state file.
-5. `capabilityd` reads how the handoff ended, as it does for every handoff,
-   reads the server and the company's client again, derives the verifier once
-   more, exchanges the code with them, and seals the refresh token as that
-   person's secret through `/api/agent/secret`.
+   page. The page finishes the hand-over with the code and the state through the
+   connection gateway, and the relay keeps the code on the ended hand-over in its
+   state file.
+5. `internkim-capabilityd` reads how the hand-over ended, derives the verifier
+   once more, exchanges the code, and seals the refresh token as that person's
+   secret through `/api/agent/secret`.
 
 The central side sees a one-time code that is useless without the verifier,
-and a sealed token it cannot open. Only a box holding the company key can
-derive the verifier, and every box of the company holds it, so a consent begun
-on one box finishes on another or after a restart.
+and a sealed token it cannot open. Every box of the company holds the company
+key, so a consent begun on one box finishes on another or after a restart.
 
-Disconnecting is `connection_delete`, a tool the host answers. It calls the
-provider's revocation endpoint (RFC 7009) when there is one, then deletes the
-secret. `secret_delete` is answered by the record, which cannot open a token
-to revoke it.
+Disconnecting is `connection_delete`. It calls the provider's revocation
+endpoint (RFC 7009) when there is one, then deletes the secret and says whether
+the provider revoked it. Unless it did, the person removes the access in their
+own account there. `secret_delete` is answered by the record, which cannot open a
+token to revoke it.
 
 ## How a call travels [#call]
 
-The relay already answers `session/new` with the requester's MCP servers
-(`serversFor` in `host/relay/record-catalog.ts`). It adds one entry per
-installed server, at `capabilityd`'s loopback address `/external/<server>`,
-with headers carrying the host's service token and the requester. The relay
-names servers and holds no token.
+The relay answers `session/new` with the requester's MCP servers
+(`serversFor` in `host/relay/record-catalog.ts`): the record, and one entry per
+installed server at `internkim-capabilityd`'s loopback address
+`/external/<server>`, with headers carrying the host's service token and the
+requester. The relay names servers and holds no token. A plugin installed during a
+long conversation reaches it within a minute.
 
-`capabilityd` answers `tools/list` itself, from the installed plugin. It
-lists only accepted tools, each carrying its descriptor, so the full list never
-reaches Blueclaw and a tool nobody accepted has no name to call. On a call it
-checks the name, strips the prefix, mints an access token from the requester's
-sealed grant or reuses one, and forwards the call. Tokens live only in its
-memory and are refreshed five minutes before they expire. A rotated refresh
-token is sealed again. `capabilityd` already holds the company key, opens
-every [secret](/docs/secrets#resolver) and runs a loopback proxy for model
-calls, so it is the one place an external token exists. Blueclaw never holds
-one.
+`internkim-capabilityd` answers `tools/list` itself, from the installed plugin.
+It lists only accepted tools, each carrying its descriptor, so a tool nobody
+accepted has no name to call. On a call it checks the name, strips the prefix,
+mints an access token from the requester's sealed grant or reuses one, and
+forwards the call. Tokens live only in its memory and are refreshed five minutes
+before they expire. A rotated refresh token is sealed again, and a grant the
+provider no longer honours answers `not_connected`. Blueclaw never holds a token.
 
-Blueclaw connects to every HTTP server it is handed, and each accepted tool
-joins the catalog as `<server>__<tool>`, which keeps to the letters, digits,
-`_` and `-` every model provider accepts. It reaches the model through
-`equip` like any other tool. The [naming rule](/docs/tools#naming) covers the
-tools internkim owns; an external tool keeps its publisher's name after the
-prefix.
+Each accepted tool joins the catalog as `<server>__<tool>`, which keeps to the
+letters, digits, `_` and `-` every model provider accepts. The
+[naming rule](/tools#naming) covers the tools internkim owns; an external tool
+keeps its publisher's name after the prefix.
 
 Its descriptor is derived from the MCP tool annotations. An external tool is
 another publisher's code, and the runtime cannot tell whether a write reaches
 other people: Calendar's `create_event` emails an invitation to every attendee.
 So every tool its server does not mark read-only asks first, as sending to
-other people does ([what asks first](/docs/security#approval)).
+other people does ([what asks first](/security#approval)).
 
 | Annotation | `sideEffectClass` | Asks first |
 |---|---|---|
-| `readOnlyHint: true` | `read` | no |
+| `readOnlyHint: true` | `read` | no, unless an administrator made it ask |
 | `destructiveHint: true` | `destructive` | always |
 | anything else, or none | `external_send` | always |
 
-Both writing classes set `requiresApproval` on the descriptor. An administrator
-may make a read tool ask first as well, and nobody can exempt a tool that is
-not marked read-only. The gate lets a message into the conversation being
-answered go without asking by reading the target fields of our own tools, and
-an external tool never gets that exemption. A read tool asks nothing and still
-sends its arguments to the publisher's server, the way `web_fetch` sends its
-address.
+Nobody can exempt a tool that is not marked read-only. A read tool sends its
+arguments to the publisher's server, the way `web_fetch` sends its address.
 
-Elicitation is left out of the first cut. The client advertises no
-elicitation capability, so a server that needs to ask the person mid-call
-refuses the call, and the model says so. Parking an elicitation as a question
-to the requester, the way an approval hold is parked, is a later Blueclaw
-change. Every call lands in `task_event` like any other tool call, for as long
-as [What is kept](#retention) says.
+The proxy advertises no elicitation capability, so a server that needs to ask the
+person mid-call refuses the call, and the model says so. Every call lands in
+`task_event` like any other tool call, for as long as
+[What is kept](#retention) says.
 
-Skills from the plugin join the skill search. Only a selected skill's body
-reaches the model, and its scripts run as the requester's own Linux user, like
-any skill's.
+Skills from the plugin join the skill search, and one whose tools are not offered
+is withheld. Only a selected skill's body reaches the model, and its scripts run
+as the requester's own Linux user, like any skill's.
 
 ## What is kept [#retention]
 
@@ -420,107 +346,22 @@ external tool never is.
 Every model request tells OpenRouter to refuse providers that collect what they
 receive (`data_collection: deny`, set in
 `internal/modelladder/inference_providers.go`; see
-[Security](/docs/security#model)). No evaluation or fixture pipeline reads a
+[Security](/security#model)). No evaluation or fixture pipeline reads a
 production task log. The `llmeval` tests and `dev simulate` scenarios script
 their own input, and `tools/e2e_tasks.py` reads the ledger of a test host it
 installed itself.
 
-## Left out on purpose [#left-out]
+## What a plugin cannot do [#left-out]
 
-- The Buzz plugin runtime in the web app. Extending the messenger's own screens
-  is a separate question from giving the agent tools.
-- `stdio` servers. They would run another publisher's code on the company's
-  computer for every requester.
-- External tools on the public API's `/v1/mcp`. Someone using Claude Code or
-  Codex connects the service in that client, and their tokens stay there.
-- Delegation across a whole domain, where one service account acts as any
-  address. It would spare everyone the consent screen and would let the
-  company's computer read every member's data whether they connected or not.
-  Per-person consent keeps each grant's reach to the person who gave it.
-- A marketplace index file. A directory is derived from its plugins' own
-  manifests, as [Installing by name](#by-name) says. An entry pointing at
-  another repository, which an index could carry, waits for a standard that
-  carries it.
-- A kept list of directories, and updates that apply themselves.
-- A screen per plugin. Installing, accepting tools and entering secrets all
-  happen in the conversation.
-
-## Open questions [#open]
-
-- Two calendars. A company with both the internkim calendar and Google Calendar
-  has two answers to "my calendar". Choosing is the model's judgment, and a
-  person's standing preference can live in their memory.
-- Whether Google's Gmail server can send mail, which the mail screen needs.
-- [Tools](/docs/tools#availability) says tools from configured MCP servers join
-  the same registry. No code reads such configuration today, and this design is
-  what would make that sentence true.
-- The directory is read at its default branch, so a plugin there may use
-  something a company's host does not read yet. Whether it should follow
-  release tags instead is undecided.
-
-## Order of work [#order]
-
-1. Company-owned secrets: a secret belongs to one member or to the company, and
-   `secret_request` and `secret_add` take an owner.
-2. [Secrets](/docs/secrets#order) step 3: `SecretPurpose` in Go, the resolver
-   in `capabilityd`, and `/api/agent/secret`.
-3. The record: `company_plugin`, `plugin_list` and `plugin_delete`, with
-   pgTAP cases for who reads and writes it.
-4. `plugin_add` and `plugin_update` in `capabilityd`: the fetch, discovery,
-   schema dereferencing, the generator, the first two rungs of the client
-   ladder and `/oauth/client.json`.
-5. `connection_request` and `connection_delete` in `capabilityd`, the
-   `redirect` handoff and the callback page.
-6. `capabilityd`'s proxy for external servers and the relay naming them,
-   checked with `./internkim dev plane`. [Security](/docs/security#approval)
-   names external tools in its approval table in the same change.
-7. Blueclaw: one catalog per HTTP server in a session, and plugin skills in the
-   skill search, checked with a scripted external server in
-   `./internkim dev simulate`.
-8. A live check against a test Workspace account, removed afterwards.
-
-Steps 1, 3 and 7 start together. Each later step waits for those it reads.
-
-### Installing by name [#order-by-name]
-
-Each step is one pull request, and each names the test that fails without it.
-
-9. Tools from the skills. `acceptedTools` becomes optional on `plugin_add`
-   and `plugin_update`; omitted, it is the tools the plugin's skills name, or
-   on an update those accepted now with any newly named.
-   Files: `internal/externalplugin/skills.go` and `offer.go`,
-   `internal/capabilityd/plugin_tool.go`, `plugin_update_target.go` and
-   `plugin_review.go`, `web/src/lib/server/public-api/catalog/plugin.ts`, and
-   `internkim-plugin`'s `plugins/google-workspace/skills/setup/SKILL.md`, which
-   loses its own list of tools.
-   Test: `TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName`
-   in `internal/capabilityd/plugin_tool_test.go`.
-10. The directory. `plugin_directory_list {repository?}`, answered by the
-    company's computer, and `--plugin-directory-repository`.
-    Files: `internal/externalplugin/directory.go` and `fetch.go`,
-    `internal/capabilityd/plugin_directory_tool.go` and `service.go`,
-    `cmd/internkim-capabilityd/main.go`, the catalog file above, and
-    `internkim-plugin`'s `plugins/google-workspace/plugin.json` for its
-    `displayName`.
-    Tests: `TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit` in
-    `internal/externalplugin/directory_test.go`; `published_plugin_test.go`
-    also fails a published plugin whose `repository` is not the default
-    directory.
-11. `plugin_add {pluginHint, repository?}`.
-    Files: `internal/capabilityd/plugin_directory_target.go`,
-    `plugin_tool.go` and the catalog file.
-    Tests: `TestAPluginNamedByItsDisplayNameInstallsAtTheCommitReviewed` and
-    `TestANameNoPluginCarriesAnswersWhatTheDirectoryOffers`; an `llmeval`
-    case asks in Korean for one of three made-up plugins, none a real
-    provider's.
-12. The setup skill. `extensions["kim.intern"].setupSkill` is read, checked
-    and answered as `setupSkill`.
-    Files: `internal/externalplugin/plugin.go`,
-    `internal/capabilityd/plugin_review.go`, the catalog file and
-    `internkim-plugin`'s `plugins/google-workspace/plugin.json`.
-    Tests: `TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches` and
-    `TestASetupSkillThePluginLacksRefusesTheInstall`.
-13. A live run on a clean test company: the one sentence, through the setup
-    skill, then an update by name.
-
-Steps 9, 10 and 12 start together. Step 11 waits for 10.
+- Run a server on the company's computer. A `stdio` server would run another
+  publisher's code there for every requester.
+- Reach the public API. External tools are not on `/v1/mcp`. Someone using
+  Claude Code or Codex connects the service in that client, and their tokens stay
+  there.
+- Act for a whole domain with one service account. It would spare everyone the
+  consent screen and would let the company's computer read every member's data
+  whether they connected or not.
+- Move itself to a newer version.
+- Change the messenger's screens or bring a settings screen of its own.
+  Installing, accepting tools and entering secrets all happen in the
+  conversation.

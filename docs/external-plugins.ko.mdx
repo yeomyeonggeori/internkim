@@ -1,69 +1,30 @@
 ---
 title: 외부 플러그인
-description: 다른 곳에서 만든 Agent Plugin을 회사 에이전트에 붙이는 설계. 첫 대상은 Google Workspace입니다.
+description: 다른 곳에서 만든 Agent Plugin을 회사 에이전트에 붙이고, 사람마다 자기 계정으로 쓰게 하는 방법.
 icon: Blocks
 ---
 
-이 페이지는 검토 중인 설계입니다. 이 기능을 만드는 풀 리퀘스트가 이 페이지를
-동작 설명으로 다시 씁니다.
+관리자는 다른 곳에서 만든
+[Agent Plugin](https://github.com/agentplugins/agent-plugins-spec)을 회사 에이전트에
+붙일 수 있습니다. 그러면 에이전트는 사람들이 이미 쓰는 서비스에서, 요청한 사람으로서,
+그 사람의 동의를 받아 일합니다.
 
-## 회사가 원하는 것 [#question]
+제공자에 관한 지식은 모두 플러그인이 가집니다. `mcp.json`은 서버, 요청할 권한 범위,
+제공자가 표준 밖으로 요구하는 인증 매개변수를 적고, 스킬은 각 도구를 언제 쓰는지와
+관리자가 제공자 쪽을 어떻게 준비하는지 알려 줍니다. 런타임은 MCP, OAuth 2.1, 서버가
+스스로 공개하는 메타데이터 같은 표준만 읽습니다. 런타임 코드에는 어떤 제공자의
+이름도 나오지 않습니다.
 
-회사는 사람들이 이미 일하는 곳에서 에이전트도 일하길 원합니다. 누군가의
-메일함에서 스레드를 찾고, 드라이브의 파일을 열고, 캘린더에 일정을 넣는 일입니다.
-에이전트는 요청한 사람으로서, 그 사람의 동의를 받아 이 일을 해야 합니다. 다음
-서비스도 회사가 같은 방법으로 붙일 수 있어야 하고, 그 서비스를 이름으로 아는
-김인턴 릴리스가 따로 필요해서는 안 됩니다.
+이 페이지는 회사 에이전트가 설치하는 플러그인을 다룹니다. 반대 방향, 곧 내 Claude
+Code나 Codex에서 김인턴의 스킬을 쓰는 방법은 [플러그인](/ko/plugin)에 있습니다.
 
-세 가지 포장 방식을 비교했습니다.
+## Google Workspace [#google]
 
-| 방식 | 확장하는 대상 | 결론 |
-|---|---|---|
-| Buzz 플러그인 (`manifest.json`, `plugin.js`) | 한 사람 컴퓨터의 Buzz 데스크톱 앱 | 채택하지 않음 |
-| 우리만의 규격 | 우리가 정하는 것 | 채택하지 않음 |
-| Agent Plugins (`plugin.json`, `skills/`, `mcp.json`) | 이 구조를 읽는 모든 에이전트 | 채택 |
-
-Buzz 플러그인은 Buzz 데스크톱 앱이 자기 창 안에서 실행하는 React 코드이고, 그
-사람의 컴퓨터에 접근합니다. 여기서 사람들은 intern.kim 앱을 쓰고 에이전트는 회사
-컴퓨터에서 돌기 때문에, Buzz 플러그인은 어느 쪽에도 닿지 않습니다. 김인턴의
-[플러그인](/docs/plugin)은 이미 Agent Plugins 체크아웃이고 Blueclaw, Claude Code,
-Codex가 모두 읽습니다. 규격을 하나 더 만들면 같은 생각을 두 번 적는 셈입니다.
-
-제공자에 관한 지식은 모두 플러그인이 가집니다. `mcp.json`은 서버, 요청할 권한
-범위, 그리고 제공자가 표준 밖으로 요구하는 인증 매개변수를 적고, 스킬은 각 도구를 언제 쓰는지와 관리자가 제공자 쪽을 어떻게 준비하는지
-알려 줍니다. 런타임은 MCP, OAuth 2.1, 서버가 스스로 공개하는 메타데이터 같은 표준만
-읽습니다. 런타임 코드에는 어떤 제공자의 이름도 나오지 않습니다.
-
-외부 플러그인이 돌려면 Agent Plugins 쪽에도 우리 작업이 필요합니다. Blueclaw는
-번들된 `.dependency/internkim-plugin/`에서만 스킬을 읽습니다. relay가 ACP
-`session/new`로 넘기는 MCP 서버 가운데 Blueclaw가 연결하는 것은 레코드
-카탈로그 하나입니다(`.dependency/blueclaw/internal/acpsession/agent.go`의
-`recordCatalogAddressOf`). 외부 플러그인의 `mcp.json`을 읽는 코드가 없고,
-외부 서비스에 로그인할 방법도 없습니다.
-
-## Google Workspace가 먼저인 이유 [#google]
-
-Google은 Workspace 제품마다 원격 MCP 서버를 하나씩 둡니다. 전송은 streamable
-HTTP이고 로그인은 OAuth입니다
-([Google Workspace MCP 서버 구성](https://developers.google.com/workspace/guides/configure-mcp-servers?hl=ko)).
-
-| 서버 | 주소 | 읽기 범위 | 쓰기 범위 |
-|---|---|---|---|
-| Gmail | `gmailmcp.googleapis.com/mcp/v1` | `gmail.readonly` | `gmail.compose`, `gmail.modify` |
-| Drive | `drivemcp.googleapis.com/mcp/v1` | `drive.readonly` | `drive.file` |
-| Calendar | `calendarmcp.googleapis.com/mcp/v1` | `calendar.calendarlist.readonly`, `calendar.events.readonly`, `calendar.events.freebusy` | `calendar.events` |
-| Docs, Sheets, Slides | 같은 도메인의 `docsmcp`, `sheetsmcp`, `slidesmcp` | 제품의 `.readonly` 범위와 `drive.readonly` | 제품 범위와 `drive.file` |
-| Chat, Tasks | 같은 도메인의 `chatmcp`, `tasksmcp` | `.readonly` 범위들 | `chat.messages.create`, `tasks` |
-
-Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근하도록 하고,
-2027년 2월 1일부터 이를 강제합니다. 그래서 REST API 위에 우리 커넥터를 따로
-짤지는 고민할 필요가 없습니다. Google은 까다로운 첫 사례이기도 해서, 일반적인 경로를
-시험하기에 좋습니다. 서버마다 protected resource metadata(RFC 9728)를 내놓고 인증
-서버로 `accounts.google.com`을 알려 주며, 로그인 전에도 `tools/list`에 답합니다.
-그 인증 서버는 클라이언트가 스스로 마련되는 두 방법을 모두 내놓지 않으므로, 회사가
-자기 클라이언트를 직접 입력합니다. Calendar의 목록은 138 KB이고 대부분이 입력
-스키마이며, 그중 도구 세 개가 `$defs`와 `$ref`를 씁니다. 회의 링크는 Calendar에서
-나옵니다. `create_event`와 `update_event`가 `addGoogleMeetUrl`을 받습니다.
+모든 회사가 처음부터 쓰는 디렉터리에 `google-workspace`가 있습니다. Google이 직접
+운영하는 MCP 서버로 Google Calendar에 닿고, 스킬 두 개를 담고 있습니다. `setup`은
+관리자에게 Google Cloud 콘솔 작업을 한 번 안내합니다. `meeting`은 요청자 자신의
+캘린더에 Google Meet 링크가 있는 회의를 잡습니다. 화상 링크가 필요 없는 일정은
+요청자가 Google에서 일정을 관리하는 경우가 아니면 회사 캘린더에 남습니다.
 
 ## 사람이 보는 흐름 [#flow]
 
@@ -71,8 +32,7 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 
 > **관리자:** 구글 워크스페이스 플러그인 깔아줘
 >
-> **에이전트:** 서버, 권한 범위, 승인할 도구, 펼쳐 넣은 스키마를 밝히며 플러그인
-> 추가를 묻습니다. 이어서 플러그인의 준비 스킬을 따라 Google 콘솔 설정을 안내하고,
+> **에이전트:** 서버, 권한 범위, 승인할 도구를 밝히며 플러그인 추가를 묻습니다. 이어서 플러그인의 준비 스킬을 따라 Google 콘솔 설정을 안내하고,
 > 입력 페이지를 여는 카드로 client ID와 secret을 요청합니다
 
 그 뒤로 동료가 회의를 요청합니다.
@@ -91,63 +51,64 @@ Google은 에이전트가 이 서버나 Google의 CLI로만 Workspace에 접근�
 
 설치 단위는 커밋 하나에 고정한 Agent Plugins 디렉터리이고, 에이전트에게 요청해서
 추가합니다. `plugin_add`는
-`{pluginHint?, repository?, commit?, reference?, path?, acceptedTools?}`를 받습니다.
-관리자는 플러그인 이름만 말하고, 나머지를 어떻게 찾는지는
-[이름으로 설치하기](#by-name)에 있습니다. `commit`은 전체 해시입니다. 해시가 없으면 회사 컴퓨터가 브랜치나 태그인 `reference`가
-지금 가리키는 커밋을 읽고, 둘 다 없으면 저장소의 기본 브랜치를 읽습니다. 질문에
-나오는 커밋과 설치되는 커밋은 이렇게 정해진 그 하나이므로 관리자는 해시를 몰라도
-플러그인을 추가할 수 있고, `plugin_update`도 같은 방식으로 옮깁니다. 마켓플레이스
-저장소는 플러그인 여러 개를 나란히 두기 때문에(`internkim-plugin` 저장소도 `plugins/`
-아래에 둡니다), 선택 항목인 `path`로 저장소 안에서 플러그인이 든 디렉터리를 가리킵니다.
-관리자만 쓸 수 있고 항상 먼저 묻습니다. 질문은 검토의 사실로 관리자의 언어로
-씁니다. 플러그인, 서버마다 누구의 로그인이 필요한지와 요청하는 권한 범위, 묻지
-않고 실행할 도구와 매번 묻는 도구와 빠지는 도구, 그리고 스킬입니다. 커밋과 도구
-ID 전부, 스키마를 고친 내역 전부가 담긴 검토 자체는 질문 아래에 접혀 있습니다.
+`{pluginHint?, repository?, commit?, reference?, path?, acceptedTools?, forcedApprovalTools?}`를
+받습니다. 관리자는 플러그인 이름만 말하고, 나머지를 어떻게 찾는지는
+[이름으로 설치하기](#by-name)에 있습니다. `commit`은 전체 해시입니다. 해시가 없으면
+회사 컴퓨터가 브랜치나 태그인 `reference`가 가리키는 커밋을 읽고, 둘 다 없으면
+저장소의 기본 브랜치를 읽습니다. 질문에 나오는 커밋과 설치되는 커밋은 이렇게 정해진
+그 하나입니다. 선택 항목인 `path`는 저장소 안에서 플러그인이 든 디렉터리를
+가리킵니다.
+
+관리자만 설치할 수 있고 항상 먼저 묻습니다. 질문은 검토의 사실로 관리자의 언어로
+씁니다. 플러그인, 서버마다 누구의 로그인이 필요한지와 요청하는 권한 범위, 묻지 않고
+실행할 도구와 매번 묻는 도구와 빠지는 도구, 그리고 스킬입니다. 커밋과 도구 ID 전부,
+스키마를 고친 내역 전부가 담긴 검토 자체는 질문 아래에 접혀 있습니다.
 
 회사 컴퓨터는 권한 없는 계정으로 그 커밋을 가져와 세 가지만 남깁니다. 모두 일반
-파일이고 크기 상한이 있습니다. 체크아웃 안의 어떤 것도 실행하지 않습니다.
+파일이고 크기 상한이 있습니다. 설치하는 동안 체크아웃 안의 어떤 것도 실행하지
+않습니다.
 
 - `plugin.json`: 이름과 버전, 설치한 뒤 따라갈 스킬인
   `extensions["kim.intern"].setupSkill`
-- `mcp.json`: `http` 항목만 받습니다. `stdio` 항목이 있으면 그 항목을 밝히고
-  설치를 거부합니다. 서버별 설정은 Agent Plugins 1.1.0이 항목마다 두는 확장
-  데이터의 `extensions["kim.intern"].oauth`에 적습니다. 플러그인이 그 서버에
-  요청할 권한 범위인 `scopes`와, 제공자가 인증 주소에 표준 밖으로 요구하는
-  매개변수의 맵인 `authorizationParameters`입니다. 다른 네임스페이스는 읽지
-  않습니다.
+- `mcp.json`: 모든 항목이 `https` 주소의 `streamable-http` 서버이고 `headers`가
+  없어야 합니다. 다른 항목이 있으면 그 항목을 밝히고 설치를 거부합니다. 김인턴용
+  설정은 Agent Plugins 1.1.0이 항목마다 두는 확장 데이터의
+  `extensions["kim.intern"].oauth`에 적습니다. 플러그인이 그 서버에 요청할 권한
+  범위인 `scopes`와, 제공자가 인증 주소에 표준 밖으로 요구하는 매개변수인
+  `authorizationParameters`입니다. 다른 네임스페이스는 읽지 않습니다.
 - `skills/`: 각 `SKILL.md`는 번들 스킬과 같은 15 KB, 300줄 한도를 지켜야
   합니다.
 
-플러그인은 도구가 나열된 검토를 관리자가 승인하기 전까지 어떤 도구도 노출하지 않고,
-승인 목록은 `plugin_update`로 바꿉니다. 고정된 커밋에서 생성기가 승인된 도구의 스키마와 거기서
-끌어낸 설명자를 설치된 플러그인에 복사합니다. 그래서 원본에 새 도구가 생겨도 누가
-승인하기 전까지는 들어오지 않고, 손으로 옮겨 적는 것도 없습니다. 모델이 보는 것의
-상한은 여전히 카탈로그이고, 관리자가 승인한 도구만큼만 넓어집니다. 새 커밋으로
-옮길 때 서버, 권한 범위, 승인된 도구 중 무엇이든 바뀌면 다시 묻습니다. Buzz 플러그인
-색인이 `accessChanged`라고 부르는 확인과 같습니다.
+플러그인은 도구가 나열된 검토를 관리자가 승인하기 전까지 어떤 도구도 노출하지
+않습니다. 고정된 커밋에서 생성기가 승인된 도구의 스키마와 거기서 끌어낸 설명자를
+설치된 플러그인에 복사합니다. 그래서 원본에 새 도구가 생겨도 누가 승인하기 전까지는
+들어오지 않습니다.
 
 | 무엇 | 어디 | 누가 읽나 |
 |---|---|---|
-| 설치된 플러그인: 저장소, 커밋, 경로, 인증 메타데이터를 포함한 서버, 승인된 도구와 복사된 스키마 | 레코드의 새 `company_plugin` 테이블 | 회사 구성원. 쓰기는 관리자만 |
-| 서버별 회사 OAuth 클라이언트(보관해야 할 때) | 회사가 주인인 [비밀값](/docs/secrets#owner) | 회사 관리자, 그리고 이를 여는 박스 |
+| 설치된 플러그인: 저장소, 커밋, 경로, 인증 메타데이터를 포함한 서버, 승인된 도구와 복사된 스키마 | 레코드의 `company_plugin` | 회사 구성원. 쓰기는 관리자만 |
+| 서버별 회사 OAuth 클라이언트(보관해야 할 때) | 회사가 주인인 [비밀값](/ko/secrets#owner) | 회사 관리자, 그리고 이를 여는 박스 |
 | 한 사람의 권한 부여(refresh token) | 그 사람이 주인인 비밀값. 이름은 서버, 묶임은 서버의 호스트 | 그 사람, 그리고 이를 여는 박스 |
-| 체크아웃 | 호스트의 `/var/lib/internkim-plugins/<플러그인>`, root 소유 | 호스트의 모든 사용자. 박스마다 레코드를 보고 다시 만듦 |
+| 체크아웃 | 호스트의 `/var/lib/internkim-plugins/<플러그인>`, root 소유 | 호스트의 모든 사용자. 박스마다 설치할 때와 2분마다 레코드를 보고 놓음 |
 
-권한 부여는 평범한 비밀값이라, 무엇을 연결했는지는 `secret_list`가 이미
-보여 줍니다. 스킬의 스크립트는 요청자로 실행되므로, 체크아웃은 모든 작업 사용자가
-읽을 수 있어야 합니다.
+권한 부여는 평범한 비밀값이라, 무엇을 연결했는지는 `secret_list`가 보여 줍니다.
+스킬의 스크립트는 요청자로 실행되므로, 체크아웃은 모든 작업 사용자가 읽을 수 있어야
+합니다. `plugin_delete`는 플러그인을 도구, 스킬과 함께 지웁니다.
 
 ### 다른 곳에서 만든 스키마 [#schemas]
 
 입력 스키마는 만든 쪽이 쓴 그대로 복사하고, 그 사본은 김인턴 스키마가 모든 모델
-제공자에게 받아들여지려고 지키는 규칙을 똑같이 통과해야 합니다. `$ref`, `const`,
-숫자 enum, 흔치 않은 `format`은 쓰지 않는다는 규칙입니다. Calendar의
-`create_event`는 이 규칙에 걸립니다. 승인할 때 생성기는 로컬에 있고 재귀하지 않는
-`$ref`를 모두 펼쳐 넣고, `$defs`와 제공자가 받지 못하는 `format`을 뺍니다. 스키마의
-모양만 바뀌고 받아들이는 값은 그대로입니다. 고친 내역은 하나하나 접힌 검토에
-나오고 도구 이름과 함께 진단 이벤트로 남으며, 원래 스키마는 사본 옆에 행에
-그대로 둡니다. 재귀하거나 원격에 있는 `$ref`, `const`, 숫자 enum은 펼칠 수 없으므로
-그 도구는 승인할 수 없고, 설치가 그 도구를 밝힙니다.
+제공자에게 받아들여지려고 지키는 규칙을 똑같이 통과해야 합니다. 승인할 때 생성기는
+이렇게 고칩니다.
+
+- 로컬에 있고 재귀하지 않는 `$ref`를 모두 펼쳐 넣고 `$defs`를 뺍니다.
+- `date-time`이 아닌 `format`을 모두 뺍니다.
+- 객체마다 적힌 속성만 받도록 닫습니다.
+
+고친 내역은 하나하나 접힌 검토에 나오고 도구 이름과 함께 로그에 남으며, 원래
+스키마는 행 안에서 사본 옆에 그대로 둡니다. 재귀하거나 원격에 있는 `$ref`, `const`,
+문자열이 아닌 enum 값, 키가 자유로운 객체는 맞출 수 없습니다. 이런 것이 있는 도구나
+접두사를 붙인 이름이 64자를 넘는 도구는 승인할 수 없고, 검토가 그 도구를 밝힙니다.
 
 ## 이름으로 설치하기 [#by-name]
 
@@ -156,79 +117,67 @@ ID 전부, 스키마를 고친 내역 전부가 담긴 검토 자체는 질문 �
 
 ### 디렉터리 [#directory]
 
-Agent Plugins 1.1.0은 플러그인 하나의 구조만 정하고 배포는 클라이언트마다 알아서
-하게 둡니다. 마켓플레이스 색인을 표준에 넣자는 제안은 범위 밖이라는 이유로
-닫혔고([discussion 52](https://github.com/agentplugins/agent-plugins-spec/discussions/52)),
-지금 쓰이는 `marketplace.json`은 Claude Code와 Codex가 각자 정한 파일이라 필드가
-서로 다릅니다. 그래서 여기서는 디렉터리에 색인 파일을 두지 않습니다. 디렉터리는 git
-저장소이고, 그 안의 `plugins/` 아래에서 `plugin.json`이 든 디렉터리 하나하나가
-플러그인입니다. 관리자에게 보여 주는 이름, `displayName`, 설명, 버전은 설치될
-커밋의 그 매니페스트에서 읽으므로, 목록과 플러그인이 서로 어긋날 수 없습니다.
+디렉터리는 git 저장소이고, 그 안의 `plugins/` 아래에서 자기 이름과 같은 이름을 적은
+`plugin.json`이 든 디렉터리 하나하나가 플러그인입니다. 색인 파일은 없습니다.
+관리자에게 보여 주는 이름, `displayName`, 설명, 버전은 설치될 커밋의 그
+매니페스트에서 읽으므로, 목록과 플러그인이 서로 어긋날 수 없습니다. 디렉터리 하나는
+플러그인을 백 개까지 나열합니다.
 
-모든 회사는 디렉터리 하나로 시작합니다. `internkim-plugin` 저장소의 `plugins/`
-폴더입니다. 주소는 `capabilityd`의 `--plugin-directory-repository` 기본값이며,
-소스에서 직접 호스팅하는 회사는 이 값을 다른 곳으로 돌립니다. 이 저장소의 루트는
-Claude Code와 Codex가 설치하는 김인턴 플러그인이라, 저장소 하나가 두 방향을 모두
-담습니다. 루트는 다른 클라이언트로 나가고, `plugins/`에는 김인턴이 설치하는
-플러그인이 있습니다. 디렉터리는 `plugins/`만 읽으므로 김인턴에 김인턴을 설치하라는
-항목은 애초에 나오지 않고, 그것을 걸러 내는 규칙도 필요 없습니다. 플러그인을
-내놓는 일은 그 저장소를 바꾸는 일이고 호스트 릴리스가 필요 없습니다. 이 저장소는
-그것을 `.dependency/internkim-plugin`에 체크아웃하고, `published_plugin_test.go`가
-그 `plugins/` 아래 플러그인 하나하나를 회사 컴퓨터가 받아들이는 조건에 맞춰 봅니다.
+모든 회사는 디렉터리 하나로 시작합니다.
+[`internkim-plugin`](https://github.com/yeomyeonggeori/internkim-plugin) 저장소의
+`plugins/` 폴더입니다. 주소는 `internkim-capabilityd`의
+`--plugin-directory-repository` 기본값이며, 소스에서 직접 호스팅하는 회사는 이 값을
+다른 곳으로 돌립니다. 플러그인을 내놓는 일은 그 저장소를 바꾸는 일이고 호스트
+릴리스가 필요 없습니다. 김인턴 저장소는 그것을 `.dependency/internkim-plugin`에
+체크아웃하고, `published_plugin_test.go`가 그 `plugins/` 아래 플러그인 하나하나를 회사
+컴퓨터가 받아들이는 조건에 맞춰 봅니다.
 
-같은 구조를 가진 저장소는 관리자가 주소를 대는 순간 디렉터리가 됩니다.
+같은 구조를 가진 저장소는 누군가 주소를 대는 순간 디렉터리가 됩니다.
 "`https://git.example.com/plugins`에 뭐가 있어?"라고 묻고 "거기서 캘린더 플러그인
 깔아줘"라고 하면 됩니다. 디렉터리 목록은 따로 보관하지 않습니다. 설치된 플러그인은
 자기가 온 저장소를 이미 기록하고 있습니다.
 
 `plugin_directory_list`는 `{repository?}`를 받습니다. 읽은 커밋과 함께 플러그인마다
-`name`, `displayName`, `description`, `version`을 답하고, 회사가 이미 설치한
+`name`, `displayName`, `description`, `version`, `path`를 답하고, 회사가 이미 설치한
 플러그인에는 `installedVersion`을 붙입니다. 모든 구성원이 읽을 수 있습니다.
 
 ### 이름에서 플러그인으로 [#resolve]
 
 `plugin_add`는 `pluginHint`를 받고, 사람이나 업무를 찾을 때 쓰는 사다리
 (`internal/capabilityd/hint_resolution.go`)로 풉니다. 정확한 `name`은 바로
-정해집니다. 플러그인 하나만 가진 `displayName`도 정해집니다. 여럿이 같은
-`displayName`을 가졌으면 어느 것인지 묻습니다. 맞는 것이 없으면 디렉터리에 있는
-플러그인을 설명과 함께 답하고, 모델은 다른 문장을 읽듯이 "구글 워크스페이스"를 그
-목록에 비추어 읽습니다. 번역이나 키워드를 적어 둔 표는 어디에도 없고, 내일 올라온
-플러그인도 같은 방식으로 찾습니다.
+정해지고, 플러그인 하나만 가진 `displayName`도 정해집니다. 여럿이 같은
+`displayName`을 가졌거나 이름이 조금 어긋나면 어느 것인지 묻습니다. 비슷한 것도
+없으면 디렉터리에 있는 플러그인을 설명과 함께 답하고, 모델은 다른 문장을 읽듯이
+"구글 워크스페이스"를 그 목록에 비추어 읽습니다.
 
 커밋은 디렉터리 기본 브랜치의 머리이고 질문하기 전에 한 번 읽습니다. 그래서 검토한
 커밋이 곧 설치되는 커밋입니다. `reference`와 `commit`을 주면 그쪽을 따릅니다.
-`pluginHint` 없이 `repository`만 주면 `plugin_add`는 지금처럼 `path`에 있는
-플러그인을 설치합니다. 루트에 플러그인 하나만 둔 저장소는 이렇게 설치합니다.
+`pluginHint` 없이 `repository`만 주면 `plugin_add`는 `path`에 있는 플러그인을
+설치합니다. 루트에 플러그인 하나만 둔 저장소는 이렇게 설치합니다.
 
 ### 어떤 도구를 승인하나 [#default-tools]
 
-플러그인의 스킬은 자기가 부르는 도구를 이미 `SKILL.md`의
-`kim.intern.tool-references`에 적고, Blueclaw는 필요한 도구가 없는 스킬을 이미
-내놓지 않습니다. `acceptedTools`를 생략하면 `plugin_add`는 그 스킬들이 적은 외부
-도구를 승인합니다. 스킬이 외부 도구를 하나도 적지 않은 플러그인은 서버가 나열하는
-도구를 모두 받습니다. 권한 범위도 같은 규칙을 따릅니다. 플러그인이 적은 것을 쓰고,
-없으면 서버가 내놓는 것을 씁니다.
+플러그인의 스킬은 자기가 부르는 도구를 `SKILL.md`의 `kim.intern.tool-references`에
+적습니다. `acceptedTools`를 생략하면 `plugin_add`는 그 스킬들이 적은 외부 도구를
+승인합니다. 스킬이 외부 도구를 하나도 적지 않은 플러그인은 서버가 나열하는 도구를
+모두 받습니다. 권한 범위도 같은 규칙을 따릅니다. 플러그인이 적은 것을 쓰고, 없으면
+서버의 메타데이터가 내놓는 것을 씁니다.
 
-서버가 나열하는 도구를 전부 승인하는 방법도 검토했습니다. Calendar는 회의에 필요한
-것보다 훨씬 많은 도구를 나열하고, 읽을 수 없을 만큼 긴 검토는 동의가 되지 못합니다.
-`extensions`에 목록을 따로 두면 스킬이 이미 말한 것을 한 번 더 적게 됩니다.
-
-검토 질문은 지금과 같은 모양입니다. 승인되는 도구와 각 도구가 먼저 묻는지,
-승인되지 않는 도구, 승인할 수 없는 도구와 그 이유가 나옵니다. 스킬이 적었지만 서버가
-나열하지 않거나 스키마를 맞출 수 없는 도구는 빼고 질문에서 밝히며, 설치는 계속합니다.
-관리자가 더 적게 또는 더 많이 원한다고 하면 에이전트가 `acceptedTools`를 넣어 다시
-묻습니다. 읽기 전용으로 표시되지 않은 도구는 호출할 때마다 여전히 묻습니다.
+검토에는 승인되는 도구와 각 도구가 먼저 묻는지, 승인되지 않는 도구, 승인할 수 없는
+도구와 그 이유가 나옵니다. 스킬이 적었지만 서버가 나열하지 않거나 스키마를 맞출 수
+없는 도구는 빼고 검토에서 밝히며, 설치는 계속합니다. 관리자가 더 적게 또는 더 많이
+원한다고 하면 에이전트가 `acceptedTools`를 넣어 다시 묻습니다. 읽기 전용 도구도
+먼저 묻게 하려면 `forcedApprovalTools`에 적습니다.
 
 ### 설치에서 준비로 바로 [#setup]
 
 플러그인은 설치한 뒤 관리자가 따라갈 스킬을 `plugin.json`의
 `extensions["kim.intern"].setupSkill`에 적습니다. 플러그인에 없는 스킬 이름이
-적혀 있으면 설치를 거부합니다. `plugin_add`는 답하기 전에 체크아웃을 놓고
-`skill_search`는 부를 때마다 놓인 스킬을 읽으므로, 설치한 바로 그 작업에서 스킬을
-가져올 수 있습니다. 답에는 `setupSkill`이 `skill_search`로 가져올 때 쓰는 이름인
-`<plugin>:<skill>` 꼴로 실리고, 에이전트는 같은 대화에서 그 스킬을 따라갑니다.
-무엇이 남았는지는 스킬이 판단합니다. 이미 클라이언트를 가진 회사는 준비가 끝났다는
-답을 듣습니다.
+적혀 있으면 설치를 거부합니다. `plugin_add`는 답하기 전에 체크아웃을 놓으므로,
+설치한 바로 그 작업에서 스킬을 가져올 수 있습니다. 답에는 `setupSkill`이
+`skill_search`로 가져올 때 쓰는 이름인 `<plugin>:<skill>` 꼴로 실리고, 에이전트는
+같은 대화에서 그 스킬을 따라갑니다. 무엇이 남았는지는 스킬이 판단합니다. 이미
+클라이언트를 가진 회사는 준비가 끝났다는 답을 듣습니다.
 
 ### 새 버전으로 옮기기 [#update]
 
@@ -236,7 +185,9 @@ Claude Code와 Codex가 설치하는 김인턴 플러그인이라, 저장소 하
 `installedVersion`을 보여 주고, "구글 워크스페이스 플러그인 업데이트해줘"는
 `reference: HEAD`를 넣은 `plugin_update`입니다. `HEAD`는 플러그인을 설치해 온
 저장소의 기본 브랜치입니다. `acceptedTools`를 생략하면 지금 승인된 도구를 유지하고,
-새 커밋의 스킬이 새로 적은 도구를 더합니다. 검토는 설치할 때처럼 다시 묻습니다.
+새 커밋의 스킬이 새로 적은 도구를 더합니다. `reference`와 `commit`이 모두 없으면
+설치된 커밋에 머물면서 승인된 도구만 바꿉니다. 어느 쪽이든 검토는 설치할 때처럼 다시
+묻습니다.
 
 ## OAuth 클라이언트 [#client]
 
@@ -249,103 +200,88 @@ Claude Code와 Codex가 설치하는 김인턴 플러그인이라, 저장소 하
    `https://<zone>/oauth/client.json`입니다. 보관할 것이 없습니다.
 2. `registration_endpoint`: 회사 컴퓨터가 스스로 등록하고(RFC 7591), 받은 것을
    회사가 주인인 비밀값으로 보관합니다.
-3. 둘 다 없음: `plugin_add`가 토큰 엔드포인트의 호스트와 함께 `client_missing`으로
-   답합니다. 플러그인의 준비 스킬이 관리자에게 제공자 콘솔 작업을 안내하고
-   `secret_request`로 클라이언트를 요청합니다. 주인은 회사, 묶임은 그 호스트이고,
-   client ID는 읽어도 되는 필드, client secret은 가리는 필드입니다.
+3. 둘 다 없음: `plugin_add`가 그 서버를 `clientMissing`에 적고, 토큰 엔드포인트의
+   호스트와 클라이언트가 허용해야 할 리디렉트 주소를 함께 답합니다. 플러그인의 준비
+   스킬이 관리자에게 제공자 콘솔 작업을 안내하고 `secret_request`로 클라이언트를
+   요청합니다. 주인은 회사, 묶임은 그 호스트이고, client ID는 읽어도 되는 필드,
+   client secret은 가리는 필드입니다.
 
-런타임은 서버의 클라이언트를 그 묶임으로만 찾습니다. Google은 세 번째 칸에 해당하고,
-콘솔 작업 순서는 Google Workspace 플러그인의 준비 스킬에 있습니다.
-
-권한 범위는 플러그인이 항목의 `kim.intern` 확장 `oauth.scopes`에 적었으면 그것을 쓰고, 아니면
-서버의 challenge나 protected resource metadata에서 가져옵니다. 어느 쪽이든 검토
-질문에 나옵니다. 플러그인은 범위를 적는 편이 좋습니다. Calendar의 메타데이터에는
-범위가 열두 개 있고, 모든 캘린더에 대한 전체 권한도 그중 하나입니다.
+런타임은 서버의 클라이언트를 그 묶임으로만 찾습니다. Google은 세 번째 칸에
+해당합니다.
 
 ## 한 사람이 로그인하는 과정 [#sign-in]
 
-사람마다 자기 계정을 한 번 연결합니다. [비밀값](/docs/secrets#in) 페이지의
-`redirect` 요구사항으로 합니다.
+사람마다 자기 계정을 한 번 연결합니다.
 
 1. 요청자가 연결하지 않은 서버를 부르면, 호출은 `not_connected`, 서버 이름, 그리고
    `connection_request`를 가리키는 복구 방법과 함께 거부됩니다. 도구는 목록에
    그대로 남으므로, 모델은 언제든 연결하는 단계에 닿을 수 있습니다.
 2. 모델이 `serverHint`로 `connection_request`를 부릅니다. 회사 컴퓨터는 회사
    키와 handoff의 ID로 PKCE verifier를 만듭니다. state 값도 handoff의
-   ID입니다. 인증 주소는 메타데이터, 권한 범위, 항목의 `kim.intern` 확장에
-   적힌 `authorizationParameters`(손대지 않고 그대로), 리디렉트
-   `https://<zone>/oauth/callback`으로 만듭니다. Google 플러그인은 여기에
-   `access_type=offline`을 적습니다. 이 값이 없으면 Google은 refresh token을
-   주지 않습니다. `prompt=consent`도 적어서, 다시 연결하는 사람도 refresh token을
-   받습니다.
-3. 사람은 handoff 카드를 받습니다. 페이지는 무엇을 위한 연결인지, 어느 호스트로
-   가는지 보여 준 뒤 제공자에게 보냅니다.
-4. 사람이 동의하면 제공자가 브라우저를 콜백 페이지로 보냅니다. 콜백 페이지는 지금
-   handoff 페이지가 끝나는 방식 그대로 연결 게이트웨이를 거쳐 code와 state로
-   handoff를 끝내고, relay는 끝난 handoff에 code를 붙여 상태 파일에 둡니다.
-5. `capabilityd`는 다른 handoff처럼 이 handoff가 어떻게 끝났는지 읽고, 서버와
-   회사의 클라이언트를 다시 읽고 verifier를 다시 만들어 code를 교환한 뒤,
-   refresh token을 그 사람의 비밀값으로 봉인해 `/api/agent/secret`으로 씁니다.
+   ID입니다. 인증 주소는 메타데이터, 권한 범위, 플러그인이 적은
+   `authorizationParameters`(손대지 않고 그대로), 리디렉트
+   `https://<zone>/oauth/callback`으로 만듭니다.
+3. 사람은 카드를 받습니다. 카드가 여는 페이지는 서버, 가게 될 호스트, 허락할 권한을
+   보여 준 뒤 제공자에게 보냅니다.
+4. 사람이 동의하면 제공자가 브라우저를 콜백 페이지로 보냅니다. 콜백 페이지는 연결
+   게이트웨이를 거쳐 code와 state로 handoff를 끝내고, relay는 끝난 handoff에 code를
+   붙여 상태 파일에 둡니다.
+5. `internkim-capabilityd`는 handoff가 어떻게 끝났는지 읽고, verifier를 다시 만들어
+   code를 교환한 뒤, refresh token을 그 사람의 비밀값으로 봉인해
+   `/api/agent/secret`으로 씁니다.
 
 중앙이 보는 것은 verifier 없이는 쓸 수 없는 일회용 code와, 열 수 없는 봉인된
-토큰뿐입니다. verifier는 회사 키를 가진 박스만 만들 수 있고 회사의 모든 박스가 그
-키를 가지므로, 한 박스에서 시작한 동의는 다른 박스에서도, 재시작한 뒤에도
-끝납니다.
+토큰뿐입니다. 회사의 모든 박스가 회사 키를 가지므로, 한 박스에서 시작한 동의는 다른
+박스에서도, 재시작한 뒤에도 끝납니다.
 
-연결 끊기는 호스트가 답하는 도구 `connection_delete`입니다. 제공자에게 해지
-엔드포인트(RFC 7009)가 있으면 호출하고, 그다음 비밀값을 지웁니다.
-`secret_delete`는 레코드가 답하는데, 레코드는 토큰을 열 수 없어 해지할 수
-없습니다.
+연결 끊기는 `connection_delete`입니다. 제공자에게 해지 엔드포인트(RFC 7009)가 있으면
+호출하고, 그다음 비밀값을 지우고, 제공자가 해지했는지 알려 줍니다. 해지되지 않았으면
+그 사람이 제공자 쪽 자기 계정에서 접근 권한을 지웁니다. `secret_delete`는 레코드가
+답하는데, 레코드는 토큰을 열 수 없어 해지할 수 없습니다.
 
 ## 호출이 지나가는 길 [#call]
 
-relay는 이미 `session/new`에 요청자의 MCP 서버 목록으로 답합니다
-(`host/relay/record-catalog.ts`의 `serversFor`). 여기에 설치된 서버마다 항목을
-하나씩 더합니다. 주소는 `capabilityd`의 루프백 주소 `/external/<server>`이고,
-헤더에는 호스트의 서비스 토큰과 요청자가 실립니다. relay는 서버 이름만 알려 주고
-토큰은 갖지 않습니다.
+relay는 `session/new`에 요청자의 MCP 서버 목록으로 답합니다
+(`host/relay/record-catalog.ts`의 `serversFor`). 레코드 하나와, 설치된 서버마다
+`internkim-capabilityd`의 루프백 주소 `/external/<server>`를 가리키는 항목
+하나입니다. 헤더에는 호스트의 서비스 토큰과 요청자가 실립니다. relay는 서버 이름만
+알려 주고 토큰은 갖지 않습니다. 긴 대화 도중에 설치한 플러그인도 1분 안에 그 대화에
+닿습니다.
 
-`tools/list`는 `capabilityd`가 설치된 플러그인을 보고 직접 답합니다. 승인된
-도구만, 각자의 설명자와 함께 나열하므로 전체 목록은 Blueclaw에 닿지 않고, 아무도
-승인하지 않은 도구는 부를 이름조차 없습니다. 호출이 오면 이름을 확인하고 접두사를
-떼고, 요청자의 봉인된 권한 부여로 access token을 새로 받거나 있던 것을 다시 써서
-호출을 넘깁니다. 토큰은 메모리에만 있고 만료 5분 전에 갱신합니다. refresh token이
-바뀌면 다시 봉인합니다. `capabilityd`는 이미 회사 키를 갖고, 모든
-[비밀값](/docs/secrets#resolver)을 열고, 모델 호출용 루프백 프록시를 돌립니다. 그래서
-외부 토큰이 존재하는 곳은 여기 하나입니다. Blueclaw는 토큰을 갖지 않습니다.
+`tools/list`는 `internkim-capabilityd`가 설치된 플러그인을 보고 직접 답합니다.
+승인된 도구만 각자의 설명자와 함께 나열하므로, 아무도 승인하지 않은 도구는 부를
+이름조차 없습니다. 호출이 오면 이름을 확인하고 접두사를 떼고, 요청자의 봉인된 권한
+부여로 access token을 새로 받거나 있던 것을 다시 써서 호출을 넘깁니다. 토큰은
+메모리에만 있고 만료 5분 전에 갱신합니다. refresh token이 바뀌면 다시 봉인하고,
+제공자가 더는 받아 주지 않는 권한 부여는 `not_connected`로 답합니다. Blueclaw는
+토큰을 갖지 않습니다.
 
-Blueclaw는 넘겨받은 HTTP 서버에 모두 연결하고, 승인된 도구는
-`<server>__<tool>` 이름으로 카탈로그에 들어갑니다. 모든 모델 제공자가 받는
-문자, 숫자, `_`, `-`만 쓰는 이름이고, 다른 도구처럼 `equip`을 거쳐 모델에
-닿습니다. [이름 규칙](/docs/tools#naming)은 김인턴이 만든 도구에 적용되고, 외부
-도구는 접두사 뒤에 만든 쪽의 이름을 그대로 씁니다.
+승인된 도구는 `<server>__<tool>` 이름으로 카탈로그에 들어갑니다. 모든 모델 제공자가
+받는 문자, 숫자, `_`, `-`만 쓰는 이름입니다. [이름 규칙](/ko/tools#naming)은 김인턴이
+만든 도구에 적용되고, 외부 도구는 접두사 뒤에 만든 쪽의 이름을 그대로 씁니다.
 
 도구 설명자는 MCP 도구 annotation에서 끌어냅니다. 외부 도구는 다른 곳에서 만든
 코드이고, 런타임은 어떤 쓰기가 다른 사람에게 닿는지 알 수 없습니다. Calendar의
 `create_event`도 참석자마다 초대 메일을 보냅니다. 그래서 서버가 읽기 전용으로
 표시하지 않은 도구는 다른 사람에게 보내는 일처럼 모두 먼저 묻습니다
-([먼저 묻는 것](/docs/security#approval)).
+([먼저 묻는 것](/ko/security#approval)).
 
 | annotation | `sideEffectClass` | 먼저 묻나 |
 |---|---|---|
-| `readOnlyHint: true` | `read` | 묻지 않음 |
+| `readOnlyHint: true` | `read` | 관리자가 묻게 정하지 않았다면 묻지 않음 |
 | `destructiveHint: true` | `destructive` | 항상 물음 |
 | 그 밖의 값, 또는 없음 | `external_send` | 항상 물음 |
 
-두 쓰기 분류 모두 설명자에 `requiresApproval`을 겁니다. 관리자는 읽기 도구도 먼저
-묻게 만들 수 있고, 읽기 전용으로 표시되지 않은 도구는 누구도 묻지 않게
-바꿀 수 없습니다. 승인 게이트는 김인턴 도구의 대상 필드를 읽어, 답하고 있는 대화 안으로
-가는 메시지는 묻지 않고 보냅니다. 외부 도구에는 이 예외가 적용되지 않습니다. 읽기
-도구는 묻지 않지만, `web_fetch`가 주소를 보내듯 인자를 만든 쪽 서버로 보냅니다.
+읽기 전용으로 표시되지 않은 도구는 누구도 묻지 않게 바꿀 수 없습니다. 읽기 도구는
+`web_fetch`가 주소를 보내듯 인자를 만든 쪽 서버로 보냅니다.
 
-elicitation은 첫 단계에서 뺍니다. 클라이언트가 elicitation 기능을 알리지 않으므로,
-호출 도중 사람에게 물어야 하는 서버는 그 호출을 거부하고 모델이 그 사실을
-전합니다. elicitation을 승인 대기처럼 요청자에게 묻는 질문으로 걸어 두는 일은
-나중의 Blueclaw 변경입니다. 모든 호출은 다른 도구 호출처럼 `task_event`에
-남고, 얼마나 남는지는 [남기는 것](#retention)에 있습니다.
+프록시는 elicitation 기능을 알리지 않으므로, 호출 도중 사람에게 물어야 하는 서버는
+그 호출을 거부하고 모델이 그 사실을 전합니다. 모든 호출은 다른 도구 호출처럼
+`task_event`에 남고, 얼마나 남는지는 [남기는 것](#retention)에 있습니다.
 
-플러그인의 스킬은 스킬 검색에 들어갑니다. 선택된 스킬의 본문만 모델에 닿고,
-스크립트는 다른 스킬과 마찬가지로 요청자의 Linux 사용자로 실행됩니다.
+플러그인의 스킬은 스킬 검색에 들어가고, 필요한 도구가 없는 스킬은 나오지 않습니다.
+선택된 스킬의 본문만 모델에 닿고, 스크립트는 다른 스킬과 마찬가지로 요청자의 Linux
+사용자로 실행됩니다.
 
 ## 남기는 것 [#retention]
 
@@ -383,99 +319,18 @@ Blueclaw의 `POST /admin/api/tool-results/forget`에 그 사람의 `<server>__*`
 
 모든 모델 요청은 받은 데이터를 수집하는 제공자를 거절하라고 OpenRouter에
 요청합니다(`data_collection: deny`, `internal/modelladder/inference_providers.go`,
-[보안](/docs/security#model) 참고). 실제 회사의 작업 기록을 읽는 평가나 픽스처
+[보안](/ko/security#model) 참고). 실제 회사의 작업 기록을 읽는 평가나 픽스처
 파이프라인은 없습니다. `llmeval` 테스트와 `dev simulate` 시나리오는 입력을 직접
 작성하고, `tools/e2e_tasks.py`는 스스로 설치한 테스트 호스트의 장부만 읽습니다.
 
-## 일부러 뺀 것 [#left-out]
+## 플러그인이 할 수 없는 것 [#left-out]
 
-- 웹 앱 안의 Buzz 플러그인 런타임. 메신저 화면을 확장하는 일은 에이전트에 도구를
-  주는 일과 별개의 문제입니다.
-- `stdio` 서버. 요청자마다 다른 곳의 코드를 회사 컴퓨터에서 실행하게 됩니다.
-- 공개 API `/v1/mcp`에 외부 도구를 싣는 일. Claude Code나 Codex를 쓰는 사람은
-  그 클라이언트에서 서비스를 직접 연결하고, 토큰도 거기에 남습니다.
-- 도메인 전체 위임. 서비스 계정 하나가 도메인의 어떤 주소로든 행동하는 방식입니다.
-  동의 화면을 생략할 수 있지만, 회사 컴퓨터가 연결 여부와 상관없이 모든 구성원의
-  데이터를 읽을 수 있게 됩니다. 사람별 동의는 각 권한이 미치는 범위를 그 권한을 준
-  사람으로 한정합니다.
-- 마켓플레이스 색인 파일. [이름으로 설치하기](#by-name)에 적은 대로 디렉터리는
-  플러그인 각자의 매니페스트에서 나옵니다. 색인이 있어야 적을 수 있는, 다른
-  저장소를 가리키는 항목은 그것을 담는 표준이 생길 때까지 미룹니다.
-- 디렉터리 목록 보관과 저절로 적용되는 업데이트.
-- 플러그인별 화면. 설치, 도구 승인, 비밀값 입력이 모두 대화 안에서 일어납니다.
-
-## 열린 질문 [#open]
-
-- 캘린더 두 개. 김인턴 캘린더와 Google Calendar를 함께 쓰는 회사에서는 "내
-  캘린더"가 두 곳을 가리킵니다. 고르는 일은 모델의 판단이고, 한 사람의 고정된
-  선호는 그 사람의 기억에 둘 수 있습니다.
-- Google의 Gmail 서버가 메일을 보낼 수 있는지. 메일 화면에는 보내기가 필요합니다.
-- [도구](/docs/tools#availability) 페이지는 설정된 MCP 서버의 도구가 같은
-  레지스트리에 들어간다고 씁니다. 지금은 그런 설정을 읽는 코드가 없고, 이 설계가
-  그 문장을 사실로 만듭니다.
-- 디렉터리는 기본 브랜치에서 읽으므로, 거기 있는 플러그인이 회사의 호스트가 아직
-  읽지 못하는 것을 쓸 수 있습니다. 릴리스 태그를 따르게 할지는 정하지 않았습니다.
-
-## 작업 순서 [#order]
-
-1. 회사가 주인인 비밀값: 비밀값은 구성원 한 명이나 회사의 것이 되고,
-   `secret_request`와 `secret_add`가 주인을 받습니다.
-2. [비밀값](/docs/secrets#order)의 3단계: Go의 `SecretPurpose`, `capabilityd`의
-   해석기, `/api/agent/secret`.
-3. 레코드: `company_plugin`, `plugin_list`, `plugin_delete`, 누가 읽고 쓰는지에
-   대한 pgTAP 케이스.
-4. `capabilityd`의 `plugin_add`, `plugin_update`: 가져오기, 탐색, 스키마 펼치기,
-   생성기, 클라이언트 사다리의 첫 두 칸, `/oauth/client.json`.
-5. `capabilityd`의 `connection_request`, `connection_delete`, `redirect` handoff,
-   콜백 페이지.
-6. 외부 서버를 위한 `capabilityd` 프록시와 그 서버를 알려 주는 relay.
-   `./internkim dev plane`으로 확인합니다. 같은 변경에서
-   [보안](/docs/security#approval)의 승인 표에 외부 도구를 적습니다.
-7. Blueclaw: 세션의 HTTP 서버마다 카탈로그 하나, 스킬 검색에 들어가는 플러그인
-   스킬. `./internkim dev simulate`에서 각본대로 움직이는 외부 서버로 확인합니다.
-8. 테스트용 Workspace 계정으로 실제 확인을 하고, 끝나면 지웁니다.
-
-1, 3, 7단계는 함께 시작합니다. 나머지는 자기가 읽는 단계를 기다립니다.
-
-### 이름으로 설치하기 [#order-by-name]
-
-단계 하나가 풀 리퀘스트 하나이고, 단계마다 그 변경 없이는 실패하는 테스트를 적습니다.
-
-9. 스킬이 적은 도구. `plugin_add`와 `plugin_update`의 `acceptedTools`가 선택
-   항목이 됩니다. 생략하면 플러그인의 스킬이 적은 도구이고, 업데이트에서는 지금
-   승인된 도구에 새로 적힌 도구를 더한 것입니다.
-   파일: `internal/externalplugin/skills.go`, `offer.go`,
-   `internal/capabilityd/plugin_tool.go`, `plugin_update_target.go`,
-   `plugin_review.go`, `web/src/lib/server/public-api/catalog/plugin.ts`, 그리고
-   자체 도구 목록을 지우는 `internkim-plugin`의
-   `plugins/google-workspace/skills/setup/SKILL.md`.
-   테스트: `internal/capabilityd/plugin_tool_test.go`의
-   `TestAPluginInstalledWithoutNamingToolsAcceptsTheOnesItsSkillsName`.
-10. 디렉터리. 회사 컴퓨터가 답하는 `plugin_directory_list {repository?}`와
-    `--plugin-directory-repository`.
-    파일: `internal/externalplugin/directory.go`, `fetch.go`,
-    `internal/capabilityd/plugin_directory_tool.go`, `service.go`,
-    `cmd/internkim-capabilityd/main.go`, 위의 카탈로그 파일, 그리고 `displayName`을
-    적는 `internkim-plugin`의 `plugins/google-workspace/plugin.json`.
-    테스트: `internal/externalplugin/directory_test.go`의
-    `TestTheDirectoryListsEachPluginFromItsOwnManifestAtOneCommit`.
-    `published_plugin_test.go`는 `repository`가 기본 디렉터리와 다른 플러그인도
-    실패시킵니다.
-11. `plugin_add {pluginHint, repository?}`.
-    파일: `internal/capabilityd/plugin_directory_target.go`, `plugin_tool.go`,
-    카탈로그 파일.
-    테스트: `TestAPluginNamedByItsDisplayNameInstallsAtTheCommitReviewed`와
-    `TestANameNoPluginCarriesAnswersWhatTheDirectoryOffers`. `llmeval` 케이스
-    하나는 지어낸 플러그인 세 개 가운데 하나를 한국어로 요청합니다. 셋 다 실제
-    제공자의 것이 아닙니다.
-12. 준비 스킬. `extensions["kim.intern"].setupSkill`을 읽고 확인해서
-    `setupSkill`로 답합니다.
-    파일: `internal/externalplugin/plugin.go`,
-    `internal/capabilityd/plugin_review.go`, 카탈로그 파일,
-    `internkim-plugin`의 `plugins/google-workspace/plugin.json`.
-    테스트: `TestInstallingAnswersTheSetupSkillByTheNameSkillSearchFetches`와
-    `TestASetupSkillThePluginLacksRefusesTheInstall`.
-13. 깨끗한 테스트 회사에서 실제로 확인합니다. 그 한 문장으로 시작해 준비 스킬을
-    끝까지 따라가고, 이름으로 업데이트합니다.
-
-9, 10, 12단계는 함께 시작합니다. 11단계는 10단계를 기다립니다.
+- 회사 컴퓨터에서 서버를 실행하는 일. `stdio` 서버는 요청자마다 다른 곳의 코드를
+  회사 컴퓨터에서 실행하게 됩니다.
+- 공개 API에 나오는 일. 외부 도구는 `/v1/mcp`에 없습니다. Claude Code나 Codex를
+  쓰는 사람은 그 클라이언트에서 서비스를 직접 연결하고, 토큰도 거기에 남습니다.
+- 서비스 계정 하나로 도메인 전체를 대신하는 일. 동의 화면을 생략할 수 있지만, 회사
+  컴퓨터가 연결 여부와 상관없이 모든 구성원의 데이터를 읽을 수 있게 됩니다.
+- 스스로 새 버전으로 옮기는 일.
+- 메신저 화면을 바꾸거나 자기 설정 화면을 만드는 일. 설치, 도구 승인, 비밀값 입력은
+  모두 대화 안에서 일어납니다.
