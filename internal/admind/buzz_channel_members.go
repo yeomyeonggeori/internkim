@@ -3,10 +3,10 @@ package admind
 import (
 	"context"
 	"database/sql"
-	"encoding/hex"
+	"errors"
+	"fmt"
 	"sort"
-
-	"github.com/lib/pq"
+	"time"
 )
 
 func buzzChannelMemberPubkeys(ctx context.Context, relay *sql.DB, buzzChannelID string) ([]string, error) {
@@ -40,19 +40,27 @@ func buzzChannelMemberRoles(ctx context.Context, relay *sql.DB, buzzChannelID st
 	return held, rows.Err()
 }
 
-func removeBuzzChannelMembers(ctx context.Context, relay *sql.DB, buzzChannelID string, pubkeys []string) (int, error) {
+func (service *Service) unseatFromRoom(
+	ctx context.Context,
+	connections *buzzActorConnections,
+	channelID string,
+	heldRoles map[string]string,
+	pubkeys []string,
+	seed string,
+) (int, error) {
+	actorSecret := service.buzzRoomActorSecret(ctx, heldRoles, seed)
+	removed := 0
+	var refusals []error
 	for _, pubkey := range pubkeys {
-		if _, errorValue := hex.DecodeString(pubkey); errorValue != nil {
-			return 0, errorValue
+		if _, isHeld := heldRoles[pubkey]; !isHeld {
+			continue
 		}
+		if errorValue := connections.removeMember(ctx, actorSecret, channelID, pubkey); errorValue != nil {
+			refusals = append(refusals, fmt.Errorf("unseating %s from %s: %w", pubkey, channelID, errorValue))
+			continue
+		}
+		removed++
+		time.Sleep(buzzSeatPacing)
 	}
-	result, errorValue := relay.ExecContext(ctx,
-		"UPDATE channel_members SET removed_at = now() WHERE channel_id = $1 AND removed_at IS NULL"+
-			" AND pubkey = ANY(ARRAY(SELECT decode(unnest($2::text[]), 'hex')))",
-		buzzChannelID, pq.Array(pubkeys))
-	if errorValue != nil {
-		return 0, errorValue
-	}
-	removed, errorValue := result.RowsAffected()
-	return int(removed), errorValue
+	return removed, errors.Join(refusals...)
 }
