@@ -71,6 +71,13 @@ describe('typingTeller', () => {
 		});
 	});
 
+	test('says when someone has stopped typing', async () => {
+		const { tell, delivered } = tellerThatKnows({ 'U-first': 'member-1' });
+
+		await tell(readTyping({ ...heard, isStopped: true })!);
+		expect(delivered[0]?.event).toEqual({ kind: 'typing.stopped', conversationID: 'channel-1', authorExternalID: 'U-author' });
+	});
+
 	test('tells nobody when no recipient is a member, instead of telling everyone', async () => {
 		const { tell, delivered } = tellerThatKnows({});
 

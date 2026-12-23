@@ -4,9 +4,11 @@ import { isSupabaseConfigured } from '$lib/supabase';
 import {
 	isTimeToAnnounceTyping,
 	typersAfterSignal,
+	typersAfterStop,
 	typersIn,
 	typersStillTyping,
 	typingEventKind,
+	typingStoppedEventKind,
 	type SentMessage,
 	type Typer
 } from '$lib/messenger/typing-signal';
@@ -41,10 +43,16 @@ export function createChannelTyping(channelID: () => string | undefined, message
 		pruneTimer ??= setInterval(prune, pruneIntervalMilliseconds);
 	}
 
+	function heardStop(conversationID: string | undefined, externalID: string | undefined, threadRootID?: string): void {
+		if (!externalID || conversationID !== typersChannelID) return;
+		typers = typersAfterStop(typers, externalID, threadRootID);
+	}
+
 	$effect(() => {
 		if (!isSupabaseConfigured()) return;
 		const stopListening = onCompanyEvent((event) => {
 			if (event.kind === typingEventKind) heard(event.conversationID, event.authorExternalID, event.threadRootID);
+			if (event.kind === typingStoppedEventKind) heardStop(event.conversationID, event.authorExternalID, event.threadRootID);
 		});
 		return () => {
 			stopListening();

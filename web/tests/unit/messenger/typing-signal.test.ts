@@ -3,6 +3,7 @@ import {
 	activityLabel,
 	isTimeToAnnounceTyping,
 	typersAfterSignal,
+	typersAfterStop,
 	typersIn,
 	typersStillTyping,
 	typingLabel
@@ -34,6 +35,12 @@ describe('typing inside a thread', () => {
 
 		expect(typersIn(again)).toEqual([{ externalID: 'person-1', heardAt }]);
 		expect(typersIn(again, 'root-1')).toEqual([{ externalID: 'person-1', threadRootID: 'root-1', heardAt: heardAt + 3_000 }]);
+	});
+
+	test('someone who stops typing in a thread leaves only that thread', () => {
+		const inBoth = typersAfterSignal(typersAfterSignal([], 'person-1', heardAt), 'person-1', heardAt, 'root-1');
+
+		expect(typersAfterStop(inBoth, 'person-1', 'root-1')).toEqual([{ externalID: 'person-1', heardAt }]);
 	});
 
 	test('someone typing in one thread is not shown in another thread or in the conversation', () => {
