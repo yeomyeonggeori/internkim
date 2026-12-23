@@ -16,8 +16,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { KeptAttachment, WorkspaceFile } from './file-transfer';
 import type { SessionBindingStore } from './session-binding-store';
-import { directConversationType } from './awaited-prompts';
-import { ToolProgress, progressOfToolCall, startedToolCallKind, updatedToolCallKind, type WorkWatcher } from './tool-progress';
+import { directConversationType } from './direct-conversation';
+import { ToolProgress, checkpointFacts, progressOfToolCall, startedToolCallKind, updatedToolCallKind, type WorkWatcher } from './tool-progress';
 
 export const defaultBlueclawACPSocketPath = '/run/internkim/acp/blueclaw-acp.sock';
 export const sessionMetaKey = 'kim.intern/session';
@@ -99,7 +99,12 @@ export type PostedReply = { message: string; attachments?: KeptAttachment[]; fac
 
 export type PostToConversation = (addressing: Addressing, reply: PostedReply) => Promise<string>;
 
-export type PostFileToConversation = (addressing: Addressing, requesterEmail: string, file: WorkspaceFile) => Promise<string>;
+export type PostFileToConversation = (
+	addressing: Addressing,
+	requesterEmail: string,
+	file: WorkspaceFile,
+	facts?: ReplyFacts
+) => Promise<string>;
 
 export type EditInConversation = (addressing: Addressing, messageID: string, message: string) => Promise<void>;
 
@@ -400,14 +405,14 @@ export class BlueclawACPClient {
 	private posterOf(content: ContentBlock, binding: SessionBinding, addressing: Addressing, delivery: Delivery): () => Promise<string> {
 		if (content.type === 'text') return () => this.postText(content.text, binding, addressing, delivery);
 		if (content.type === 'resource_link') {
-			return () => this.settings.postFileToConversation(addressing, binding.requester.email, workspaceFileOf(content));
+			return () => this.settings.postFileToConversation(addressing, binding.requester.email, workspaceFileOf(content), factsOfPost(delivery));
 		}
 		throw new Error(`this relay posts text and files, so a ${content.type} block did not reach the person`);
 	}
 
 	private async postText(text: string, binding: SessionBinding, addressing: Addressing, delivery: Delivery): Promise<string> {
 		const question = await this.textOfQuestion(text, binding, delivery);
-		return this.settings.postToConversation(addressing, { message: question, facts: delivery.reply });
+		return this.settings.postToConversation(addressing, { message: question, facts: factsOfPost(delivery) });
 	}
 
 	private async tellTheAgent(delivery: Delivery, outcome: PostOutcome): Promise<void> {
@@ -510,6 +515,10 @@ function catalogKeyOf(catalog: McpServerEntry[]): string {
 
 export function speakerKeyOf(binding: Pick<SessionBinding, 'requester' | 'addressing'>): string {
 	return speakerKey(binding.addressing, binding.requester.email);
+}
+
+function factsOfPost(delivery: Delivery): ReplyFacts | undefined {
+	return delivery.isFinal ? delivery.reply : { ...delivery.reply, ...checkpointFacts };
 }
 
 async function attemptPost(post: () => Promise<string>): Promise<PostOutcome> {

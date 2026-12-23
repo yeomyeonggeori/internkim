@@ -159,7 +159,7 @@ function anAgentOnASocket(behaviour: AgentBehaviour): AnAgentThatRecords {
 							content: { type: 'text', text: reply }
 						},
 						_meta: {
-							[deliveryMetaKey]: { deliveryID: `reply-${repliesSent}`, replyTargetID: replyTargetOf(request) }
+							[deliveryMetaKey]: { deliveryID: `reply-${repliesSent}`, replyTargetID: replyTargetOf(request), isFinal: true }
 						}
 					});
 					await reportFor(`reply-${repliesSent}`);
@@ -931,7 +931,7 @@ test('a reply that arrives with no turn open is posted in the thread it names an
 	await agent.speakWithNoTurnOpen(
 		'session-1',
 		{ type: 'text', text: '승인하신 메시지를 보냈습니다' },
-		{ deliveryID: 'resumed-1', replyTargetID: 'buzz:conversation-1:message-7' }
+		{ deliveryID: 'resumed-1', replyTargetID: 'buzz:conversation-1:message-7', isFinal: true }
 	);
 	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the reply');
 
@@ -976,7 +976,7 @@ test('a file the agent replies with is kept by the messenger as the person it an
 	const client = aClientPostingFilesThrough(agent.socketPath, messenger, conversation);
 	await client.ask(sampleRequester, sampleAddressing, '한 장짜리 PDF 만들어줘');
 
-	await agent.speakWithNoTurnOpen('session-1', agentDeckLink, { deliveryID: 'file-1', replyTargetID: 'buzz:conversation-1:message-7' });
+	await agent.speakWithNoTurnOpen('session-1', agentDeckLink, { deliveryID: 'file-1', replyTargetID: 'buzz:conversation-1:message-7', isFinal: true, reply: { answeredMessageIDs: ['message-7'] } });
 	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the file');
 
 	expect(messenger.handedOver).toEqual([
@@ -989,12 +989,25 @@ test('a file the agent replies with is kept by the messenger as the person it an
 		{
 			addressing: { ...sampleAddressing, replyTargetID: 'buzz:conversation-1:message-7' },
 			message: '',
-			attachments: [{ filename: '분기 보고.pdf', contentType: 'application/pdf', address: 'http://127.0.0.1:3000/media/9f2c.pdf', digest: '9f2c', sizeBytes: 2048 }]
+			attachments: [{ filename: '분기 보고.pdf', contentType: 'application/pdf', address: 'http://127.0.0.1:3000/media/9f2c.pdf', digest: '9f2c', sizeBytes: 2048 }],
+			facts: { answeredMessageIDs: ['message-7'] }
 		}
 	]);
 	expect(agent.deliveryReports).toEqual([
 		{ method: deliveredExtensionMethod, params: { deliveryID: 'file-1', messageID: 'posted-1' } }
 	]);
+});
+
+test('a file sent before the words of its reply is posted as a report on the way, not as the answer', async () => {
+	const agent = anAgentOnASocket({});
+	const conversation = aConversation();
+	const client = aClientPostingFilesThrough(agent.socketPath, aMessengerKeeping(), conversation);
+	await client.ask(sampleRequester, sampleAddressing, '한 장짜리 PDF 만들어줘');
+
+	await agent.speakWithNoTurnOpen('session-1', agentDeckLink, { deliveryID: 'reply-9' });
+	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the file');
+
+	expect(conversation.posted.map((posted) => posted.facts)).toEqual([{ replyKind: 'checkpoint' }]);
 });
 
 test('a file the messenger will not keep is reported undelivered with its reason, and nothing is posted', async () => {

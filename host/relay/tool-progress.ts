@@ -34,9 +34,9 @@ export function progressOfToolCall(call: StartedToolCall | UpdatedToolCall): Too
 	return { toolCallID: call.toolCallId, status };
 }
 
-export type WorkSeen = { deliveryID?: string; promptID?: string; requesterEmail?: string; steps: ToolStep[] };
+export type WorkSeen = { deliveryID: string; requesterEmail?: string; steps: ToolStep[] };
 
-export type WorkSaid = { deliveryID?: string; promptID?: string; messageID?: string; isStillWorking: boolean };
+export type WorkSaid = { deliveryID: string; messageID?: string; isStillWorking: boolean };
 
 export type WorkWatcher = {
 	working: (addressing: Addressing, work: WorkSeen) => void;
@@ -70,7 +70,7 @@ const statusMarkers: Record<ToolCallStatus, string> = {
 const finishedDeliveriesRemembered = 512;
 
 const progressFacts: ReplyFacts = { replyKind: 'progress' };
-const checkpointFacts: ReplyFacts = { replyKind: 'checkpoint' };
+export const checkpointFacts: ReplyFacts = { replyKind: 'checkpoint' };
 
 export class ToolProgress {
 	private readonly settings: ToolProgressSettings;

@@ -4,7 +4,6 @@ import {
 	liveWorkAfterEvent,
 	liveWorkShownIn,
 	liveWorkShownInTimeline,
-	promptEndedBy,
 	saidEventKind,
 	withWorkAwaited,
 	workBubblesFromTheBottom,
@@ -80,12 +79,6 @@ describe('liveWorkAfterEvent', () => {
 		]);
 	});
 
-	test('the first work reported takes over the bubble shown since the question was asked', () => {
-		const works = heard([working({ promptID: 'message-1' }), working({ deliveryID: 'turn-A', steps: [] })]);
-
-		expect(works.map((work) => work.key)).toEqual(['turn-A']);
-	});
-
 	test('steps with a status nobody defined are left out', () => {
 		const works = heard([working({ deliveryID: 'turn-A', steps: [{ title: 'event_list', status: 'thinking' }] })]);
 
@@ -116,14 +109,6 @@ describe('liveWorkShownIn', () => {
 		const works = heard([working({ deliveryID: 'turn-A' }), said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false })]);
 
 		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
-	});
-
-	test('a message sent while work goes on adds no second bubble, and gets its own once that work has answered', () => {
-		const works = heard([working({ deliveryID: 'turn-A' }), working({ promptID: 'message-2' })]);
-		expect(liveWorkShownIn(works, conversationID, nothingLoaded).map((work) => work.key)).toEqual(['turn-A']);
-
-		const answered = liveWorkAfterEvent(works, said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }), conversationID);
-		expect(liveWorkShownIn(answered, conversationID, new Set(['answer-A'])).map((work) => work.key)).toEqual(['prompt:message-2']);
 	});
 
 	test('work that stops without saying anything ends its bubble at once', () => {
@@ -184,60 +169,36 @@ describe('withWorkAwaited', () => {
 	});
 });
 
-describe('no moment without a sign while the agent works', () => {
-	test('a question told again starts no second bubble', () => {
-		const works = heard([working({ promptID: 'message-1' }), working({ deliveryID: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] })]);
-		const toldAgain = liveWorkAfterEvent(works, working({ promptID: 'message-1' }), conversationID);
-
-		expect(liveWorkShownIn(toldAgain, conversationID, nothingLoaded)).toEqual([{ key: 'turn-A', steps: [{ title: 'event_list', status: 'completed' }] }]);
-	});
-
-	test('an answer that took no tool keeps the bubble until it is loaded, though its question has ended', () => {
-		const works = heard([
-			working({ promptID: 'message-1' }),
-			said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }),
-			said({ promptID: 'message-1', isStillWorking: false })
-		]);
-
-		expect(liveWorkShownIn(works, conversationID, nothingLoaded)).toHaveLength(1);
-		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
-	});
-
-	test('a question told again after its answer shows nothing more', () => {
-		const works = heard([
-			working({ promptID: 'message-1' }),
-			said({ deliveryID: 'turn-A', messageID: 'answer-A', isStillWorking: false }),
-			working({ promptID: 'message-1' })
-		]);
-
-		expect(liveWorkShownIn(works, conversationID, new Set(['answer-A']))).toEqual([]);
-	});
-});
-
 describe('isAnswerAwaited', () => {
-	const sent = { id: 'message-1', sentAt: '2026-10-30T01:00:00Z', isMine: true, isUnsent: false };
-	const noneEnded = new Set<string>();
+	const mine = (id: string) => ({ id, sentAt: '2026-10-30T01:00:00Z', isMine: true });
+	const agents = (id: string, answeredMessageIDs?: string[]) => ({ id, sentAt: '2026-10-30T01:00:05Z', isMine: false, answeredMessageIDs });
 
-	test('the newest message being mine awaits an answer from the moment it is sent', () => {
-		expect(isAnswerAwaited(sent, noneEnded, heardAt)).toBe(true);
-		expect(isAnswerAwaited({ ...sent, isMine: false }, noneEnded, heardAt)).toBe(false);
-		expect(isAnswerAwaited(undefined, noneEnded, heardAt)).toBe(false);
+	test('what I said last awaits an answer from the moment it is sent, and hours later', () => {
+		expect(isAnswerAwaited([mine('question-1')], heardAt)).toBe(true);
+		expect(isAnswerAwaited([mine('question-1')], heardAt + 5 * 60 * 60_000)).toBe(true);
+		expect(isAnswerAwaited([], heardAt)).toBe(false);
 	});
 
-	test('a long piece of work is still awaited hours later', () => {
-		expect(isAnswerAwaited(sent, noneEnded, heardAt + 5 * 60 * 60_000)).toBe(true);
+	test('an answer ends the wait for everything up to the last message it names', () => {
+		const asked = [mine('question-1'), mine('question-2')];
+
+		expect(isAnswerAwaited([...asked, agents('answer', ['question-1'])], heardAt)).toBe(true);
+		expect(isAnswerAwaited([...asked, agents('answer', ['question-1', 'question-2'])], heardAt)).toBe(false);
+		expect(isAnswerAwaited([...asked, agents('answer', ['question-2'])], heardAt)).toBe(false);
 	});
 
-	test('a message that never went out, was ended, or was sent long ago awaits nothing', () => {
-		expect(isAnswerAwaited({ ...sent, isUnsent: true }, noneEnded, heardAt)).toBe(false);
-		expect(isAnswerAwaited(sent, new Set(['message-1']), heardAt)).toBe(false);
-		expect(isAnswerAwaited(sent, noneEnded, heardAt + 25 * 60 * 60_000)).toBe(false);
+	test('an answer that names nothing answers what stands above it', () => {
+		expect(isAnswerAwaited([mine('question-1'), agents('answer')], heardAt)).toBe(false);
+		expect(isAnswerAwaited([mine('question-1'), agents('answer'), mine('question-2')], heardAt)).toBe(true);
 	});
 
-	test('only the end of a question in this conversation ends it', () => {
-		expect(promptEndedBy(said({ promptID: 'buzz:conversation-1:message-1', isStillWorking: false }), conversationID)).toBe('message-1');
-		expect(promptEndedBy(said({ deliveryID: 'turn-A', isStillWorking: false }), conversationID)).toBeUndefined();
-		expect(promptEndedBy(said({ promptID: 'message-1', isStillWorking: false }), 'conversation-2')).toBeUndefined();
+	test('a report made on the way is not an answer', () => {
+		expect(isAnswerAwaited([mine('question-1'), { ...agents('report', ['question-1']), isCheckpoint: true }], heardAt)).toBe(true);
+	});
+
+	test('a message that never went out, or was sent more than a day ago, awaits nothing', () => {
+		expect(isAnswerAwaited([{ ...mine('question-1'), isUnsent: true }], heardAt)).toBe(false);
+		expect(isAnswerAwaited([mine('question-1')], heardAt + 25 * 60 * 60_000)).toBe(false);
 	});
 });
 

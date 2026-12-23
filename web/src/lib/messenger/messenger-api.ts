@@ -86,6 +86,7 @@ export type MessengerPost = {
 	reactions: MessengerReaction[];
 	attachments: MessengerAttachment[];
 	ask?: MessengerAsk;
+	answeredMessageIDs?: string[];
 	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
@@ -210,6 +211,7 @@ export function asPost(message: PersonalMessage): MessengerPost {
 		})),
 		attachments: attachmentsOf(message),
 		ask: askOf(message),
+		answeredMessageIDs: message.answeredMessageIDs,
 		isCheckpoint: message.isCheckpoint,
 		isError: message.isFailure === true,
 		isRawError: message.isRawFailure === true,

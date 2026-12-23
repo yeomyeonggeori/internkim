@@ -1,5 +1,5 @@
 import { externalIDs } from './arrived';
-import { typingEventKind } from '../../web/src/lib/messenger/typing-signal';
+import { typingEventKind, typingStoppedEventKind } from '../../web/src/lib/messenger/typing-signal';
 
 export const typingPath = '/typing';
 const memberMemoryMilliseconds = 5 * 60_000;
@@ -7,6 +7,7 @@ const memberMemoryMilliseconds = 5 * 60_000;
 export type Typing = {
 	conversationID: string;
 	threadRootID?: string;
+	isStopped?: boolean;
 	authorExternalID: string;
 	recipientExternalIDs: string[];
 };
@@ -27,6 +28,7 @@ export function readTyping(offered: unknown): Typing | null {
 	return {
 		conversationID,
 		...(threadRootID ? { threadRootID } : {}),
+		...(held.isStopped === true ? { isStopped: true } : {}),
 		authorExternalID,
 		recipientExternalIDs: externalIDs(held.recipientExternalIDs, authorExternalID)
 	};
@@ -54,7 +56,7 @@ export function typingTeller(dependencies: TypingTellerDependencies): (typing: T
 		if (audience.length === 0) return 0;
 		dependencies.deliver(
 			{
-				kind: typingEventKind,
+				kind: typing.isStopped ? typingStoppedEventKind : typingEventKind,
 				conversationID: typing.conversationID,
 				...(typing.threadRootID ? { threadRootID: typing.threadRootID } : {}),
 				authorExternalID: typing.authorExternalID

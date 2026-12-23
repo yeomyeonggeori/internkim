@@ -1,5 +1,5 @@
 import type { Addressing, DeleteInConversation, EditInConversation, PostFileToConversation, PostToConversation } from './acp-session';
-import { directConversationType } from './awaited-prompts';
+import { directConversationType } from './direct-conversation';
 import type { KeptAttachment, WorkspaceFile } from './file-transfer';
 
 export type ChatdAnswer = { status: number; body: unknown };
@@ -63,9 +63,9 @@ export function conversationDeleter(settings: Pick<ConversationPostSettings, 'as
 }
 
 export function agentFilePoster(settings: AgentFilePostSettings): PostFileToConversation {
-	return async (addressing, requesterEmail, file) => {
+	return async (addressing, requesterEmail, file, facts) => {
 		const kept = await settings.keepForTheMessenger(requesterEmail, file);
-		return settings.postToConversation(addressing, { message: '', attachments: [kept] });
+		return settings.postToConversation(addressing, { message: '', attachments: [kept], facts });
 	};
 }
 

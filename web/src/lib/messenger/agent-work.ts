@@ -11,8 +11,7 @@ export type ToolStep = { title: string; status: ToolStepStatus };
 
 export type WorkReport = {
 	threadID: string;
-	deliveryID?: string;
-	promptID?: string;
+	deliveryID: string;
 	requesterEmail?: string;
 	steps?: ToolStep[];
 	messageID?: string;
@@ -21,7 +20,6 @@ export type WorkReport = {
 
 export type LiveWork = {
 	key: string;
-	promptKey?: string;
 	threadID: string;
 	requesterEmail?: string;
 	steps: ToolStep[];
@@ -34,8 +32,6 @@ export type ShownStep = { title: string; status: Exclude<ToolStepStatus, 'pendin
 export type ShownWork = { key: string; steps: ShownStep[]; browserOf?: string };
 
 const browserToolNames = new Set(['browser_read', 'browser_act']);
-
-const promptKeyPrefix = 'prompt:';
 
 const awaitedWorkKey = 'awaited';
 
@@ -90,17 +86,29 @@ export function withSteadyFirstKey(shown: ShownWork[]): ShownWork[] {
 	return shown.map((work, index) => (index === 0 ? { ...work, key: awaitedWorkKey } : work));
 }
 
-export function promptEndedBy(event: CompanyEvent, conversationID: string | undefined): string | undefined {
-	if (event.kind !== saidEventKind || !conversationID || bareIDOf(event.conversationID ?? '') !== bareIDOf(conversationID)) return undefined;
-	const report = workReportOf(event.work);
-	return report?.promptID && !report.isStillWorking ? bareIDOf(report.promptID) : undefined;
+export type SessionWord = {
+	id: string;
+	sentAt: string;
+	isMine: boolean;
+	isUnsent?: boolean;
+	isCheckpoint?: boolean;
+	answeredMessageIDs?: readonly string[];
+};
+
+export function isAnswerAwaited(words: SessionWord[], now: number): boolean {
+	const askedAt = words.findLastIndex((word) => word.isMine && !word.isUnsent);
+	if (askedAt === -1 || askedAt <= answeredThrough(words)) return false;
+	return now - Date.parse(words[askedAt].sentAt) < answerAwaitedAtMostMilliseconds;
 }
 
-export type SentToTheAgent = { id: string; sentAt: string; isMine: boolean; isUnsent: boolean };
+function answeredThrough(words: SessionWord[]): number {
+	const answers = words.flatMap((word, position) => (word.isMine || word.isCheckpoint ? [] : [lastAnsweredBy(word, position, words)]));
+	return Math.max(-1, ...answers);
+}
 
-export function isAnswerAwaited(newest: SentToTheAgent | undefined, endedPromptIDs: ReadonlySet<string>, now: number): boolean {
-	if (!newest || !newest.isMine || newest.isUnsent || endedPromptIDs.has(newest.id)) return false;
-	return now - Date.parse(newest.sentAt) < answerAwaitedAtMostMilliseconds;
+function lastAnsweredBy(answer: SessionWord, position: number, words: SessionWord[]): number {
+	const named = words.findLastIndex((word) => answer.answeredMessageIDs?.includes(word.id));
+	return named === -1 ? position : named;
 }
 
 export type WorkBubble = ShownWork & { continuesAbove: boolean };
@@ -120,10 +128,8 @@ function answerAwaitedAfter(work: ShownWork): WorkBubble {
 }
 
 function worksStillShown(works: LiveWork[], loadedMessageIDs: ReadonlySet<string>): ShownWork[] {
-	const shown = works.filter((work) => !hasSaidItsLastWord(work, loadedMessageIDs));
-	const threadsAtWork = new Set(shown.filter((work) => !isProvisional(work)).map((work) => work.threadID));
-	return shown
-		.filter((work) => !isProvisional(work) || !threadsAtWork.has(work.threadID))
+	return works
+		.filter((work) => !hasSaidItsLastWord(work, loadedMessageIDs))
 		.map((work) => workAsShown(work, isLoaded(work, loadedMessageIDs) ? [] : work.steps));
 }
 
@@ -140,71 +146,34 @@ function hasSaidItsLastWord(work: LiveWork, loadedMessageIDs: ReadonlySet<string
 	return isLoaded(work, loadedMessageIDs) && !work.isStillWorking;
 }
 
-function isProvisional(work: LiveWork): boolean {
-	return work.key.startsWith(promptKeyPrefix);
-}
-
 function stepAsShown(step: ToolStep): ShownStep {
 	return { title: step.title, status: step.status === 'pending' ? 'in_progress' : step.status };
 }
 
-function worksAfterWorking(works: LiveWork[], report: WorkReport): LiveWork[] {
-	const key = keyOf(report);
-	if (key === undefined) return works;
-	const { deliveryID, threadID, requesterEmail, steps = [] } = report;
-	const known = works.find((work) => work.key === key || (deliveryID === undefined && work.promptKey === key));
-	if (known && deliveryID === undefined) return works;
-	const heard: LiveWork = { key, threadID, ...(requesterEmail ? { requesterEmail } : {}), steps };
-	const taken = known ?? (deliveryID === undefined ? undefined : provisionalIn(works, threadID));
-	if (!taken) return [...works, heard];
-	return replaced(works, taken, { ...heard, ...promptCarriedBy(taken) });
+function worksAfterWorking(works: LiveWork[], { deliveryID, threadID, requesterEmail, steps = [] }: WorkReport): LiveWork[] {
+	const heard: LiveWork = { key: deliveryID, threadID, ...(requesterEmail ? { requesterEmail } : {}), steps };
+	return worksWith(works, heard);
 }
 
-function replaced(works: LiveWork[], former: LiveWork, latter: LiveWork): LiveWork[] {
-	return works.map((work) => (work === former ? latter : work));
+function worksWith(works: LiveWork[], latest: LiveWork): LiveWork[] {
+	if (!works.some((work) => work.key === latest.key)) return [...works, latest];
+	return works.map((work) => (work.key === latest.key ? latest : work));
 }
 
-function provisionalIn(works: LiveWork[], threadID: string): LiveWork | undefined {
-	return works.find((work) => isProvisional(work) && work.threadID === threadID);
-}
-
-function promptCarriedBy(work: LiveWork): { promptKey?: string } {
-	const promptKey = isProvisional(work) ? work.key : work.promptKey;
-	return promptKey ? { promptKey } : {};
-}
-
-function worksAfterSaid(works: LiveWork[], report: WorkReport): LiveWork[] {
-	const key = keyOf(report);
-	if (key === undefined) return works;
-	if (report.messageID) {
-		const saying = works.find((work) => work.key === key) ?? provisionalIn(works, report.threadID);
-		if (!saying) return works;
-		return replaced(works, saying, {
-			...saying,
-			...promptCarriedBy(saying),
-			key,
-			becomingMessageID: report.messageID,
-			isStillWorking: report.isStillWorking === true
-		});
-	}
-	if (report.isStillWorking) return works;
-	return works.filter((work) => work.key !== key);
-}
-
-function keyOf(report: WorkReport): string | undefined {
-	if (report.deliveryID) return report.deliveryID;
-	if (report.promptID) return `${promptKeyPrefix}${report.promptID}`;
-	return undefined;
+function worksAfterSaid(works: LiveWork[], { deliveryID, messageID, isStillWorking = false }: WorkReport): LiveWork[] {
+	const saying = works.find((work) => work.key === deliveryID);
+	if (!saying) return works;
+	if (messageID) return worksWith(works, { ...saying, becomingMessageID: messageID, isStillWorking });
+	return isStillWorking ? works : works.filter((work) => work !== saying);
 }
 
 function workReportOf(offered: unknown): WorkReport | null {
 	if (typeof offered !== 'object' || offered === null) return null;
-	const { threadID, deliveryID, promptID, requesterEmail, steps, messageID, isStillWorking } = offered as Record<string, unknown>;
-	if (typeof threadID !== 'string' || threadID === '') return null;
+	const { threadID, deliveryID, requesterEmail, steps, messageID, isStillWorking } = offered as Record<string, unknown>;
+	if (typeof threadID !== 'string' || threadID === '' || typeof deliveryID !== 'string' || deliveryID === '') return null;
 	return {
 		threadID: bareIDOf(threadID),
-		...(typeof deliveryID === 'string' && deliveryID ? { deliveryID } : {}),
-		...(typeof promptID === 'string' && promptID ? { promptID } : {}),
+		deliveryID,
 		...(typeof requesterEmail === 'string' && requesterEmail ? { requesterEmail } : {}),
 		...(Array.isArray(steps) ? { steps: steps.flatMap(toolStepOf) } : {}),
 		...(typeof messageID === 'string' && messageID ? { messageID } : {}),

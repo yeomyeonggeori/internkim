@@ -1,6 +1,7 @@
 export const typingAnnounceIntervalMilliseconds = 3_000;
 export const typingLifetimeMilliseconds = 8_000;
 export const typingEventKind = 'typing.started';
+export const typingStoppedEventKind = 'typing.stopped';
 const sentJustBeforeMilliseconds = 2_000;
 
 export type Typer = { externalID: string; threadRootID?: string; heardAt: number };
@@ -26,9 +27,13 @@ export type SentMessage = { senderExternalID?: string; sentAt: string };
 
 export function typersAfterSignal(typers: Typer[], externalID: string, now: number, threadRootID?: string): Typer[] {
 	return [
-		...typers.filter((typer) => typer.externalID !== externalID || typer.threadRootID !== threadRootID),
+		...typersAfterStop(typers, externalID, threadRootID),
 		{ externalID, ...(threadRootID ? { threadRootID } : {}), heardAt: now }
 	];
+}
+
+export function typersAfterStop(typers: Typer[], externalID: string, threadRootID?: string): Typer[] {
+	return typers.filter((typer) => typer.externalID !== externalID || typer.threadRootID !== threadRootID);
 }
 
 export function typersIn(typers: Typer[], threadRootID?: string): Typer[] {

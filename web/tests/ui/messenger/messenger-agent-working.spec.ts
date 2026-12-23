@@ -55,6 +55,30 @@ test('the agent working bubble shows as soon as a message is sent and stays unti
 	await expect(bubble).toBeHidden();
 });
 
+test('an answer written before my second message was read leaves that message waiting', async ({ page }) => {
+	await page.clock.install();
+	const messages: object[] = [];
+	const answer = (id: string, text: string, answeredMessageIDs: string[]) =>
+		messages.push({ id, threadRootId: 'message-0', sender: agent, text, sentAt: new Date().toISOString(), answeredMessageIDs });
+	await openConversation(page, '/assistant', 'dm', messages);
+	const bubble = page.getByRole('status', { name: workingLabel });
+
+	await send(page, '표로 정리해줘');
+	await expect(bubble).toBeVisible();
+	await send(page, '제목도 붙여줘');
+	await expect(page.getByRole('paragraph').filter({ hasText: '제목도 붙여줘' })).toBeVisible();
+
+	answer('message-first', '표로 정리했습니다', ['message-0']);
+	await page.clock.fastForward(30_000);
+	await expect(page.locator('[data-message-id="message-first"]')).toBeVisible();
+	await expect(bubble).toBeVisible();
+
+	answer('message-second', '제목을 붙였습니다', ['message-1']);
+	await page.clock.fastForward(30_000);
+	await expect(page.locator('[data-message-id="message-second"]')).toBeVisible();
+	await expect(bubble).toBeHidden();
+});
+
 test('a message in a channel the agent is in waits for no answer from it', async ({ page }) => {
 	await openConversation(page, '/messenger?channel=channel-agent', 'group', [{ id: 'message-earlier', sender: agent, text: '필요하면 불러 주세요', sentAt: '2026-09-28T01:00:00Z' }]);
 
