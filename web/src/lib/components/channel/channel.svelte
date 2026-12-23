@@ -102,7 +102,7 @@
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
-	import { isAnswerAwaited, liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, promptEndedBy, withSteadyFirstKey, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
+	import { isAnswerAwaited, liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, withSteadyFirstKey, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
 	import { whatToCopy } from './message-copy';
 	import { messagesWithReactions } from './channel-reactions';
 	import {
@@ -226,8 +226,6 @@
 	const currentUserEmail = $derived(providedUserEmail || fetchedUserEmail);
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
 	let liveWork = $state<LiveWork[]>([]);
-	let endedPromptIDs = $state.raw<ReadonlySet<string>>(new Set());
-	let refreshedAt = $state(Date.now());
 	let agent = $state<ChannelParticipant | undefined>();
 	const nameByExternalID = $derived(new Map(participants.map((person) => [person.externalID, person.name])));
 	const typing = createChannelTyping(
@@ -449,31 +447,28 @@
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
-	const newestInTimeline = $derived(lastWordAmong(isSessionView ? messagesNotYetRead(visibleMessages) : visibleMessages));
-	const newestInThread = $derived(openThreadRoot ? lastWordAmong([openThreadRoot, ...threadReplies]) : undefined);
-	const workReportedInThread = $derived(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs));
-	const workShownInThread = $derived(withAnswerAwaited(workReportedInThread, newestInThread));
+	const workShownInThread = $derived(
+		withAnswerAwaited(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs), openThreadRoot ? [openThreadRoot, ...threadReplies] : [])
+	);
 	const workShownInTimeline = $derived(
-		withAnswerAwaited(isSessionView ? [] : liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs), newestInTimeline)
+		isSessionView
+			? withAnswerAwaited([], messagesNotYetRead(visibleMessages))
+			: withSteadyFirstKey(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs))
 	);
 	const isWorkShown = $derived(workShownInThread.length > 0 || workShownInTimeline.length > 0);
 
-	function withAnswerAwaited(shown: ShownWork[], newest: ChannelMessage | undefined): ShownWork[] {
-		const isAwaited = isSessionView && isAnswerAwaited(newest && sentToTheAgent(newest), endedPromptIDs, refreshedAt);
+	function withAnswerAwaited(shown: ShownWork[], words: ChannelMessage[]): ShownWork[] {
+		const isAwaited = isSessionView && isAnswerAwaited(words.map(wordOfSession), Date.now());
 		return withSteadyFirstKey(withWorkAwaited(shown, isAwaited));
 	}
 
-	function lastWordAmong(candidates: ChannelMessage[]): ChannelMessage | undefined {
-		return candidates.findLast((message) => !message.isCheckpoint);
-	}
-
-	function sentToTheAgent(message: ChannelMessage) {
+	function wordOfSession(message: ChannelMessage) {
 		const isUnsent = outgoing.hasFailed(message.id) || heldMessages.messagesIn(channelId).some((held) => held.id === message.id);
-		return { id: message.id, sentAt: message.sentAt, isMine: isMine(message), isUnsent };
+		return { ...message, isMine: isMine(message), isUnsent };
 	}
 
 	$effect(() => {
-		isAgentWorkingInSession = isSessionView && workReportedInThread.length > 0;
+		isAgentWorkingInSession = isSessionView && workShownInThread.length > 0;
 	});
 
 	function presentationOf(mine: boolean): MessagePresentation {
@@ -825,7 +820,6 @@
 	function scheduleRefresh() {
 		clearTimeout(refreshTimer);
 		if (isDestroyed) return;
-		refreshedAt = Date.now();
 		pressedChoices = pressedChoicesStillAwaited(pressedChoices, Date.now());
 		if (!isActive) return;
 		const delay = isWorkShown ? agentWorkingRefreshIntervalMs : idleRefreshIntervalMs;
@@ -840,8 +834,6 @@
 
 	function hearCompanyEvent(event: CompanyEvent): void {
 		liveWork = isRelayResumed(event) ? [] : liveWorkAfterEvent(liveWork, event, channelId);
-		const endedPromptID = promptEndedBy(event, channelId);
-		if (endedPromptID) endedPromptIDs = new Set([...endedPromptIDs, endedPromptID]);
 		if (isRelayResumed(event) || (isMessageChange(event) && event.conversationID === channelId)) {
 			void readAgain();
 			return;

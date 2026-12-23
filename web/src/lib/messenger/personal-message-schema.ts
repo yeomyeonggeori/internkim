@@ -33,6 +33,7 @@ export const personalMessageSchema = z.object({
 	reactions: z.array(personalReactionSchema),
 	attachments: z.array(personalAttachmentSchema),
 	ask: z.unknown().optional(),
+	answeredMessageIDs: z.array(z.string()).optional(),
 	isCheckpoint: z.boolean().optional(),
 	isFailure: z.unknown().optional(),
 	isRawFailure: z.unknown().optional(),

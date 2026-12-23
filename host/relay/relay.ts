@@ -743,7 +743,6 @@ const inboundTurns: InboundTurns = new InboundTurns({
 		report: (line) => console.log(`inbound: ${line}`)
 	}),
 	postToConversation,
-	work: workShownToBrowsers,
 	report: (line) => console.log(`acp: ${line}`)
 });
 
