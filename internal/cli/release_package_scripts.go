@@ -64,7 +64,7 @@ func postInstallBody(format linuxPackageFormat) string {
 		`command -v fc-cache >/dev/null 2>&1 && fc-cache -f ` + path.Dir(blueclaw.CompanyPackageDocumentFontPath) + ` >/dev/null 2>&1 || true`,
 		hostSetupLines(packageLayout.InstallStepCommands()),
 		``,
-		`systemctl daemon-reload >/dev/null 2>&1 || refuse "systemd did not reload; this package supervises its services with systemd"`,
+		reloadSystemdWhileItRuns(),
 		`for unit in ` + enabledUnitFileNames() + `; do`,
 		`  [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = masked ] && continue`,
 		`  systemctl enable "$unit" >/dev/null 2>&1 || refuse "could not enable $unit"`,
@@ -152,6 +152,14 @@ func keptStatePaths() []string {
 func keptStateList() string {
 	paths := keptStatePaths()
 	return strings.Join(paths[:len(paths)-1], ", ") + " and " + paths[len(paths)-1]
+}
+
+func reloadSystemdWhileItRuns() string {
+	return strings.Join([]string{
+		`if [ "$(systemctl is-system-running 2>/dev/null)" != offline ]; then`,
+		`  systemctl daemon-reload >/dev/null 2>&1 || refuse "systemd did not reload; this package supervises its services with systemd"`,
+		`fi`,
+	}, "\n")
 }
 
 func scheduleTheBackupUnlessMasked() string {

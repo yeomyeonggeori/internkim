@@ -174,3 +174,29 @@ func TestEveryTimedUnitIsScheduledByTheTimerAloneAndStartsEveryUnit(t *testing.T
 		}
 	}
 }
+
+func reloadSystemdInState(t *testing.T, systemState string) error {
+	t.Helper()
+	directory := t.TempDir()
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = is-system-running ]; then echo " + systemState + "; exit 0; fi\n" +
+		"if [ \"$1\" = daemon-reload ]; then echo 'System has not been booted with systemd' >&2; exit 1; fi\n"
+	if errorValue := os.WriteFile(filepath.Join(directory, "systemctl"), []byte(script), 0o755); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	command := exec.Command("sh", "-c", "refuse() { echo \"$1\" >&2; exit 1; }\n"+reloadSystemdWhileItRuns())
+	command.Env = append(os.Environ(), "PATH="+directory+":"+os.Getenv("PATH"))
+	return command.Run()
+}
+
+func TestThePostInstallInstallsIntoAnImageWhereSystemdIsNotRunning(t *testing.T) {
+	if errorValue := reloadSystemdInState(t, "offline"); errorValue != nil {
+		t.Fatalf("an install into an image refused because systemd, which is not running there, did not reload: %v", errorValue)
+	}
+}
+
+func TestThePostInstallRefusesWhenARunningSystemdDoesNotReload(t *testing.T) {
+	if errorValue := reloadSystemdInState(t, "running"); errorValue == nil {
+		t.Fatal("a running systemd that would not reload was taken for a successful install")
+	}
+}
