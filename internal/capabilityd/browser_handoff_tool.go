@@ -300,7 +300,7 @@ func whereTheBrowserIsOpen(handoff openHandoff) json.RawMessage {
 	if !handoff.windowed {
 		return nil
 	}
-	return json.RawMessage(`{"openAt":"a Chrome window already in front of the requester on their own computer, with a bar over its top holding Done and Stop"}`)
+	return json.RawMessage(`{"openAt":"a Chrome window already in front of the requester on their own computer, with a bar over its top whose buttons hand it back or stop the step, labelled in the language of that computer"}`)
 }
 
 func isWebPageAddress(address string) bool {
