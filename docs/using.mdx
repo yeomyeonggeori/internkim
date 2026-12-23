@@ -1,6 +1,6 @@
 ---
 title: Handing InternKim work
-description: Where and how to ask, what it can take on, and when it checks with you first.
+description: Where and how to ask, what it can take on, what happens while it works, and when it checks with you first.
 icon: MessageCircle
 ---
 
@@ -9,14 +9,38 @@ forms: say what you want, and attach a file if it helps.
 
 ## Where to ask [#where]
 
-- **The web app's messenger.** Talk to InternKim one to one, or call it into a team channel.
-- **The InternKim app.** The same conversation continues in the InternKim app on your phone or desktop.
-- **In a channel.** Where several people talk, mention InternKim and it answers that message.
+| Place | What happens there |
+|---|---|
+| The Intern Kim tab | You talk one to one, in separate chats. New chat starts another, and the earlier ones stay in the list. |
+| Ask Intern Kim, the field on the other screens | On a computer it opens a new chat in the Intern Kim tab. On a phone the chat opens over the page you are on and is deleted when you close it. |
+| A messenger channel | Mention InternKim and it answers that message where everyone in the channel can read it. |
 
-Every one of these is the same conversation. Ask on the web and read the answer on your phone.
+Your chats and channels are the same on every device. Ask on the web and read
+the answer on your phone.
 
 Someone who would rather talk from the Buzz app can sign in to it with the details at
 `https://intern.kim/<company-address>/settings/buzz-app`. The settings menu has no link to that page.
+
+### By voice [#voice]
+
+The microphone in the message field takes down what you say, up to two minutes
+at a time, on the company's computer. Spoken on its own, it is sent at once.
+Spoken after you typed something, it is added to your draft. The microphone
+appears once the company's computer has its
+[speech models](/running-the-host#speech-models), in a browser and in the Mac
+app.
+
+### In the app [#apps]
+
+The Intern Kim app opens the same screens as intern.kim and notifies you on the
+device ([Notifications](/notifications)).
+
+- [Download the Mac app](https://github.com/yeomyeonggeori/internkim-app/releases/latest/download/internkim-macos-arm64.dmg)
+  for a Mac with Apple silicon and macOS 13 or later. Its menu bar icon clocks
+  you in and out, lists your recent task runs, your work this week and your
+  upcoming events, and stops a run.
+- On an iPhone or an Android phone, a home screen widget clocks you in and out,
+  and you can answer a message from its notification.
 
 ## What it can take on [#what]
 
@@ -33,13 +57,74 @@ Someone who would rather talk from the Buzz app can sign in to it with the detai
 | Looking things up | “What's the exchange rate this week?”, “Will it rain in Seoul tomorrow?” |
 
 Send a picture or a file along and it works from what is in it. Mail needs your
-mail account connected once in settings.
+mail account connected once, with an app password, under Mail settings on the
+Mail page. An administrator can add tools for other services with a
+[plugin](/external-plugins).
+
+## While it works [#while-it-works]
+
+The steps InternKim is taking appear in the conversation until the answer
+arrives. You can keep writing meanwhile. What you add is read at the next step,
+so you can correct the work under way or ask how it is going.
+
+A message that only asks to stop, such as “stop”, ends the work at once. In the
+Intern Kim tab the send button is a Stop button while the work runs and the
+field is empty. What was already done stays done, and scheduled runs stay
+scheduled. For something unrelated, start a new chat: chats run side by side.
+
+A task that could not finish what you asked ends as failed, and the reply says
+what was left undone.
 
 ## When it checks with you first [#asks-first]
 
-Before anything hard to undo, it asks the person who asked. You get a
-notification and approve or decline in the conversation. When it is unsure
-what you mean, it asks rather than guesses.
+What you plainly asked for goes ahead. Before something hard to undo, or
+something that reaches people you did not name, it asks you. The question
+appears in the conversation with its choices beneath it, and only you can press
+them. You can also answer in your own words. Scheduled work is asked about once,
+when you schedule it, and its runs then go ahead without asking again. When it
+is unsure what you mean, it asks rather than guesses.
+[The tools page](/tools#approval) says which calls ask.
+
+## Websites and sign-ins [#browser]
+
+For work on a website InternKim uses a browser kept for you, which starts signed
+in to nothing. While it uses that browser, Watch the screen in the conversation
+shows you the page live. Press Take over to use it yourself, and Hand back when
+you are done.
+
+When a site needs you to sign in or enter a one-time code, InternKim posts a
+link that opens the page for you alone. Finish the step and press Done.
+InternKim sees neither that screen nor what you type, and the sign-in stays for
+later tasks. [The tools page](/tools#approval) says how long a page waits for you.
+
+## Passwords and keys [#secrets]
+
+Never type a password or an API key into the conversation. To sign in to a
+website, use [the page InternKim hands you](#browser). When a key has to be
+kept, InternKim posts a link to a page where you enter it. The value is sealed in
+your browser, so it reaches neither the conversation nor the AI model, and it is
+bound to the one site, app or server the page names. It is yours alone, and an
+administrator cannot see it. An administrator can keep one for the whole company
+instead. Ask InternKim to list or delete the ones you keep.
+[Secrets](/secrets) explains how.
+
+## On your own computer [#your-computer]
+
+With the Intern Kim app open on your computer, you can ask for something done in
+an app there, or with the files on it. The app asks once, after you first sign
+in, whether InternKim may use the computer, and the switch under This computer
+in Settings → Notifications changes the answer later. On a Mac the app also needs
+the Accessibility permission. Scheduled runs never use your computer.
+[How it works](/tools#desktop).
+
+## Briefings [#briefings]
+
+Every morning at 8:00 InternKim sends you a direct message with today's
+schedule, the work under way and what is planned. Every Friday at 12:00 it sends
+a short report of your week: what you finished, what is in progress and what
+comes next. A week with no work sends no report. Both follow the company's
+time zone, and Settings → My InternKim changes their times, the report's day,
+or turns either off.
 
 ## Whose permissions it uses [#whose-permissions]
 
@@ -51,4 +136,34 @@ admin may do have to be asked by an admin.
 
 Tell it something like “I prefer meetings in the morning” and it keeps that in
 mind for later requests. A person's memory is used only for that person, and a
-team circle's memory only for that circle's members.
+team circle's memory only for that circle's members. The Memory page shows what
+it remembers, and you can have it forget what no longer holds.
+
+## Usage and billing [#billing]
+
+A company pays for AI with a subscription or with its own OpenRouter key. The
+subscription is priced by member, counted from the day each one joins, and its
+credits go into one pool the whole company draws on. With a subscription,
+Settings → Usage shows how much of your own limit you have used and when it
+resets.
+
+Administrators see the plan, the credits left, each member's usage and the
+limit per member in Settings → Billing, where they can also turn on automatic
+top-up. The iPhone and Android apps show the plan and cannot change it.
+
+## Reporting and blocking [#report-and-block]
+
+Report, in the menu of a message, sends that message to your company's
+administrators, who read it in Settings → Reports. An answer InternKim wrote can
+be reported the same way, and that report also goes to the service's operator.
+
+Block, in the menu of a direct conversation, stops direct messages both ways and
+hides the conversation. Messages in channels stay visible, and the other person
+is not told. Settings → Messenger lists the people you blocked and unblocks them.
+
+## Deleting your account [#delete-account]
+
+Delete account is in Settings → My profile. You can no longer sign in, and
+your email address, picture, phone number and notification settings are erased.
+Your name, messages, tasks and attendance stay with the company. The only
+administrator makes someone else an administrator first.

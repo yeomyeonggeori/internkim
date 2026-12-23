@@ -14,7 +14,7 @@ machine belongs on the host.
 
 Every table here is something a company would still need after replacing every
 computer it owns. `supabase/migrations` is the schema itself, one migration
-per change, and [What the tables mean](/docs/record/schema) explains what
+per change, and [What the tables mean](/record/schema) explains what
 each table is for. Read the table list from the migrations rather than here, which drifts.
 
 Calendar events are tasks with a span and `is_event`, which is why there is
@@ -33,7 +33,7 @@ pictures the bucket holds the original.
 |---|---|---|---|
 | `<company>/file/` | the copy of an opened messenger attachment, workspace file or mail attachment, or the picture of the company, a member or a contact | a copy: whoever the company's computer lets open that file. A picture: the company, as the `file_reader` table names | seven days; a kept messenger attachment until it leaves, below; a picture until it is replaced |
 | `<company>/person/<member>/upload/` | a file put there to send, to save or to hand to a tool | that member | a day, or until the workspace or the messenger takes it |
-| `<company>/dataroom/` | a data room document | whoever [the data room](/docs/data-room) lets read it | until it is deleted |
+| `<company>/dataroom/` | a data room document | whoever [the data room](/data-room) lets read it | until it is deleted |
 
 A member opening a file gets an address that opens its copy for an hour, after the
 computer has read the file as that member: through the messenger for an
@@ -101,7 +101,7 @@ its members share, and the workspace's file holds what everyone shares. The
 service writes every file, and the subject's group may only read it. A recall
 runs as the reader's own Linux user, so the kernel decides which files open:
 their own, their circles' and the workspace's. Data room documents are never
-copied in; a recall [asks the data room](/docs/data-room/agent) as the reader.
+copied in; a recall [asks the data room](/data-room/agent) as the reader.
 
 What a conversation says reaches a shared file only when the conversation's
 people are exactly that file's readers. A room the whole company is in writes
@@ -129,9 +129,12 @@ failed run diagnosable after the fact.
 ## The relay's state
 
 `RELAY_STATE_DIR`, which the package sets to `/var/lib/internkim-relay`, holds
-what the relay must survive a restart with: `inbound/`, the messages the agent has not taken
-yet, and `questions/`, the approval questions still waiting for an answer.
-Both empty themselves as the work moves on.
+what the relay must survive a restart with: `inbound/`, the messages the agent
+has not taken yet, `sessions.json`, which agent session answers which
+conversation, and `browser-handoffs.json`, the steps handed to a person to
+finish by hand: a page in the browser, something on their own computer, a secret
+to enter or a sign-in to another service. An approval question still waiting
+is in the agent's store.
 
 ## The host's large files
 
@@ -150,19 +153,27 @@ belongs to the company, and a lost store is downloaded again.
 ## Files
 
 The workspace lives on the host, under the permissions described in
-[Boundaries](/docs/boundaries). Private space per person, shared space per
-circle, and a service-owned area the agent's own machinery uses. The skills
+[Boundaries](/boundaries): a home per person, where every conversation
+they start works, a directory per circle that holds only its memory, and a
+service-owned area the agent's own machinery uses. A file anyone else should
+read goes to the data room. The skills
 the agent loads ship in the package, from `.dependency/internkim-plugin/`, and
-belong to no company.
+belong to no company. The plugins a company installed are named in the record,
+and each box checks them out again into `/var/lib/internkim-plugins`.
 
 Backing the host up is the company's job, and `internkim backup` does it every
-day ([Running the host](/running-the-host) says how). The box that holds a company also keeps its
-database's WAL and every changed file off the box, sealed to its key, before a message counts, and another of the company's boxes takes the company from that log
-([Kim Mini](/kim-mini)). Every other box of the company follows that log onto its own disk. Losing the host loses the agent's memory,
-its history, the files and any message still queued, and loses none of the
-company's records. That asymmetry is deliberate: keeping the agent's memory
-central would mean holding a company's internal knowledge on our side, the
-thing this design avoids for messages and mail. Copies of opened attachments and
+day ([Running the host](/running-the-host) says how). The box that holds the
+company also keeps its databases' WAL and every changed file in the hosted
+store, sealed to the company key, before a message counts. Every other box of
+the company follows that log onto its own disk and takes the company over from
+it ([Kim mini](/kim-mini)). When every box is lost, a fresh one restores the
+company from the same log once an administrator opens the company key with the
+passkey they kept it with. A company with no other box and no kept key loses the
+agent's memory, its history, the files and any message still queued, apart from
+what a backup kept elsewhere holds. None of this loses any of the company's
+records. The asymmetry is deliberate: keeping the agent's memory on our side in a
+form we can read would mean holding a company's internal knowledge, the thing
+this design avoids for messages and mail. Copies of opened attachments and
 working files do sit on our side, readable, for up to seven days. Messenger
 attachments within the company's capacity sit there until every message
 carrying them is deleted or 90 days have passed since the subscription ended.

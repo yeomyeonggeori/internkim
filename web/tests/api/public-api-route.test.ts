@@ -26,6 +26,7 @@ const { GET: listTokens } = await import('../../src/routes/api/v1/tokens/+server
 const { POST: mintToken, DELETE: revokeToken } = await import('../../src/routes/api/v1/token/+server');
 const { fallback: reachTheAPI } = await import('../../src/routes/api/v1/[...path]/+server');
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
+const { POST: reachReadOnlyMCP } = await import('../../src/routes/api/v1/mcp/read-only/+server');
 const { POST: resetPassword } = await import('../../src/routes/api/member/password-reset/+server');
 const { POST: removeMember } = await import('../../src/routes/api/member/remove/+server');
 const { POST: invitePerson } = await import('../../src/routes/api/member/invite/+server');
@@ -1212,6 +1213,7 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	const carriesBody = method === 'POST' || method === 'PUT' || method === 'PATCH';
 	const path = operation.path.replace('{name}', 'task_list').replace('{view}', 'runs');
 	if (path === '/mcp') return speakMCP(holdersToken);
+	if (path === '/mcp/read-only') return speakMCP(holdersToken, reachReadOnlyMCP);
 	if (path === '/tokens') return tokens(holdersToken);
 	if (operation.path === '/data-room/links/{linkID}') {
 		const linkID = dataRoomLinkID;
@@ -1275,7 +1277,7 @@ async function readASentEmail(): Promise<RouteAnswer> {
 	return answerOf(() => Promise.resolve(readEmail({ request, url: new URL(request.url), params: { id }, platform: undefined } as unknown as Parameters<typeof readEmail>[0])));
 }
 
-function speakMCP(token: string): Promise<RouteAnswer> {
+function speakMCP(token: string, reach = reachMCP): Promise<RouteAnswer> {
 	const request = asking('/mcp', token, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
@@ -1288,7 +1290,7 @@ function speakMCP(token: string): Promise<RouteAnswer> {
 	});
 	return answerOf(() =>
 		Promise.resolve(
-			reachMCP({
+			reach({
 				request,
 				url: new URL(request.url),
 				params: {},
@@ -1327,6 +1329,7 @@ describe('the documented endpoints', () => {
 			'get /tools',
 			'get /tools/{name}',
 			'post /mcp',
+			'post /mcp/read-only',
 			'post /tools/{name}/invoke',
 			'post /tools/{name}/target',
 			'get /tokens',

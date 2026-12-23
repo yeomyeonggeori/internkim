@@ -9,7 +9,7 @@ reads (`pkg/capabilityprotocol/generated/capability-tools.json`, protocol
 descriptions are the exact English sentences the model receives.
 
 The approval column marks the tools that pause for
-[approval](/docs/tools/index#approval) before running. It is read from the
+[approval](/tools#approval) before running. It is read from the
 catalog's own `requiresApproval`, so no list here can fall behind it.
 
 ## Tasks [#task]
@@ -41,7 +41,8 @@ Answered on the central plane from the company's own member directory. It
 answers who a person is and who works here. It is not a
 step before a hint: a hint takes the fragment as it was written and the server
 resolves it, and this is what the agent reads when a hint comes back with
-candidates to choose between.
+candidates to choose between. `person_list` reads a page at a time, narrowed by
+`searchText` or by `teamHint`, which takes in the teams under it.
 
 Withdrawing a person and resetting a password run the same function as the
 members page in settings, `web/src/lib/server/member-administration.ts`, so the
@@ -55,12 +56,12 @@ was signed with.
 
 Answered on the central plane by
 `web/src/lib/server/public-api/record/event-tools.ts`; a calendar event is a
-task with a time span. Times are ISO
-timestamps with a time zone, answered where the company is,
-and `eventHint` follows the same resolution rule as `taskHint`.
+task with a time span. Times are ISO timestamps with a time zone, answered in the
+requester's own, and a whole-day event's in the company's. `eventHint` follows
+the same resolution rule as `taskHint`.
 
 `event_list` answers what is coming when no window is given: from the start of
-today where the company is, through the seven days after it. Given one end of a
+today where the requester is, through the seven days after it. Given one end of a
 window and not the other, the missing end is a day away. `query` matches the
 title, note and location, whatever the case.
 The default is the authenticated requester's schedule. `scope: all` explicitly
@@ -95,8 +96,8 @@ functions, running as the calling member so row level security decides what
 each call may see. The quantity is `days` as a number and the type is the
 company's own registered kind; whether a leave is paid and whether it consumes
 the entitlement follow from that kind, so the agent names the kind and the
-record decides the rest. `leave_decide` is gated, because approving is what
-spends the entitlement.
+record decides the rest. Only an administrator may call `leave_decide`, and
+approving is what spends the entitlement.
 
 ## Attendance [#attendance]
 
@@ -106,8 +107,9 @@ The central-plane handler in
 `web/src/lib/server/public-api/record/attendance-tools.ts` uses the
 record's `attendance` table and its `attendance_add`, `attendance_correct`,
 and `attendance_remove` functions, running as the calling member. Days are
-`yyyy-mm-dd`, times are 24-hour `HH:MM`, and both are read in the company's
-time zone. `attendance_list` covers the last thirty days unless `from` and
+`yyyy-mm-dd`, times are 24-hour `HH:MM` or `HH:MM:SS`, and both are read in
+the time zone of the person the record belongs to, which is the company's unless
+they set their own. `attendance_list` covers the last thirty days unless `from` and
 `to` say otherwise. The authenticated web request carries the user's session
 JWT; a personal `ik_` token is converted server-side to that member's JWT, so
 the database call remains member-scoped and never writes with the service key.
@@ -149,9 +151,9 @@ reorders the deal where it stands.
 
 An activity is a task: `task_add`, `task_update` and `task_list` take
 `organizationHint` and `opportunityHint`, so the work recorded against a deal is
-the company's ordinary work. The screens and the API reach the same rows through
-`crm_activity_save` and `crm_activity_list`, which are not offered to the model
-and which write through the writers `task_add` and `event_add` already use.
+the company's ordinary work. `crm_activity_save` and `crm_activity_list` reach
+the same rows in the shape the CRM screens draw, and write through the writers
+`task_add` and `event_add` already use.
 
 `crm_record_import` writes many organizations or contacts in one transaction,
 through `web/src/lib/server/public-api/record/crm-import-tools.ts`, the writer
@@ -175,16 +177,22 @@ requester wrote: `oldText` with `newText` corrects one exact span, which must
 occur exactly once, and `text` replaces the whole message.
 `message_reaction_add`, `message_reaction_delete`, `conversation_hide` and
 `conversation_reveal` act as the requester through the same chatd person
-capabilities as the messenger screen. `message_send` targets a direct message, a named
+capabilities as the messenger screen. A search reads a page at a time and says
+`hasMore` while older matches remain. `message_send` targets a direct message, a named
 channel, or the current conversation; only the current-conversation targets
-skip approval. Its `attachments` travel under the requester's name to a person,
-to several people, to the agent, and to a channel, and a message may be files
-alone. A direct message the agent sends under its own name carries none.
+skip approval. Its `attachments` are workspace files, which go out under the name
+the message does, and a message may be files alone.
 
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the
 directory knows, or a channel. A hidden conversation and a direct conversation
 with several people or with someone who left are not listed.
+
+`sender` says whose name a message goes out under. Left out, a channel message
+or a reply in the current conversation goes out under the agent's name, and a
+direct message to a person under the requester's. `requester` posts to a channel
+under the requester's own name. `agent` is refused for a direct message to a
+person, because the requester cannot see it arrive.
 
 ## Channels [#channel]
 
@@ -210,17 +218,44 @@ and 100 at most.
 The organization chart's teams: listing them, creating one under another, renaming,
 moving and removing.
 
+## Circles [#circle]
+
+<ToolCatalog namespace="circle" />
+
+A circle is a group of people who share a memory on the company's computer, the
+data room categories they read, and at most one messenger channel whose members
+follow the circle's. Only administrators place people in circles.
+
 ## Company records [#company]
 
 <ToolCatalog namespace="company" />
 
 The company's own ledger and settings: registered documents, recorded metrics,
 records, holidays and company information. Documents registered here are the ones
-the [data room](/docs/data-room) files.
+the [data room](/data-room) files.
 
 The company picture goes up the way a seal does: `company_image_upload` with
 `image` `picture` answers a place to PUT it, and `company_settings_update`'s
 `profileImage` keeps it, or takes it down when empty.
+
+`company_credits_get` answers how the company pays for AI (`subscription`, the
+company's own key, or `nothing`), the credits left, when the period ends, the
+most one member may spend, and what the requester spent. An administrator also
+gets the billed seats and every member's spending. That limit is written with
+`company_settings_update`'s `creditUsageLimit`.
+
+A model rule says what must not reach a model provider. A `regex` rule replaces
+every match with a token and restores it in the answer; a `jev` rule describes in
+words what an incoming message must not carry, and blocks it or only logs it.
+Only administrators write them.
+
+## Data room [#dataroom]
+
+<ToolCatalog namespace="dataroom" />
+
+The archive's categories, what its public page shows, and code-protected links
+that read as one circle. [The data room](/data-room) says how filing and
+sharing work.
 
 ## Mail [#mail]
 
@@ -236,7 +271,7 @@ account for each call, so no mail password is stored there.
 Answered by the admin gateway on the company's computer, which checks the
 requester's role against the company roster. Releases are read from the GitHub
 Releases the installer installs from. [Running the
-host](/docs/running-the-host#updating) says what an update does and what its
+host](/running-the-host#updating) says what an update does and what its
 restart costs.
 
 ## Schedules and notifications [#schedule]
@@ -245,8 +280,49 @@ restart costs.
 
 <ToolCatalog namespace="notification" />
 
-A schedule is work the agent does later or on repeat.
-[Notifications](/docs/notifications) says what each setting controls.
+A schedule is work the agent does later or on repeat, approved once when it is
+made ([approval](/tools#approval)). `schedule_list` reads a page at
+a time. [Notifications](/notifications) says what each setting controls.
+
+## The agent's persona [#persona]
+
+<ToolCatalog namespace="persona" />
+
+The identity, the working principles and the learning settings are one for the
+whole company, and only an administrator changes them. Each change of the
+principles is kept as a revision, which `persona_principles_revert` brings back.
+The profile is always the requester's own: what the agent calls them, their
+language and tone, and their morning briefing and weekly report.
+
+## Secrets [#secret]
+
+<ToolCatalog namespace="secret" />
+
+A secret is a password, an API key or another value the agent uses without
+reading it. `secret_request` posts a link in the conversation to a page where the
+requester enters it, sealed in their browser, and `secret_list` answers names,
+places and readable fields, never a withheld value. [Secrets](/secrets) says where
+one is kept and where it may be used.
+
+## Plugins and connections [#plugin]
+
+<ToolCatalog namespace="plugin" />
+
+<ToolCatalog namespace="connection" />
+
+An administrator installs a plugin by its name in the company's directory, or
+from a git repository, at one commit. The approval question shows its servers,
+each tool it brings and its skills. `connection_request` sends the requester to
+the sign-in page of one of those servers, so its tools act as them, and
+`connection_delete` takes that back. [External plugins](/external-plugins) covers
+both.
+
+## Images [#image]
+
+<ToolCatalog namespace="image" />
+
+`image_generate` saves a PNG at the workspace path it is given and returns it as
+an attachment. Reading an image the agent already has is the `read` tool's work.
 
 ## Web [#web]
 
@@ -272,11 +348,20 @@ directly.
 
 The handler lives in `internal/capabilityd/browser_tool.go`, and calls run in
 a browser station (`internal/browserstation`) on the requester's computer or
-the company's: a Moli per requester, each with its own profile. Moli runs with `--block-private-networks`, so a page cannot reach the
-host's own services, the office network, or another person's browser on the
-same computer. Responses carry no profile paths, and `eval` sees only what the
+the company's: a Moli per requester, each with its own profile, or a Chrome
+window of its own on a requester's computer that has Chrome. Moli runs with
+`--block-private-networks`, so a page cannot reach the host's own services, the
+office network, or another person's browser on the same computer. Responses carry no profile paths, and `eval` sees only what the
 page's own scripts see. A page that shows a check meant for a person goes to
 `browser_handoff`.
+
+## Your own computer [#desktop]
+
+<ToolCatalog namespace="desktop" />
+
+These run on the requester's own computer through the internkim desktop app.
+[Your own computer](/tools#desktop) says what they may run and the consent in
+front of them, and [Command lines](/tools#command-lines) how an answer is sized.
 
 ## Artifacts [#artifact]
 

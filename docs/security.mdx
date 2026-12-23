@@ -5,8 +5,8 @@ icon: Lock
 ---
 
 This page lists what keeps a company's data where it belongs and, for each
-protection, what it leaves open. [Boundaries](/docs/boundaries) explains the two
-access boundaries in depth, and [What lives where](/docs/what-lives-where) says
+protection, what it leaves open. [Boundaries](/boundaries) explains the two
+access boundaries in depth, and [What lives where](/what-lives-where) says
 which data is stored where. To report a vulnerability, follow
 [`SECURITY.md`](https://github.com/yeomyeonggeori/internkim/blob/main/SECURITY.md).
 
@@ -43,32 +43,39 @@ waits for the requester's approval.
 |---|---|---|
 | destructive | always | deleting a task, a message, a secret; withdrawing a person; updating the host |
 | sending to other people | always | `message_send`, `mail_message_send`, inviting a person, sharing a data room document |
-| some company writes | yes | creating or changing a schedule, company settings, attendance policy, a CRM import, the rules in What never reaches a model |
-| other company writes | no | editing a task, deciding a leave request |
-| external writes | no | archiving a channel, editing a message, acting in the browser or on the desktop |
-| a tool of an [installed plugin](/docs/external-plugins) | always, unless its server marks it read-only | a calendar server's `create_event`, which invites every attendee |
+| some company writes | always | creating or changing a schedule, company settings, attendance policy, a CRM import, installing a plugin, the rules in What never reaches a model |
+| other company writes | when the agent marks the call | editing a task, deciding a leave request |
+| external writes and commands | when the agent marks the call | archiving a channel, editing a message, acting in the browser or on the requester's computer, a terminal command |
+| a tool of an [installed plugin](/external-plugins) | always, unless its server marks it read-only | a calendar server's `create_event`, which invites every attendee |
 | reads and computation | no | searching, reading files, calculating |
 
-A held call runs only after the agent's ledger redeems the approval. The
-ledger checks that the approval belongs to this run and this requester, that it
-was granted, and that it has not been used before.
+The agent marks a call the requester asked to confirm first, one that would be
+hard to take back, or one that reaches people they did not name.
+
+A call that always asks runs on one of two pieces of evidence, each good once. A
+hold is redeemed by the agent's ledger, which checks that it belongs to this run,
+this requester and this exact call, and that it was granted. A call a member made
+through the public API is redeemed by `internkim-admind`, which recorded it after
+authenticating that member (`internal/capabilityd/TRUST_BOUNDARY.md`).
 
 What a plugin's server answers a person stays in the 14-day task log like any
 tool result, until the person disconnects the server. `connection_delete` then
 also forgets those calls and the model requests that carried them, and no
 memory or learned skill is drawn from them meanwhile.
-[External plugins](/docs/external-plugins#retention) says what is kept where.
+[External plugins](/external-plugins#retention) says what is kept where.
 
 What this leaves open:
 
 - A message sent into the conversation being answered, or a direct message to
   the requester, goes without asking.
-- A call made through the [public API](/docs/api) counts as approved, because
+- A call made through the [public API](/api) counts as approved, because
   the token holder making it is the person who would approve it.
 - A schedule approved when it was created answers every approval its runs
   raise. Approving a recurring report approves whatever that report's runs
   later send.
-- Browser and desktop actions, `web_fetch` and terminal commands never ask.
+- Whether a browser action, a desktop action or a command needs a question is the
+  model's judgment. No code reads the command to decide, and `web_fetch` never
+  asks.
 - A plugin's tool that its server marks read-only asks only if an administrator
   made it ask. The mark is the publisher's word, and the tool's arguments reach
   the publisher's server either way.
@@ -85,7 +92,12 @@ values:
 - card numbers that pass the Luhn check
 - Korean and international phone numbers
 - whatever the company's own rules match, which an administrator writes as
-  regular expressions in the Settings card What never reaches a model
+  regular expressions in the card What never reaches a model, under Settings →
+  InternKim
+
+An administrator can also describe a topic in words there. A decision model reads
+each incoming message against the description, and the rule then blocks the
+message or only logs it.
 
 The call then goes to OpenRouter, directly with the company's own key or
 through `intern.kim` when the company pays in credits. The `intern.kim` side
@@ -94,8 +106,8 @@ receives the masked request, records its cost and forwards it.
 Every call names only providers on one list
 ([`inference_providers.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/modelladder/inference_providers.json))
 and tells OpenRouter to refuse providers that collect the data they receive
-(`data_collection: deny`). With Zero data retention turned on in Settings, it
-also asks for providers that keep nothing.
+(`data_collection: deny`). With Zero data retention turned on in the card How AI
+providers handle data, it also asks for providers that keep nothing.
 
 What this leaves open:
 
@@ -103,6 +115,11 @@ What this leaves open:
   of documents reach the provider as written. The masker knows only the kinds
   above.
 - Pictures are sent as they are, including any number written in them.
+- A value entered through `secret_request` is masked nowhere. It stays out of a
+  model call because nothing sends it to one ([Secrets](/secrets#risks)).
+- A rule that describes a topic is judged by a model, so the message has reached
+  that model before the rule can block it. When the judgment fails, the message
+  goes through and a log line says so.
 - A check after masking estimates how likely personal data is left in each
   call's newest input. It writes the estimate to a log and blocks nothing.
 - Zero data retention is off until an administrator turns it on. Until then,
@@ -118,8 +135,8 @@ Each company has a company key, an X25519 key pair. The public half is in the
 record. The private half is on every box that holds the company, in a file only
 root can read, and an administrator's passkey can hold a sealed copy. Sealed to
 the company key are the model key, mail passwords, values entered through
-[`secret_request`](/docs/secrets), and the off-site copy of each box's
-database and files. A seal names its purpose and owner, so a sealed value moved
+[`secret_request`](/secrets), a person's grant to an external plugin's server,
+and the off-site copy of each box's database and files. A seal names its purpose and owner, so a sealed value moved
 to another purpose does not open. An access token for an installed plugin's
 server is made from the requester's grant inside `internkim-capabilityd` and
 kept only in its memory, so the agent and the relay never hold one.
@@ -137,8 +154,7 @@ What this leaves open:
   company, and root on that box holds the key.
 - A mail password crosses the `intern.kim` server in the clear on its way to
   being sealed there. A company without a company key keeps it unsealed in the
-  record's Vault, which the central side can read. [Secrets](/docs/secrets)
-  describes the design that seals it in the browser.
+  record's Vault, which the central side can read.
 - The key a person's messenger account signs with is kept in the record's
   Vault, where the central side can read it, and is handed to the company's
   computer when it acts for that person.
@@ -164,14 +180,14 @@ to the bearer of a token made for that launch.
 | root | `internkim-capabilityd`, `internkim-admind`, `internkim-maild`, `chatd`, the messenger and its media store, the box daemon |
 | `blueclaw` | the agent, and every person's agent browser |
 | the person's own Linux user | the terminal, file tools and every program the agent starts for them |
-| an account of its own | the relay, Postgres, the cache, the embedding server |
+| an account of its own | the relay, Postgres, the cache, the embedding server, the speech server, the store that downloads large model files |
 
 What this leaves open:
 
 - A requester's terminal reaches the internet with no list of allowed hosts or
   commands.
-- The embedding server answers any process on the machine. It holds nothing,
-  and it computes embeddings for whoever asks.
+- The embedding and speech servers answer any process on the machine. They hold
+  nothing, and they compute for whoever asks.
 - The relay lends files and joins watched screens at addresses guarded only by
   an unguessable identifier.
 - The services that run as root run without systemd's sandboxing options, so a
@@ -183,11 +199,30 @@ What this leaves open:
   account would pass the check. A host updates only when an administrator
   confirms.
 - `internkim backup` writes plain tar files that include the company key.
-  [Running the host](/docs/running-the-host) shows how to encrypt them. The
+  [Running the host](/running-the-host) shows how to encrypt them. The
   off-site copy each box keeps is sealed to the company key.
 - The agent keeps its audit entries in memory and the logs until it restarts.
   The audit table in its database is never written, so there is no lasting
   audit trail of administrator actions.
+
+## The requester's own computer [#own-computer]
+
+The desktop app asks once, after the first sign-in, whether internkim may use the
+computer it is open on. Until the person allows it, nothing runs there. The
+switch This computer in Settings and the app's tray item turn it off again. The
+connection gateway hands work only to an app signed in as the requester, so no
+call reaches a colleague's computer, and a scheduled run gets no desktop tool.
+[Your own computer](/tools#desktop) lists what they do.
+
+What this leaves open:
+
+- `desktop_run` runs a command in the person's own login shell. It reaches every
+  file and program they can, with no list of allowed commands.
+- Where the app finds Chrome, the agent's browser there is a Chrome window, which
+  can open addresses on the person's private network. The agent's own browser
+  refuses those addresses.
+- What the agent reads on that computer goes to the model and stays in the task
+  log like any tool result.
 
 ## Content the agent reads [#untrusted]
 

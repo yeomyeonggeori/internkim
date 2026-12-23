@@ -231,6 +231,6 @@ Nothing outside the box can reach that port.
 The bundle is only correct if the box is unreachable from outside:
 
 ```
-ss -ltnp | grep -v '127.0.0.1\|::1'     # must print nothing
+ss -ltnpH | grep -v '127.0.0.1\|\[::1\]'   # prints nothing of internkim's
 systemctl list-units | grep -E 'cloudflared|stunnel'   # must print nothing
 ```

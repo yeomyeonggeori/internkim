@@ -4,9 +4,9 @@ description: How a company's data is kept on the box that holds it, in the hoste
 icon: Share2
 ---
 
-This page is the design for keeping a company's data in three places.
-[Kim mini](/docs/kim-mini#more-than-one-box) says what a box is and which one
-holds the company.
+A company's data is kept in up to three places. [Kim
+mini](/kim-mini#more-than-one-box) says what a box is and which one holds the
+company.
 
 ## The rule
 
@@ -44,14 +44,17 @@ folders
 and only the holder may write them, by the `box_backup_*_by_the_holder` policies
 on `public.my_box_holds_the_company()`.
 
-A write counts once the store holds its piece. PostgreSQL waits for the WAL
-stream, which acknowledges a position only after its upload
-(`internal/walstream/follower.go`), and no message the agent sends leaves the
-box until the file barrier has kept every file written before it
-(`internal/filestream/barrier.go`, asked by chatd in
+A message counts once the store holds its piece. A commit to the messenger's
+database waits for the WAL stream, which acknowledges a position only after its
+upload (`internal/walstream/follower.go`). The agent's database commits without
+waiting (`internal/companyhost/databases.go`). Both databases write one WAL, so
+the upload a message waits for carries everything the agent wrote before it, and
+a box that dies suddenly loses only what the agent wrote since the last message.
+No message the agent sends leaves the box until the file barrier has kept every
+file written before it (`internal/filestream/barrier.go`, asked by chatd in
 `chatd/src/adapters/buzz/agent-files-kept.ts`). A follower on the holder's
 network never stands in for the store here, so one building's power cut costs no
-write.
+message.
 
 The log starts when a company's first box is claimed, while the database is
 empty and its first base backup is small. The holder keeps the log whenever it
@@ -71,9 +74,10 @@ roots, and gives the people in the roster it received their accounts
 journal, and the follower then reports to `/api/box/followed` the store's time
 for the newest piece or entry the round before listed. A piece the store dates
 earlier than one already listed can still become visible after that listing,
-and reporting the earlier round's time gives it a round to arrive. A round that
-holds nothing yet reports nothing: one with no base backup it can open, no full
-entry, or an entry the store does not hold.
+and reporting the earlier round's time gives it a round to arrive. A round
+reports only once the live copy has replayed the WAL the round before wrote, and
+one that holds nothing yet reports nothing: one with no base backup it can open,
+no full entry, or an entry the store does not hold.
 
 The rest of the log is kept before what needs it: a base backup's chunks before
 its manifest, an entry's chunks before the entry, a timeline's history before
@@ -117,13 +121,12 @@ one form that restores onto another PostgreSQL major.
 
 ## A company on one box
 
-A company on one box waits on the store for each write, as every other company
+A company on one box waits on the store for each message, as every other company
 does. People reach a box through the hosted service, and nothing a person uses
 on the box's own network writes: the pairing page only reads, and Wi-Fi and the
 admin password come from the hosted service. While the line is down the agent
-still writes when a schedule falls due or work is in flight. Its commits wait
-without a deadline, each holding one of its 30 database connections, so its
-scheduler stops at its next claim and the agent carries on from there when the
-line returns. admind stops waiting after two minutes, which leaves that write on
-the box alone. Mail is fetched only when asked and the relay's inbound queue is
-files, so neither writes to the database.
+still writes when a schedule falls due or work is in flight. Its commits land on
+the box without waiting and reach the store when the line returns. A commit to
+the messenger's database waits until then. admind stops waiting for one after two
+minutes, which leaves that write on the box alone. Mail is fetched only when
+asked and the relay's inbound queue is files, so neither writes to the database.

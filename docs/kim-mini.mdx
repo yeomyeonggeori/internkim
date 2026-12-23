@@ -6,11 +6,13 @@ icon: Bot
 
 Kim mini is a small computer sold with internkim installed. It is optional
 hardware. The same software runs on any computer a company already has, and
-[the host](/docs/running-the-host) is what both install.
+[the host](/running-the-host) is what both install.
 
 This page describes how a box that has never been configured becomes one
 company's host, and how it proves itself afterwards. A computer that installed
-the host without a connection file waits in the same way, as an empty box.
+the host without a connection file waits in the same way, as an empty box. What
+an administrator does here in company setup is on the company computer card,
+which the setup page and Settings → Host both show.
 
 ## Every box starts identical
 
@@ -25,7 +27,7 @@ gives the second one to answer `kimmini-2.local`, and the box reports the name i
 was given. The box renames itself only when its name differs and points
 `127.0.1.1` in `/etc/hosts` at the new name. Any Linux box named `kimmini` is
 renamed the same way, and one named anything else keeps its name. [What the
-computer has](/docs/running-the-host#what-the-computer-has) says when a box
+computer has](/running-the-host#what-the-computer-has) says when a box
 renames itself, sets up Wi-Fi or sets the `admin` password, and how each is
 turned off.
 
@@ -99,7 +101,7 @@ the file system.
 A box has one login account, `admin`, which the image makes, and it has no
 `sudo`. It is in `systemd-journal`, so it reads every log, and in
 `internkim-admin`, so it restarts the host's services and company setup can set
-its password. The host is updated from company setup, as any host is.
+its password. The host is updated from Settings → Host, as any Linux host is.
 
 The image leaves `admin` without a password. Once the box is connected, an
 administrator sets one in company setup, on the monitor or over SSH it is the
@@ -193,7 +195,7 @@ the same lease with nobody following.
 The company key is what the model key, mail passwords and backups are sealed to.
 The first box's own encryption key becomes it. A box added later announces its
 own key, and a box that already holds the company key seals it to the newcomer at
-its next check, within five minutes. Until then the setup page says the new box
+its next check, within a minute. Until then the setup page says the new box
 is receiving the key.
 
 An administrator can also keep the company key with a passkey on the setup page.
@@ -206,13 +208,14 @@ an admin to unseal it. The administrator unseals it with the same passkey in the
 browser, which seals it to the fresh box's encryption key, and the box restores the
 company from the hosted service.
 
-Every fifteen minutes the box that holds the company takes a snapshot of
+Every fifteen minutes a Linux box that holds the company takes a snapshot of
 everything a backup holds and keeps it in the hosted service, sealed to the
 company key, where any of the company's boxes can open it and nothing else can.
 A snapshot is cut into chunks by their content, and only chunks the holder has
 not kept before are sent, so a quiet quarter hour costs a few megabytes. Only
 the holder may write snapshots, so a box that has just let the company go cannot
-leave a stale one behind. The setup page shows when the newest one was made, and
+leave a stale one behind. For a company with several boxes the setup page shows
+when the newest snapshot or base backup was made, and
 `SNAPSHOTS_KEPT` in `/etc/internkim/company-host.env` says how many are kept,
 eight unless set.
 
@@ -225,15 +228,15 @@ WAL, so the upload a reply waits for carries everything the agent wrote before
 it. A base backup taken when streaming starts, and each day after, gives that
 WAL a starting point. Files are watched as they change and kept the same way.
 The messenger reports an attachment sent only once what it wrote is kept, and
-the agent waits up to 30 seconds for its files to be kept before it sends a
-reply. A company on one box waits the same way. When the hosted service cannot
-be reached, a write waits until it can be. A writer that stops waiting first
-leaves its write on the box alone: admind stops after two minutes, and the agent
-sends its reply after 30 seconds. `internkim wal-follow release` lets the
-database commit without waiting for the hosted service.
+each message the agent sends waits up to 30 seconds for the files written before
+it to be kept. A message whose files were not kept by then is not sent. A
+company on one box waits the same way. When the hosted service cannot be
+reached, a write waits until it can be. admind stops waiting after two minutes,
+which leaves its write on the box alone. `internkim wal-follow release` lets
+the database commit without waiting for the hosted service.
 
 Every follower holds the company once more, as the log leaves it
-([Keeping the company across boxes](/docs/seeding)). The setup page says whether
+([Keeping the company across boxes](/seeding)). The setup page says whether
 each box is ready: the holder while it holds the company key and checked in
 within the last three minutes, a follower once the log holds a base backup and
 its live copy has replayed the log through the newest piece the hosted service
@@ -353,16 +356,20 @@ then on.
 
 ## Models
 
-The administrator pastes an OpenRouter key at `intern.kim`. The browser encrypts it
-to the company key, and the ciphertext travels through the central plane to the
-box, which decrypts it on its own disk. The plane stores and relays a value it cannot
-read.
+The subscription decides what pays for the company's models. While it is `active`
+or `trialing`, the box reaches its models through the web app's model gateway,
+which calls OpenRouter with our key and charges the company's credits. The box
+asks the gateway with its own session, renewed every hour, and the setup page
+asks for no key.
 
-The subscription decides which pays. While it is `active` or `trialing`, the box
-reaches its models through the web app's model gateway, which calls
-OpenRouter with our key and charges the company's credits. The box asks it with
-its own session, renewed every hour. Without a subscription, a box that holds a
-key calls OpenRouter with it. The box asks the plane who pays about once a
-minute, and at once when the gateway refuses a call for credits. Its next model
-call goes to the new payer without a restart, and a call already under way
-finishes where it started. Removing the key takes it back from the box.
+Without a subscription, a box that holds a key calls OpenRouter with it. The
+administrator pastes the key at `intern.kim`, where the browser encrypts it to
+the company key, and the ciphertext travels through the central plane to the box,
+which decrypts it on its own disk. The plane stores and relays a value it cannot
+read. Removing the key at `intern.kim` takes it back from the box, while one typed
+in during the install stays on that computer. A key that is added, changed or
+removed at `intern.kim` restarts the box's services once.
+
+The box asks the plane who pays about once a minute, and at once when the gateway
+refuses a call for credits. Its next model call goes to the new payer without a
+restart, and a call already under way finishes where it started.
