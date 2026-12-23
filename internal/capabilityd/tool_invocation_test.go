@@ -4,24 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
-
-func TestDecodeToolInvokeRequestRequiresRequesterPersonIDForTrustedFlags(t *testing.T) {
-	_, errorValue := decodeToolInvokeRequest("message_send", strings.NewReader(`{
-		"context": {
-			"isScheduledRun": true
-		}
-	}`))
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "requesterPersonID is required") {
-		t.Fatalf("expected requesterPersonID requirement, got %v", errorValue)
-	}
-}
 
 func TestDecodeToolInvokeRequestRejectsReservedRequesterPersonID(t *testing.T) {
 	_, errorValue := decodeToolInvokeRequest("message_send", strings.NewReader(`{
@@ -231,117 +218,6 @@ func TestInvokeCapabilityToolRequiresDescriptorApproval(t *testing.T) {
 			}
 			assertCapabilityApprovalRequired(t, response, toolName)
 		})
-	}
-}
-
-func TestMessageSendIntoTheAnsweredConversationNeedsNoApproval(t *testing.T) {
-	channelThread := capabilities.ToolInvokeContext{ConversationID: "conversation-1", ConversationType: "channel", ChannelID: "channel-1", ReplyTargetID: "thread-1"}
-	requesterDirect := capabilities.ToolInvokeContext{ConversationID: "conversation-2", ConversationType: "direct", ChannelID: "channel-2", ReplyTargetID: "thread-2"}
-	testCases := []struct {
-		name             string
-		input            string
-		context          capabilities.ToolInvokeContext
-		requiresApproval bool
-	}{
-		{
-			name:             "directMessage still requires approval",
-			input:            `{"targetType":"directMessage","message":"안내"}`,
-			context:          capabilities.ToolInvokeContext{ConversationID: "conversation-1"},
-			requiresApproval: true,
-		},
-		{
-			name:             "currentThread in the originating conversation is pre-approved",
-			input:            `{"targetType":"currentThread","message":"안내"}`,
-			context:          capabilities.ToolInvokeContext{ConversationID: "conversation-1"},
-			requiresApproval: false,
-		},
-		{
-			name:             "currentThread without a trusted originating conversation still requires approval",
-			input:            `{"targetType":"currentThread","message":"안내"}`,
-			context:          capabilities.ToolInvokeContext{ConversationID: ""},
-			requiresApproval: true,
-		},
-		{
-			name:             "a direct message to the requester asked from their own direct conversation is that conversation",
-			input:            `{"targetType":"directMessage","message":"안내","attachments":["~/documents/report.pdf"]}`,
-			context:          requesterDirect,
-			requiresApproval: false,
-		},
-		{
-			name:             "a direct message to the requester asked from a channel thread goes somewhere else",
-			input:            `{"targetType":"directMessage","message":"안내"}`,
-			context:          channelThread,
-			requiresApproval: true,
-		},
-		{
-			name:             "a direct message to another person from the requester's direct conversation still requires approval",
-			input:            `{"targetType":"directMessage","personHint":"박예시","message":"안내"}`,
-			context:          requesterDirect,
-			requiresApproval: true,
-		},
-		{
-			name:             "malformed input falls through to approval required",
-			input:            `{"targetType":`,
-			context:          capabilities.ToolInvokeContext{ConversationID: "conversation-1"},
-			requiresApproval: true,
-		},
-	}
-
-	for _, testCase := range testCases {
-		t.Run(testCase.name, func(t *testing.T) {
-			request := capabilities.ToolInvokeRequest{
-				ToolName: "message_send",
-				Input:    json.RawMessage(testCase.input),
-				Context:  testCase.context,
-			}
-			descriptor := descriptorForCapabilityToolTest(t, request.ToolName)
-			response, isDenied := Service{}.capabilityToolApprovalDeniedResponse(context.Background(), request, descriptor)
-			if isDenied != testCase.requiresApproval {
-				t.Fatalf("expected requiresApproval=%v, got isDenied=%v response=%+v", testCase.requiresApproval, isDenied, response)
-			}
-			if isDenied {
-				assertCapabilityApprovalRequired(t, response, "message_send")
-			}
-		})
-	}
-}
-
-type answeredConversationCase struct {
-	Name                           string          `json:"name"`
-	IsScheduledRun                 bool            `json:"isScheduledRun"`
-	ConversationType               string          `json:"conversationType"`
-	ChannelID                      string          `json:"channelID"`
-	Input                          json.RawMessage `json:"input"`
-	LandsInTheAnsweredConversation bool            `json:"landsInTheAnsweredConversation"`
-}
-
-func TestCapabilitydAndTheTurnGateAgreeOnTheAnsweredConversation(t *testing.T) {
-	blueclawPath := filepath.Join("..", "..", ".dependency", "blueclaw")
-	if _, errorValue := os.Stat(filepath.Join(blueclawPath, "go.mod")); errorValue != nil {
-		t.Skip("blueclaw is not checked out: git submodule update --init --recursive")
-	}
-	document, errorValue := os.ReadFile(filepath.Join(blueclawPath, "internal", "approvalgate", "testdata", "answered_conversation_cases.json"))
-	if errorValue != nil {
-		t.Fatalf("blueclaw's turn gate no longer publishes the cases both gates are held to: %v", errorValue)
-	}
-	var cases []answeredConversationCase
-	if errorValue := json.Unmarshal(document, &cases); errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	for _, answeredCase := range cases {
-		request := capabilities.ToolInvokeRequest{
-			ToolName: "message_send",
-			Input:    answeredCase.Input,
-			Context: capabilities.ToolInvokeContext{
-				ConversationID:   "conversation-1",
-				ConversationType: answeredCase.ConversationType,
-				ChannelID:        answeredCase.ChannelID,
-				IsScheduledRun:   answeredCase.IsScheduledRun,
-			},
-		}
-		if sendsIntoTheAnsweredConversation(request) != answeredCase.LandsInTheAnsweredConversation {
-			t.Errorf("%s: blueclaw's turn gate says %v and capabilityd disagrees", answeredCase.Name, answeredCase.LandsInTheAnsweredConversation)
-		}
 	}
 }
 

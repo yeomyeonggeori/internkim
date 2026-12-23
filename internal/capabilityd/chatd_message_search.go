@@ -109,7 +109,7 @@ func (service Service) withDirectConversationResolved(ctx context.Context, reque
 }
 
 func isAskedByTheRequesterThemself(toolContext capabilities.ToolInvokeContext) bool {
-	return strings.TrimSpace(toolContext.TaskSource) == capabilities.TaskSourcePublicAPI
+	return isOrderedByTheRequesterDirectly(toolContext)
 }
 
 func (service Service) directMessageCounterpart(ctx context.Context, request capabilities.ToolInvokeRequest, personHint string) (messengerPerson, capabilities.ToolInvokeResponse, bool) {

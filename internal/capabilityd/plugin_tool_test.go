@@ -186,7 +186,7 @@ func newPluginTestRig(t *testing.T, script externalplugintest.ProviderScript, ke
 	return &pluginTestRig{
 		service: Service{
 			Configuration:      Configuration{CentralPlaneAppURL: pluginTestAppURL},
-			HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
+			HTTPClient:         &http.Client{Transport: answeringDirectCallRedemption(roundTripFunc(record.roundTrip))},
 			externalHTTPClient: provider.Server.Client(),
 			pluginFetcher:      fetcher,
 			secrets:            keeper,
@@ -202,7 +202,7 @@ func pluginCall(toolName string, input string) string {
 	call, _ := json.Marshal(map[string]any{
 		"toolName": toolName,
 		"input":    json.RawMessage(input),
-		"context":  map[string]string{"requesterEmail": pluginTestRequester, "taskSource": capabilities.TaskSourcePublicAPI},
+		"context":  map[string]string{"requesterEmail": pluginTestRequester, "directCallID": directCallMadeByTheRequester},
 	})
 	return string(call)
 }

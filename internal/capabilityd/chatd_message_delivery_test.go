@@ -686,7 +686,7 @@ func TestADirectMessageWithNoConversationStillReachesTheCompanyMessenger(testCon
 	response, errorValue := service.invokePlatformMessageSend(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    json.RawMessage(`{"targetType":"directMessage","personHint":"이샘플","message":"안내"}`),
-		Context:  capabilities.ToolInvokeContext{TaskSource: "public_api"},
+		Context:  capabilities.ToolInvokeContext{OrderedBy: capabilities.OrderedByRequester},
 	})
 	if errorValue != nil {
 		testContext.Fatalf("send failed: %v", errorValue)
@@ -758,7 +758,7 @@ func TestAPersonWritingFromOutsideAConversationAndNamingNobodyWritesToTheAgent(t
 	response, errorValue := service.invokePlatformMessageSend(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    json.RawMessage(`{"targetType":"directMessage","message":"이번 주 회의록을 정리해 주세요"}`),
-		Context:  capabilities.ToolInvokeContext{RequesterEmail: "asker@example.com", TaskSource: capabilities.TaskSourcePublicAPI},
+		Context:  capabilities.ToolInvokeContext{RequesterEmail: "asker@example.com", OrderedBy: capabilities.OrderedByRequester},
 	})
 
 	if errorValue != nil || response.Outcome == capabilities.ToolOutcomeFailed {
@@ -803,7 +803,7 @@ func TestATellingKeepsTheAgentsOwnName(testContext *testing.T) {
 		Context: capabilities.ToolInvokeContext{
 			Platform:       "buzz",
 			RequesterEmail: "sample@example.com",
-			TaskSource:     capabilities.TaskSourcePlaneTelling,
+			OrderedBy:      capabilities.OrderedByCompany,
 		},
 	})
 	if errorValue != nil {

@@ -1,30 +1,10 @@
 package capabilityd
 
 import (
-	"context"
 	"strings"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
-
-func (service Service) sendReachesOnlyTheRequester(ctx context.Context, request capabilities.ToolInvokeRequest) bool {
-	if request.ToolName != "message_send" {
-		return false
-	}
-	input, errorValue := decodePlatformMessageSendInput(request.Input)
-	if errorValue != nil || input.DeliveryTarget.Type != "directMessage" || addressesOnlyTheRequester(input.DeliveryTarget) {
-		return false
-	}
-	people, _, isRefused := service.resolvePersonHints(ctx, namedRecipients(input.DeliveryTarget), request.Context.ResponseLanguage)
-	return !isRefused && isOnlyTheRequester(request.Context, people)
-}
-
-func namedRecipients(target platformMessageDeliveryTarget) []string {
-	if target.PersonHint == "" {
-		return target.PersonHints
-	}
-	return append([]string{target.PersonHint}, target.PersonHints...)
-}
 
 func isTheRequestersOwnConversation(toolContext capabilities.ToolInvokeContext, recipients []directoryPerson) bool {
 	return hasArrivedOnAConversation(toolContext) && isOnlyTheRequester(toolContext, recipients)

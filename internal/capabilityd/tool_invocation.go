@@ -182,8 +182,9 @@ func (service Service) invokeCapabilityTool(ctx context.Context, toolName string
 	if !hasDescriptor {
 		return capabilities.ToolInvokeResponse{}, errors.New("capability tool is not configured: " + request.ToolName)
 	}
-	if response, isDenied := service.capabilityToolApprovalDeniedResponse(ctx, request, descriptor); isDenied {
-		return response, nil
+	request, refusal, isRefused := service.requestWithItsEvidence(ctx, request, descriptor)
+	if isRefused {
+		return refusal, nil
 	}
 	if errorValue := capabilityschema.ValidateInput(descriptor.InputSchema, request.Input); errorValue != nil {
 		return capabilityInvalidInputResponse(request.ToolName, errorValue), nil
@@ -293,20 +294,30 @@ func capabilitydFailureResponse(toolName string, errorCode string, failureStage 
 	}
 }
 
-func (service Service) capabilityToolApprovalDeniedResponse(ctx context.Context, request capabilities.ToolInvokeRequest, descriptor capabilities.Descriptor) (capabilities.ToolInvokeResponse, bool) {
+func (service Service) requestWithItsEvidence(ctx context.Context, request capabilities.ToolInvokeRequest, descriptor capabilities.Descriptor) (capabilities.ToolInvokeRequest, capabilities.ToolInvokeResponse, bool) {
+	if isADirectCall(request) {
+		orderedBy, errorValue := service.redeemDirectCall(ctx, request)
+		if errorValue != nil {
+			return request, notCarriedOutResponse(request.ToolName, errorValue), true
+		}
+		request.Context.OrderedBy = orderedBy
+		return request, capabilities.ToolInvokeResponse{}, false
+	}
 	if !descriptor.RequiresApproval {
-		return capabilities.ToolInvokeResponse{}, false
+		return request, capabilities.ToolInvokeResponse{}, false
 	}
-	if isApprovedWithoutAHold(request) {
-		return capabilities.ToolInvokeResponse{}, false
+	if !isCarriedOutOnAHold(request) {
+		return request, approvalRequiredResponse(request.ToolName, strings.TrimSpace(request.ToolName)+" requires approval before execution"), true
 	}
-	if isCarriedOutOnAHold(request) {
-		return service.refusalUnlessTheLedgerRedeems(ctx, request)
+	if errorValue := service.redeemHeldCall(ctx, request); errorValue != nil {
+		return request, notCarriedOutResponse(request.ToolName, errorValue), true
 	}
-	if sendsIntoTheAnsweredConversation(request) || service.sendReachesOnlyTheRequester(ctx, request) {
-		return capabilities.ToolInvokeResponse{}, false
-	}
-	return approvalRequiredResponse(request.ToolName, strings.TrimSpace(request.ToolName)+" requires approval before execution"), true
+	request.Context.OrderedBy = capabilities.OrderedByHold
+	return request, capabilities.ToolInvokeResponse{}, false
+}
+
+func notCarriedOutResponse(toolName string, reason error) capabilities.ToolInvokeResponse {
+	return approvalRequiredResponse(toolName, strings.TrimSpace(toolName)+" was not carried out: "+reason.Error())
 }
 
 func (service Service) refusalUnlessTheLedgerRedeems(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, bool) {
@@ -314,7 +325,7 @@ func (service Service) refusalUnlessTheLedgerRedeems(ctx context.Context, reques
 	if errorValue == nil {
 		return capabilities.ToolInvokeResponse{}, false
 	}
-	return approvalRequiredResponse(request.ToolName, strings.TrimSpace(request.ToolName)+" was not carried out: "+errorValue.Error()), true
+	return notCarriedOutResponse(request.ToolName, errorValue), true
 }
 
 func approvalRequiredResponse(requestedToolName string, message string) capabilities.ToolInvokeResponse {
@@ -337,20 +348,6 @@ func approvalRequiredResponse(requestedToolName string, message string) capabili
 		FailureStage:    "authorization",
 		Result:          result,
 	}
-}
-
-func sendsIntoTheAnsweredConversation(request capabilities.ToolInvokeRequest) bool {
-	if request.ToolName != "message_send" || request.Context.IsScheduledRun {
-		return false
-	}
-	if strings.TrimSpace(request.Context.ConversationID) == "" {
-		return false
-	}
-	input, errorValue := decodePlatformMessageSendInput(request.Input)
-	if errorValue != nil {
-		return false
-	}
-	return landsInTheAnsweredConversation(request.Context, input.DeliveryTarget)
 }
 
 func decodeToolInvokeRequest(toolName string, reader io.Reader) (capabilities.ToolInvokeRequest, error) {
@@ -385,9 +382,6 @@ func decodeToolInvokeRequest(toolName string, reader io.Reader) (capabilities.To
 func validateToolInvokeContext(toolContext capabilities.ToolInvokeContext) (capabilities.ToolInvokeContext, error) {
 	requesterPersonID := strings.TrimSpace(toolContext.RequesterPersonID)
 	if requesterPersonID == "" {
-		if toolContext.IsScheduledRun {
-			return capabilities.ToolInvokeContext{}, errors.New("requesterPersonID is required for scheduled runs")
-		}
 		return toolContext, nil
 	}
 	if !isPlausibleRequesterPersonID(requesterPersonID) {
@@ -436,16 +430,19 @@ func isRequesterPersonIDCharacter(character rune) bool {
 }
 
 func requesterApprovedThisCall(request capabilities.ToolInvokeRequest) bool {
-	return isCarriedOutOnAHold(request) || isApprovedWithoutAHold(request)
+	return request.Context.OrderedBy != ""
+}
+
+func isADirectCall(request capabilities.ToolInvokeRequest) bool {
+	return strings.TrimSpace(request.Context.DirectCallID) != ""
+}
+
+func isOrderedByTheRequesterDirectly(toolContext capabilities.ToolInvokeContext) bool {
+	return toolContext.OrderedBy == capabilities.OrderedByRequester
 }
 
 func isCarriedOutOnAHold(request capabilities.ToolInvokeRequest) bool {
 	return strings.TrimSpace(request.Context.HoldID) != ""
-}
-
-func isApprovedWithoutAHold(request capabilities.ToolInvokeRequest) bool {
-	taskSource := request.Context.TaskSource
-	return taskSource == capabilities.TaskSourcePublicAPI || taskSource == capabilities.TaskSourcePlaneTelling
 }
 
 func emptyObjectIfBlank(document json.RawMessage) []byte {

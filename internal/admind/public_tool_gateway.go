@@ -261,6 +261,8 @@ func (service *Service) invokePublicTool(responseWriter http.ResponseWriter, req
 	toolRequest.Context = publicToolInvokeContext(actor.Actor)
 	toolRequest.PrivacyClass = descriptor.PrivacyClass
 	toolRequest.RequiresUserPresence = descriptor.RequiresUserPresence
+	toolRequest.Context.DirectCallID = service.directCalls.open(capabilities.OrderedByRequester, actor.Actor.PersonID, toolName, toolRequest.Input)
+	defer service.directCalls.close(toolRequest.Context.DirectCallID)
 	response, errorValue := service.invokeCapabilityTool(request.Context(), toolRequest)
 	service.writeCapabilityResponse(responseWriter, response, errorValue)
 }
@@ -497,7 +499,6 @@ func publicToolInvokeContext(actor capabilities.ActorContext) capabilities.ToolI
 		RequesterPersonID: actor.PersonID,
 		RequesterEmail:    strings.ToLower(strings.TrimSpace(actor.Email)),
 		RequesterName:     actor.DisplayName,
-		TaskSource:        capabilities.TaskSourcePublicAPI,
 	}
 }
 

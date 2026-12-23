@@ -45,7 +45,7 @@ func (service Service) invokeHostUpdateTool(ctx context.Context, request capabil
 }
 
 func asksThePublicAPIToHoldTheUpdate(request capabilities.ToolInvokeRequest) bool {
-	if request.Context.TaskSource != capabilities.TaskSourcePublicAPI {
+	if !isOrderedByTheRequesterDirectly(request.Context) {
 		return false
 	}
 	var input struct {

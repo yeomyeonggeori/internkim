@@ -12,6 +12,7 @@ import (
 
 const (
 	tellDirectMessagePath     = "/tell/api/direct-message"
+	tellingActorSource        = "plane_telling"
 	tellDirectMessageToolName = "message_send"
 	tellDirectMessageCeiling  = 1 << 18
 )
@@ -53,6 +54,8 @@ func (service *Service) handleTellDirectMessage(responseWriter http.ResponseWrit
 		return
 	}
 
+	toolRequest.Context.DirectCallID = service.directCalls.open(capabilities.OrderedByCompany, toolRequest.Context.RequesterPersonID, toolRequest.ToolName, toolRequest.Input)
+	defer service.directCalls.close(toolRequest.Context.DirectCallID)
 	response, errorValue := service.invokeCapabilityTool(request.Context(), toolRequest)
 	service.writeCapabilityResponse(responseWriter, response, errorValue)
 }
@@ -96,7 +99,7 @@ func tellDirectMessageActorContext(actor userActor) capabilities.ActorContext {
 		PersonID:    strings.TrimSpace(actor.UserID),
 		Email:       strings.ToLower(strings.TrimSpace(actor.Email)),
 		DisplayName: strings.TrimSpace(actor.Name),
-		Source:      capabilities.TaskSourcePlaneTelling,
+		Source:      tellingActorSource,
 		Scopes:      normalizePublicAPIPermissions([]string{publicAPIPermissionWrite}),
 		IsAdmin:     actor.isAdmin(),
 	}
@@ -107,6 +110,5 @@ func tellDirectMessageInvokeContext(actor capabilities.ActorContext) capabilitie
 		RequesterPersonID: actor.PersonID,
 		RequesterEmail:    actor.Email,
 		RequesterName:     actor.DisplayName,
-		TaskSource:        capabilities.TaskSourcePlaneTelling,
 	}
 }

@@ -203,8 +203,9 @@ type OpenedFile struct {
 }
 
 const (
-	TaskSourcePublicAPI    = "public_api"
-	TaskSourcePlaneTelling = "plane_telling"
+	OrderedByRequester = "requester"
+	OrderedByCompany   = "company"
+	OrderedByHold      = "hold"
 )
 
 type ToolInvokeContext struct {
@@ -212,9 +213,8 @@ type ToolInvokeContext struct {
 	RequesterEmail          string `json:"requesterEmail,omitempty"`
 	RequesterName           string `json:"requesterName,omitempty"`
 	RequesterPlatformUserID string `json:"requesterPlatformUserID,omitempty"`
-	TaskSource              string `json:"taskSource,omitempty"`
-	IsScheduledRun          bool   `json:"isScheduledRun,omitempty"`
 	HoldID                  string `json:"holdID,omitempty"`
+	DirectCallID            string `json:"directCallID,omitempty"`
 	TaskRunID               string `json:"taskRunID,omitempty"`
 	ConversationID          string `json:"conversationID,omitempty"`
 	ConversationType        string `json:"conversationType,omitempty"`
@@ -223,6 +223,18 @@ type ToolInvokeContext struct {
 	ReplyTargetID           string `json:"replyTargetID,omitempty"`
 	Platform                string `json:"platform,omitempty"`
 	ResponseLanguage        string `json:"responseLanguage,omitempty"`
+	OrderedBy               string `json:"-"`
+}
+
+type DirectCallRedemption struct {
+	DirectCallID      string          `json:"directCallID"`
+	RequesterPersonID string          `json:"requesterPersonID"`
+	ToolName          string          `json:"toolName"`
+	ToolInput         json.RawMessage `json:"toolInput"`
+}
+
+type DirectCallRedeemed struct {
+	OrderedBy string `json:"orderedBy"`
 }
 
 type ActorContext struct {

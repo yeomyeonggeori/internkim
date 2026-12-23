@@ -93,7 +93,7 @@ func TestAHeldCallIsRedeemedAsTheCallItIs(t *testing.T) {
 		t.Fatal(errorValue)
 	}
 
-	_, isDenied := service.capabilityToolApprovalDeniedResponse(context.Background(), request, descriptorForCapabilityToolTest(t, "message_send"))
+	_, _, isDenied := service.requestWithItsEvidence(context.Background(), request, descriptorForCapabilityToolTest(t, "message_send"))
 
 	if isDenied {
 		t.Fatal("a hold the ledger redeemed was refused")
@@ -117,7 +117,7 @@ func TestAHeldCallIsRefusedWhenTheLedgerCannotBeReached(t *testing.T) {
 		t.Fatal(errorValue)
 	}
 
-	response, isDenied := service.capabilityToolApprovalDeniedResponse(context.Background(), request, descriptorForCapabilityToolTest(t, "message_send"))
+	_, response, isDenied := service.requestWithItsEvidence(context.Background(), request, descriptorForCapabilityToolTest(t, "message_send"))
 
 	if !isDenied || response.ErrorCode != "approval_required" {
 		t.Fatalf("an approval nobody could confirm was taken as given: %+v", response)

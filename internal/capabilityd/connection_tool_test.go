@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/box"
-	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin/externalplugintest"
 )
@@ -52,7 +51,7 @@ func newConnectionRigOf(t *testing.T, clientSource string, provider *externalplu
 		toolResultForgettingPath: `{"taskRuns":2,"toolCalls":3,"modelExchanges":7}`,
 	}}
 	keeper := &recordingSecretKeeper{}
-	fixture.service.HTTPClient = &http.Client{Transport: recordOrNetwork{record: record}}
+	fixture.service.HTTPClient = &http.Client{Transport: answeringDirectCallRedemption(recordOrNetwork{record: record})}
 	fixture.service.externalHTTPClient = provider.Server.Client()
 	fixture.service.secrets = keeper
 	fixture.service.companyKeyring = func() (box.Keyring, error) { return keyring, nil }
@@ -257,7 +256,7 @@ func TestAServerNobodyInstalledOffersTheNearest(t *testing.T) {
 const disconnectingPerson = "person-sample"
 
 func disconnecting() map[string]string {
-	return map[string]string{"requesterEmail": connectingRequester, "requesterPersonID": disconnectingPerson, "taskSource": capabilities.TaskSourcePublicAPI}
+	return map[string]string{"requesterEmail": connectingRequester, "requesterPersonID": disconnectingPerson, "directCallID": directCallMadeByTheRequester}
 }
 
 func disconnectedCalendar(t *testing.T, rig *connectionRig) connectionDeleteResult {

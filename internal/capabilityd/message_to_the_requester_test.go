@@ -35,6 +35,8 @@ func requesterConversationService(t *testing.T, recorder *requesterConversationR
 			var named map[string]string
 			_ = json.NewDecoder(request.Body).Decode(&named)
 			answerAsTheRelay(t, responseWriter, request.URL.Path, named["path"])
+		case request.URL.Path == heldCallRedemptionPath:
+			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"holdID": "held-requester-only"})
 		case request.URL.Path == "/v1/platform/buzz/dm.post":
 			recorder.directPosted++
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"channelID": "dm-1", "messageID": "post-1"})
@@ -45,6 +47,7 @@ func requesterConversationService(t *testing.T, recorder *requesterConversationR
 	t.Cleanup(server.Close)
 	return Service{Configuration: Configuration{
 		AdmindBaseURL:         server.URL,
+		BlueclawBaseURL:       server.URL,
 		ChatdEndpoint:         server.URL,
 		ChatdPlatform:         "buzz",
 		RelayBaseURL:          server.URL,
@@ -62,6 +65,12 @@ func requesterDirectConversation() capabilities.ToolInvokeContext {
 		ChannelID:         "channel-2",
 		ReplyTargetID:     "thread-2",
 	}
+}
+
+func onTheHoldTheGateDecided(toolContext capabilities.ToolInvokeContext) capabilities.ToolInvokeContext {
+	toolContext.HoldID = "held-requester-only"
+	toolContext.TaskRunID = "run-1"
+	return toolContext
 }
 
 func messageSendCarryingAReport(input string, toolContext capabilities.ToolInvokeContext) capabilities.ToolInvokeRequest {
@@ -92,10 +101,10 @@ func TestAMessageNamingTheRequesterLandsInTheirConversationWithItsFile(t *testin
 			service := requesterConversationService(t, recorder)
 			input := `{"targetType":"directMessage","personHint":"` + personHint + `","message":"요청하신 PDF입니다","attachments":["/workspace/private/people/person-sample/documents/보고서.pdf"]}`
 
-			response := invokeThroughTheRoute(t, service, messageSendCarryingAReport(input, requesterDirectConversation()))
+			response := invokeThroughTheRoute(t, service, messageSendCarryingAReport(input, onTheHoldTheGateDecided(requesterDirectConversation())))
 
 			if capabilityResponseIsFailure(response) {
-				t.Fatalf("a message to the requester, whom the turn gate lets through unasked, was refused: %s", response.Content)
+				t.Fatalf("a message to the requester, on the hold the turn gate decided unasked, was refused: %s", response.Content)
 			}
 			if recorder.directPosted != 0 || len(recorder.posted) != 1 {
 				t.Fatalf("expected one post in the conversation and no direct message from the requester to themselves, got posts=%+v direct=%d", recorder.posted, recorder.directPosted)
@@ -132,7 +141,7 @@ func TestAMessageNamingTheRequesterFromAChannelSaysWhereToReply(t *testing.T) {
 	channelThread.ReplyTargetID = "thread-1"
 	input := `{"targetType":"directMessage","personHint":"이샘플","message":"요청하신 PDF입니다","attachments":["/workspace/private/people/person-sample/documents/보고서.pdf"]}`
 
-	response := invokeThroughTheRoute(t, service, messageSendCarryingAReport(input, channelThread))
+	response := invokeThroughTheRoute(t, service, messageSendCarryingAReport(input, onTheHoldTheGateDecided(channelThread)))
 
 	if response.ErrorCode != "unsupported_target" || !strings.Contains(response.Content, "targetType=currentThread") {
 		t.Fatalf("expected the steer to reply in the thread, got %+v", response)
