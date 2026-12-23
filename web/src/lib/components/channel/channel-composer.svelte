@@ -105,13 +105,13 @@
 	let isLocalSending = $state(false);
 	let submitGeneration = 0;
 	const isCurrentlySending = $derived(isSending || isLocalSending);
-	const offersStop = $derived(isStoppable && onStop !== undefined);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let form = $state<HTMLFormElement | null>(null);
 	const pendingAttachments = new PendingAttachments();
 	const messageEdit = new ComposerMessageEdit();
 	const voice = new VoiceInput(hear);
 	const hasContent = $derived(value.trim() !== '' || pendingAttachments.items.length > 0);
+	const offersStop = $derived(isStoppable && onStop !== undefined && !hasContent);
 	const canSend = $derived(!disabled && !isCurrentlySending && hasContent && pendingAttachments.isReady);
 
 	let shownDraftKey: string | undefined = undefined;
