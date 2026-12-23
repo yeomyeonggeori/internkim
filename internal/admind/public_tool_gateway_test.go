@@ -90,7 +90,7 @@ func TestPublicToolGatewayAllowsConnectWithWritePermission(t *testing.T) {
 		if request.ToolName != "mail_connection_start" {
 			t.Fatalf("tool name = %q", request.ToolName)
 		}
-		if request.Context.TaskSource != capabilities.TaskSourcePublicAPI {
+		if request.Context.DirectCallID == "" {
 			t.Fatalf("the call reached the capability daemon as %#v", request.Context)
 		}
 		return capabilities.ToolInvokeResponse{Provider: "internkim", SelectedBackend: "device", ToolName: request.ToolName, Status: "connection_required", Result: json.RawMessage(`{"authorizationURL":"https://example.com/oauth"}`)}
@@ -134,7 +134,7 @@ func TestPublicToolGatewayAllowsDeletePermission(t *testing.T) {
 		if request.ToolName != "task_delete" {
 			t.Fatalf("tool name = %q", request.ToolName)
 		}
-		if request.Context.TaskSource != capabilities.TaskSourcePublicAPI {
+		if request.Context.DirectCallID == "" {
 			t.Fatalf("the call reached the capability daemon as %#v", request.Context)
 		}
 		return capabilities.ToolInvokeResponse{Provider: "internkim", SelectedBackend: "device", ToolName: request.ToolName, Status: "deleted", Result: json.RawMessage(`{"status":"deleted"}`)}
@@ -396,8 +396,8 @@ func TestPublicAPICarriesNoConversationAtAll(t *testing.T) {
 	if invoked.Context.Platform != "" || invoked.Context.ConversationID != "" || invoked.Context.ChannelID != "" || invoked.Context.ReplyTargetID != "" {
 		t.Fatalf("the public API is a door, not a conversation: %#v", invoked.Context)
 	}
-	if invoked.Context.TaskSource != "public_api" {
-		t.Fatalf("task source = %q", invoked.Context.TaskSource)
+	if invoked.Context.DirectCallID == "" {
+		t.Fatalf("the call carried no record of who made it: %#v", invoked.Context)
 	}
 }
 
@@ -426,7 +426,7 @@ func TestThePublicAPICallIsTheAdministratorsConfirmationOfAHostUpdate(t *testing
 			if response.Code != http.StatusOK {
 				t.Fatalf("status = %d body = %s", response.Code, response.Body.String())
 			}
-			if invoked.Context.TaskSource != capabilities.TaskSourcePublicAPI {
+			if invoked.Context.DirectCallID == "" {
 				t.Fatalf("the call reached the capability daemon as %#v", invoked.Context)
 			}
 			if invoked.Context.RequesterEmail != "admin@example.com" || invoked.Context.RequesterPersonID != "user-admin" || invoked.Context.ConversationID != "" {

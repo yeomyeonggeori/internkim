@@ -48,6 +48,7 @@ func (service *Service) registerTaskRoutes(multiplexer *http.ServeMux) {
 	multiplexer.HandleFunc(taskAPIPrefix+"/", service.handleTaskAPI)
 	multiplexer.HandleFunc(recordToolPathPrefix, service.handleRecordTool)
 	multiplexer.HandleFunc(tellDirectMessagePath, service.handleTellDirectMessage)
+	multiplexer.HandleFunc(directCallRedemptionPath, service.handleDirectCallRedemption)
 	multiplexer.HandleFunc(browserScreenPath, service.handleBrowserScreen)
 	multiplexer.HandleFunc(retiredTaskAPIPrefix+"/", http.NotFound)
 }

@@ -157,7 +157,7 @@ func searchAskedOfChatd(t *testing.T, chatd *standingIn) []chatdMessageSearchReq
 
 func askedThroughTheAPI(toolName string, input string) capabilities.ToolInvokeRequest {
 	request := channelToolCall(toolName, input)
-	request.Context.TaskSource = capabilities.TaskSourcePublicAPI
+	request.Context.OrderedBy = capabilities.OrderedByRequester
 	return request
 }
 

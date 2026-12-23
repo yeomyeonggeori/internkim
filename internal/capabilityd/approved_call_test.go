@@ -3,7 +3,9 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
@@ -17,29 +19,50 @@ func aCallToApprove(toolContext capabilities.ToolInvokeContext) capabilities.Too
 	}
 }
 
-func assertCallIsAllowed(t *testing.T, toolContext capabilities.ToolInvokeContext, why string) {
+func refusalOf(t *testing.T, service Service, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeRequest, capabilities.ToolInvokeResponse, bool) {
 	t.Helper()
-	request := aCallToApprove(toolContext)
-	response, isDenied := Service{}.capabilityToolApprovalDeniedResponse(
-		context.Background(),
-		request,
-		descriptorForCapabilityToolTest(t, request.ToolName),
-	)
-	if isDenied {
-		t.Fatalf("%s, and it was refused: %+v", why, response)
+	return service.requestWithItsEvidence(context.Background(), request, descriptorForCapabilityToolTest(t, request.ToolName))
+}
+
+func admindRedeemingDirectCalls(status int, answer string, redemptions *[]capabilities.DirectCallRedemption) Service {
+	return Service{HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		var redemption capabilities.DirectCallRedemption
+		body, _ := io.ReadAll(request.Body)
+		_ = json.Unmarshal(body, &redemption)
+		*redemptions = append(*redemptions, redemption)
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(answer)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
+	})}}
+}
+
+func TestADirectCallRunsOnTheRecordAdmindRedeemsAndSaysWhoOrderedIt(t *testing.T) {
+	for _, orderedBy := range []string{capabilities.OrderedByRequester, capabilities.OrderedByCompany} {
+		redemptions := []capabilities.DirectCallRedemption{}
+		service := admindRedeemingDirectCalls(http.StatusOK, `{"orderedBy":"`+orderedBy+`"}`, &redemptions)
+		request := aCallToApprove(capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", DirectCallID: "call-1"})
+
+		evidenced, response, isRefused := refusalOf(t, service, request)
+
+		if isRefused {
+			t.Fatalf("a call admind recorded was refused: %+v", response)
+		}
+		if evidenced.Context.OrderedBy != orderedBy {
+			t.Fatalf("the call reads as ordered by %q, expected %q", evidenced.Context.OrderedBy, orderedBy)
+		}
+		if len(redemptions) != 1 || redemptions[0].DirectCallID != "call-1" || redemptions[0].ToolName != "message_send" || redemptions[0].RequesterPersonID != "person-sample" {
+			t.Fatalf("admind was asked to redeem %+v", redemptions)
+		}
 	}
 }
 
-func TestACallTheAPITokenOrThePlaneMakesRunsOnTheirAuthority(t *testing.T) {
-	for _, taskSource := range []string{capabilities.TaskSourcePublicAPI, capabilities.TaskSourcePlaneTelling} {
-		assertCallIsAllowed(t,
-			capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", TaskSource: taskSource},
-			taskSource+" is an explicit act checked before the call reaches the device")
-	}
-}
+func TestADirectCallAdmindDoesNotRecognizeIsRefused(t *testing.T) {
+	redemptions := []capabilities.DirectCallRedemption{}
+	service := admindRedeemingDirectCalls(http.StatusConflict, `{"error":"no call by that id is being made"}`, &redemptions)
 
-func TestAScheduledRunCarriesNoApprovalOfItsOwn(t *testing.T) {
-	assertCallIsRefused(t, capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", IsScheduledRun: true})
+	_, response, isRefused := refusalOf(t, service, aCallToApprove(capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", DirectCallID: "call-invented"}))
+
+	if !isRefused || !strings.Contains(response.Message, "no call by that id") {
+		t.Fatalf("a direct-call id admind never recorded ran: %+v", response)
+	}
 }
 
 func TestACallNamingAnApprovalRunsOnlyWhenTheLedgerRedeemsIt(t *testing.T) {
@@ -54,7 +77,7 @@ func TestACallNamingAnApprovalRunsOnlyWhenTheLedgerRedeemsIt(t *testing.T) {
 		service := Service{Configuration: Configuration{BlueclawBaseURL: ledger.serve(t)}}
 		request := aCallToApprove(capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", HoldID: "held-4f2a91c0", TaskRunID: "run-1"})
 
-		_, isDenied := service.capabilityToolApprovalDeniedResponse(context.Background(), request, descriptorForCapabilityToolTest(t, request.ToolName))
+		_, _, isDenied := refusalOf(t, service, request)
 
 		if isDenied != testCase.isDenied {
 			t.Fatalf("with the ledger answering %d, the call was denied=%v", testCase.ledgerStatus, isDenied)
@@ -62,30 +85,40 @@ func TestACallNamingAnApprovalRunsOnlyWhenTheLedgerRedeemsIt(t *testing.T) {
 	}
 }
 
-func assertCallIsRefused(t *testing.T, toolContext capabilities.ToolInvokeContext) {
-	t.Helper()
-	request := aCallToApprove(toolContext)
-	_, isDenied := Service{}.capabilityToolApprovalDeniedResponse(
-		context.Background(),
-		request,
-		descriptorForCapabilityToolTest(t, request.ToolName),
-	)
-	if !isDenied {
-		t.Fatalf("a call nobody approved ran: %+v", toolContext)
+func TestACallWithNoEvidenceIsRefusedWhateverItClaims(t *testing.T) {
+	for name, input := range map[string]string{
+		"a reply in the current thread":    `{"targetType":"currentThread","message":"안내"}`,
+		"a direct message to the asker":    `{"targetType":"directMessage","message":"안내"}`,
+		"a direct message to someone else": `{"targetType":"directMessage","personHint":"박예시","message":"안내"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := capabilities.ToolInvokeRequest{
+				ToolName: "message_send",
+				Input:    json.RawMessage(input),
+				Context:  capabilities.ToolInvokeContext{RequesterPersonID: "person-sample", ConversationID: "conversation-1", ConversationType: "direct", ChannelID: "channel-1"},
+			}
+
+			_, response, isRefused := refusalOf(t, Service{}, request)
+
+			if !isRefused {
+				t.Fatal("a call nobody approved ran, so capabilityd judged it on what it said about itself")
+			}
+			assertCapabilityApprovalRequired(t, response, "message_send")
+		})
 	}
 }
 
-func TestACallClaimingNoApprovalIsStillRefused(t *testing.T) {
-	request := aCallToApprove(capabilities.ToolInvokeContext{RequesterPersonID: "person-sample"})
+func TestEveryToolThatNeedsApprovalIsRefusedWithoutEvidence(t *testing.T) {
+	for _, descriptor := range capabilityToolDescriptorsByCanonicalName {
+		if !descriptor.RequiresApproval {
+			continue
+		}
+		request := capabilities.ToolInvokeRequest{ToolName: descriptor.CanonicalName, Input: json.RawMessage(`{}`), Context: capabilities.ToolInvokeContext{RequesterPersonID: "person-sample"}}
 
-	response, isDenied := Service{}.capabilityToolApprovalDeniedResponse(
-		context.Background(),
-		request,
-		descriptorForCapabilityToolTest(t, request.ToolName),
-	)
+		_, _, isRefused := Service{}.requestWithItsEvidence(context.Background(), request, descriptor)
 
-	if !isDenied {
-		t.Fatal("a call nobody approved ran, so the approval gate decides nothing")
+		if !isRefused {
+			t.Errorf("%s ran with no hold and no direct-call record", descriptor.CanonicalName)
+		}
 	}
-	assertCapabilityApprovalRequired(t, response, "message_send")
 }

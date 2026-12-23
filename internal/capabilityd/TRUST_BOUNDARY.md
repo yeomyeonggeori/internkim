@@ -13,10 +13,10 @@ Blueclaw POSIX helper. Those identities use a requester primary group plus
 service group and should not be able to open the host capability socket
 directly.
 
-`RequesterPersonID` and `IsScheduledRun` are therefore trusted at the Blueclaw runtime boundary, not at the model/tool-code
-boundary. `capabilityd` still rejects malformed requester IDs at decode time,
-and requires a requester ID when the scheduled-run flag is present, as defense in
-depth.
+`RequesterPersonID` is therefore trusted at the Blueclaw runtime boundary, not
+at the model/tool-code boundary. `capabilityd` still rejects malformed requester
+IDs at decode time, as defense in depth. Nothing in the context says where a
+call came from, and capabilityd decides no approval from it.
 
 `HoldID` is not taken on trust. A call that needs approval and names a hold is
 carried out only after Blueclaw's ledger redeems it at
@@ -25,3 +25,15 @@ input the call carries. The ledger refuses a hold that run does not hold, one
 another person asked for, one its requester did not approve, one approved for a
 different call, and one already redeemed. A refusal, or a ledger that cannot be
 reached, answers `approval_required`.
+
+`DirectCallID` is not taken on trust either. admind records a call a member
+makes through the public API, or a telling the company sends, once it has
+authenticated it, and names the record in the call. capabilityd redeems it once
+at admind's `POST /capability/api/direct-call/redeem` with the requester, tool
+and input the call carries; admind keeps the record only while it holds the
+request open. The redemption answers who ordered the call (`requester` or
+`company`), which is what the tools that speak or read as someone go by.
+
+A call that needs approval runs only on one of the two. Every other reason a
+call may proceed is decided once, by Blueclaw's gate, which writes it as a
+hold.

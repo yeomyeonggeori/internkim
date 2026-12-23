@@ -63,7 +63,7 @@ func sendDirectMessage(t *testing.T, service Service, input string, toolContext 
 	return response
 }
 
-var askedByAMember = capabilities.ToolInvokeContext{RequesterEmail: "asker@example.com", TaskSource: capabilities.TaskSourcePublicAPI}
+var askedByAMember = capabilities.ToolInvokeContext{RequesterEmail: "asker@example.com", OrderedBy: capabilities.OrderedByRequester}
 
 func keptUnderTheRequestersKey(t *testing.T, asked []fileAskedOfTheRelay) {
 	t.Helper()
@@ -149,7 +149,7 @@ func TestATellingThatNamesFilesIsRefusedRatherThanSentWithoutThem(t *testing.T) 
 	service := directMessageStandInService(t, standIn)
 
 	response := sendDirectMessage(t, service, `{"targetType":"directMessage","personHint":"이샘플","message":"결재 문서입니다","attachments":["/workspace/approval.png"]}`,
-		capabilities.ToolInvokeContext{RequesterEmail: "sample@example.com", TaskSource: capabilities.TaskSourcePlaneTelling})
+		capabilities.ToolInvokeContext{RequesterEmail: "sample@example.com", OrderedBy: capabilities.OrderedByCompany})
 
 	if response.ErrorCode != "attachments_unsupported" {
 		t.Fatalf("expected the telling with files refused, got %+v", response)

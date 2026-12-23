@@ -132,7 +132,7 @@ func (service Service) postChatdDirectMessage(ctx context.Context, request capab
 }
 
 func speaksAsTheRequester(toolContext capabilities.ToolInvokeContext) bool {
-	return strings.TrimSpace(toolContext.RequesterEmail) != "" && strings.TrimSpace(toolContext.TaskSource) != capabilities.TaskSourcePlaneTelling
+	return strings.TrimSpace(toolContext.RequesterEmail) != "" && toolContext.OrderedBy != capabilities.OrderedByCompany
 }
 
 // The company derives Buzz identity from a member's address, and only the host

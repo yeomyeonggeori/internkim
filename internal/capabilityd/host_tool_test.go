@@ -21,13 +21,13 @@ type admindStandIn struct {
 }
 
 func serviceAskingAdmind(admind *admindStandIn) Service {
-	return Service{HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+	return Service{HTTPClient: &http.Client{Transport: answeringDirectCallRedemption(roundTripFunc(func(request *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(request.Body)
 		admind.paths = append(admind.paths, request.URL.Path)
 		admind.bodies = append(admind.bodies, string(body))
 		admind.emails = append(admind.emails, request.Header.Get(admindRequesterEmailHeader))
 		return &http.Response{StatusCode: admind.status, Body: io.NopCloser(strings.NewReader(admind.answer)), Header: http.Header{"Content-Type": {"application/json"}}}, nil
-	})}}
+	}))}}
 }
 
 func hostUpdateCall(input string, toolContext capabilityprotocol.ToolInvokeContext) capabilities.ToolInvokeRequest {
@@ -52,9 +52,8 @@ func TestTheHostUpdateTellsAdmindWhetherTheRequesterApprovedThisCall(t *testing.
 		isApproved bool
 	}{
 		{"an unapproved call", capabilityprotocol.ToolInvokeContext{}, false},
-		{"a scheduled run on no hold", capabilityprotocol.ToolInvokeContext{IsScheduledRun: true}, false},
-		{"a held call spent", capabilityprotocol.ToolInvokeContext{HoldID: "held-1"}, true},
-		{"a scheduled run on the hold its schedule approved", capabilityprotocol.ToolInvokeContext{IsScheduledRun: true, HoldID: "held-2"}, true},
+		{"a call on a redeemed hold", capabilityprotocol.ToolInvokeContext{OrderedBy: capabilities.OrderedByHold}, true},
+		{"a call the requester made directly", capabilityprotocol.ToolInvokeContext{OrderedBy: capabilities.OrderedByRequester}, true},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			admind := &admindStandIn{status: http.StatusForbidden, answer: `{"errorCode":"approval_required","message":"host_update requires the requester's approval before it runs"}`}
@@ -102,7 +101,7 @@ func TestAHostUpdateAdmindRefusesComesBackAsAFailureBeforeAnyQuestion(t *testing
 }
 
 func publicAPIHostUpdate(input string) string {
-	return `{"toolName":"host_update","input":` + input + `,"context":{"requesterPersonID":"person-1","requesterEmail":"member1@example.com","taskSource":"public_api","holdID":"held-test"}}`
+	return `{"toolName":"host_update","input":` + input + `,"context":{"requesterPersonID":"person-1","requesterEmail":"member1@example.com","directCallID":"` + directCallMadeByTheRequester + `"}}`
 }
 
 func TestAHostUpdateCalledThroughThePublicAPIStartsAsTheCallerAsked(t *testing.T) {

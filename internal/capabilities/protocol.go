@@ -23,11 +23,14 @@ const (
 	ToolOutcomeFailed    = capabilityprotocol.ToolOutcomeFailed
 	ToolOutcomeDenied    = capabilityprotocol.ToolOutcomeDenied
 
-	TaskSourcePublicAPI    = capabilityprotocol.TaskSourcePublicAPI
-	TaskSourcePlaneTelling = capabilityprotocol.TaskSourcePlaneTelling
+	OrderedByRequester = capabilityprotocol.OrderedByRequester
+	OrderedByCompany   = capabilityprotocol.OrderedByCompany
+	OrderedByHold      = capabilityprotocol.OrderedByHold
 )
 
 type Descriptor = capabilityprotocol.Descriptor
+type DirectCallRedemption = capabilityprotocol.DirectCallRedemption
+type DirectCallRedeemed = capabilityprotocol.DirectCallRedeemed
 type ToolDescriptor = capabilityprotocol.ToolDescriptor
 type CompletionEvidenceDescriptor = capabilityprotocol.CompletionEvidenceDescriptor
 type ToolResultContract = capabilityprotocol.ToolResultContract

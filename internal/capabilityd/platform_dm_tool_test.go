@@ -151,9 +151,6 @@ func TestPlatformDMSendAmbiguousRecipientDoesNotSend(t *testing.T) {
 	response, errorValue := service.invokePlatformMessageTool(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    []byte(`{"targetType":"directMessage","personHint":"lee","message":"테스트"}`),
-		Context: capabilities.ToolInvokeContext{
-			IsScheduledRun: true,
-		},
 	})
 	if errorValue != nil {
 		t.Fatal(errorValue)
@@ -171,7 +168,6 @@ func TestPlatformMessageSendAmbiguousRecipientReturnsCandidatesWithoutSending(t 
 	response, errorValue := service.invokePlatformMessageTool(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    []byte(`{"targetType":"directMessage","personHint":"lee","message":"테스트"}`),
-		Context:  capabilities.ToolInvokeContext{IsScheduledRun: true},
 	})
 	if errorValue != nil {
 		t.Fatal(errorValue)
@@ -244,7 +240,6 @@ func TestPlatformMessageSendTellsTwoPeopleWithOneNameApartByAddress(t *testing.T
 	response, errorValue := service.invokePlatformMessageTool(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    []byte(`{"targetType":"directMessage","personHint":"샘플","message":"안녕"}`),
-		Context:  capabilities.ToolInvokeContext{IsScheduledRun: true},
 	})
 	if errorValue != nil {
 		t.Fatal(errorValue)

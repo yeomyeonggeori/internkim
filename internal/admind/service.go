@@ -19,8 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/yeomyeonggeori/internkim/internal/mattermostadmin"
 	"github.com/yeomyeonggeori/internkim/internal/centralplane"
+	"github.com/yeomyeonggeori/internkim/internal/mattermostadmin"
 	blueclawruntime "github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 	"github.com/yeomyeonggeori/internkim/internal/servicetoken"
 )
@@ -34,6 +34,7 @@ type Service struct {
 	RunCommand    func(context.Context, string, ...string) ([]byte, error)
 
 	mutex                   sync.Mutex
+	directCalls             directCallLedger
 	directoryApplying       sync.Mutex
 	directoryAskedOnce      sync.Once
 	directoryAsked          chan struct{}
