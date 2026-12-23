@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { exampleCompanySlug, member1ID, member2ID, member3Email, member3ID } from '../support/central-test-utils';
+import { centralPlaneAdminClient, exampleCompanySlug, member1Email, member1ID, member2ID, member3Email, member3ID } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
@@ -12,9 +12,27 @@ const backgroundJobTitle = 'E2E 백그라운드 직책';
 const failedJobTitle = 'E2E 저장 실패 직책';
 const memberWithoutAdminID = member3ID;
 const failedPhoneNumber = '010-0000-0000';
+const internationalPhoneNumber = '+821000000000';
 const addedOrganizationName = 'E2E 중앙 조직';
 const deletedOrganizationName = 'E2E 삭제 조직';
 const deletedChildOrganizationName = 'E2E 삭제 하위 조직';
+
+let heldPhoneNumber: string | null = null;
+
+test.beforeAll(async () => {
+	const held = await centralPlaneAdminClient().from('member').select('phone_number').eq('id', ownMemberID).single();
+	if (held.error) throw new Error(held.error.message);
+	heldPhoneNumber = held.data.phone_number;
+});
+
+test.afterAll(async () => {
+	await setOwnPhoneNumber(heldPhoneNumber);
+});
+
+async function setOwnPhoneNumber(phoneNumber: string | null): Promise<void> {
+	const written = await centralPlaneAdminClient().from('member').update({ phone_number: phoneNumber }).eq('id', ownMemberID);
+	if (written.error) throw new Error(written.error.message);
+}
 
 async function signIn(page: Page): Promise<void> {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/organization`);
@@ -112,6 +130,32 @@ test('a member whose own save fails gets their typed phone number back', async (
 
 	await expect(page.getByText('사용자 저장에 실패했습니다.')).toBeVisible();
 	await expect(panel.getByLabel('전화번호', { exact: true })).toHaveValue(failedPhoneNumber);
+});
+
+test('pressing an email or a phone number copies it exactly as shown', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await setOwnPhoneNumber(internationalPhoneNumber);
+	await signIn(page);
+	const panel = await openPerson(page, ownMemberID);
+	const copiedText = () => page.evaluate(() => navigator.clipboard.readText());
+
+	await panel.getByRole('button', { name: /^이메일/ }).click();
+	await expect(page.getByText('이메일을 복사했습니다.')).toBeVisible();
+	expect(await copiedText()).toBe(member1Email);
+
+	await panel.getByRole('button', { name: /^전화번호/ }).click();
+	await expect(page.getByText('전화번호를 복사했습니다.')).toBeVisible();
+	expect(await copiedText()).toBe(internationalPhoneNumber);
+});
+
+test('a phone number nobody wrote down cannot be pressed', async ({ page }) => {
+	await setOwnPhoneNumber(null);
+	await signIn(page);
+	const panel = await openPerson(page, ownMemberID);
+
+	await expect(panel.getByRole('button', { name: /^이메일/ })).toBeVisible();
+	await expect(panel.getByText('전화번호', { exact: true })).toBeVisible();
+	await expect(panel.getByRole('button', { name: /^전화번호/ })).toHaveCount(0);
 });
 
 test('a person can contact a colleague but is offered no way to contact themselves', async ({ page }) => {

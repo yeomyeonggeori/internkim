@@ -60,7 +60,11 @@ export const organizationDirectoryText = {
 		keepEditing: '계속 수정',
 		discardEdits: '닫기',
 		basicInformation: '기본 정보',
-		email: '이메일'
+		email: '이메일',
+		copy: '복사',
+		emailCopied: '이메일을 복사했습니다.',
+		phoneNumberCopied: '전화번호를 복사했습니다.',
+		copyFailed: '복사하지 못했습니다.'
 	},
 	en: {
 		inviteMember: 'Invite someone',
@@ -123,6 +127,10 @@ export const organizationDirectoryText = {
 		keepEditing: 'Keep editing',
 		discardEdits: 'Close',
 		basicInformation: 'Basic information',
-		email: 'Email'
+		email: 'Email',
+		copy: 'Copy',
+		emailCopied: 'Email copied.',
+		phoneNumberCopied: 'Phone number copied.',
+		copyFailed: 'The text was not copied.'
 	}
 } as const;

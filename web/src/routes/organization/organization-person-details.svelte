@@ -7,6 +7,7 @@
 	import PhoneIcon from '@lucide/svelte/icons/phone';
 	import TimerIcon from '@lucide/svelte/icons/timer';
 	import UserRoundIcon from '@lucide/svelte/icons/user-round';
+	import OrganizationContactItem from './organization-contact-item.svelte';
 	import type { OrgGroup, UserRecord } from '../../lib/organization/types';
 	import type { organizationDirectoryText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -39,20 +40,8 @@
 </script>
 
 <Item.Group class="gap-2">
-	<Item.Root variant="muted" size="sm">
-		<Item.Media variant="icon"><MailIcon /></Item.Media>
-		<Item.Content>
-			<Item.Description>{text.email}</Item.Description>
-			<Item.Title class="w-full truncate">{record.email || text.notProvided}</Item.Title>
-		</Item.Content>
-	</Item.Root>
-	<Item.Root variant="muted" size="sm">
-		<Item.Media variant="icon"><PhoneIcon /></Item.Media>
-		<Item.Content>
-			<Item.Description>{text.phoneNumber}</Item.Description>
-			<Item.Title class="w-full truncate">{record.phoneNumber || text.notProvided}</Item.Title>
-		</Item.Content>
-	</Item.Root>
+	<OrganizationContactItem icon={MailIcon} label={text.email} value={record.email} copiedMessage={text.emailCopied} {text} />
+	<OrganizationContactItem icon={PhoneIcon} label={text.phoneNumber} value={record.phoneNumber} copiedMessage={text.phoneNumberCopied} {text} />
 	<Item.Root variant="muted" size="sm">
 		<Item.Media variant="icon"><ComponentIcon /></Item.Media>
 		<Item.Content>
