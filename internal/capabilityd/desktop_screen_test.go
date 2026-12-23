@@ -173,14 +173,17 @@ func TestAnActStandsWhenTheScreenAfterItCouldNotBeReadAndSaysWhy(t *testing.T) {
 
 func TestAnActStandsWhenItsCallIsCancelledBeforeTheScreenIsRead(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+	callReturned := make(chan struct{})
 	service, relay := serviceWithARelay(t, func(posted postedDesktopWork) (int, string) {
 		if posted.Work.Arguments[0] == "snapshot" {
 			cancel()
+			<-callReturned
 		}
 		return answeredByTheDesktop(commandline.Answer{Output: launchedEnvelope})(posted)
 	})
 
 	response, errorValue := service.invokeDesktopTool(ctx, desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","TextEdit"]]}`))
+	close(callReturned)
 
 	if errorValue != nil || response.IsError || !strings.HasPrefix(response.Content, launchedEnvelope+"\n\n") || !strings.Contains(response.Content, "it was not read: ") || !strings.Contains(response.Content, context.Canceled.Error()) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
