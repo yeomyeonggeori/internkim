@@ -54,6 +54,8 @@ func (service *Service) sweepSeatsNobodyAccountsFor(
 		return buzzSeatSweepReport{}, errorValue
 	}
 	report := buzzSeatSweepReport{Rooms: len(channelIDs), Seats: []string{}, FormerColleagues: formerColleagues}
+	connections := service.newBuzzActorConnections()
+	defer connections.closeAll()
 	for _, channelID := range channelIDs {
 		heldRoles, errorValue := buzzChannelMemberRoles(ctx, relay, channelID)
 		if errorValue != nil {
@@ -67,12 +69,9 @@ func (service *Service) sweepSeatsNobodyAccountsFor(
 		if !apply {
 			continue
 		}
-		removed, errorValue := removeBuzzChannelMembers(ctx, relay, channelID, strangers)
-		if errorValue != nil {
-			return report, errorValue
-		}
+		removed, errorValue := service.unseatFromRoom(ctx, connections, channelID, heldRoles, strangers, seed)
 		report.Removed += removed
-		if errorValue := service.tellClientsWhoIsInTheRoom(ctx, relay, channelID); errorValue != nil {
+		if errorValue != nil {
 			return report, errorValue
 		}
 	}

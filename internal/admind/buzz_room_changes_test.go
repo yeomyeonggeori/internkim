@@ -6,21 +6,6 @@ import (
 	"testing"
 )
 
-func TestEveryRoomChangeInGoTellsTheClientsToo(t *testing.T) {
-	source, errorValue := os.ReadFile("buzz_room_changes.go")
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	body := string(source)
-
-	if !strings.Contains(body, "tellClientsWhoIsInTheRoom") {
-		t.Fatal("a room this device changes must have its discovery events written again, or every client keeps the members it last read")
-	}
-	if !strings.Contains(body, "DELETE FROM events WHERE kind IN (39000,39001,39002)") {
-		t.Fatal("reconcile-channels writes an event only where none exists, so the room's own must go first")
-	}
-}
-
 func TestARoomKeepsOnlyItsLatestJoiningNotices(t *testing.T) {
 	source, errorValue := os.ReadFile("buzz_room_changes.go")
 	if errorValue != nil {

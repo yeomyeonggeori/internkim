@@ -57,13 +57,25 @@ func TestAnAdminWhoIsOnlyAMemberDoesNotSign(t *testing.T) {
 
 func TestTheCompanyAccountLeavesOnlyARoomSomebodyElseAdministers(t *testing.T) {
 	withAdmin := map[string]string{"bootstrap-pubkey": "owner", "admin-pubkey": "owner"}
-	if !holdsAnotherAdministrator(withAdmin, "bootstrap-pubkey") {
+	if !mayLeaveTheRoom(withAdmin, "bootstrap-pubkey") {
 		t.Fatal("a room with an admin owner is administered without the company account")
 	}
 
 	alone := map[string]string{"bootstrap-pubkey": "owner", "someone-pubkey": "member"}
-	if holdsAnotherAdministrator(alone, "bootstrap-pubkey") {
+	if mayLeaveTheRoom(alone, "bootstrap-pubkey") {
 		t.Fatal("a room the company account alone administers must keep it")
+	}
+}
+
+func TestTheLastOwnerStaysWhileOnlyAnAdminRemains(t *testing.T) {
+	ownedOnlyByTheCompany := map[string]string{"bootstrap-pubkey": "owner", "admin-pubkey": "admin"}
+	if mayLeaveTheRoom(ownedOnlyByTheCompany, "bootstrap-pubkey") {
+		t.Fatal("the relay refuses the last owner leaving, so the company account must wait for another owner")
+	}
+
+	adminBesideAnOwner := map[string]string{"bootstrap-pubkey": "admin", "owner-pubkey": "owner"}
+	if !mayLeaveTheRoom(adminBesideAnOwner, "bootstrap-pubkey") {
+		t.Fatal("an administrator who is not the last owner may leave")
 	}
 }
 

@@ -186,11 +186,6 @@ func (service *Service) seatAdministratorsInNewChannel(ctx context.Context, chan
 			seating.Unmuted++
 		}
 	}
-	if len(seated) > 0 {
-		if errorValue := service.tellClientsWhoIsInTheRoom(ctx, database, channelID); errorValue != nil {
-			log.Printf("buzz admin seats: %s changed and no client was told: %v", channelID, errorValue)
-		}
-	}
 	return seating, http.StatusOK, ""
 }
 

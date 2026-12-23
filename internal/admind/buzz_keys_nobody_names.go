@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 
@@ -18,6 +19,7 @@ func (service *Service) removeUnaccountedMemberships(
 	ctx context.Context,
 	database *sql.DB,
 	unaccounted []string,
+	seed string,
 ) (int, error) {
 	if len(unaccounted) == 0 {
 		return 0, nil
@@ -31,16 +33,11 @@ func (service *Service) removeUnaccountedMemberships(
 	if errorValue != nil || len(unaccounted) == 0 {
 		return 0, errorValue
 	}
+	removed, errorValue := service.unseatFromEveryRoom(ctx, database, unaccounted, seed)
+	if errorValue != nil {
+		return removed, errorValue
+	}
 	const asBytea = "ARRAY(SELECT decode(unnest($1::text[]), 'hex'))"
-	rooms, errorValue := roomsHoldingMembers(ctx, database, unaccounted)
-	if errorValue != nil {
-		return 0, errorValue
-	}
-	removed, errorValue := rowsChangedBy(ctx, database,
-		"DELETE FROM channel_members WHERE pubkey = ANY("+asBytea+")", pq.Array(unaccounted))
-	if errorValue != nil {
-		return 0, errorValue
-	}
 	if _, errorValue := rowsChangedBy(ctx, database,
 		"DELETE FROM relay_members WHERE lower(pubkey) = ANY($1) AND role <> 'owner'",
 		pq.Array(unaccounted)); errorValue != nil {
@@ -51,18 +48,34 @@ func (service *Service) removeUnaccountedMemberships(
 		pq.Array(unaccounted)); errorValue != nil {
 		return removed, errorValue
 	}
-	for _, channelID := range rooms {
-		if errorValue := service.tellClientsWhoIsInTheRoom(ctx, database, channelID); errorValue != nil {
-			return removed, errorValue
-		}
-	}
 	return removed, nil
+}
+
+func (service *Service) unseatFromEveryRoom(ctx context.Context, database *sql.DB, pubkeys []string, seed string) (int, error) {
+	rooms, errorValue := roomsHoldingMembers(ctx, database, pubkeys)
+	if errorValue != nil {
+		return 0, errorValue
+	}
+	connections := service.newBuzzActorConnections()
+	defer connections.closeAll()
+	removed := 0
+	var refusals []error
+	for _, channelID := range rooms {
+		heldRoles, errorValue := buzzChannelMemberRoles(ctx, database, channelID)
+		if errorValue != nil {
+			return removed, fmt.Errorf("reading who is in %s: %w", channelID, errorValue)
+		}
+		unseated, errorValue := service.unseatFromRoom(ctx, connections, channelID, heldRoles, pubkeys, seed)
+		removed += unseated
+		refusals = append(refusals, errorValue)
+	}
+	return removed, errors.Join(refusals...)
 }
 
 func roomsHoldingMembers(ctx context.Context, database *sql.DB, pubkeys []string) ([]string, error) {
 	const asBytea = "ARRAY(SELECT decode(unnest($1::text[]), 'hex'))"
 	rows, errorValue := database.QueryContext(ctx,
-		"SELECT DISTINCT channel_id::text FROM channel_members WHERE pubkey = ANY("+asBytea+")", pq.Array(pubkeys))
+		"SELECT DISTINCT channel_id::text FROM channel_members WHERE pubkey = ANY("+asBytea+") AND removed_at IS NULL", pq.Array(pubkeys))
 	if errorValue != nil {
 		return nil, errorValue
 	}
@@ -120,7 +133,7 @@ func (service *Service) showOutWhoeverNobodyNames(ctx context.Context) error {
 	if len(unaccounted) == 0 {
 		return nil
 	}
-	removed, errorValue := service.removeUnaccountedMemberships(ctx, relay, unaccounted)
+	removed, errorValue := service.removeUnaccountedMemberships(ctx, relay, unaccounted, service.buzzKeySeed())
 	if errorValue != nil {
 		return fmt.Errorf("showing out a key nobody names: %w", errorValue)
 	}

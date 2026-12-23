@@ -198,11 +198,23 @@ func (connections *buzzActorConnections) as(ctx context.Context, actorSecretHex 
 }
 
 func (connections *buzzActorConnections) addMember(ctx context.Context, actorSecretHex string, channelID string, pubkey string, role string) error {
+	return connections.publish(ctx, actorSecretHex, func(publisher *relaypublish.Publisher) error {
+		return publisher.AddMember(ctx, actorSecretHex, channelID, pubkey, role)
+	})
+}
+
+func (connections *buzzActorConnections) removeMember(ctx context.Context, actorSecretHex string, channelID string, pubkey string) error {
+	return connections.publish(ctx, actorSecretHex, func(publisher *relaypublish.Publisher) error {
+		return publisher.RemoveMember(ctx, actorSecretHex, channelID, pubkey)
+	})
+}
+
+func (connections *buzzActorConnections) publish(ctx context.Context, actorSecretHex string, act func(*relaypublish.Publisher) error) error {
 	publisher, errorValue := connections.as(ctx, actorSecretHex)
 	if errorValue != nil {
 		return fmt.Errorf("connecting to the relay: %w", errorValue)
 	}
-	errorValue = publisher.AddMember(ctx, actorSecretHex, channelID, pubkey, role)
+	errorValue = act(publisher)
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "connection closed") {
 		return errorValue
 	}
@@ -211,7 +223,7 @@ func (connections *buzzActorConnections) addMember(ctx context.Context, actorSec
 	if errorValue != nil {
 		return fmt.Errorf("the relay would not take the connection back: %w", errorValue)
 	}
-	return publisher.AddMember(ctx, actorSecretHex, channelID, pubkey, role)
+	return act(publisher)
 }
 
 func (connections *buzzActorConnections) drop(actorSecretHex string) {
@@ -283,9 +295,13 @@ func isElevatedBuzzRole(role string) bool {
 	return role == "owner" || role == "admin"
 }
 
-func holdsAnotherAdministrator(heldRoles map[string]string, excludedPubkey string) bool {
+func mayLeaveTheRoom(heldRoles map[string]string, leavingPubkey string) bool {
+	isLeavingAnOwner := heldRoles[leavingPubkey] == "owner"
 	for pubkey, role := range heldRoles {
-		if pubkey != excludedPubkey && isElevatedBuzzRole(role) {
+		if pubkey == leavingPubkey {
+			continue
+		}
+		if role == "owner" || (!isLeavingAnOwner && isElevatedBuzzRole(role)) {
 			return true
 		}
 	}
@@ -296,8 +312,9 @@ func holdsAnotherAdministrator(heldRoles map[string]string, excludedPubkey strin
 // Until then it stays, because it is the only key that can still seat people
 // there; the member and seat syncs put an administrator in first, so the stay
 // is one tick, not a policy.
-func (service *Service) retireBootstrapFromRoom(ctx context.Context, relay *sql.DB, channelID string, seed string) error {
-	bootstrapPubkey, errorValue := buzzPublicKey(buzzidentity.Secret(seed, buzzidentity.BootstrapSubject))
+func (service *Service) retireBootstrapFromRoom(ctx context.Context, relay *sql.DB, connections *buzzActorConnections, channelID string, seed string) error {
+	bootstrapSecret := buzzidentity.Secret(seed, buzzidentity.BootstrapSubject)
+	bootstrapPubkey, errorValue := buzzPublicKey(bootstrapSecret)
 	if errorValue != nil {
 		return errorValue
 	}
@@ -308,15 +325,12 @@ func (service *Service) retireBootstrapFromRoom(ctx context.Context, relay *sql.
 	if _, isHeld := heldRoles[bootstrapPubkey]; !isHeld {
 		return nil
 	}
-	if !holdsAnotherAdministrator(heldRoles, bootstrapPubkey) {
+	if !mayLeaveTheRoom(heldRoles, bootstrapPubkey) {
 		log.Printf("buzz membership: the company account stays in %s, nobody else administers it yet", channelID)
 		return nil
 	}
-	if _, errorValue := removeBuzzChannelMembers(ctx, relay, channelID, []string{bootstrapPubkey}); errorValue != nil {
+	if errorValue := connections.removeMember(ctx, bootstrapSecret, channelID, bootstrapPubkey); errorValue != nil {
 		return fmt.Errorf("the company account could not leave %s: %w", channelID, errorValue)
-	}
-	if errorValue := service.tellClientsWhoIsInTheRoom(ctx, relay, channelID); errorValue != nil {
-		return fmt.Errorf("%s changed and no client was told: %w", channelID, errorValue)
 	}
 	log.Printf("buzz membership: the company account left %s", channelID)
 	return nil
@@ -463,7 +477,7 @@ func (service *Service) seatMembersInRooms(
 			refusals = append(refusals, fmt.Errorf("room %s: %w", channelID, errorValue))
 			continue
 		}
-		refusals = append(refusals, service.retireBootstrapFromRoom(ctx, relay, channelID, seed))
+		refusals = append(refusals, service.retireBootstrapFromRoom(ctx, relay, connections, channelID, seed))
 	}
 	return errors.Join(refusals...)
 }
@@ -516,7 +530,7 @@ func (service *Service) retireBootstrapFromRemainingRooms(ctx context.Context, r
 	for _, channelID := range channelIDs {
 		refusals = append(refusals,
 			service.raiseAdminsStandingInRoom(ctx, relay, connections, channelID, seed),
-			service.retireBootstrapFromRoom(ctx, relay, channelID, seed))
+			service.retireBootstrapFromRoom(ctx, relay, connections, channelID, seed))
 	}
 	return errors.Join(refusals...)
 }
