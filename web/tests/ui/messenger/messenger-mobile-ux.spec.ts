@@ -369,6 +369,68 @@ test.describe('the keyboard on a touch screen', () => {
 		expect(await composerHasFocus(page)).toBe(true);
 	});
 
+	test('sending with a tap keeps the keyboard open where cancelling a pointerdown does not', async ({ page }) => {
+		await ignoreCancelledPointerDownsAsIPhonesDo(page);
+		await openConversation(page, 390);
+		const composer = page.getByRole('combobox', { name: '메시지 보내기' });
+		await composer.tap();
+		await page.keyboard.type('키보드 유지 확인');
+
+		await page.getByRole('button', { name: '보내기', exact: true }).tap();
+
+		await expect(composer).toHaveText('');
+		expect(await composerHasFocus(page)).toBe(true);
+	});
+
+	test('the attach button is pressed while the keyboard is still open, then closes it for the picker', async ({ page }) => {
+		await ignoreCancelledPointerDownsAsIPhonesDo(page);
+		await openConversation(page, 390);
+		const composer = page.getByRole('combobox', { name: '메시지 보내기' });
+		await composer.tap();
+		await page.keyboard.type('첨부 확인');
+		const attachment = page.getByRole('button', { name: '파일 첨부' });
+		const wasTypingWhenPressed = attachment.evaluate(
+			(button) =>
+				new Promise<boolean>((resolve) => {
+					button.addEventListener('click', () => resolve(document.activeElement?.getAttribute('role') === 'combobox'), { capture: true, once: true });
+				})
+		);
+		const chooser = page.waitForEvent('filechooser');
+
+		await attachment.tap();
+
+		expect(await wasTypingWhenPressed).toBe(true);
+		await chooser;
+		await expect(composer).not.toBeFocused();
+		await expect(composer).toHaveText('첨부 확인');
+	});
+
+	test('a tap just outside the send button neither sends nor closes the keyboard', async ({ page }) => {
+		await ignoreCancelledPointerDownsAsIPhonesDo(page);
+		await pressTheButtonBesideATapAsIPhonesDo(page);
+		await openConversation(page, 390);
+		const composer = page.getByRole('combobox', { name: '메시지 보내기' });
+		await composer.tap();
+		await page.keyboard.type('옆을 눌렀다');
+		const sendButton = page.getByRole('button', { name: '보내기', exact: true });
+		await expect(sendButton).toBeVisible();
+		const button = await sendButton.boundingBox();
+		if (!button) throw new Error('the send button is not on screen');
+		const centerX = button.x + button.width / 2;
+		const centerY = button.y + button.height / 2;
+		const justOutside = 10;
+
+		for (const [x, y] of [
+			[button.x + button.width + justOutside, centerY],
+			[centerX, button.y - justOutside],
+			[centerX, button.y + button.height + justOutside]
+		]) {
+			await page.touchscreen.tap(x, y);
+			expect(await composerHasFocus(page)).toBe(true);
+			await expect(composer).toHaveText('옆을 눌렀다');
+		}
+	});
+
 	test('dragging the conversation back toward older messages closes the keyboard', async ({ page }) => {
 		await openConversation(page, 390);
 		await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
@@ -409,6 +471,21 @@ test.describe('the keyboard on a touch screen', () => {
 		await expect.poll(() => hapticsFelt(page)).toBe(4);
 	});
 });
+
+async function ignoreCancelledPointerDownsAsIPhonesDo(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		window.addEventListener('pointerdown', (event) => Reflect.set(event, 'preventDefault', () => {}), true);
+	});
+}
+
+async function pressTheButtonBesideATapAsIPhonesDo(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		window.addEventListener('touchend', (event) => {
+			if (event.defaultPrevented || !(event.target instanceof Element) || event.target.closest('button')) return;
+			event.target.closest('[data-slot="input-group-addon"]')?.querySelector('button')?.click();
+		});
+	});
+}
 
 async function insideThePhoneApp(page: Page) {
 	await page.addInitScript(() => {
