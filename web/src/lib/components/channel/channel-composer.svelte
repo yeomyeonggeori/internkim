@@ -38,6 +38,7 @@
 	import { PendingAttachments } from './composer-pending-attachments.svelte';
 	import PendingAttachmentList from './pending-attachment-list.svelte';
 	import { openOnceKeyboardDismissed } from './keyboard-dismissal';
+	import { ignoreTapBesideButton } from './tap-beside-button';
 	import type { MentionCandidate, MentionPerson } from '$lib/messenger/mention-candidates';
 	import { mentionKeyAction } from '$lib/messenger/mention-draft';
 	import { createMentionPicker } from '$lib/messenger/mention-picker.svelte';
@@ -396,14 +397,19 @@
 					size="icon-sm"
 					aria-label={text.addAttachment}
 					onclick={chooseFilesOnPhone}
-					onpointerdown={(event) => event.preventDefault()}
+					onmousedown={(event) => event.preventDefault()}
 					{disabled}
 				>
 					<PaperclipIcon />
 				</InputGroup.Button>
 			</InputGroup.Addon>
 		{/if}
-		<InputGroup.Addon align="inline-end" class="composer-send-end sm:hidden" onpointerdown={(event) => event.preventDefault()}>
+		<InputGroup.Addon
+			align="inline-end"
+			class="composer-send-end sm:hidden"
+			onmousedown={(event) => event.preventDefault()}
+			ontouchend={ignoreTapBesideButton}
+		>
 			{@render sendButton('')}
 		</InputGroup.Addon>
 		{#if showsFormatToolbar && !isMobile.current}
@@ -492,7 +498,7 @@
 				size="icon-sm"
 				class={className}
 				onclick={() => feelHaptic('touch')}
-				onpointerdown={(event) => event.preventDefault()}
+				onmousedown={(event) => event.preventDefault()}
 				disabled={disabled || isCurrentlySending}
 			>
 				<CheckIcon />
@@ -515,7 +521,7 @@
 					size="icon-sm"
 					aria-label={offersStop ? text.stop : text.send}
 					onclick={pressSendOrStop}
-					onpointerdown={(event) => event.preventDefault()}
+					onmousedown={(event) => event.preventDefault()}
 					disabled={offersStop ? disabled : !canSend}
 				>
 					<span class="grid place-items-center">
@@ -635,7 +641,14 @@
 			grid-column: 1;
 		}
 		.channel-composer :global(.composer-send-end) {
+			position: relative;
 			grid-column: 3;
+		}
+		.channel-composer :global(.composer-send-end::before) {
+			content: '';
+			position: absolute;
+			inset: -12px;
+			z-index: -1;
 		}
 		.send-row {
 			--send-row-gap: 0rem;
