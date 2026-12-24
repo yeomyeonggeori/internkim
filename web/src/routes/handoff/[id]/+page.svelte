@@ -10,6 +10,7 @@
 		type HandoffWatch
 	} from '$lib/browser-handoff/handoff-api';
 	import type { HandoffEvent, HandoffOutcome } from '$lib/browser-handoff/handoff-event';
+	import { handoffConversationPathOf, type HandoffConversation } from '$lib/browser-handoff/handoff-conversation';
 	import type { HandoffInput, ScreenFrame, Viewport } from '$lib/browser-handoff/handoff-input';
 	import { HandoffInputQueue } from '$lib/browser-handoff/handoff-input-queue';
 	import { Button } from '$lib/components/ui/button';
@@ -34,6 +35,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { screenPathOf } from '$lib/app-shell';
+	import { companySlugOf } from '$lib/company-path';
 	import HandoffScreen from '../handoff-screen.svelte';
 	import RedirectConsent from '../redirect-consent.svelte';
 	import SecretEntry from '../secret-entry.svelte';
@@ -58,6 +60,7 @@
 	const inputs = new HandoffInputQueue((batch) => sendHandoffInputs(handoffID, batch), reportInputFailure);
 
 	let phase = $state<Phase>({ name: 'connecting' });
+	let conversation = $state<HandoffConversation | null>(null);
 	let frame = $state<ScreenFrame | null>(null);
 	let pageAddress = $state('');
 	let trouble = $state('');
@@ -85,6 +88,8 @@
 	async function keepWatching(): Promise<void> {
 		try {
 			const answer = await watchHandoff(handoffID, wantedViewport);
+			if (answer.state === 'watching') conversation = answer.watch.conversation;
+			if (answer.state === 'missing') conversation = answer.conversation;
 			if (phase.name === 'ended') return;
 			if (answer.state !== 'failed') {
 				phase = answer.state === 'watching' ? { name: 'watching', watch: answer.watch } : { name: answer.state };
@@ -154,11 +159,6 @@
 		const wasTakenOver = phase.name === 'watching' && phase.watch.isTakenOver;
 		phase = { name: 'ended', outcome };
 		if (wasTakenOver) void goto(screenPathOf(page.url.pathname), { replaceState: true });
-	}
-
-	function leave(): void {
-		if (history.length > 1) history.back();
-		else void goto('/');
 	}
 
 	function expiryTimeOf(watch: HandoffWatch): string {
@@ -345,10 +345,14 @@
 			</Empty.Header>
 			<Empty.Content>
 				<div class="flex gap-2">
-					<Button variant="outline" size="sm" onclick={leave}>
-						<ArrowLeftIcon data-icon="inline-start" />
-						{text.leave}
-					</Button>
+					{#if conversation}
+						<Button size="sm" href={handoffConversationPathOf(companySlugOf(page.url.pathname), conversation)}>
+							<ArrowLeftIcon data-icon="inline-start" />
+							{text.returnToConversation}
+						</Button>
+					{:else}
+						<Button variant="outline" size="sm" href="/">{text.leave}</Button>
+					{/if}
 					{#if phase.name === 'unreachable' || phase.name === 'failed'}
 						<Button size="sm" onclick={reconnect}>
 							<RotateCwIcon data-icon="inline-start" />

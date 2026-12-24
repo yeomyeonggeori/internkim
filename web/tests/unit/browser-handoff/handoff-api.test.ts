@@ -23,7 +23,7 @@ describe('watching a browser handoff', () => {
 
 		expect(await watchHandoff('handoff-1', { width: 390, height: 700 })).toEqual({
 			state: 'watching',
-			watch: { handoffID: 'handoff-1', place: 'browser', isTakenOver: false, step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', requirement: null, redirect: null, expiresAt: '2026-09-17T00:15:00.000Z' }
+			watch: { handoffID: 'handoff-1', place: 'browser', isTakenOver: false, step: '거래처 포털에 로그인', app: '', signInOrigin: 'https://portal.example.com', requirement: null, redirect: null, conversation: null, expiresAt: '2026-09-17T00:15:00.000Z' }
 		});
 		expect(asked.at(-1)).toEqual({
 			capability: 'person.browser.handoff.watch',
@@ -56,9 +56,19 @@ describe('watching a browser handoff', () => {
 		expect(await watchHandoff('handoff-3', null)).toMatchObject({ state: 'watching', watch: { place: 'redirect', redirect: null } });
 	});
 
+	test('a handoff names the conversation that asked for it, while it is open and after it ended', async () => {
+		const conversation = { conversationID: 'conversation-1', threadID: 'buzz:conversation-1:message-1', isDirect: true };
+		answer = async () => ({ status: 200, body: { handoffID: 'handoff-1', place: 'desktop', expiresAt: '2026-09-17T00:15:00.000Z', conversation } });
+		expect(await watchHandoff('handoff-1', null)).toMatchObject({ state: 'watching', watch: { conversation } });
+
+		answer = async () => ({ status: 404, body: { error: 'this browser hand-over is no longer open', conversation } });
+		expect(await watchHandoff('handoff-1', null)).toEqual({ state: 'missing', conversation });
+		expect(await finishConnection({ handoffID: 'handoff-1', outcome: 'done', code: 'code-1' })).toEqual({ ending: 'missing', conversation });
+	});
+
 	test('a finished handoff and someone else’s handoff are told apart', async () => {
 		answer = async () => ({ status: 404, body: {} });
-		expect(await watchHandoff('handoff-1', null)).toEqual({ state: 'missing' });
+		expect(await watchHandoff('handoff-1', null)).toEqual({ state: 'missing', conversation: null });
 
 		answer = async () => ({ status: 403, body: {} });
 		expect(await watchHandoff('handoff-1', null)).toEqual({ state: 'refused' });
@@ -103,16 +113,16 @@ describe('controlling and finishing a browser handoff', () => {
 
 	test('a connection is finished with its code, and one already ended or someone else’s is told apart from a failure', async () => {
 		answer = async () => ({ status: 200, body: { status: 'done' } });
-		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toBe('done');
+		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toEqual({ ending: 'done', conversation: null });
 		expect(asked.at(-1)).toEqual({ capability: 'person.browser.handoff.finish', body: { handoffID: 'handoff-3', outcome: 'done', code: 'code-1' } });
 
 		await finishConnection({ handoffID: 'handoff-3', outcome: 'abandoned', code: '' });
 		expect(asked.at(-1)).toEqual({ capability: 'person.browser.handoff.finish', body: { handoffID: 'handoff-3', outcome: 'abandoned' } });
 
 		answer = async () => ({ status: 404, body: {} });
-		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toBe('missing');
+		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toEqual({ ending: 'missing', conversation: null });
 		answer = async () => ({ status: 403, body: {} });
-		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toBe('refused');
+		expect(await finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: 'code-1' })).toEqual({ ending: 'refused', conversation: null });
 		answer = async () => ({ status: 400, body: { error: 'a connection ends done only with the code its authorization server sent back' } });
 		await expect(finishConnection({ handoffID: 'handoff-3', outcome: 'done', code: '' })).rejects.toThrow('only with the code');
 	});

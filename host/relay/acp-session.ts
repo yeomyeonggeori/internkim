@@ -16,7 +16,9 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { KeptAttachment, WorkspaceFile } from './file-transfer';
 import type { SessionBindingStore } from './session-binding-store';
+import { replyThreadOf } from './conversation-post';
 import { directConversationType } from './direct-conversation';
+import { buzzPlatform } from './messenger-platform';
 import { ToolProgress, checkpointFacts, progressOfToolCall, startedToolCallKind, updatedToolCallKind, type WorkWatcher } from './tool-progress';
 
 export const defaultBlueclawACPSocketPath = '/run/internkim/acp/blueclaw-acp.sock';
@@ -65,8 +67,10 @@ export type Delivery = {
 
 export type HandoffClaim = 'open' | 'ended' | 'refused';
 
+export type HandoffConversation = { conversationID: string; threadID: string; isDirect: boolean };
+
 export type HandoffsForQuestions = {
-	claim: (handoffID: string, requesterEmail: string, sessionID: string) => Promise<HandoffClaim>;
+	claim: (handoffID: string, requesterEmail: string, sessionID: string, conversation?: HandoffConversation) => Promise<HandoffClaim>;
 	linkOf: (handoffID: string) => string;
 	closeUnfinished: (handoffID: string) => Promise<void>;
 };
@@ -479,7 +483,7 @@ export class BlueclawACPClient {
 		const handoffs = this.settings.handoffs;
 		if (!delivery.handoffID) return text;
 		if (!handoffs) throw new Error(`hand-over ${delivery.handoffID} has nowhere to be opened on this relay`);
-		const claim = await handoffs.claim(delivery.handoffID, binding.requester.email, binding.sessionID);
+		const claim = await handoffs.claim(delivery.handoffID, binding.requester.email, binding.sessionID, conversationInTheApp(addressedBy(binding, delivery)));
 		if (claim === 'refused') throw new Error(`hand-over ${delivery.handoffID} belongs to someone other than this session's requester`);
 		if (claim === 'ended') return text;
 		return `${text}\n\n${handoffs.linkOf(delivery.handoffID)}`;
@@ -589,6 +593,15 @@ export function handoffEndedReport(sessionID: string, handoffID: string): Record
 function addressedBy(binding: SessionBinding, delivery: Delivery): Addressing {
 	if (!delivery.replyTargetID) return binding.addressing;
 	return { ...binding.addressing, replyTargetID: delivery.replyTargetID };
+}
+
+function conversationInTheApp(addressing: Addressing): HandoffConversation | undefined {
+	if (addressing.platform !== buzzPlatform) return undefined;
+	return {
+		conversationID: addressing.conversationID,
+		threadID: replyThreadOf(addressing),
+		isDirect: addressing.conversationType === directConversationType
+	};
 }
 
 const unnamedContentType = 'application/octet-stream';

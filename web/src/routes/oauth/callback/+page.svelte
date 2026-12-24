@@ -2,6 +2,7 @@
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { consentCallbackOf, finishConnection, type FinishedConnection } from '$lib/browser-handoff/handoff-api';
+	import { handoffConversationPathOf } from '$lib/browser-handoff/handoff-conversation';
 	import { Button } from '$lib/components/ui/button';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Spinner } from '$lib/components/ui/spinner';
@@ -9,6 +10,7 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import CircleXIcon from '@lucide/svelte/icons/circle-x';
+	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import ShieldAlertIcon from '@lucide/svelte/icons/shield-alert';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -26,6 +28,7 @@
 	const callback = consentCallbackOf(page.url.searchParams);
 	let phase = $state<Phase>(callback ? { name: 'finishing' } : { name: 'unreadable' });
 	let isAsking = false;
+	const conversation = $derived(phase.name === 'finished' ? phase.finished.conversation : null);
 
 	$effect(() => {
 		if (data.session?.authenticated && phase.name === 'finishing' && !isAsking) void finish();
@@ -46,17 +49,17 @@
 		}
 	}
 
-	function titleOf(finished: FinishedConnection): string {
-		if (finished === 'done') return text.doneTitle;
-		if (finished === 'abandoned') return text.abandonedTitle;
-		if (finished === 'refused') return text.refusedTitle;
+	function titleOf({ ending }: FinishedConnection): string {
+		if (ending === 'done') return text.doneTitle;
+		if (ending === 'abandoned') return text.abandonedTitle;
+		if (ending === 'refused') return text.refusedTitle;
 		return text.missingTitle;
 	}
 
-	function descriptionOf(finished: FinishedConnection): string {
-		if (finished === 'done') return text.doneDescription;
-		if (finished === 'abandoned') return text.abandonedDescription;
-		if (finished === 'refused') return text.refusedDescription;
+	function descriptionOf({ ending }: FinishedConnection): string {
+		if (ending === 'done') return text.doneDescription;
+		if (ending === 'abandoned') return text.abandonedDescription;
+		if (ending === 'refused') return text.refusedDescription;
 		return text.missingDescription;
 	}
 </script>
@@ -72,9 +75,9 @@
 				<Empty.Media variant="icon">
 					{#if phase.name === 'finishing'}
 						<Spinner />
-					{:else if phase.name === 'finished' && phase.finished === 'done'}
+					{:else if phase.name === 'finished' && phase.finished.ending === 'done'}
 						<CircleCheckIcon />
-					{:else if phase.name === 'finished' && phase.finished === 'refused'}
+					{:else if phase.name === 'finished' && phase.finished.ending === 'refused'}
 						<ShieldAlertIcon />
 					{:else if phase.name === 'failed'}
 						<TriangleAlertIcon />
@@ -100,7 +103,14 @@
 			{#if phase.name !== 'finishing'}
 				<Empty.Content>
 					<div class="flex gap-2">
-						<Button variant="outline" size="sm" href="/">{text.leave}</Button>
+						{#if conversation}
+							<Button size="sm" href={handoffConversationPathOf('', conversation)}>
+								<ArrowLeftIcon data-icon="inline-start" />
+								{text.returnToConversation}
+							</Button>
+						{:else}
+							<Button variant="outline" size="sm" href="/">{text.leave}</Button>
+						{/if}
 						{#if phase.name === 'failed'}
 							<Button size="sm" onclick={() => (phase = { name: 'finishing' })}>
 								<RotateCwIcon data-icon="inline-start" />

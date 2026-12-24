@@ -427,6 +427,27 @@ describe('BrowserHandoffs', () => {
 		restarted.close();
 	});
 
+	test('the requester is told which conversation asked, while the hand-over is open, as it ends and after it ended', async () => {
+		const { handoffs, settings } = handoffsFixture();
+		const conversation = { conversationID: 'conversation-1', threadID: 'buzz:conversation-1:message-1', isDirect: true };
+		await handoffs.register({ ...registration(), place: 'desktop' });
+		await handoffs.claim('handoff-1', requester.email, claimingSessionID, conversation);
+		const restarted = new BrowserHandoffs(settings);
+		await restarted.restore();
+
+		const watched = await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
+		const finished = await restarted.serve(handoffFinishCapability, { handoffID: 'handoff-1', outcome: 'done' }, requester.memberID);
+		const reopened = await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, requester.memberID);
+		const reopenedByAStranger = await restarted.serve(handoffWatchCapability, { handoffID: 'handoff-1' }, stranger.memberID);
+
+		expect(watched.body).toMatchObject({ conversation });
+		expect(finished.body).toEqual({ status: 'done', conversation });
+		expect(reopened).toEqual({ status: 404, body: { error: 'this browser hand-over is no longer open', conversation } });
+		expect(reopenedByAStranger).toEqual({ status: 404, body: { error: 'this browser hand-over is no longer open' } });
+		handoffs.close();
+		restarted.close();
+	});
+
 	test('a hand-over that ended before its question was put again is claimed as ended', async () => {
 		const { handoffs } = await openedHandoff();
 		await handoffs.serve(handoffFinishCapability, { handoffID: 'handoff-1', outcome: 'done' }, requester.memberID);
