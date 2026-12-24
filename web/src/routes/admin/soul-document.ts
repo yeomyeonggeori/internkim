@@ -8,7 +8,7 @@ export type Soul = {
 	matchRequester: boolean;
 };
 
-type LineField = 'values' | 'boundaries' | 'workingStyle';
+export type LineField = 'values' | 'boundaries' | 'workingStyle';
 
 export type SoulChange =
 	| { field: LineField; added?: string; removed?: string }
@@ -16,7 +16,7 @@ export type SoulChange =
 	| { field: 'traits'; added?: string[]; removed?: string[] }
 	| { field: 'language'; added?: Soul; removed?: Soul };
 
-const lineFields: LineField[] = ['values', 'boundaries', 'workingStyle'];
+export const lineFields: LineField[] = ['values', 'boundaries', 'workingStyle'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);

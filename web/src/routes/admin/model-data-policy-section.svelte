@@ -1,16 +1,17 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
-	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
-	import { toast } from 'svelte-sonner';
-	import * as Card from '$lib/components/ui/card';
-	import * as Field from '$lib/components/ui/field';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Switch } from '$lib/components/ui/switch';
 	import { companyModelDataPolicy, saveCompanySettings } from '$lib/company/company-settings';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { ModelDataPolicy } from '$lib/model-data-policy';
-	import PendingRow from '../settings/pending-row.svelte';
 	import { userFacingFailure } from '$lib/user-facing-failure';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import SettingsBlock from '../settings/settings-block.svelte';
+	import SettingsNote from '../settings/settings-note.svelte';
+	import SettingsRow from '../settings/settings-row.svelte';
 
 	const text = createPageText({
 		ko: {
@@ -33,54 +34,61 @@
 		}
 	});
 
-	let policy = $state<ModelDataPolicy | null>(null);
+	const fieldID = $props.id();
+	let policy = $state<ModelDataPolicy>();
 	let loadError = $state('');
 	let isSaving = $state(false);
 
-	onMount(async () => {
+	function failureOf(error: unknown, failed: string): string {
+		return userFacingFailure('admin model data policy section request failed', error, { failed });
+	}
+
+	async function load(): Promise<void> {
 		try {
 			policy = await companyModelDataPolicy();
 		} catch (error) {
-			loadError = userFacingFailure('admin model data policy section request failed', error, { failed: text.loadFailed });
+			loadError = failureOf(error, text.loadFailed);
 		}
-	});
+	}
 
-	async function save(change: Partial<ModelDataPolicy>): Promise<void> {
-		if (!policy) return;
+	async function save(wanted: ModelDataPolicy): Promise<void> {
 		const previous = policy;
-		policy = { ...policy, ...change };
+		policy = wanted;
 		isSaving = true;
 		try {
-			const saved = await saveCompanySettings(change);
+			const saved = await saveCompanySettings(wanted);
 			policy = { zeroDataRetention: saved.zeroDataRetention };
 			toast.success(text.saved);
 		} catch (error) {
 			policy = previous;
-			toast.error(userFacingFailure('admin model data policy section request failed', error, { failed: text.saveFailed }));
+			toast.error(failureOf(error, text.saveFailed));
 		} finally {
 			isSaving = false;
 		}
 	}
+
+	onMount(load);
 </script>
 
 {#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
-<Card.Root data-testid="model-data-policy-section">
-	<Card.Header>
-		<Card.Title>{text.title}</Card.Title>
-		<Card.Description>{text.description}</Card.Description>
-	</Card.Header>
-	<Card.Content>
-		{#if !policy && !loadError}
-			<PendingRow label={text.title} class="px-3 py-2" />
-		{:else if policy}
-			<Field.Field orientation="horizontal">
-				<Field.Content>
-					<Field.Label for="model-data-zero-retention">{text.zeroDataRetention}</Field.Label>
-					<Field.Description>{text.zeroDataRetentionDescription}</Field.Description>
-				</Field.Content>
-				<Switch id="model-data-zero-retention" checked={policy.zeroDataRetention} onCheckedChange={(checked) => void save({ zeroDataRetention: checked })} disabled={isSaving} />
-			</Field.Field>
-		{/if}
-	</Card.Content>
-</Card.Root>
+<SettingsBlock title={text.title} description={text.description}>
+	{#if loadError}
+		<SettingsNote>{loadError}</SettingsNote>
+	{:else}
+		<SettingsRow title={text.zeroDataRetention} labelFor="zero-retention-{fieldID}" description={text.zeroDataRetentionDescription}>
+			{#snippet control()}
+				{#if policy}
+					<Switch
+						id="zero-retention-{fieldID}"
+						bind:checked={() => policy?.zeroDataRetention ?? false, (zeroDataRetention) => void save({ zeroDataRetention })}
+						disabled={isSaving}
+					/>
+				{:else}
+					<p role="status" aria-busy="true" aria-label={text.title} class="sr-only"></p>
+					<Skeleton aria-hidden="true" class="h-[18.4px] w-8 rounded-full" />
+				{/if}
+			{/snippet}
+		</SettingsRow>
+	{/if}
+</SettingsBlock>
