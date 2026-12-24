@@ -9,3 +9,9 @@ export function firstLinkIn(markdown: string): string {
 	});
 	return addresses[0] ?? '';
 }
+
+export function textWithoutClosingLink(markdown: string, link: string): string {
+	const lines = markdown.trimEnd().split('\n');
+	const isLinkAlone = lines.at(-1)?.trim() === link;
+	return isLinkAlone ? lines.slice(0, -1).join('\n').trimEnd() : markdown;
+}
