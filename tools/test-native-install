@@ -2248,12 +2248,15 @@ class Rig:
         return (answer.get("scheduleID", "") if answer.get("status") == 200 else ""), creation, asked_at
 
     def in_the_agents_database_as_the_agent(self, statements):
-        return boxes.AGENT_DATABASE_COMMAND % {"environment": COMPANY_CONDITION_PATH, "statements": shlex.quote(statements)}
+        return boxes.DATABASE_COMMAND % {"environment": COMPANY_CONDITION_PATH, "statements": shlex.quote(statements)}
+
+    def in_the_messengers_database(self, statements):
+        return boxes.DATABASE_COMMAND % {"environment": MESSENGER_DATABASE_PATH, "statements": shlex.quote(statements)}
 
     def start_the_writers(self, machine, writer):
         self.give_the_box_the_scenario(machine)
         database_script = boxes.DATABASE_WRITER_SCRIPT % {
-            "environment": COMPANY_CONDITION_PATH,
+            "environment": MESSENGER_DATABASE_PATH,
             "writer": writer,
             "acknowledgements": self.acknowledgements.url,
         }
@@ -2423,7 +2426,7 @@ class Rig:
         commits, file_writes, messages = names
 
         def rows():
-            listed = self.machine.shell(self.in_the_agents_database_as_the_agent(boxes.WRITTEN_ROWS_QUERY % {"writer": writer}))
+            listed = self.machine.shell(self.in_the_messengers_database(boxes.WRITTEN_ROWS_QUERY % {"writer": writer}))
             if listed.returncode != 0:
                 return False, f"the rows could not be read: {listed.stdout.strip()[-300:]}"
             return boxes.sequence_kept([int(row) for row in listed.stdout.split() if row.isdigit()], self.acknowledgements.of("database", writer))
@@ -2444,7 +2447,7 @@ class Rig:
         self.judged_observation(
             step,
             commits,
-            f"the rows rig_written holds for writer {writer} on this box, against each commit the writer acknowledged to this Mac only once psql's COMMIT returned",
+            f"the rows rig.rig_written holds in the messenger's database for writer {writer} on this box, against each commit the writer acknowledged to this Mac only once psql's COMMIT returned",
             "an acknowledged commit is one a person was told was saved; only the rows on the box that holds the company now say it was",
             rows,
         )
