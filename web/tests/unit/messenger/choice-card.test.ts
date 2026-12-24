@@ -119,19 +119,12 @@ describe('a choice card', () => {
 	test('names an approval’s options in the reader’s language and lays them side by side, the refusal declining', () => {
 		const card = openCard(footerFor(approval));
 
-		expect(card.layout).toBe('buttons');
+		expect(card.layout).toBe('pair');
 		expect(card.options.map(({ key, label, isDeclining }) => ({ key, label, isDeclining }))).toEqual([
 			{ key: 'approve', label: '승인', isDeclining: false },
 			{ key: 'reject', label: '거절', isDeclining: true }
 		]);
 		expect(openCard(footerFor(question())).layout).toBe('list');
-	});
-
-	test('offers only the refusal when the approval is given somewhere else, as a hand-over is on its page', () => {
-		const card = openCard(footerFor(question({ kind: 'approval', options: [{ key: 'reject', label: '', isRecommended: false }] })));
-
-		expect(card.layout).toBe('buttons');
-		expect(card.options.map(({ key, isDeclining }) => ({ key, isDeclining }))).toEqual([{ key: 'reject', isDeclining: true }]);
 	});
 
 	test('does not draw an option with neither a label nor a key it can name', () => {

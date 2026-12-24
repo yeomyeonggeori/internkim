@@ -51,7 +51,7 @@
 	<div class="mt-2" data-slot="choice-card">
 		{#if footer.kind === 'askedOf'}
 			{@render askedPerson(footer.askedName, '')}
-		{:else if footer.card.layout === 'buttons'}
+		{:else if footer.card.layout === 'pair'}
 			<div class="flex gap-2">
 				{#each footer.card.options as option (option.key)}
 					<Button
@@ -74,14 +74,14 @@
 	<div class="-mx-3 -mb-2 mt-2 min-w-56 border-t border-foreground/10" data-slot="choice-card">
 		{#if footer.kind === 'askedOf'}
 			{@render askedPerson(footer.askedName, 'h-10 px-3')}
-		{:else if footer.card.layout === 'buttons'}
-			<div class="grid auto-cols-fr grid-flow-col">
+		{:else if footer.card.layout === 'pair'}
+			<div class="grid grid-cols-2">
 				{#each footer.card.options as option (option.key)}
 					<button
 						type="button"
 						class={[
 							'h-11 text-sm transition-colors hover:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:outline-none',
-							option.isDeclining ? 'text-muted-foreground order-first' : 'text-primary font-semibold border-l border-foreground/10'
+							option.isDeclining ? 'text-muted-foreground order-first border-r border-foreground/10' : 'text-primary font-semibold'
 						]}
 						onclick={() => onChoose(option)}
 					>
