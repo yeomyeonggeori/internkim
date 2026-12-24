@@ -108,10 +108,6 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 				].join('\n'),
 				ask: approvalFor('interaction-approval-review', 'pk-reader')
 			}),
-			agentMessage('hand-over', 8, {
-				body: '캘린더를 쓰려면 계정을 연결해 주세요.',
-				ask: { ...approvalFor('interaction-hand-over', 'pk-reader'), options: approvalOptions.filter((option) => option.key === 'reject') }
-			}),
 			agentMessage('approval-plugin', 9, {
 				body: [
 					'Google Workspace 플러그인을 설치할까요? 메일과 문서 읽기는 묻지 않고, 메일 보내기는 매번 묻습니다.',
@@ -200,7 +196,7 @@ async function openChannel(page: Page, width: number): Promise<ChoiceCardFixture
 const messageOf = (page: Page, id: string) => page.locator(`[data-message-id="${id}"]`);
 const cardOf = (page: Page, id: string) => messageOf(page, id).locator('[data-slot="choice-card"]');
 
-const shownStates = ['asks-reader', 'approval-reader', 'approval-review', 'hand-over', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
+const shownStates = ['asks-reader', 'approval-reader', 'approval-review', 'asks-park', 'resolved', 'approval-resolved', 'own-words', 'failed'];
 
 for (const width of everyScreen) {
 	test(`each choice card shows who may answer, and is gone once answered, at ${width}px`, async ({ page }, testInfo) => {
@@ -211,10 +207,6 @@ for (const width of everyScreen) {
 		await expect(asksReader.getByText('1. 오전 10시')).toHaveCount(0);
 		await expect(asksReader.getByRole('button', { name: /오전 10시/ })).toContainText('추천');
 		await expect(asksReader.getByRole('button', { name: /오후 3시/ })).toBeEnabled();
-
-		const handOver = messageOf(page, 'hand-over');
-		await expect(handOver.getByRole('button', { name: '거절' })).toBeEnabled();
-		await expect(cardOf(page, 'hand-over').getByRole('button')).toHaveCount(1);
 
 		const approvalReader = messageOf(page, 'approval-reader');
 		await expect(approvalReader.getByRole('button', { name: '승인' })).toBeEnabled();

@@ -3,7 +3,7 @@ import type { ChannelChoiceOption, ChannelInteraction } from './channel-api';
 export type ChoiceCardOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
 
 export type ChoiceCard = {
-	layout: 'list' | 'buttons';
+	layout: 'list' | 'pair';
 	options: ChoiceCardOption[];
 };
 
@@ -26,7 +26,7 @@ export function choiceFooterOf(
 	if (interaction.resolution || pressed || interaction.targetID === '') return undefined;
 	if (!isAskingReader(interaction, readerID)) return { kind: 'askedOf', askedName: interaction.targetName };
 	const options = drawnOptions(interaction, approvalLabels);
-	const layout = interaction.kind === 'approval' ? 'buttons' : 'list';
+	const layout = interaction.kind === 'approval' && options.length === 2 ? 'pair' : 'list';
 	return { kind: 'choosing', card: { layout, options } };
 }
 

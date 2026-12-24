@@ -4,7 +4,7 @@ test.use({ locale: 'ko-KR', javaScriptEnabled: false });
 
 for (const { path, title } of [
 	{ path: '/', title: '김인턴 · AI 동료와 쓰는 작은 회사의 백오피스' },
-	{ path: '/example-co/handoff/handoff-1', title: '브라우저 넘겨받기 · 김인턴' },
+	{ path: '/example-co/handoff/handoff-1', title: '여기서 이어서 하기 · 김인턴' },
 	{ path: '/oauth/callback', title: '계정 연결 · 김인턴' }
 ]) {
 	test(`a link to ${path} is previewed with a title and one picture that loads from the same site`, async ({ page, request, baseURL }) => {
