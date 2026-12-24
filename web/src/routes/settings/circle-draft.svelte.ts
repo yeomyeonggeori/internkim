@@ -18,7 +18,7 @@ export class CircleDraft {
 	id = $state('');
 	name = $state('');
 	readableCategories = $state.raw<string[]>([]);
-	wantsChannel = $state(true);
+	wantsChannel = $state(false);
 	isSaving = $state(false);
 	errorMessage = $state('');
 

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	centralPlaneAdminClient,
+	exampleCompanyID,
 	exampleCompanySlug,
 	member1Email,
 	member3Email,
@@ -14,6 +15,7 @@ test.describe.configure({ mode: 'serial', timeout: 60_000 });
 test.use({ locale: 'ko-KR' });
 
 const addedCircle = { id: 'finance', name: '재무' };
+const newCircle = { id: 'sample-circle', name: '예시 서클' };
 
 type Membership = { circle_id: string };
 
@@ -62,6 +64,8 @@ test.afterAll(async () => {
 	if (removalError) throw removalError;
 	const { error: restoreError } = await plane.from('circle_member').insert(membershipsBefore);
 	if (restoreError) throw restoreError;
+	const { error: circleError } = await plane.from('circle').delete().eq('company_id', exampleCompanyID).eq('id', newCircle.id);
+	if (circleError) throw circleError;
 });
 
 for (const width of everyScreen) {
@@ -90,3 +94,21 @@ for (const width of everyScreen) {
 		expect(await circleIDsOfMember()).toEqual(circleIDsBefore);
 	});
 }
+
+test('a circle is added without a messenger channel unless the administrator asks for one', async ({ page }) => {
+	const channelRequests: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('circle_channel_add')) channelRequests.push(request.url());
+	});
+	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/settings/members`, member1Email);
+	await page.getByRole('button', { name: '서클 추가', exact: true }).click({ timeout: 20000 });
+	const dialog = page.getByRole('dialog', { name: '서클 추가', exact: true });
+	await expect(dialog.getByRole('switch', { name: '전용 채널', exact: true })).not.toBeChecked();
+	await dialog.getByLabel('표시 이름', { exact: true }).fill(newCircle.name);
+	await dialog.getByLabel('영어 이름', { exact: true }).fill(newCircle.id);
+	await dialog.getByRole('button', { name: '저장', exact: true }).click();
+
+	await expect(dialog).toHaveCount(0, { timeout: 20000 });
+	await expect(page.getByRole('button', { name: `${newCircle.name} 편집`, exact: true })).toBeVisible();
+	expect(channelRequests).toEqual([]);
+});
