@@ -11,7 +11,9 @@ import (
 
 func calendarTools(t *testing.T) map[string]Tool {
 	t.Helper()
-	var page toolListPage
+	var page struct {
+		Tools []Tool `json:"tools"`
+	}
 	if errorValue := json.Unmarshal(externalplugintest.CalendarToolList, &page); errorValue != nil {
 		t.Fatal(errorValue)
 	}

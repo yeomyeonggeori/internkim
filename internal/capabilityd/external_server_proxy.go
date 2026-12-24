@@ -17,8 +17,10 @@ import (
 )
 
 const (
-	externalServerCallLimit       = 8 << 20
-	externalServerProtocolVersion = "2025-06-18"
+	externalServerCallLimit        = 8 << 20
+	externalServerProtocolVersion  = "2026-07-28"
+	externalServerHandshakeVersion = "2025-06-18"
+	acceptLanguageHeader           = "Accept-Language"
 )
 
 // JSON-RPC 2.0 section 5.1 error codes.
@@ -50,6 +52,7 @@ type jsonRPCError struct {
 type externalServerCaller struct {
 	requesterEmail string
 	server         string
+	language       string
 }
 
 func startExternalServerProxy(ctx context.Context, service Service) error {
@@ -92,13 +95,15 @@ func (service Service) answerExternalServerCall(response http.ResponseWriter, re
 		writeExternalServerReply(response, call.ID, nil, &jsonRPCError{Code: jsonRPCInvalidRequest, Message: "the call names no requester in " + modelladder.RequesterEmailHeader})
 		return
 	}
-	caller := externalServerCaller{requesterEmail: requesterEmail, server: request.PathValue("server")}
+	caller := externalServerCaller{requesterEmail: requesterEmail, server: request.PathValue("server"), language: request.Header.Get(acceptLanguageHeader)}
 	result, failure := service.answerExternalServerMethod(request.Context(), caller, call)
 	writeExternalServerReply(response, call.ID, result, failure)
 }
 
 func (service Service) answerExternalServerMethod(ctx context.Context, caller externalServerCaller, call externalServerCall) (any, *jsonRPCError) {
 	switch call.Method {
+	case "server/discover":
+		return discoveredExternalServer(), nil
 	case "initialize":
 		return initializedExternalServer(call.Params), nil
 	case "ping":
@@ -112,13 +117,21 @@ func (service Service) answerExternalServerMethod(ctx context.Context, caller ex
 	}
 }
 
+func discoveredExternalServer() map[string]any {
+	return map[string]any{
+		"resultType":        "complete",
+		"supportedVersions": []string{externalServerProtocolVersion},
+		"capabilities":      map[string]any{"tools": map[string]any{}},
+	}
+}
+
 func initializedExternalServer(parameters json.RawMessage) map[string]any {
 	var asked struct {
 		ProtocolVersion string `json:"protocolVersion"`
 	}
 	json.Unmarshal(parameters, &asked)
 	return map[string]any{
-		"protocolVersion": firstNonEmpty(asked.ProtocolVersion, externalServerProtocolVersion),
+		"protocolVersion": firstNonEmpty(asked.ProtocolVersion, externalServerHandshakeVersion),
 		"capabilities":    map[string]any{"tools": map[string]any{}},
 		"serverInfo":      map[string]string{"name": "internkim", "version": "1"},
 	}

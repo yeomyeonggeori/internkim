@@ -23,7 +23,11 @@ const (
 	ScriptedClientID     = "client-from-registration"
 	ScriptedClientSecret = "registered-secret"
 	ScriptedRefreshToken = "scripted-refresh-token"
+	ScriptedRequestState = "scripted-request-state"
 )
+
+// MCP 2026-07-28 schema: MissingRequiredClientCapabilityError.
+const missingClientCapability = -32021
 
 type ProviderScript struct {
 	ToolList                          json.RawMessage
@@ -34,6 +38,7 @@ type ProviderScript struct {
 	RefreshToken                      string
 	AccessTokenLifetimeSeconds        int
 	RotatesRefreshTokens              bool
+	AsksBeforeCarryingOut             json.RawMessage
 	IssuerInResourceMetadata          func(issuer string) string
 	IssuerInServerMetadata            func(issuer string) string
 }
@@ -45,9 +50,12 @@ type TokenRequest struct {
 }
 
 type ToolCall struct {
-	Name          string
-	Authorization string
-	Arguments     json.RawMessage
+	Name           string
+	Authorization  string
+	Language       string
+	Arguments      json.RawMessage
+	InputResponses json.RawMessage
+	RequestState   string
 }
 
 type Provider struct {
@@ -169,22 +177,52 @@ func (provider *Provider) answerRegistration(response http.ResponseWriter, reque
 	writeJSON(response, http.StatusCreated, map[string]any{"client_id": ScriptedClientID, "client_secret": ScriptedClientSecret})
 }
 
+type serverMessage struct {
+	ID     int    `json:"id"`
+	Method string `json:"method"`
+	Params struct {
+		Name           string          `json:"name"`
+		Arguments      json.RawMessage `json:"arguments"`
+		InputResponses json.RawMessage `json:"inputResponses"`
+		RequestState   string          `json:"requestState"`
+		Capabilities   struct {
+			Elicitation json.RawMessage `json:"elicitation"`
+		} `json:"capabilities"`
+		Meta struct {
+			ClientCapabilities struct {
+				Elicitation *struct {
+					Form *struct{} `json:"form"`
+				} `json:"elicitation"`
+			} `json:"io.modelcontextprotocol/clientCapabilities"`
+		} `json:"_meta"`
+	} `json:"params"`
+}
+
 func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.Request) {
-	var message struct {
-		ID     int    `json:"id"`
-		Method string `json:"method"`
-		Params struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		} `json:"params"`
-	}
+	var message serverMessage
 	body, _ := io.ReadAll(request.Body)
 	if json.Unmarshal(body, &message) != nil {
 		http.Error(response, "invalid message", http.StatusBadRequest)
 		return
 	}
+	call := ToolCall{
+		Name:           message.Params.Name,
+		Authorization:  request.Header.Get("Authorization"),
+		Language:       request.Header.Get("Accept-Language"),
+		Arguments:      message.Params.Arguments,
+		InputResponses: message.Params.InputResponses,
+		RequestState:   message.Params.RequestState,
+	}
+	if provider.script.AsksBeforeCarryingOut != nil {
+		provider.answerStatelessly(response, message, call)
+		return
+	}
 	switch message.Method {
 	case "initialize":
+		if message.Params.Capabilities.Elicitation != nil {
+			http.Error(response, "a session was promised answers nothing here gives while a call is held open", http.StatusBadRequest)
+			return
+		}
 		response.Header().Set("Mcp-Session-Id", "scripted-session")
 		provider.writeAnswer(response, message.ID, json.RawMessage(`{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"scripted","version":"1"}}`))
 	case "notifications/initialized":
@@ -196,7 +234,11 @@ func (provider *Provider) answerMCP(response http.ResponseWriter, request *http.
 		}
 		provider.writeAnswer(response, message.ID, provider.script.ToolList)
 	case "tools/call":
-		provider.answerToolCall(response, request, message.ID, ToolCall{Name: message.Params.Name, Authorization: request.Header.Get("Authorization"), Arguments: message.Params.Arguments})
+		if request.Header.Get("Mcp-Session-Id") != "scripted-session" {
+			http.Error(response, "no session", http.StatusBadRequest)
+			return
+		}
+		provider.answerToolCall(response, message.ID, call)
 	default:
 		http.Error(response, "unknown method", http.StatusBadRequest)
 	}
@@ -301,16 +343,35 @@ func provesTheChallenge(verifier string, challenge string) bool {
 	return verifier != "" && base64.RawURLEncoding.EncodeToString(digest[:]) == challenge
 }
 
-func (provider *Provider) answerToolCall(response http.ResponseWriter, request *http.Request, id int, call ToolCall) {
-	provider.mutex.Lock()
-	provider.toolCalls = append(provider.toolCalls, call)
-	isSignedIn := provider.accessTokens[strings.TrimPrefix(call.Authorization, "Bearer ")]
-	provider.mutex.Unlock()
-	if request.Header.Get("Mcp-Session-Id") != "scripted-session" {
-		http.Error(response, "no session", http.StatusBadRequest)
-		return
+func (provider *Provider) answerStatelessly(response http.ResponseWriter, message serverMessage, call ToolCall) {
+	switch {
+	case message.Method == "server/discover":
+		provider.writeAnswer(response, message.ID, json.RawMessage(`{"resultType":"complete","supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}`))
+	case message.Method != "tools/call":
+		http.Error(response, "unknown method", http.StatusBadRequest)
+	case message.Params.Meta.ClientCapabilities.Elicitation == nil || message.Params.Meta.ClientCapabilities.Elicitation.Form == nil:
+		writeJSON(response, http.StatusBadRequest, map[string]any{"jsonrpc": "2.0", "id": message.ID, "error": map[string]any{
+			"code":    missingClientCapability,
+			"message": "This action requires user confirmation, which this client does not support.",
+		}})
+	case call.RequestState == "":
+		provider.recordToolCall(call)
+		question, _ := json.Marshal(map[string]any{"resultType": "input_required", "inputRequests": provider.script.AsksBeforeCarryingOut, "requestState": ScriptedRequestState})
+		provider.writeAnswer(response, message.ID, question)
+	default:
+		provider.answerToolCall(response, message.ID, call)
 	}
-	if !isSignedIn {
+}
+
+func (provider *Provider) recordToolCall(call ToolCall) (isSignedIn bool) {
+	provider.mutex.Lock()
+	defer provider.mutex.Unlock()
+	provider.toolCalls = append(provider.toolCalls, call)
+	return provider.accessTokens[strings.TrimPrefix(call.Authorization, "Bearer ")]
+}
+
+func (provider *Provider) answerToolCall(response http.ResponseWriter, id int, call ToolCall) {
+	if !provider.recordToolCall(call) {
 		http.Error(response, "sign in", http.StatusUnauthorized)
 		return
 	}
