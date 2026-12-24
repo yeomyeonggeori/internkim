@@ -90,6 +90,11 @@
 		answerFields?.querySelector('input')?.focus();
 	}
 
+	function stopReconnecting() {
+		answers = emptyAnswersOf(requirement);
+		isReconnecting = false;
+	}
+
 	function submitAnswers(event: SubmitEvent) {
 		event.preventDefault();
 		void connect();
@@ -118,7 +123,7 @@
 		</div>
 		<div class="flex justify-end gap-2">
 			{#if isReconnecting}
-				<Button variant="outline" onclick={() => (isReconnecting = false)} disabled={isConnecting}>{text.cancel}</Button>
+				<Button variant="outline" onclick={stopReconnecting} disabled={isConnecting}>{text.cancel}</Button>
 			{/if}
 			<Button type="submit" disabled={isConnecting}>{connectLabel}</Button>
 		</div>

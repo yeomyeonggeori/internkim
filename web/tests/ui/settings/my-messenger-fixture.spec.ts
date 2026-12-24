@@ -77,10 +77,12 @@ test('a connected account keeps the fields away until the member asks to connect
 
 	await account.getByRole('button', { name: '다시 연결', exact: true }).click();
 	await expect(key).toBeFocused();
+	await key.fill('given-up-answer');
 	await account.getByRole('button', { name: '취소', exact: true }).click();
 	await expect(key).toHaveCount(0);
 
 	await account.getByRole('button', { name: '다시 연결', exact: true }).click();
+	await expect(key).toHaveValue('');
 	await key.fill('another-answer');
 	await key.press('Enter');
 	await expect(page.getByText('메신저 계정을 연결했습니다.', { exact: true })).toBeVisible();
