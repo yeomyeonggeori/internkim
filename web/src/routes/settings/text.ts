@@ -2,22 +2,22 @@ import { hostUpdateText } from '$lib/host/host-update-text';
 export const companySettingsText = {
 	ko: {
 		title: '설정',
-		groups: { general: '일반', admin: '관리자' },
+		groups: { mine: '내 설정', company: '회사', agent: '김인턴' },
 		sections: {
 			profile: '내 프로필',
 			security: '로그인·보안',
 			notifications: '알림',
 			messenger: '메신저',
 			'my-agent': '내 김인턴',
-			developer: '개발자',
-			usage: '사용량',
-			host: '호스트',
 			company: '회사 정보',
 			members: '구성원',
 			reports: '신고',
 			attendance: '근태',
-			agent: '김인턴',
-			billing: '결제'
+			billing: '결제',
+			agent: '이름과 원칙',
+			skills: '스킬',
+			'data-protection': '데이터 보호',
+			host: '호스트'
 		},
 		voice: {
 			title: '목소리',
@@ -281,22 +281,22 @@ export const companySettingsText = {
 	},
 	en: {
 		title: 'Settings',
-		groups: { general: 'General', admin: 'Administrator' },
+		groups: { mine: 'My settings', company: 'Company', agent: 'Intern Kim' },
 		sections: {
 			profile: 'My profile',
 			security: 'Sign-in and security',
 			notifications: 'Notifications',
 			messenger: 'Messenger',
-			'my-agent': 'My InternKim',
-			developer: 'Developer',
-			usage: 'Usage',
-			host: 'Host',
+			'my-agent': 'My Intern Kim',
 			company: 'Company details',
 			members: 'Members',
 			reports: 'Reports',
 			attendance: 'Attendance',
-			agent: 'InternKim',
-			billing: 'Billing'
+			billing: 'Billing',
+			agent: 'Name and principles',
+			skills: 'Skills',
+			'data-protection': 'Data protection',
+			host: 'Host'
 		},
 		voice: {
 			title: 'Voice',

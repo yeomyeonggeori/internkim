@@ -192,7 +192,7 @@ for (const status of [503, 403]) for (const kind of ['skills', 'learned-skills']
 		const fixture = new EmptyWorkspaceFixture();
 		fixture.empty = false;
 		await prepareAdmin(page, fixture);
-		await page.goto(kind === 'skills' ? '/example-co/settings/host' : '/example-co/settings/agent');
+		await page.goto('/example-co/settings/skills');
 		const title = kind === 'skills' ? '스킬' : '스스로 배우기';
 		const name = kind === 'skills' ? 'fixture-loaded-skill' : 'Synthetic learned procedure';
 		const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: new RegExp(`^${title}$`) }) });
@@ -225,7 +225,7 @@ for (const deniedBy of ['newer-refresh', 'history']) {
 			await wait(name);
 		};
 		await prepareAdmin(page, fixture);
-		await page.goto('/example-co/settings/agent');
+		await page.goto('/example-co/settings/skills');
 		const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
 		const skill = card.getByText('Synthetic learned procedure', { exact: true });
 		await expect(skill).toBeVisible();
@@ -268,7 +268,7 @@ test('learned skills denial ends loading while a sibling hangs and allows a new 
 		await wait(name);
 	};
 	await prepareAdmin(page, fixture);
-	await page.goto('/example-co/settings/agent');
+	await page.goto('/example-co/settings/skills');
 	const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
 	const skill = card.getByText('Synthetic learned procedure', { exact: true });
 	await expect(skill).toBeVisible();

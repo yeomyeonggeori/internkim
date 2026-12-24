@@ -28,8 +28,8 @@ function cardTitled(page: Page, title: RegExp) {
 	return page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: title }) });
 }
 
-async function openAdminSettings(page: Page): Promise<void> {
-	await page.goto('/settings/agent/');
+async function openAdminSettings(page: Page, section: 'agent' | 'skills'): Promise<void> {
+	await page.goto(`/settings/${section}/`);
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 }
 
@@ -39,7 +39,7 @@ async function dismissUnrelatedToasts(page: Page): Promise<void> {
 
 test('renders learned procedures and readable working principles on desktop', async ({ page }) => {
 	await mockLearningSettings(page);
-	await openAdminSettings(page);
+	await openAdminSettings(page, 'skills');
 	const learningCard = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
 	await expect(learningCard.getByRole('switch', { name: '스스로 배우기' })).toBeVisible();
 	await expect(learningCard.getByText('꺼져 있어도 배운 절차는 그대로 쓰고, 새로 배우지는 않습니다.')).toBeVisible();
@@ -58,6 +58,10 @@ test('renders learned procedures and readable working principles on desktop', as
 	await expect(historyPanel.locator('details summary').filter({ hasText: '버전 1' })).toHaveText('버전 1 · 초기 근거');
 	await historyPanel.locator('details summary').filter({ hasText: '버전 1' }).click();
 	await expect(historyPanel.getByText('초기 절차를 확인합니다.')).toBeVisible();
+	await dismissUnrelatedToasts(page);
+	await learningCard.scrollIntoViewIfNeeded();
+	await learningCard.screenshot({ path: test.info().outputPath('desktop-learning.png') });
+	await openAdminSettings(page, 'agent');
 	const principlesCard = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^일하는 원칙$/ }) });
 	await expect(principlesCard.getByText('사실을 확인합니다.').first()).toBeVisible();
 	await expect(principlesCard.getByText('해요체')).toBeVisible();
@@ -67,29 +71,29 @@ test('renders learned procedures and readable working principles on desktop', as
 	await dismissUnrelatedToasts(page);
 	await principlesCard.scrollIntoViewIfNeeded();
 	await principlesCard.screenshot({ path: test.info().outputPath('desktop-principles.png') });
-	await learningCard.scrollIntoViewIfNeeded();
-	await learningCard.screenshot({ path: test.info().outputPath('desktop-learning.png') });
 });
 
 test('keeps the learning sections readable on mobile', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await mockLearningSettings(page);
-	await openAdminSettings(page);
-	const principlesCard = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^일하는 원칙$/ }) });
-	const learningCard = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
-	await expect(principlesCard).toBeVisible();
-	await expect(learningCard).toBeVisible();
-	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-	await dismissUnrelatedToasts(page);
-	await principlesCard.scrollIntoViewIfNeeded();
-	await principlesCard.screenshot({ path: test.info().outputPath('mobile-principles.png') });
-	await learningCard.scrollIntoViewIfNeeded();
-	await learningCard.screenshot({ path: test.info().outputPath('mobile-learning.png') });
+	const learningCards: { section: 'agent' | 'skills'; title: RegExp; picture: string }[] = [
+		{ section: 'agent', title: /^일하는 원칙$/, picture: 'mobile-principles.png' },
+		{ section: 'skills', title: /^스스로 배우기$/, picture: 'mobile-learning.png' }
+	];
+	for (const { section, title, picture } of learningCards) {
+		await openAdminSettings(page, section);
+		const card = cardTitled(page, title);
+		await expect(card).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+		await dismissUnrelatedToasts(page);
+		await card.scrollIntoViewIfNeeded();
+		await card.screenshot({ path: test.info().outputPath(picture) });
+	}
 });
 
 test('keeps the default nicknames and saves an added one with them', async ({ page }) => {
 	await mockLearningSettings(page);
-	await openAdminSettings(page);
+	await openAdminSettings(page, 'agent');
 	const identityCard = cardTitled(page, /^이름과 소개$/);
 	await expect(identityCard.getByText('김인턴', { exact: true })).toBeVisible();
 	await expect(identityCard.getByText('메신저에서는 @internkim')).toBeVisible();
@@ -109,7 +113,7 @@ test('keeps the default nicknames and saves an added one with them', async ({ pa
 
 test('an administrator edits a principle and reverts the latest change', async ({ page }) => {
 	await mockLearningSettings(page);
-	await openAdminSettings(page);
+	await openAdminSettings(page, 'agent');
 	const principlesCard = cardTitled(page, /^일하는 원칙$/);
 	await principlesCard.getByRole('button', { name: '편집' }).click();
 	await principlesCard.getByRole('textbox', { name: '지키는 것' }).first().fill('확인한 사실만 말합니다.');

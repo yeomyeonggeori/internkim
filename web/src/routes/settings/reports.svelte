@@ -9,6 +9,7 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { MessageReport, ReportDecision, ReportStatus } from '$lib/messenger/message-reports';
+	import { agentName } from '$lib/messenger/messenger-people';
 	import { reportStatuses } from '$lib/messenger/report-and-block-contract';
 	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -63,7 +64,7 @@
 	}
 
 	function reportedNameOf(report: MessageReport): string {
-		if (report.reportedKind === 'agent') return text.sections.agent;
+		if (report.reportedKind === 'agent') return agentName();
 		return report.reported?.name ?? text.memberWhoLeft;
 	}
 

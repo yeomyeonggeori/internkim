@@ -4,18 +4,18 @@ import BellIcon from '@lucide/svelte/icons/bell';
 import BotIcon from '@lucide/svelte/icons/bot';
 import Building2Icon from '@lucide/svelte/icons/building-2';
 import CalendarClockIcon from '@lucide/svelte/icons/calendar-clock';
-import CodeIcon from '@lucide/svelte/icons/code';
 import CreditCardIcon from '@lucide/svelte/icons/credit-card';
 import FlagIcon from '@lucide/svelte/icons/flag';
-import GaugeIcon from '@lucide/svelte/icons/gauge';
 import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
 import MonitorIcon from '@lucide/svelte/icons/monitor';
+import PuzzleIcon from '@lucide/svelte/icons/puzzle';
+import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 import SparklesIcon from '@lucide/svelte/icons/sparkles';
 import UserRoundIcon from '@lucide/svelte/icons/user-round';
 import UsersIcon from '@lucide/svelte/icons/users';
 
-export type SettingsGroup = 'general' | 'admin';
+export type SettingsGroup = 'mine' | 'company' | 'agent';
 
 export type SettingsSectionID =
 	| 'profile'
@@ -23,20 +23,19 @@ export type SettingsSectionID =
 	| 'notifications'
 	| 'messenger'
 	| 'my-agent'
-	| 'developer'
-	| 'usage'
-	| 'host'
 	| 'company'
 	| 'members'
 	| 'reports'
 	| 'attendance'
+	| 'billing'
 	| 'agent'
-	| 'billing';
+	| 'skills'
+	| 'data-protection'
+	| 'host';
 
 export type SettingsAccess = {
 	isSupabaseConfigured: boolean;
 	role: 'admin' | 'member' | 'unknown';
-	paysBySubscription: boolean | 'unknown';
 };
 
 export type SettingsAvailability = 'shown' | 'hidden' | 'unknown';
@@ -54,7 +53,7 @@ export type SettingsSectionBadges = Partial<Record<SettingsSectionID, SettingsSe
 
 export type SettingsSectionGroup = { group: SettingsGroup; sections: SettingsSection[] };
 
-const settingsGroups: SettingsGroup[] = ['general', 'admin'];
+const settingsGroups: SettingsGroup[] = ['mine', 'company', 'agent'];
 
 function always(): SettingsAvailability {
 	return 'shown';
@@ -64,47 +63,35 @@ function whenSupabaseIsConfigured(access: SettingsAccess): SettingsAvailability 
 	return access.isSupabaseConfigured ? 'shown' : 'hidden';
 }
 
-function whenSubscribed(access: SettingsAccess): SettingsAvailability {
+function onceTheRoleIsKnownWithSupabase(access: SettingsAccess): SettingsAvailability {
 	if (!access.isSupabaseConfigured) return 'hidden';
-	if (access.paysBySubscription === 'unknown') return 'unknown';
-	return access.paysBySubscription ? 'shown' : 'hidden';
-}
-
-function forRole(role: 'admin' | 'member', access: SettingsAccess): SettingsAvailability {
-	if (access.role === 'unknown') return 'unknown';
-	return access.role === role ? 'shown' : 'hidden';
+	return access.role === 'unknown' ? 'unknown' : 'shown';
 }
 
 function forAdministrators(access: SettingsAccess): SettingsAvailability {
-	return forRole('admin', access);
+	if (access.role === 'unknown') return 'unknown';
+	return access.role === 'admin' ? 'shown' : 'hidden';
 }
 
 function forAdministratorsWithSupabase(access: SettingsAccess): SettingsAvailability {
-	if (!access.isSupabaseConfigured) return 'hidden';
-	return forRole('admin', access);
-}
-
-function forMembersWithSupabase(access: SettingsAccess): SettingsAvailability {
-	if (!access.isSupabaseConfigured) return 'hidden';
-	return forRole('member', access);
+	return access.isSupabaseConfigured ? forAdministrators(access) : 'hidden';
 }
 
 export const settingsSections: SettingsSection[] = [
-	{ id: 'profile', group: 'general', icon: UserRoundIcon, availability: whenSupabaseIsConfigured },
-	{ id: 'security', group: 'general', icon: KeyRoundIcon, availability: always },
-	{ id: 'notifications', group: 'general', icon: BellIcon, availability: always },
-	{ id: 'messenger', group: 'general', icon: MessageCircleIcon, availability: whenSupabaseIsConfigured },
-	{ id: 'my-agent', group: 'general', icon: BotIcon, availability: always },
-	{ id: 'developer', group: 'general', icon: CodeIcon, availability: always },
-	{ id: 'usage', group: 'general', icon: GaugeIcon, availability: whenSubscribed },
-	{ id: 'host', group: 'general', icon: MonitorIcon, availability: forMembersWithSupabase },
-	{ id: 'company', group: 'admin', icon: Building2Icon, availability: forAdministrators },
-	{ id: 'members', group: 'admin', icon: UsersIcon, availability: forAdministrators },
-	{ id: 'reports', group: 'admin', icon: FlagIcon, availability: forAdministratorsWithSupabase },
-	{ id: 'attendance', group: 'admin', icon: CalendarClockIcon, availability: forAdministrators },
-	{ id: 'agent', group: 'admin', icon: SparklesIcon, availability: forAdministrators },
-	{ id: 'billing', group: 'admin', icon: CreditCardIcon, availability: forAdministratorsWithSupabase },
-	{ id: 'host', group: 'admin', icon: MonitorIcon, availability: forAdministratorsWithSupabase }
+	{ id: 'profile', group: 'mine', icon: UserRoundIcon, availability: whenSupabaseIsConfigured },
+	{ id: 'security', group: 'mine', icon: KeyRoundIcon, availability: always },
+	{ id: 'notifications', group: 'mine', icon: BellIcon, availability: always },
+	{ id: 'messenger', group: 'mine', icon: MessageCircleIcon, availability: whenSupabaseIsConfigured },
+	{ id: 'my-agent', group: 'mine', icon: BotIcon, availability: always },
+	{ id: 'company', group: 'company', icon: Building2Icon, availability: forAdministrators },
+	{ id: 'members', group: 'company', icon: UsersIcon, availability: forAdministrators },
+	{ id: 'reports', group: 'company', icon: FlagIcon, availability: forAdministratorsWithSupabase },
+	{ id: 'attendance', group: 'company', icon: CalendarClockIcon, availability: forAdministrators },
+	{ id: 'billing', group: 'company', icon: CreditCardIcon, availability: forAdministratorsWithSupabase },
+	{ id: 'agent', group: 'agent', icon: SparklesIcon, availability: forAdministrators },
+	{ id: 'skills', group: 'agent', icon: PuzzleIcon, availability: forAdministrators },
+	{ id: 'data-protection', group: 'agent', icon: ShieldCheckIcon, availability: forAdministrators },
+	{ id: 'host', group: 'agent', icon: MonitorIcon, availability: onceTheRoleIsKnownWithSupabase }
 ];
 
 export function firstSettingsSectionID(access: SettingsAccess): SettingsSectionID {
@@ -112,15 +99,10 @@ export function firstSettingsSectionID(access: SettingsAccess): SettingsSectionI
 	return (first ?? settingsSections[0]).id;
 }
 
-export function settingsAccessOf(
-	role: { isLoading: boolean; isAdmin: boolean },
-	credits: { isLoaded: boolean; paysBySubscription: boolean },
-	isSupabaseConfigured: boolean
-): SettingsAccess {
+export function settingsAccessOf(role: { isLoading: boolean; isAdmin: boolean }, isSupabaseConfigured: boolean): SettingsAccess {
 	return {
 		isSupabaseConfigured,
-		role: role.isLoading ? 'unknown' : role.isAdmin ? 'admin' : 'member',
-		paysBySubscription: credits.isLoaded ? credits.paysBySubscription : 'unknown'
+		role: role.isLoading ? 'unknown' : role.isAdmin ? 'admin' : 'member'
 	};
 }
 
@@ -134,10 +116,7 @@ export function visibleSettingsGroups(access: SettingsAccess): SettingsSectionGr
 }
 
 export function settingsSectionAvailability(id: SettingsSectionID, access: SettingsAccess): SettingsAvailability {
-	const availabilities = settingsSections.filter((section) => section.id === id).map((section) => section.availability(access));
-	if (availabilities.includes('shown')) return 'shown';
-	if (availabilities.includes('unknown')) return 'unknown';
-	return 'hidden';
+	return settingsSections.find((section) => section.id === id)?.availability(access) ?? 'hidden';
 }
 
 export function settingsSectionIDOf(routePath: string): SettingsSectionID | null {

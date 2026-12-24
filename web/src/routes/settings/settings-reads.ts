@@ -90,29 +90,40 @@ function readsOf(sectionID: SettingsSectionID, access: SettingsAccess): CachedRe
 		case 'profile':
 			return [ownProfileRead];
 		case 'security':
-			return isPasskeySupported() ? [passkeysRead] : [];
+			return [
+				...(isPasskeySupported() ? [passkeysRead] : []),
+				personalAccessTokensRead,
+				...(isSupabaseConfigured() ? [connectedAppsRead] : [])
+			];
 		case 'notifications':
 			return [notificationReachabilityRead, notificationSettingsRead];
-		case 'my-agent':
-			return [myAgentDocumentRead, signedInMemberRead, companyTimeZoneRead, messengerConnectionRead, messengerRequirementRead];
-		case 'developer':
-			return isSupabaseConfigured() ? [personalAccessTokensRead, connectedAppsRead] : [personalAccessTokensRead];
 		case 'messenger':
-			return [archivedChannelsRead];
+			return [messengerConnectionRead, messengerRequirementRead, archivedChannelsRead];
+		case 'my-agent':
+			return [myAgentDocumentRead, signedInMemberRead, companyTimeZoneRead];
 		case 'company':
-			return [companyProfileImageRead, companyBaseCurrencyRead, currencyCatalogueRead];
+			return [
+				companyProfileImageRead,
+				companyBaseCurrencyRead,
+				currencyCatalogueRead,
+				...(isSupabaseConfigured() ? [dataRoomRead, circlesRead, dataRoomCompanyRead] : [])
+			];
 		case 'members':
-			return isSupabaseConfigured() ? [companyPeopleRead, dataRoomRead, circlesRead, dataRoomCompanyRead] : [];
+			return isSupabaseConfigured() ? [companyPeopleRead, dataRoomRead, circlesRead] : [];
 		case 'reports':
 			return [pendingReportsRead, resolvedReportsRead];
 		case 'attendance':
 			return isSupabaseConfigured() ? [attendanceWorkPolicyRead, attendanceLeavePolicyRead, companyHolidaysRead] : [];
-		case 'agent':
-			return [agentIdentityRead, learningSoulRead, learningSoulHistoryRead, learnedSkillsRead, learningSettingsRead, modelRulesRead];
 		case 'billing':
 			return [companyCreditsRead, companyInvoicesRead, companyFileStorageRead];
+		case 'agent':
+			return [agentIdentityRead, learningSoulRead, learningSoulHistoryRead];
+		case 'skills':
+			return [learnedSkillsRead, learningSettingsRead, ...(isSupabaseConfigured() ? [skillInventoryRead] : [])];
+		case 'data-protection':
+			return [modelRulesRead];
 		case 'host':
-			return access.role === 'admin' ? [hostSetupStatusRead, boxesRead, skillInventoryRead] : [];
+			return access.role === 'admin' ? [hostSetupStatusRead, boxesRead] : [];
 		default:
 			return [];
 	}

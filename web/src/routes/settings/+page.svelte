@@ -9,13 +9,11 @@
 	import { settingsRole } from './settings-role.svelte';
 	import { firstSettingsSectionID, settingsAccessOf, settingsPath } from './settings-sections';
 	import { companySettingsText } from './text';
-	import { myCredits } from './usage/my-credits.svelte';
 
 	const text = createPageText(companySettingsText);
 	const isMobile = new IsMobile();
 	const role = settingsRole();
-	const credits = myCredits();
-	const access = $derived(settingsAccessOf(role, credits, servesCompanies()));
+	const access = $derived(settingsAccessOf(role, servesCompanies()));
 	const badges = $derived(pendingReportBadges(text.pendingReportsBadge));
 
 	$effect(() => {
