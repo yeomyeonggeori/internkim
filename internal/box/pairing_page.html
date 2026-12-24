@@ -10,12 +10,10 @@
 <main>
 <h1>{{.Text.Title}}</h1>
 <p>{{.Text.Box}} …{{.Fingerprint}}</p>
-{{if .Shown}}<output id="code">{{.Shown.Code}}</output>
+{{if .Shown}}<output>{{.Shown.Code}}</output>
 <p>{{printf .Text.Until (.Shown.ExpiresAt.Local.Format "15:04")}}</p>
 {{if .HandOver}}<a class="button" href="{{.HandOver}}">{{.Text.HandOver}}</a>
-{{end}}<button id="copy" type="button" data-copied="{{.Text.Copied}}">{{.Text.Copy}}</button>
-{{else}}<p>{{.Text.NoCode}}</p>
+{{end}}{{else}}<p>{{.Text.NoCode}}</p>
 {{end}}</main>
-<script>{{script}}</script>
 </body>
 </html>

@@ -87,10 +87,10 @@ func TestThePageHandsTheCodeBackOnlyWhereItWasAsked(t *testing.T) {
 
 func TestThePageSpeaksTheReadersLanguage(t *testing.T) {
 	handler, _ := pairingPageOf(t, liveCode())
-	if page := askThePage(handler, "192.168.0.7:18088", "/", "ko-KR,ko;q=0.9").Body.String(); !strings.Contains(page, "복사") {
+	if page := askThePage(handler, "192.168.0.7:18088", "/?to=app", "ko-KR,ko;q=0.9").Body.String(); !strings.Contains(page, "코드 전달하기") {
 		t.Errorf("a Korean reader sees %s", page)
 	}
-	if page := askThePage(handler, "192.168.0.7:18088", "/", "en-US").Body.String(); !strings.Contains(page, ">Copy<") {
+	if page := askThePage(handler, "192.168.0.7:18088", "/?to=app", "en-US").Body.String(); !strings.Contains(page, "Send code") {
 		t.Errorf("an English reader sees %s", page)
 	}
 }
