@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PageNotice from '$lib/components/page-notice.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Empty from '$lib/components/ui/empty';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { servesCompanies } from '$lib/supabase';
 	import {
 		forgetPasskey,
 		isPasskeySupported,
@@ -11,14 +13,16 @@
 		type Passkey
 	} from '$lib/supabase-passkey';
 	import FingerprintIcon from '@lucide/svelte/icons/fingerprint';
-	import { onMount } from 'svelte';
-	import PageNotice from '$lib/components/page-notice.svelte';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import PendingRow from './pending-row.svelte';
+	import SettingsBlock from './settings-block.svelte';
+	import SettingsNote from './settings-note.svelte';
 	import { passkeysRead } from './settings-reads';
+	import SettingsRow from './settings-row.svelte';
+	import SignInPassword from './sign-in-password.svelte';
 	import { companySettingsText } from './text';
-	import { createPageText } from '$lib/i18n/page-text.svelte';
 
 	const text = createPageText(companySettingsText);
 	const isKnownUnsupported = typeof window !== 'undefined' && !isPasskeySupported();
@@ -83,45 +87,37 @@
 
 {#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{text.passkeys}</Card.Title>
-		<Card.Description>{text.signInDescription}</Card.Description>
-	</Card.Header>
-	<Card.Content class="grid gap-4">
-		{#if isKnownUnsupported}
-			<p class="text-sm text-muted-foreground">{text.passkeysUnsupported}</p>
-		{:else}
-			{#if passkeysRead.value === undefined && !loadError}
-				<PendingRow label={text.passkeys} />
-			{:else if passkeys.length === 0 && !loadError}
-				<Empty.Root class="min-h-16 p-3"><Empty.Header><Empty.Title>{text.noPasskeys}</Empty.Title></Empty.Header></Empty.Root>
-			{:else}
-				<ul class="grid gap-2">
-					{#each passkeys as passkey (passkey.id)}
-						<li class="flex items-center justify-between gap-4 rounded-md border px-4 py-3">
-							<div class="grid gap-0.5">
-								<span class="text-sm font-medium">{nameOf(passkey)}</span>
-								<span class="text-xs text-muted-foreground">
-									{withDate(text.addedOn, passkey.createdAt)} · {usageOf(passkey)}
-								</span>
-							</div>
-							<Button
-								variant="ghost"
-								size="sm"
-								onclick={() => remove(passkey)}
-								disabled={removingID === passkey.id}
-							>
-								{text.removePasskey}
-							</Button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<Button class="w-full gap-2" onclick={add} disabled={isRegistering}>
-				<FingerprintIcon class="size-4" />
-				{text.addPasskey}
-			</Button>
-		{/if}
-	</Card.Content>
-</Card.Root>
+{#snippet registration()}
+	<Button variant="outline" onclick={add} disabled={isRegistering}><PlusIcon />{text.addPasskey}</Button>
+{/snippet}
+
+<SettingsBlock title={text.signInMethods} description={text.signInDescription} actions={isKnownUnsupported ? undefined : registration}>
+	{#if isKnownUnsupported}
+		<SettingsNote>{text.passkeysUnsupported}</SettingsNote>
+	{:else if passkeysRead.value === undefined && !loadError}
+		<SettingsRow icon={FingerprintIcon} title={text.passkeys} isPending />
+	{:else if passkeys.length === 0 && !loadError}
+		<SettingsNote>{text.noPasskeys}</SettingsNote>
+	{/if}
+	{#each passkeys as passkey (passkey.id)}
+		<SettingsRow
+			icon={FingerprintIcon}
+			title={nameOf(passkey)}
+			description="{withDate(text.addedOn, passkey.createdAt)} · {usageOf(passkey)}"
+		>
+			{#snippet tags()}<Badge variant="secondary">{text.passkey}</Badge>{/snippet}
+			{#snippet control()}
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-label={text.removeNamedPasskey.replace('{name}', nameOf(passkey))}
+					onclick={() => remove(passkey)}
+					disabled={removingID === passkey.id}
+				>
+					{text.removePasskey}
+				</Button>
+			{/snippet}
+		</SettingsRow>
+	{/each}
+	{#if servesCompanies()}<SignInPassword />{/if}
+</SettingsBlock>

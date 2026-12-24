@@ -1,42 +1,30 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Empty from '$lib/components/ui/empty';
-	import { CopyButton } from '$lib/components/ui/copy-button';
-	import * as Field from '$lib/components/ui/field';
-	import { Input } from '$lib/components/ui/input';
-	import * as Select from '$lib/components/ui/select';
-	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import {
-		forgetPersonalAccessToken,
-		issuePersonalAccessToken,
-		type PersonalAccessToken
-	} from '$lib/member/personal-access-tokens';
-	import PendingRow from './pending-row.svelte';
-	import { personalAccessTokensRead } from './settings-reads';
-	import {
-		fullPublicAPIPermission,
-		publicAPIPermissions,
-		type PublicAPIPermission
-	} from '$lib/public-api-permission';
-	import KeyIcon from '@lucide/svelte/icons/key-round';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { CopyButton } from '$lib/components/ui/copy-button';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { forgetPersonalAccessToken, type PersonalAccessToken } from '$lib/member/personal-access-tokens';
+	import type { PublicAPIPermission } from '$lib/public-api-permission';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import PersonalAccessTokenDialog from './personal-access-token-dialog.svelte';
+	import SettingsBlock from './settings-block.svelte';
+	import SettingsNote from './settings-note.svelte';
+	import { personalAccessTokensRead } from './settings-reads';
+	import SettingsRow from './settings-row.svelte';
 	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 
 	const keys = $derived(personalAccessTokensRead.value ?? []);
 	let loadError = $state('');
-	let keyName = $state('');
-	let keyPermission = $state<PublicAPIPermission>(fullPublicAPIPermission);
-	let isWorking = $state(false);
 	let forgettingName = $state('');
 	let issuedKey = $state('');
+	let isIssuingOpen = $state(false);
 
 	const callExample = $derived(`${page.url.origin}/api/member/me`);
 
@@ -65,23 +53,9 @@
 		}
 	}
 
-	async function issue() {
-		const name = keyName.trim();
-		if (!name) {
-			toast.error(text.personalAccessTokenNeedsName);
-			return;
-		}
-		isWorking = true;
-		try {
-			issuedKey = await issuePersonalAccessToken(name, keyPermission);
-			keyName = '';
-			toast.success(text.personalAccessTokenIssued);
-			await load(true);
-		} catch (error) {
-			toast.error(userFacingFailure('settings personal access tokens request failed', error, { failed: text.personalAccessTokenFailed }));
-		} finally {
-			isWorking = false;
-		}
+	async function showIssued(token: string) {
+		issuedKey = token;
+		await load(true);
 	}
 
 	async function forget(name: string) {
@@ -102,93 +76,46 @@
 
 {#if loadError}<PageNotice icon={TriangleAlertIcon} title={loadError} />{/if}
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title class="flex items-center gap-2">
-			<KeyIcon class="size-4 text-muted-foreground" />
-			{text.personalAccessTokens}
-		</Card.Title>
-		<Card.Description>{text.personalAccessTokensDescription}</Card.Description>
-	</Card.Header>
-	<Card.Content class="grid gap-4">
-		{#if issuedKey}
-			<div class="grid gap-2 rounded-md border border-dashed p-4">
-				<p class="text-sm text-muted-foreground">{text.personalAccessTokenShownOnce}</p>
-				<div class="flex items-center gap-2">
-					<code class="min-w-0 flex-1 overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs">
-						{issuedKey}
+<SettingsBlock title={text.personalAccessTokens} description={text.personalAccessTokensDescription}>
+	{#snippet actions()}
+		<Button variant="outline" onclick={() => (isIssuingOpen = true)}><PlusIcon />{text.issuePersonalAccessToken}</Button>
+	{/snippet}
+	{#if issuedKey}
+		<SettingsRow title={text.personalAccessTokenShownOnce}>
+			{#snippet below()}
+				<div class="grid gap-2">
+					<div class="flex items-center gap-2">
+						<code class="min-w-0 flex-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">{issuedKey}</code>
+						<CopyButton text={issuedKey} />
+					</div>
+					<p class="text-[13px] leading-4.5 text-muted-foreground">{text.personalAccessTokenHowToUse}</p>
+					<code class="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
+						curl {callExample} --header "Authorization: Bearer {issuedKey}"
 					</code>
-					<CopyButton text={issuedKey} />
 				</div>
-				<p class="text-sm text-muted-foreground">{text.personalAccessTokenHowToUse}</p>
-				<code class="overflow-x-auto rounded bg-muted px-3 py-2 font-mono text-xs">
-					curl {callExample} --header "Authorization: Bearer {issuedKey}"
-				</code>
-			</div>
-		{/if}
-
-		<Field.Field>
-			<Field.Label for="personal-access-token-name">{text.personalAccessTokenName}</Field.Label>
-			<Input
-				id="personal-access-token-name"
-				bind:value={keyName}
-				placeholder={text.personalAccessTokenNamePlaceholder}
-				maxlength={64}
-				onkeydown={(event) => {
-					if (event.key === 'Enter') issue();
-				}}
-			/>
-		</Field.Field>
-
-		<Field.Field>
-			<Field.Label for="personal-access-token-permission">{text.personalAccessTokenPermission}</Field.Label>
-			<div class="flex gap-2">
-				<Select.Root type="single" bind:value={keyPermission} disabled={isWorking}>
-					<Select.Trigger id="personal-access-token-permission" class="flex-1">
-						{permissionLabels[keyPermission]}
-					</Select.Trigger>
-					<Select.Content><Select.Group>
-						{#each publicAPIPermissions as permission (permission)}
-							<Select.Item value={permission} label={permissionLabels[permission]}>
-								{permissionLabels[permission]}
-							</Select.Item>
-						{/each}
-					</Select.Group></Select.Content>
-				</Select.Root>
-				<Button onclick={issue} disabled={isWorking}>{text.issuePersonalAccessToken}</Button>
-			</div>
-		</Field.Field>
-
-		{#if personalAccessTokensRead.value === undefined && !loadError}
-			<PendingRow label={text.personalAccessTokens} />
-		{:else}
-			{#if keys.length === 0 && !loadError}
-				<Empty.Root class="min-h-16 p-3">
-					<Empty.Header><Empty.Title>{text.noPersonalAccessTokens}</Empty.Title></Empty.Header>
-				</Empty.Root>
-			{:else}
-				<ul class="grid gap-2">
-					{#each keys as key (key.name)}
-						<li class="flex items-center justify-between gap-4 rounded-md border px-4 py-3">
-							<div class="grid min-w-0 gap-0.5">
-								<span class="truncate text-sm font-medium">{key.name}</span>
-								<span class="text-xs text-muted-foreground">{lifetimeOf(key)}</span>
-							</div>
-							<div class="flex items-center gap-2">
-								<span class="text-sm text-muted-foreground">{permissionLabels[key.permission]}</span>
-								<Button
-									variant="ghost"
-									size="sm"
-									onclick={() => forget(key.name)}
-									disabled={forgettingName === key.name}
-								>
-									{text.revokePersonalAccessToken}
-								</Button>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{/if}
-	</Card.Content>
-</Card.Root>
+			{/snippet}
+		</SettingsRow>
+	{/if}
+	{#if personalAccessTokensRead.value === undefined}
+		{#if loadError}<SettingsNote>{text.personalAccessTokensLoadFailed}</SettingsNote>
+		{:else}<SettingsRow title={text.personalAccessTokens} isPending />{/if}
+	{:else if keys.length === 0}
+		<SettingsNote>{text.noPersonalAccessTokens}</SettingsNote>
+	{/if}
+	{#each keys as key (key.name)}
+		<SettingsRow title={key.name} description="{permissionLabels[key.permission]} · {lifetimeOf(key)}">
+			{#snippet control()}
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-label={text.revokeNamedPersonalAccessToken.replace('{name}', key.name)}
+					onclick={() => forget(key.name)}
+					disabled={forgettingName === key.name}
+				>
+					{text.revokePersonalAccessToken}
+				</Button>
+			{/snippet}
+		</SettingsRow>
+	{/each}
+</SettingsBlock>
+<PersonalAccessTokenDialog bind:open={isIssuingOpen} {permissionLabels} onIssued={showIssued} />

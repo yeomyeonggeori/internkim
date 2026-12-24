@@ -1,16 +1,17 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
-	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
 	import { page } from '$app/state';
+	import { Button } from '$lib/components/ui/button';
+	import * as Field from '$lib/components/ui/field';
+	import { Input } from '$lib/components/ui/input';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { withReturnPath } from '$lib/return-path';
 	import { changeOwnPassword, supabaseWebAuthSession, WrongPasswordError } from '$lib/supabase-session';
-	import { toast } from 'svelte-sonner';
-	import { companySettingsText } from './text';
-	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import { onMount } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import SettingsRow from './settings-row.svelte';
+	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 	const resetByEmailURL = $derived(withReturnPath('/auth/claim', page.url.pathname));
@@ -62,52 +63,50 @@
 	}
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{text.password}</Card.Title>
-		<Card.Description>{text.passwordDescription}</Card.Description>
-	</Card.Header>
-	<Card.Content>
-		<form class="grid gap-4" onsubmit={change}>
+<SettingsRow icon={KeyRoundIcon} title={text.password} description={text.passwordDescription}>
+	{#snippet below()}
+		<form class="grid gap-3.5 py-1" onsubmit={change}>
 			<input class="sr-only" type="text" autocomplete="username" value={email} readonly tabindex={-1} />
-			<div class="grid gap-1.5">
-				<Label for="current-password-{fieldID}">{text.currentPassword}</Label>
-				<Input
-					id="current-password-{fieldID}"
-					type="password"
-					autocomplete="current-password"
-					bind:value={currentPassword}
-					disabled={isSaving}
-				/>
+			<div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+				<Field.Field>
+					<Field.Label for="current-password-{fieldID}">{text.currentPassword}</Field.Label>
+					<Input
+						id="current-password-{fieldID}"
+						type="password"
+						autocomplete="current-password"
+						bind:value={currentPassword}
+						disabled={isSaving}
+					/>
+				</Field.Field>
+				<Field.Field>
+					<Field.Label for="new-password-{fieldID}">{text.newPassword}</Field.Label>
+					<Input
+						id="new-password-{fieldID}"
+						type="password"
+						autocomplete="new-password"
+						bind:value={newPassword}
+						disabled={isSaving}
+					/>
+				</Field.Field>
+				<Field.Field>
+					<Field.Label for="confirm-password-{fieldID}">{text.confirmNewPassword}</Field.Label>
+					<Input
+						id="confirm-password-{fieldID}"
+						type="password"
+						autocomplete="new-password"
+						bind:value={confirmedPassword}
+						disabled={isSaving}
+					/>
+				</Field.Field>
 			</div>
-			<div class="grid gap-1.5">
-				<Label for="new-password-{fieldID}">{text.newPassword}</Label>
-				<Input
-					id="new-password-{fieldID}"
-					type="password"
-					autocomplete="new-password"
-					bind:value={newPassword}
-					disabled={isSaving}
-				/>
+			{#if errorMessage}<Field.Error>{errorMessage}</Field.Error>{/if}
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+				<p class="text-[13px] leading-4.5 text-muted-foreground">
+					{text.forgotCurrentPassword}
+					<a class="text-foreground underline underline-offset-3" href={resetByEmailURL}>{text.resetPasswordByEmail}</a>
+				</p>
+				<Button type="submit" class="ml-auto" disabled={isSaving || !isReady}>{text.changePassword}</Button>
 			</div>
-			<div class="grid gap-1.5">
-				<Label for="confirm-password-{fieldID}">{text.confirmNewPassword}</Label>
-				<Input
-					id="confirm-password-{fieldID}"
-					type="password"
-					autocomplete="new-password"
-					bind:value={confirmedPassword}
-					disabled={isSaving}
-				/>
-			</div>
-			{#if errorMessage}
-				<p class="text-sm text-destructive">{errorMessage}</p>
-			{/if}
-			<Button type="submit" class="w-full" disabled={isSaving || !isReady}>{text.changePassword}</Button>
-			<p class="text-center text-sm text-muted-foreground">
-				{text.forgotCurrentPassword}
-				<a class="underline" href={resetByEmailURL}>{text.resetPasswordByEmail}</a>
-			</p>
 		</form>
-	</Card.Content>
-</Card.Root>
+	{/snippet}
+</SettingsRow>

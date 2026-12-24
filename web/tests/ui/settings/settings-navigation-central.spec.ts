@@ -10,8 +10,8 @@ const settingsPath = `/${exampleCompanySlug}/settings`;
 const memberMenu = ['내 프로필', '로그인·보안', '알림', '메신저', '내 김인턴', '호스트'];
 const administratorMenu = ['내 프로필', '로그인·보안', '알림', '메신저', '내 김인턴', '회사 정보', '구성원', '신고', '근태', '결제', '이름과 원칙', '스킬', '데이터 보호', '호스트'];
 const cardsByEntry: { entry: string; cards: string[] }[] = [
-	{ entry: '로그인·보안', cards: ['패스키', '비밀번호', '개인 액세스 토큰', '연결된 앱'] },
-	{ entry: '알림', cards: ['알림'] },
+	{ entry: '로그인·보안', cards: ['로그인 방법', '개인 액세스 토큰'] },
+	{ entry: '알림', cards: ['이 기기', '받을 알림'] },
 	{ entry: '메신저', cards: ['내 메신저 계정', '아카이브된 채널', '차단한 사람'] },
 	{ entry: '내 김인턴', cards: ['김인턴이 나를 대하는 방식', '목소리'] },
 	{ entry: '회사 정보', cards: ['기준 통화', '회사 소개 공개 범위'] },
@@ -117,7 +117,7 @@ test('in the Mac app the switch for this computer is with my Intern Kim and not 
 	await signInToTheCentralPlane(page, `${settingsPath}/my-agent`, member3Email);
 	await expect(page.getByRole('switch', { name: '김인턴이 이 컴퓨터를 쓰게 하기' })).toBeVisible({ timeout: 20000 });
 	await settingsMenu(page).getByRole('link', { name: '알림', exact: true }).click();
-	await expect(cardTitles(page).filter({ hasText: /^알림$/ })).toBeVisible();
+	await expect(cardTitles(page).filter({ hasText: '받을 알림' })).toBeVisible();
 	await expect(page.getByRole('switch', { name: '김인턴이 이 컴퓨터를 쓰게 하기' })).toHaveCount(0);
 });
 

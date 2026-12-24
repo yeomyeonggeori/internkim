@@ -85,16 +85,16 @@ async function capture(page: Page, scene: string, width: number, state: string) 
 	});
 	let targetGeometry: { x: number; y: number; width: number; height: number } | null = null;
 	if (securityDesktop) {
-		const tokenCard = page.locator('[data-slot="card"]').filter({ has: page.locator('#personal-access-token-name') });
-		await tokenCard.evaluate(card => {
-			const main = card.closest('main');
+		const tokenBlock = page.getByRole('region', { name: '개인 액세스 토큰', exact: true });
+		await tokenBlock.evaluate(block => {
+			const main = block.closest('main');
 			if (!main) throw new Error('Token list has no settings scroll container');
-			main.scrollTop += card.getBoundingClientRect().top - 120;
+			main.scrollTop += block.getBoundingClientRect().top - 120;
 		});
-		await expect(tokenCard).toBeInViewport({ ratio: 1 });
-		if (state === 'loading' && phase === 'after') await expect(tokenCard.getByRole('status', { name: '개인 액세스 토큰', exact: true })).toBeInViewport({ ratio: 1 });
-		if (state === 'ready') await expect(tokenCard.getByText('fixture-review-token', { exact: true })).toBeInViewport({ ratio: 1 });
-		targetGeometry = await tokenCard.boundingBox();
+		await expect(tokenBlock).toBeInViewport({ ratio: 1 });
+		if (state === 'loading' && phase === 'after') await expect(tokenBlock.getByRole('status', { name: '개인 액세스 토큰', exact: true })).toBeInViewport({ ratio: 1 });
+		if (state === 'ready') await expect(tokenBlock.getByText('fixture-review-token', { exact: true })).toBeInViewport({ ratio: 1 });
+		targetGeometry = await tokenBlock.boundingBox();
 		expect(targetGeometry?.y).toBe(120);
 	}
 	await mkdir(`${output}/${phase}`, { recursive: true });
@@ -104,7 +104,7 @@ async function capture(page: Page, scene: string, width: number, state: string) 
 	await page.screenshot({ path: `${output}/${phase}/${scene}-${width}-${state}.png`, animations: stableScroll ? 'allow' : 'disabled', caret: 'initial' });
 	const afterScroll = await page.evaluate(() => ({ windowY: window.scrollY, regions: Array.from(document.querySelectorAll('main,[data-app-shell-scroll],[role="tabpanel"]')).map(element => ({ tag: element.tagName, role: element.getAttribute('role'), top: element.scrollTop, left: element.scrollLeft })) }));
 	if (stableScroll) expect(afterScroll).toEqual(scroll);
-	await writeFile(`${output}/${phase}/${scene}-${width}-${state}.json`, JSON.stringify({ route: new URL(page.url()).pathname, viewport: page.viewportSize(), reducedMotionVerified: motion, animations: stableScroll ? 'allow after finite animations settled' : 'disabled', scroll, afterScroll, postScreenshotScrollVerified: stableScroll, targetGeometry, tokenCardFullyInViewport: securityDesktop }, null, 2));
+	await writeFile(`${output}/${phase}/${scene}-${width}-${state}.json`, JSON.stringify({ route: new URL(page.url()).pathname, viewport: page.viewportSize(), reducedMotionVerified: motion, animations: stableScroll ? 'allow after finite animations settled' : 'disabled', scroll, afterScroll, postScreenshotScrollVerified: stableScroll, targetGeometry, tokenBlockFullyInViewport: securityDesktop }, null, 2));
 }
 
 for (const width of everyScreen) for (const scene of scenes) {

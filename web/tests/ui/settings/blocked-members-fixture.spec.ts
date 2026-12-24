@@ -60,17 +60,17 @@ test('blocked people are listed and unblocking one takes them off the list', asy
 	await page.goto('/example-co/settings/messenger/');
 
 	const section = blockedSection(page);
-	await expect(section.getByRole('row').filter({ hasText: '박예시' })).toBeVisible({ timeout: 20000 });
-	await expect(section.getByRole('row').filter({ hasText: '최견본' })).toBeVisible();
+	await expect(section.getByRole('listitem').filter({ hasText: '박예시' })).toBeVisible({ timeout: 20000 });
+	await expect(section.getByRole('listitem').filter({ hasText: '최견본' })).toBeVisible();
 
 	await section.getByRole('button', { name: '박예시 님 차단 풀기', exact: true }).click();
 
 	await expect
 		.poll(() => calls.filter((call) => call.tool === 'conversation_block_delete').map((call) => call.input))
 		.toEqual([{ memberID: blockedMembers[0].memberID }]);
-	await expect(section.getByRole('row').filter({ hasText: '박예시' })).toHaveCount(0);
+	await expect(section.getByRole('listitem').filter({ hasText: '박예시' })).toHaveCount(0);
 	await expect(page.getByText('박예시 님의 차단을 풀었습니다.')).toBeVisible();
-	await expect(section.getByRole('row').filter({ hasText: '최견본' })).toBeVisible();
+	await expect(section.getByRole('listitem').filter({ hasText: '최견본' })).toBeVisible();
 });
 
 test('a member who blocked nobody sees the empty state', async ({ page }) => {
@@ -87,15 +87,15 @@ test('a list that does not load again keeps the people already shown and says it
 	await answerBlockTools(page, [], blockedMembers, listAnswer);
 	await page.goto('/example-co/settings/messenger/');
 	const section = blockedSection(page);
-	await expect(section.getByRole('row').filter({ hasText: '박예시' })).toBeVisible({ timeout: 20000 });
+	await expect(section.getByRole('listitem').filter({ hasText: '박예시' })).toBeVisible({ timeout: 20000 });
 
 	listAnswer.isRefused = true;
 	const settingsMenu = page.getByRole('navigation', { name: '설정', exact: true });
 	await settingsMenu.getByRole('link', { name: '알림', exact: true }).click();
 	await settingsMenu.getByRole('link', { name: '메신저', exact: true }).click();
 
-	await expect(page.getByRole('status').or(section.getByRole('alert')).filter({ hasText: '차단한 사람을 불러오지 못했습니다.' })).toBeVisible();
-	await expect(section.getByRole('row').filter({ hasText: '박예시' })).toBeVisible();
-	await expect(section.getByRole('row').filter({ hasText: '최견본' })).toBeVisible();
+	await expect(page.locator('[data-slot="notice"]').filter({ hasText: '차단한 사람을 불러오지 못했습니다.' })).toBeVisible();
+	await expect(section.getByRole('listitem').filter({ hasText: '박예시' })).toBeVisible();
+	await expect(section.getByRole('listitem').filter({ hasText: '최견본' })).toBeVisible();
 	await expect(section.getByText('차단한 사람이 없습니다.', { exact: true })).toHaveCount(0);
 });

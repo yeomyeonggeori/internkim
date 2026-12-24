@@ -11,14 +11,12 @@ test('a member reads who they are, and saves or takes back a phone number they c
 	await signInToTheCentralPlane(page, profilePath, member3Email);
 	await expect(page.getByRole('heading', { level: 1, name: '내 프로필' })).toBeVisible({ timeout: 20000 });
 
-	const name = page.getByRole('textbox', { name: '이름', exact: true });
 	const phoneNumber = page.getByRole('textbox', { name: '전화번호', exact: true });
 	const save = page.getByRole('button', { name: '저장', exact: true });
 	const cancel = page.getByRole('button', { name: '취소', exact: true });
 
-	await expect(name).toHaveValue(member3Name, { timeout: 20000 });
-	await expect(name).toBeDisabled();
-	await expect(page.getByRole('main').getByText(member3Email, { exact: true })).toBeVisible();
+	await expect(page.getByRole('main').getByText(member3Name, { exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('main').getByText(member3Email)).toBeVisible();
 	await expect(save).toBeDisabled();
 	await expect(cancel).toBeDisabled();
 	const heldPhoneNumber = await phoneNumber.inputValue();
