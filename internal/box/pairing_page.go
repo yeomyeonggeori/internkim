@@ -3,8 +3,6 @@ package box
 import (
 	"context"
 	"errors"
-	"fmt"
-	"html"
 	"log"
 	"net"
 	"net/http"
@@ -62,16 +60,27 @@ func (page *pairingPage) localPage() LocalPage {
 }
 
 func (daemon Daemon) pairingPageHandler(identity Identity) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodGet || request.URL.Path != "/" {
-			http.NotFound(writer, request)
-			return
-		}
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET /{$}", func(writer http.ResponseWriter, request *http.Request) {
 		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 		writer.Header().Set("Cache-Control", "no-store")
-		writer.Header().Set("Content-Security-Policy", "default-src 'none'")
-		fmt.Fprint(writer, pairingPageDocument(fingerprintOf(identity.PublicKey()), daemon.shownCode()))
+		writer.Header().Set("Content-Security-Policy", pairingPagePolicy)
+		page := pairingPageView{
+			Text:        pairingPageTextFor(request.Header.Get("Accept-Language")),
+			Fingerprint: fingerprintOf(identity.PublicKey()),
+			Shown:       daemon.shownCode(),
+		}
+		if page.Shown != nil {
+			page.HandOver = handOverAddress(request.URL.Query(), daemon.Client.AppURL, identity.PublicKey(), page.Shown.Code)
+		}
+		if errorValue := pairingPageTemplate.Execute(writer, page); errorValue != nil {
+			log.Printf("the pairing page was not written: %v", errorValue)
+		}
 	})
+	routes.HandleFunc("GET "+pairingCodePath, func(writer http.ResponseWriter, request *http.Request) {
+		answerPairingCode(writer, request, identity.PublicKey(), daemon.shownCode())
+	})
+	return routes
 }
 
 func (daemon Daemon) shownCode() *PairingCode {
@@ -80,16 +89,6 @@ func (daemon Daemon) shownCode() *PairingCode {
 		return nil
 	}
 	return &shown
-}
-
-func pairingPageDocument(fingerprint string, shown *PairingCode) string {
-	body := "<p>This box shows no code right now. A new one arrives within a minute; reload this page.</p>"
-	if shown != nil {
-		body = fmt.Sprintf("<p><strong>%s</strong></p><p>Enter it on the company setup page before %s.</p>",
-			html.EscapeString(shown.Code), html.EscapeString(shown.ExpiresAt.Local().Format("15:04")))
-	}
-	return "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">" +
-		"<title>internkim box</title><p>Box …" + html.EscapeString(fingerprint) + "</p>" + body
 }
 
 func fingerprintOf(publicKey string) string {
