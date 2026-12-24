@@ -537,11 +537,11 @@ class Acknowledgements:
 
 DATABASE_WRITER_SCRIPT = r"""
 set -u
-agent_url="$(sed -n 's/^DATABASE_URL=//p' %(environment)s | head -1)"
-until psql "$agent_url" -qc "create table if not exists rig_written (writer text not null, n bigint not null, primary key (writer, n))" >/dev/null 2>&1; do sleep 1; done
+messenger_url="$(sed -n 's/^DATABASE_URL=//p' %(environment)s | head -1)"
+until psql "$messenger_url" -qc "create schema if not exists rig; create table if not exists rig.rig_written (writer text not null, n bigint not null, primary key (writer, n))" >/dev/null 2>&1; do sleep 1; done
 n=1
 while true; do
-  if psql "$agent_url" -qtAc "insert into rig_written values ('%(writer)s', $n)" >/dev/null 2>&1; then
+  if psql "$messenger_url" -qtAc "insert into rig.rig_written values ('%(writer)s', $n)" >/dev/null 2>&1; then
     until curl -fsS -o /dev/null --max-time 5 "%(acknowledgements)s/database/%(writer)s/$n"; do sleep 0.2; done
     n=$((n + 1))
   else
@@ -550,11 +550,11 @@ while true; do
 done
 """
 
-AGENT_DATABASE_COMMAND = """psql "$(sed -n 's/^DATABASE_URL=//p' %(environment)s | head -1)" --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command %(statements)s 2>&1"""
+DATABASE_COMMAND = """psql "$(sed -n 's/^DATABASE_URL=//p' %(environment)s | head -1)" --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --command %(statements)s 2>&1"""
 
 WRITER_JOURNAL_COMMAND = "journalctl -u rig-database-writer-%(writer)s -u rig-file-writer-%(writer)s --no-pager -n 6 2>&1"
 
-WRITTEN_ROWS_QUERY = "select n from rig_written where writer = '%(writer)s' order by n;"
+WRITTEN_ROWS_QUERY = "select n from rig.rig_written where writer = '%(writer)s' order by n;"
 
 SCHEDULE_TOOL_PATH = "/memory/api/schedules/tool-create"
 REQUESTER_EMAIL_HEADER = "X-INTERNKIM-REQUESTER-EMAIL"
@@ -606,7 +606,7 @@ def schedule_a_task(environment_path, socket_path, requester_email, person_id, s
     """What capabilityd asks admind when the agent calls schedule_create in a person's direct conversation.
 
     The delivery binding is the one the agent recorded when it launched that person's newest task there, which is
-    the context capabilityd would add to the call. The schedule is not approved: only the approval gate approves.
+    the context capabilityd would add to the call.
     """
     origin = agent_database_answer(environment_path, LAUNCH_ORIGIN_QUERY % {"person": person_id})
     binding = json.loads(origin) if origin.startswith("{") else {}
@@ -619,7 +619,6 @@ def schedule_a_task(environment_path, socket_path, requester_email, person_id, s
         "platform": binding.get("platform", ""),
         "conversationID": binding.get("conversationID", ""),
         "replyTargetID": binding.get("replyTargetID", ""),
-        "isApproved": False,
     }
     status, answer = asked_of_admind(socket_path, SCHEDULE_TOOL_PATH, requester_email, body)
     created = json.loads(answer) if status == 200 and answer.startswith("{") else {}
