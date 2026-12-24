@@ -77,12 +77,12 @@ func (service Service) handTheConnectionPageOver(ctx context.Context, request ca
 	if service.secrets == nil {
 		return connectionFailure(request.ToolName, "secrets_unavailable", secretsUnavailableMessage)
 	}
-	if open, isOpen := service.connectionHandoffs.openFor(requester); isOpen {
-		return connectionPageWaitingResponse(request.ToolName, open)
-	}
 	server, refusal := service.connectableServerNamedBy(ctx, request, serverHint)
 	if refusal != nil {
 		return *refusal
+	}
+	if open, isOpen := service.pageStillOpenFor(service.connectionHandoffs, requester, service.letGoOfTheConnectionPage); isOpen {
+		return connectionPageStillOpenResponse(request, open, server)
 	}
 	handoff, refusal := service.consentHandoffFor(ctx, request, server)
 	if refusal != nil {
@@ -112,6 +112,7 @@ func (service Service) consentHandoffFor(ctx context.Context, request capabiliti
 		place:     theConnectionPage,
 		step:      "connect " + server.Name,
 		redirect:  &redirect,
+		askedIn:   askingPlaceOf(request.Context),
 		expiresAt: time.Now().Add(browserHandoffLifetime),
 	}, nil
 }
@@ -195,6 +196,9 @@ func (service Service) reportTheConnection(ctx context.Context, request capabili
 	status, errorValue := service.handoffStatusAtTheRelay(ctx, handoffID)
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, connectionProvider, errorValue.Error()), nil
+	}
+	if !status.hasEnded() {
+		return pageUnfinishedResponse(request.ToolName, connectionProvider), nil
 	}
 	service.letGoOfTheConnectionPage(openHandoff{requester: requesterKeyOf(request.Context), handoffID: handoffID})
 	if status.Status != relayHandoffDone {
@@ -336,10 +340,13 @@ func connectionEndedResponse(toolName string, ended string, server string) (capa
 	return capabilitySuccessResponseFrom(toolName, "ok", document, capabilityResponseOrigin{Provider: connectionProvider, SelectedBackend: capabilities.LLMBackendDevice})
 }
 
-func connectionPageWaitingResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
-	return commandFailedResponse(toolName, connectionProvider, fmt.Sprintf(
+func connectionPageStillOpenResponse(request capabilities.ToolInvokeRequest, open openHandoff, server connectableServer) capabilities.ToolInvokeResponse {
+	if open.askedIn == askingPlaceOf(request.Context) && open.redirect.connects(server) {
+		return handoffRequiredResponse(request.ToolName, open)
+	}
+	return commandFailedResponse(request.ToolName, connectionProvider, fmt.Sprintf(
 		"the requester already has a page open to connect %s until they finish it, close it or it ends at %s, so nothing more was asked; wait for it to end",
-		handoff.redirect.Server, handoff.expiresAt.UTC().Format(time.RFC3339)))
+		open.redirect.Server, open.expiresAt.UTC().Format(time.RFC3339)))
 }
 
 func connectionFailure(toolName string, errorCode string, message string) capabilities.ToolInvokeResponse {

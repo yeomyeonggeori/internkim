@@ -36,6 +36,10 @@ type redirectRequirement struct {
 	AuthorizationURL string   `json:"authorizationURL"`
 }
 
+func (redirect redirectRequirement) connects(server connectableServer) bool {
+	return redirect.Plugin == server.Plugin && redirect.Server == server.Name
+}
+
 type relayHandoffStatus struct {
 	Status       string       `json:"status"`
 	Place        browserPlace `json:"place"`

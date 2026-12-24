@@ -197,6 +197,57 @@ func TestAPersonConnectsTheirOwnAccountByConsentAndTheGrantIsKeptAsTheirSecret(t
 	}
 }
 
+func TestAnAnswerGivenBeforeTheConsentIsFinishedPutsTheSamePageBackAndKeepsWhatIsFinishedOnIt(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepTheCompanysClient()
+	target := handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+	rig.relay.setStatus(relayHandoffOpen)
+	onTheHold := askedIn(connectingRequester)
+	onTheHold["holdID"], onTheHold["taskRunID"] = "hold-1", "run-1"
+
+	early := rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar","handoff":"`+target.HandoffID+`"}`, onTheHold)
+	again := handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+
+	if !early.IsError || !strings.Contains(early.Content, connectionRequestToolName+" again") {
+		t.Fatalf("answered %+v before the page was finished", early)
+	}
+	if again.HandoffID != target.HandoffID || len(rig.relay.registrations) != 1 {
+		t.Fatalf("page %q was put to them in place of %q", again.HandoffID, target.HandoffID)
+	}
+	code, _ := rig.provider.Consent(t, rig.relay.registered(t).Redirect.AuthorizationURL)
+	rig.relay.finishWithCode(code)
+	if result := rig.resumeOnTheHold(t, target.HandoffID); result != (connectionRequestResult{Ended: relayHandoffDone, Server: "calendar"}) {
+		t.Fatalf("answered %+v", result)
+	}
+}
+
+func TestAPageOpenInOneConversationIsNotPutToThePersonInAnother(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepTheCompanysClient()
+	handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+	elsewhere := askedIn(connectingRequester)
+	elsewhere["conversationID"] = "conversation-2"
+
+	answered := rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, elsewhere)
+
+	if !strings.Contains(answered.Content, "already has a page open") || len(rig.relay.registrations) != 1 {
+		t.Fatalf("answered %+v after registering %+v", answered, rig.relay.registrations)
+	}
+}
+
+func TestAPageThePersonGaveUpIsReplacedByANewOne(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepTheCompanysClient()
+	first := handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+	rig.relay.setStatus(relayHandoffAbandoned)
+
+	second := handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+
+	if second.HandoffID == first.HandoffID || len(rig.relay.registrations) != 2 {
+		t.Fatalf("the page they gave up was put to them again: %+v", rig.relay.registrations)
+	}
+}
+
 func TestAConsentBegunOnOneBoxIsFinishedOnAnotherOrAfterARestart(t *testing.T) {
 	for _, finishing := range []struct {
 		name       string
