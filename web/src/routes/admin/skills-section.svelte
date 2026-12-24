@@ -118,9 +118,9 @@
 										{text.missingEnvironment}: {skill.missingEnvironmentVariables.join(', ')}
 									</p>
 								{/if}
-								{#if skill.missingToolNames.length > 0}
+								{#if skill.missingAnyFilePaths.length > 0}
 									<p class="mt-1 text-xs text-muted-foreground">
-										{text.missingTools}: {skill.missingToolNames.join(', ')}
+										{text.missingAnyFile}: {skill.missingAnyFilePaths.join(', ')}
 									</p>
 								{/if}
 							</li>
