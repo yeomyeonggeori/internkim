@@ -786,6 +786,8 @@ class GuestsLeftBehindTests(unittest.TestCase):
         the_rig.every_machine.return_value = [machine]
         arguments = ["test-native-install", *(["--keep"] if keep else [])]
         with (
+            tempfile.TemporaryDirectory() as directory,
+            unittest.mock.patch.object(driver.tempfile, "tempdir", directory),
             unittest.mock.patch.object(driver, "Rig", return_value=the_rig),
             unittest.mock.patch.object(driver, "run_the_rig", side_effect=run_the_rig),
             unittest.mock.patch.object(driver.signal, "signal"),
