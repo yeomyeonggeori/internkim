@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { centralPlaneAdminClient, exampleCompanyID, exampleCompanySlug, member1Email } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 import { claimABox, releaseTheClaimedBox, type ClaimedBox } from '../../support/a-claimed-box';
@@ -13,6 +13,14 @@ let claimed: ClaimedBox[] = [];
 async function updateBox(box: ClaimedBox, changes: Record<string, unknown>): Promise<void> {
 	const { error } = await centralPlaneAdminClient().from('box').update(changes).eq('public_key', box.publicKey);
 	if (error) throw new Error(`updating box ${box.publicKey}: ${error.message}`);
+}
+
+function boxNamed(page: Page, name: string): Locator {
+	return page.getByRole('group', { name });
+}
+
+function factsAbout(page: Page, name: string): Locator {
+	return boxNamed(page, name).getByRole('paragraph').filter({ hasText: name });
 }
 
 test.beforeAll(async () => {
@@ -30,8 +38,10 @@ test.afterAll(async () => {
 });
 
 test('each box says whether it is ready, and none says which one runs the company', async ({ page }) => {
-	const [first, second] = claimed;
+	const [first, second] = claimed.map((box) => shortBoxName(box.publicKey));
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await expect(page.getByText(`${shortBoxName(first.publicKey)} · 준비됨`, { exact: true })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByText(`${shortBoxName(second.publicKey)} · 준비 중`, { exact: true })).toBeVisible();
+	await expect(boxNamed(page, first).getByText('준비됨', { exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(factsAbout(page, first)).toHaveText(new RegExp(`^\\s*${first}\\s+· 마지막 확인 (방금 전|\\d+분 전)\\s*$`));
+	await expect(boxNamed(page, second).getByText('준비 중', { exact: true })).toBeVisible();
+	await expect(factsAbout(page, second)).toHaveText(second);
 });

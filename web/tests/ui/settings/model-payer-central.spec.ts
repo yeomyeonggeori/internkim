@@ -9,7 +9,7 @@ test.use({ locale: 'ko-KR' });
 
 const setupPath = `/${exampleCompanySlug}/settings/setup`;
 const ownKeySwitch = '우리 OpenRouter 키 사용';
-const payerRule = '구독 중에는 크레딧이 내고, 구독이 없으면 회사 컴퓨터가 가진 키가 냅니다.';
+const payerRule = '구독 중에는 크레딧이 내고, 구독이 없으면 호스트가 가진 키가 냅니다.';
 
 let computer: ClaimedBox;
 
@@ -63,6 +63,8 @@ test('credits are said to pay while the company subscribes and its computer hold
 	await computerStarted({ holdsModelKey: false, usesOwnModelKey: true });
 	await subscribeTheCompany();
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await expect(page.getByRole('status').filter({ hasText: '구독 사용 중' })).toBeVisible({ timeout: 20000 });
+	const payer = page.getByRole('region', { name: 'AI 사용료', exact: true });
+	await expect(payer.getByRole('status').filter({ hasText: '김인턴 구독' })).toBeVisible({ timeout: 20000 });
+	await expect(payer.getByText('구독 사용 중', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: '키 지우기' })).toHaveCount(0);
 });

@@ -292,7 +292,16 @@ export const companySettingsText = {
 		companyPictureRemoved: '회사 사진을 지웠습니다.',
 		companyPictureFailed: '회사 사진을 바꾸지 못했습니다.',
 		companyPictureLoadFailed: '회사 사진을 불러오지 못했습니다.',
-		companyHost: hostUpdateText.ko,
+		companyHost: {
+			...hostUpdateText.ko,
+			title: '버전',
+			installedOn: {
+				stable: '설치된 버전 · 안정 채널',
+				testing: '설치된 버전 · 테스트 채널',
+				unrecorded: '설치된 버전 · 채널 기록 없음'
+			},
+			goBackDescription: '{version} 버전으로 되돌립니다. 그동안 메신저가 잠시 멈춥니다.'
+		},
 		baseCurrency: '기준 통화',
 		baseCurrencyDescription: '거래를 성사로 옮길 때 이 통화로 환산해 확정합니다. 이미 확정된 거래는 그대로 둡니다.',
 		baseCurrencyLoadFailed: '기준 통화를 불러오지 못했습니다.',
@@ -595,7 +604,16 @@ export const companySettingsText = {
 		baseCurrency: 'Base currency',
 		baseCurrencyDescription: 'When a deal is moved to won, its amount is converted into this currency and settled. Deals already settled stay as they are.',
 		baseCurrencyLoadFailed: 'The base currency did not load.',
-		companyHost: hostUpdateText.en,
+		companyHost: {
+			...hostUpdateText.en,
+			title: 'Version',
+			installedOn: {
+				stable: 'Installed version · stable channel',
+				testing: 'Installed version · testing channel',
+				unrecorded: 'Installed version · channel not recorded'
+			},
+			goBackDescription: 'Goes back to {version}. The messenger pauses for a moment.'
+		},
 		save: 'Save',
 		saved: 'Saved.',
 		saveFailed: 'That did not save.',

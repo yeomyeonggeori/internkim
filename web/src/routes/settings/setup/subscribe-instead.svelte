@@ -1,20 +1,21 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
-	import * as Field from '$lib/components/ui/field';
-	import * as Item from '$lib/components/ui/item';
 	import { subscriptionCheckoutURL } from '$lib/company/credits';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 	import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import SettingsNote from '../settings-note.svelte';
+	import SettingsRow from '../settings-row.svelte';
+	import RowLine from './row-line.svelte';
 	import { hostSetupText } from './text';
 
 	const text = createPageText(hostSetupText);
 	const isReturningFromCheckout = page.url.searchParams.get('subscription') === 'started';
+	const isInsideThePhoneApp = isInsideTauriPhoneShell();
 	let isOpeningCheckout = $state(false);
 	let errorMessage = $state('');
-	const isInsideThePhoneApp = isInsideTauriPhoneShell();
 
 	async function subscribe() {
 		isOpeningCheckout = true;
@@ -29,18 +30,19 @@
 	}
 </script>
 
+{#snippet subscribeButton()}
+	<Button onclick={() => void subscribe()} disabled={isOpeningCheckout}>{isOpeningCheckout ? text.subscribing : text.subscribe}</Button>
+{/snippet}
+
 {#if !isInsideThePhoneApp}
-<Item.Root variant="outline">
-	<Item.Content>
-		<Item.Title>{text.subscribe}</Item.Title>
-		<Item.Description>{isReturningFromCheckout ? text.confirmingSubscription : text.subscribeDescription}</Item.Description>
-	</Item.Content>
-	{#if !isReturningFromCheckout}
-		<Item.Actions>
-			<Button onclick={subscribe} disabled={isOpeningCheckout}>{isOpeningCheckout ? text.subscribing : text.subscribe}</Button>
-		</Item.Actions>
-	{/if}
-</Item.Root>
-{#if errorMessage}<Field.Error>{errorMessage}</Field.Error>{/if}
-<p class="text-sm text-muted-foreground">{text.orUseOwnModelKey}</p>
+	<SettingsRow
+		title={text.subscribe}
+		description={isReturningFromCheckout ? text.confirmingSubscription : text.subscribeDescription}
+		control={isReturningFromCheckout ? undefined : subscribeButton}
+	>
+		{#snippet details()}
+			{#if errorMessage}<RowLine role="alert">{errorMessage}</RowLine>{/if}
+		{/snippet}
+	</SettingsRow>
+	<SettingsNote>{text.orUseOwnModelKey}</SettingsNote>
 {/if}

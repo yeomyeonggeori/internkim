@@ -1,48 +1,62 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
-	import { untrack } from 'svelte';
+	import type { ConnectedBox } from '$lib/company/box';
 	import { Button } from '$lib/components/ui/button';
-	import * as Collapsible from '$lib/components/ui/collapsible';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import type { CompanyBoxes, ConnectedBox } from '$lib/company/box';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import { toast } from 'svelte-sonner';
+	import SettingsRow from '../settings-row.svelte';
+	import type { BoxList } from './box-list-state.svelte';
 	import { placeBox } from './host-setup-client';
 	import { hostSetupText } from './text';
 
-	let { box, onPlaced }: { box: ConnectedBox; onPlaced: (boxes: CompanyBoxes) => void } = $props();
+	let { list, box }: { list: BoxList; box: ConnectedBox } = $props();
 
 	const text = createPageText(hostSetupText);
-	let site = $state(untrack(() => box.site));
+	const siteFieldID = $props.id();
+	let isDialogOpen = $state(false);
+	let site = $state('');
 	let isSaving = $state(false);
-	let errorMessage = $state('');
-	const fieldID = $derived(`box-placement-${box.publicKey}`);
+
+	function openDialog() {
+		site = box.site;
+		isDialogOpen = true;
+	}
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		isSaving = true;
-		errorMessage = '';
 		try {
-			onPlaced(await placeBox(box, { site }));
+			list.show(await placeBox(box, { site }));
+			isDialogOpen = false;
 		} catch (error) {
-			errorMessage = userFacingFailure('settings setup box placement request failed', error, { failed: text.boxFailed });
+			toast.error(userFacingFailure('settings setup box placement request failed', error, { failed: text.boxFailed }));
 		} finally {
 			isSaving = false;
 		}
 	}
 </script>
 
-<Collapsible.Root class="grid gap-2">
-	<Collapsible.Trigger class="inline-flex min-h-11 items-center justify-self-start text-sm underline">{text.placement}</Collapsible.Trigger>
-	<Collapsible.Content>
-		<form class="grid gap-3" onsubmit={save}>
+<SettingsRow title={text.placement} description={box.site ? `${box.site} · ${text.siteDescription}` : text.siteDescription}>
+	{#snippet control()}
+		<Button variant="outline" aria-label={list.actionOn(box, text.placementChange)} onclick={openDialog}>{text.change}</Button>
+	{/snippet}
+</SettingsRow>
+
+<Dialog.Root bind:open={isDialogOpen}>
+	<Dialog.Content class="break-keep sm:max-w-md">
+		<form class="grid gap-4" onsubmit={save}>
+			<Dialog.Header><Dialog.Title>{text.placementChange}</Dialog.Title></Dialog.Header>
 			<Field.Field>
-				<Field.Label for="{fieldID}-site">{text.site}</Field.Label>
-				<Input id="{fieldID}-site" class="w-full min-w-0 sm:max-w-64" bind:value={site} autocomplete="off" />
-				<Field.Description>{text.siteDescription}</Field.Description>
+				<Field.Label for={siteFieldID}>{text.placement}</Field.Label>
+				<Input id={siteFieldID} bind:value={site} placeholder={text.siteExample} autocomplete="off" disabled={isSaving} />
 			</Field.Field>
-			<Button type="submit" class="justify-self-start" disabled={isSaving}>{isSaving ? text.savingPlacement : text.savePlacement}</Button>
-			{#if errorMessage}<Field.Error>{errorMessage}</Field.Error>{/if}
+			<Dialog.Footer class="flex-row justify-end">
+				<Button type="button" variant="outline" onclick={() => (isDialogOpen = false)}>{text.cancel}</Button>
+				<Button type="submit" disabled={isSaving}>{isSaving ? text.savingPlacement : text.savePlacement}</Button>
+			</Dialog.Footer>
 		</form>
-	</Collapsible.Content>
-</Collapsible.Root>
+	</Dialog.Content>
+</Dialog.Root>

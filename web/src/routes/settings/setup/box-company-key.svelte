@@ -1,27 +1,32 @@
 <script lang="ts">
+	import type { ConnectedBox } from '$lib/company/box';
+	import type { CompanyKeySeal } from '$lib/company/company-key-seal';
+	import { Badge } from '$lib/components/ui/badge';
+	import { Button } from '$lib/components/ui/button';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { isPasskeySupported } from '$lib/passkey-prf';
 	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/ui/button';
-	import * as Item from '$lib/components/ui/item';
-	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import type { CompanyBoxes, ConnectedBox } from '$lib/company/box';
-	import type { CompanyKeySeal } from '$lib/company/company-key-seal';
-	import { isPasskeySupported } from '$lib/passkey-prf';
-	import { shortBoxName } from './box-step';
+	import SettingsRow from '../settings-row.svelte';
 	import { fetchCompanyKeySeals, keepCompanyKeyUnderPasskey, unsealCompanyKeyFor } from './box-company-key-client';
+	import type { BoxList } from './box-list-state.svelte';
+	import { shortBoxName } from './box-step';
+	import RowLine from './row-line.svelte';
 	import { hostSetupText } from './text';
 
-	let { boxes, onChanged }: { boxes: CompanyBoxes; onChanged: (boxes: CompanyBoxes) => void } = $props();
+	let { list }: { list: BoxList } = $props();
 
 	const text = createPageText(hostSetupText);
 	const refreshMilliseconds = 5000;
 	let seals = $state<CompanyKeySeal[]>([]);
+	let isPending = $state(true);
 	let isWorking = $state(false);
 	let errorMessage = $state('');
 	const kept = $derived(seals.find((seal) => seal.sealed !== null) ?? null);
 	const isAsked = $derived(seals.length > 0 && !kept);
-	const isHeldByABox = $derived(boxes.boxes.some((box) => box.holdsCompanyKey));
-	const awaiting = $derived(boxes.boxes.filter((box) => !box.holdsCompanyKey));
+	const isHeldByABox = $derived(list.boxes.boxes.some((box) => box.holdsCompanyKey));
+	const awaiting = $derived(list.boxes.boxes.filter((box) => !box.holdsCompanyKey));
+	const canKeep = $derived(!isPending && !isAsked && isHeldByABox);
 
 	onMount(() => {
 		void refresh();
@@ -35,6 +40,7 @@
 		await whileWorking(async () => {
 			seals = await fetchCompanyKeySeals();
 		});
+		isPending = false;
 	}
 
 	async function keep() {
@@ -47,7 +53,7 @@
 		if (!kept) return;
 		const seal = kept;
 		await whileWorking(async () => {
-			onChanged(await unsealCompanyKeyFor(box, seal));
+			list.show(await unsealCompanyKeyFor(box, seal));
 		});
 	}
 
@@ -64,35 +70,35 @@
 	}
 </script>
 
+{#snippet keptBadge()}<Badge variant="secondary">{text.companyKeyKeeping}</Badge>{/snippet}
+{#snippet keepButton()}
+	<Button variant="outline" onclick={() => void keep()} disabled={isWorking}>{text.companyKeyKeep}</Button>
+{/snippet}
+
 {#if isPasskeySupported()}
-	<Item.Root variant="outline">
-		<Item.Content>
-			<Item.Title>{text.companyKeyTitle}</Item.Title>
-			<Item.Description>{text.companyKeyDescription}</Item.Description>
+	<SettingsRow title={text.companyKeyTitle} control={kept ? keptBadge : canKeep ? keepButton : undefined} {isPending}>
+		{#snippet details()}
 			{#if kept}
-				<Item.Description role="status">{text.companyKeyKept}</Item.Description>
-			{:else if isAsked}
-				<Item.Description role="status">{text.companyKeyAsked}</Item.Description>
+				<RowLine role="status">{text.companyKeyKept}</RowLine>
+			{:else}
+				<RowLine>{text.companyKeyDescription}</RowLine>
+				{#if isAsked}<RowLine role="status">{text.companyKeyAsked}</RowLine>{/if}
 			{/if}
-			{#if errorMessage}<Item.Description class="text-destructive">{errorMessage}</Item.Description>{/if}
-		</Item.Content>
-		{#if !kept && !isAsked && isHeldByABox}
-			<Item.Actions>
-				<Button onclick={keep} disabled={isWorking}>{text.companyKeyKeep}</Button>
-			</Item.Actions>
-		{/if}
-	</Item.Root>
+			{#if errorMessage}<RowLine role="alert">{errorMessage}</RowLine>{/if}
+		{/snippet}
+	</SettingsRow>
 	{#if kept}
 		{#each awaiting as box (box.publicKey)}
-			<Item.Root variant="outline">
-				<Item.Content>
-					<Item.Title>{text.companyKeyUnsealTitle.replace('{box}', box.hostName ?? shortBoxName(box.publicKey))}</Item.Title>
-					<Item.Description>{isHeldByABox ? text.companyKeyUnsealBesideAHolder : text.companyKeyUnsealDescription}</Item.Description>
-				</Item.Content>
-				<Item.Actions>
-					<Button onclick={() => unsealFor(box)} disabled={isWorking}>{text.companyKeyUnseal}</Button>
-				</Item.Actions>
-			</Item.Root>
+			<SettingsRow
+				title={text.companyKeyUnsealTitle.replace('{box}', box.hostName ?? shortBoxName(box.publicKey))}
+				description={isHeldByABox ? text.companyKeyUnsealBesideAHolder : text.companyKeyUnsealDescription}
+			>
+				{#snippet control()}
+					<Button aria-label={list.actionOn(box, text.companyKeyUnseal)} onclick={() => void unsealFor(box)} disabled={isWorking}>
+						{text.companyKeyUnseal}
+					</Button>
+				{/snippet}
+			</SettingsRow>
 		{/each}
 	{/if}
 {/if}

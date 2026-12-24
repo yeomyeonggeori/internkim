@@ -14,12 +14,12 @@ const cardsByEntry: { entry: string; cards: string[] }[] = [
 	{ entry: '알림', cards: ['이 기기', '받을 알림'] },
 	{ entry: '메신저', cards: ['내 메신저 계정', '아카이브된 채널', '차단한 사람'] },
 	{ entry: '내 김인턴', cards: ['나를 대하는 방식', '정기 보고', '목소리'] },
-	{ entry: '회사 정보', cards: ['기준 통화', '회사 소개 공개 범위'] },
-	{ entry: '구성원', cards: ['서클'] },
-	{ entry: '이름과 원칙', cards: ['이름과 소개', '일하는 원칙'] },
-	{ entry: '스킬', cards: ['스스로 배우기', '스킬'] },
+	{ entry: '회사 정보', cards: ['기본 정보', '회사 소개 공개 범위'] },
+	{ entry: '구성원', cards: ['전체', '서클'] },
+	{ entry: '이름과 원칙', cards: ['이름과 소개', '일하는 원칙', '변경 이력'] },
+	{ entry: '스킬', cards: ['스스로 배우기', '배운 절차', '설치된 스킬'] },
 	{ entry: '데이터 보호', cards: ['AI 업체의 데이터 처리', '모델에 보내지 않는 내용'] },
-	{ entry: '호스트', cards: ['회사 컴퓨터 연결', '호스트', '김인턴에게 말 걸기'] }
+	{ entry: '호스트', cards: ['연결된 컴퓨터', '버전', '첫 대화'] }
 ];
 
 function settingsMenu(page: Page) {
@@ -96,8 +96,8 @@ test('an administrator sees their own settings, the company and Intern Kim as th
 	await expect(settingsMenu(page).getByRole('link')).toHaveText(administratorMenu, { timeout: 20000 });
 	for (const group of ['내 설정', '회사', '김인턴']) await expect(settingsMenu(page).getByText(group, { exact: true })).toBeVisible();
 	await settingsMenu(page).getByRole('link', { name: '호스트', exact: true }).click();
-	await expect(page.getByText('회사 컴퓨터 연결', { exact: true })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('heading', { level: 2, name: '김인턴에게 말 걸기', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: '연결된 컴퓨터', exact: true })).toBeVisible({ timeout: 20000 });
+	await expect(page.getByRole('heading', { level: 2, name: '첫 대화', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: '메신저 열기', exact: true })).toBeVisible();
 	await expect(page.getByRole('link', { name: '김인턴 시작하기' })).toHaveCount(0);
 });
