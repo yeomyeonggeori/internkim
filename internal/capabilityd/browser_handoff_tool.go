@@ -291,7 +291,7 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 		InputField: handoffInputField,
 		ID:         handoff.handoffID,
 		Title:      title,
-		Facts:      whereTheBrowserIsOpen(handoff),
+		Facts:      whatIsHandedOver(handoff),
 		HandoffID:  handoff.handoffID,
 	}})
 	return capabilities.ToolInvokeResponse{
@@ -309,11 +309,53 @@ func handoffRequiredResponse(toolName string, handoff openHandoff) capabilities.
 	}
 }
 
-func whereTheBrowserIsOpen(handoff openHandoff) json.RawMessage {
-	if !handoff.windowed {
-		return nil
+type handedOverFacts struct {
+	LinkOpens  string `json:"linkOpens"`
+	DoneIn     string `json:"doneIn,omitempty"`
+	FinishedBy string `json:"finishedBy"`
+}
+
+func whatIsHandedOver(handoff openHandoff) json.RawMessage {
+	document, _ := json.Marshal(handedOverFactsOf(handoff))
+	return document
+}
+
+func handedOverFactsOf(handoff openHandoff) handedOverFacts {
+	switch {
+	case handoff.requirement != nil:
+		return handedOverFacts{
+			LinkOpens:  "a page of their own for entering it, which keeps it sealed from the agent",
+			FinishedBy: "saving it on that page",
+		}
+	case handoff.redirect != nil:
+		return handedOverFacts{
+			LinkOpens:  "a page that shows what they would allow and takes them to " + handoff.redirect.Host + " to sign in",
+			FinishedBy: "allowing it at " + handoff.redirect.Host + ", which brings them back",
+		}
+	case handoff.place == theRequestersDesktop:
+		return handedOverFacts{
+			LinkOpens:  "a page that repeats the step, with one button to finish it and one to give it up",
+			DoneIn:     whereOnTheirComputer(handoff.app),
+			FinishedBy: "pressing the button that finishes the step on the page the link opens",
+		}
+	case handoff.windowed:
+		return handedOverFacts{
+			LinkOpens:  "the same step, for doing it from another device",
+			DoneIn:     "a Chrome window already in front of the requester on their own computer, with a bar over its top",
+			FinishedBy: "pressing the button on that bar that hands the window back",
+		}
 	}
-	return json.RawMessage(`{"openAt":"a Chrome window already in front of the requester on their own computer, with a bar over its top whose buttons hand it back or stop the step, labelled in the language of that computer"}`)
+	return handedOverFacts{
+		LinkOpens:  "the agent's browser, live",
+		FinishedBy: "pressing the button on that page that hands the browser back",
+	}
+}
+
+func whereOnTheirComputer(app string) string {
+	if app == "" {
+		return "the requester's own computer"
+	}
+	return app + ", already in front of the requester on their own computer"
 }
 
 func isWebPageAddress(address string) bool {
