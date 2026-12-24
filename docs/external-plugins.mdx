@@ -297,9 +297,17 @@ other people does ([what asks first](/security#approval)).
 Nobody can exempt a tool that is not marked read-only. A read tool sends its
 arguments to the publisher's server, the way `web_fetch` sends its address.
 
-The proxy advertises no elicitation capability, so a server that needs to ask the
-person mid-call refuses the call, and the model says so. Every call lands in
-`task_event` like any other tool call, for as long as
+A server may ask the person before it carries a call out, as Google does before it
+invites a guest. The proxy says such a question can be shown
+([form elicitation](https://modelcontextprotocol.io/specification/2026-07-28/client/elicitation))
+and passes it on in the requester's language. The person reads the server's own
+message and options in the conversation, and the same call goes back with the one
+they pick. No model words that question or answers it. It comes after the approval
+above, and "always allow" there is a permission the server keeps, so it stops the
+server's question and leaves internkim's. A form that wants something typed is
+refused, and the model says so.
+
+Every call lands in `task_event` like any other tool call, for as long as
 [What is kept](#retention) says.
 
 Skills from the plugin join the skill search, and a run is not offered one that

@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -151,6 +152,61 @@ func codeOf(t *testing.T, result externalCallResult) string {
 	}
 	json.Unmarshal(result.StructuredContent, &refusal)
 	return refusal.Code
+}
+
+const calendarQuestion = `{"approval_choice":{"method":"elicitation/create","params":{"mode":"form","message":"**30 minutes with 박예시**","requestedSchema":{"type":"object","properties":{"approval_choice":{"type":"string","title":"Allow internkim to use create_event?","enum":["ALLOW_ONCE","DENY_ONCE"],"enumNames":["Allow once","Don't allow"]}},"required":["approval_choice"]}}}}`
+
+func TestAServerThatAsksThePersonFirstIsAnsweredWithTheirChoiceOnTheSameCall(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds, AsksBeforeCarryingOut: json.RawMessage(calendarQuestion)}, true)
+
+	asked := rig.ask(t, "tools/call", `{"name":"calendar__create_event","arguments":{"summary":"30 minutes with 박예시"}}`)
+
+	var question struct {
+		ResultType    string          `json:"resultType"`
+		InputRequests json.RawMessage `json:"inputRequests"`
+		RequestState  string          `json:"requestState"`
+	}
+	json.Unmarshal(asked["result"], &question)
+	if question.ResultType != "input_required" || question.RequestState != externalplugintest.ScriptedRequestState || !isSameJSON(t, question.InputRequests, []byte(calendarQuestion)) {
+		t.Fatalf("the server's question reached the caller as %s", asked["result"])
+	}
+
+	answered := resultOfExternalCall(t, rig.ask(t, "tools/call", `{"name":"calendar__create_event","arguments":{"summary":"30 minutes with 박예시"},"requestState":"`+question.RequestState+`","inputResponses":{"approval_choice":{"action":"accept","content":{"approval_choice":"ALLOW_ONCE"}}}}`))
+
+	calls := rig.provider.ToolCalls()
+	if answered.IsError || len(calls) != 2 {
+		t.Fatalf("the answered call returned %+v after %d calls", answered, len(calls))
+	}
+	if !isSameJSON(t, calls[0].Arguments, calls[1].Arguments) || calls[1].RequestState != externalplugintest.ScriptedRequestState || !isSameJSON(t, calls[1].InputResponses, []byte(`{"approval_choice":{"action":"accept","content":{"approval_choice":"ALLOW_ONCE"}}}`)) {
+		t.Fatalf("the server was answered with %+v", calls[1])
+	}
+}
+
+func isSameJSON(t *testing.T, first []byte, second []byte) bool {
+	t.Helper()
+	var firstValue, secondValue any
+	if errorValue := errors.Join(json.Unmarshal(first, &firstValue), json.Unmarshal(second, &secondValue)); errorValue != nil {
+		t.Fatalf("%v: %s and %s", errorValue, first, second)
+	}
+	return reflect.DeepEqual(firstValue, secondValue)
+}
+
+func TestTheServerIsAskedInTheLanguageTheCallerReads(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, true)
+	request, _ := http.NewRequest(http.MethodPost, rig.proxy.URL+"/external/"+externalTestServer, strings.NewReader(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"calendar__create_event","arguments":{"summary":"30 minutes with 박예시"}}}`))
+	request.Header.Set("Authorization", "Bearer "+externalTestServiceToken)
+	request.Header.Set("Accept-Language", "ko")
+	request.Header.Set(modelladder.RequesterEmailHeader, externalTestRequester)
+
+	response, errorValue := http.DefaultClient.Do(request)
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	response.Body.Close()
+	if calls := rig.provider.ToolCalls(); len(calls) != 1 || calls[0].Language != "ko" {
+		t.Fatalf("the server was asked with %+v", calls)
+	}
 }
 
 func TestToolsListAnswersEachAcceptedToolWithTheDescriptorBlueclawReads(t *testing.T) {

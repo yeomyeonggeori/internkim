@@ -55,11 +55,6 @@ type listedExternalTool struct {
 	Meta        map[string]json.RawMessage `json:"_meta"`
 }
 
-type externalToolCall struct {
-	Name      string          `json:"name"`
-	Arguments json.RawMessage `json:"arguments"`
-}
-
 type externalRefusal struct {
 	Content           []map[string]string    `json:"content"`
 	StructuredContent externalRefusalContent `json:"structuredContent"`
@@ -134,7 +129,7 @@ func listedExternalToolOf(accepted acceptedExternalTool) (listedExternalTool, er
 }
 
 func (service Service) callExternalTool(ctx context.Context, caller externalServerCaller, parameters json.RawMessage) (any, *jsonRPCError) {
-	var call externalToolCall
+	var call externalplugin.ToolCall
 	if errorValue := json.Unmarshal(parameters, &call); errorValue != nil {
 		return nil, &jsonRPCError{Code: jsonRPCInvalidRequest, Message: errorValue.Error()}
 	}
@@ -143,7 +138,7 @@ func (service Service) callExternalTool(ctx context.Context, caller externalServ
 	return answer, nil
 }
 
-func (service Service) answerExternalTool(ctx context.Context, caller externalServerCaller, call externalToolCall) (any, string) {
+func (service Service) answerExternalTool(ctx context.Context, caller externalServerCaller, call externalplugin.ToolCall) (any, string) {
 	installed, errorValue := service.installedExternalServer(ctx, caller)
 	if errors.Is(errorValue, errServerNotInstalled) {
 		return refusedExternalCall(caller.server, "server_not_installed", "no plugin the company installed has a server called "+caller.server)
@@ -159,13 +154,18 @@ func (service Service) answerExternalTool(ctx context.Context, caller externalSe
 	if errorValue != nil {
 		return refusedAccess(caller, errorValue)
 	}
-	result, errorValue := externalplugin.CallTool(ctx, service.pluginHTTPClient(), installed.Server.URL, accessToken, toolName, call.Arguments)
+	call.Name = toolName
+	access := externalplugin.ServerAccess{URL: installed.Server.URL, AccessToken: accessToken, Language: caller.language}
+	result, errorValue := externalplugin.CallTool(ctx, service.pluginHTTPClient(), access, call)
 	if errors.Is(errorValue, externalplugin.ErrUnauthorized) {
 		service.externalTokens.forget(externalGrantKey{requesterEmail: caller.requesterEmail, server: installed.Server.Name})
 		return refusedExternalCall(caller.server, "access_refused", errorValue.Error())
 	}
 	if errorValue != nil {
 		return refusedExternalCall(caller.server, "external_server_failed", errorValue.Error())
+	}
+	if result.NeedsInput() {
+		return result, "asked_the_requester"
 	}
 	return result, "answered"
 }
