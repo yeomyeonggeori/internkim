@@ -263,6 +263,27 @@ func (chrome *chromeOnTheRequestersComputer) Answer(_ context.Context, request b
 	return browserstation.Answer{Page: &browserstation.Page{URL: "https://portal.example.com/login", CookieDigest: "before", Windowed: true}}, nil
 }
 
+func TestOnlyAHandedOverBrowserIsFinishedByHandingItBack(t *testing.T) {
+	theAgentsBrowser := openHandoff{place: theCompanyComputer, signInOrigin: "https://portal.example.com"}
+	others := map[string]openHandoff{
+		"a window in front of them": {place: theRequestersComputer, signInOrigin: "https://portal.example.com", windowed: true},
+		"an app on their computer":  {place: theRequestersDesktop, app: "System Settings"},
+		"their computer":            {place: theRequestersDesktop},
+		"a secret":                  {place: theSecretPage, requirement: &secretRequirement{Name: "github"}},
+		"a connection":              {place: theConnectionPage, redirect: &redirectRequirement{Server: "calendar", Host: "accounts.example.com"}},
+	}
+
+	if facts := handedOverFactsOf(theAgentsBrowser); !strings.Contains(facts.FinishedBy, "browser back") {
+		t.Fatalf("the agent's browser is finished by %q", facts.FinishedBy)
+	}
+	for name, handoff := range others {
+		facts := handedOverFactsOf(handoff)
+		if facts.LinkOpens == "" || facts.FinishedBy == "" || strings.Contains(facts.FinishedBy, "browser") {
+			t.Errorf("%s is told of as %+v", name, facts)
+		}
+	}
+}
+
 func TestABrowserHandedOverInItsOwnWindowTellsTheRelayToShowNoScreen(t *testing.T) {
 	fixture := newHandoffFixture(t)
 	chrome := &chromeOnTheRequestersComputer{}
