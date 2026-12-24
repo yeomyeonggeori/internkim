@@ -1,8 +1,11 @@
 package capabilityd
 
 import (
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
 
 type openHandoff struct {
@@ -16,8 +19,18 @@ type openHandoff struct {
 	redirect     *redirectRequirement
 	cookieDigest string
 	windowed     bool
+	askedIn      askingPlace
 	expiresAt    time.Time
 	takeover     *takeover
+}
+
+type askingPlace struct {
+	conversationID string
+	replyTargetID  string
+}
+
+func askingPlaceOf(context capabilities.ToolInvokeContext) askingPlace {
+	return askingPlace{conversationID: strings.TrimSpace(context.ConversationID), replyTargetID: strings.TrimSpace(context.ReplyTargetID)}
 }
 
 func (handoff openHandoff) title() string {

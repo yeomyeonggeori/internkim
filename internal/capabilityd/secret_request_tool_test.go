@@ -67,6 +67,21 @@ func TestAMemberIsRefusedTheCompanysSecretBeforeAnyPageOpens(t *testing.T) {
 	}
 }
 
+func TestAnAnswerGivenBeforeTheSecretIsEnteredPutsTheSamePageBack(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	target := handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))
+	fixture.relay.setStatus(relayHandoffOpen)
+	onTheHold := askedIn("sample@example.com")
+	onTheHold["holdID"], onTheHold["taskRunID"] = "hold-1", "run-1"
+
+	early := fixture.invoke(t, "secret_request", strings.Replace(requestTheGitHubSignIn, "}", `,"handoff":"`+target.HandoffID+`"}`, 1), onTheHold)
+	again := handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))
+
+	if !early.IsError || again.HandoffID != target.HandoffID || len(fixture.relay.registrations) != 1 {
+		t.Fatalf("answered %+v, then put page %q to them in place of %q", early, again.HandoffID, target.HandoffID)
+	}
+}
+
 func TestASecondSecretIsNotAskedForWhileTheFirstPageIsOpen(t *testing.T) {
 	fixture := newHandoffFixture(t)
 	handoffTargetOf(t, fixture.invoke(t, "secret_request", requestTheGitHubSignIn, askedIn("sample@example.com")))

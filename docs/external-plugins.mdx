@@ -239,8 +239,9 @@ Each person connects their own account once.
    ID, which is also the state value. It builds the authorization address
    from the metadata, the scopes, the plugin's `authorizationParameters` copied as
    they are, and the redirect `https://<zone>/oauth/callback`.
-3. The person gets a card. Its page names the server, the host it goes to and what
-   they would allow, then sends them to the provider.
+3. The person gets a card with a link to the page and a button to decline. The
+   page names the server, the host it goes to and what they would allow, then
+   sends them to the provider.
 4. The person consents, and the provider sends the browser to the callback
    page. The page finishes the hand-over with the code and the state through the
    connection gateway, and the relay keeps the code on the ended hand-over in its

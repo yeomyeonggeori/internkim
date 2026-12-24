@@ -194,6 +194,19 @@ func (service Service) handoffStatusNow(handoff openHandoff) relayHandoffStatus 
 	return status
 }
 
+func (service Service) pageStillOpenFor(handoffs *browserHandoffs, requester string, letGo func(openHandoff)) (openHandoff, bool) {
+	open, isOpen := handoffs.openFor(requester)
+	if isOpen && service.hasTheHandoffEnded(open) {
+		letGo(open)
+		return openHandoff{}, false
+	}
+	return open, isOpen
+}
+
+func pageUnfinishedResponse(toolName string, provider string) capabilities.ToolInvokeResponse {
+	return commandFailedResponse(toolName, provider, "the requester answered before finishing the page, so nothing has come of it yet; the page is still open, and calling "+toolName+" again with the same input puts it back to them to finish")
+}
+
 func (service Service) letGoOfTheBrowser(handoff openHandoff) {
 	service.tellTheStationToLetGo(handoff)
 	service.endTheHandoff(handoff)

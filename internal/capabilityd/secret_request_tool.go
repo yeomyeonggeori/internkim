@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,15 @@ type secretRequirement struct {
 	BindingTarget string   `json:"bindingTarget"`
 	PlainFields   []string `json:"plainFields"`
 	SecretFields  []string `json:"secretFields"`
+}
+
+func (requirement secretRequirement) asksForTheSameAs(other secretRequirement) bool {
+	return requirement.Owner == other.Owner &&
+		requirement.Name == other.Name &&
+		requirement.BindingKind == other.BindingKind &&
+		requirement.BindingTarget == other.BindingTarget &&
+		slices.Equal(requirement.PlainFields, other.PlainFields) &&
+		slices.Equal(requirement.SecretFields, other.SecretFields)
 }
 
 type secretRequestInput struct {
@@ -52,8 +62,8 @@ func (service Service) handTheSecretPageOver(ctx context.Context, request capabi
 	if requester == "" || strings.TrimSpace(request.Context.ConversationID) == "" {
 		return commandFailedResponse(request.ToolName, secretProvider, nobodyToHandOverToMessage)
 	}
-	if open, isOpen := service.secretHandoffs.openFor(requester); isOpen {
-		return secretPageWaitingResponse(request.ToolName, open)
+	if open, isOpen := service.pageStillOpenFor(service.secretHandoffs, requester, service.letGoOfTheSecretPage); isOpen {
+		return secretPageStillOpenResponse(request, open, requirement)
 	}
 	if refusal := service.refusalToKeepTheCompanys(ctx, requester, requirement); refusal != "" {
 		return commandFailedResponse(request.ToolName, secretProvider, refusal+", so no page was opened for "+requirement.Name+" and nothing was asked of the requester")
@@ -64,6 +74,7 @@ func (service Service) handTheSecretPageOver(ctx context.Context, request capabi
 		place:       theSecretPage,
 		step:        requirement.Purpose,
 		requirement: &requirement,
+		askedIn:     askingPlaceOf(request.Context),
 		expiresAt:   time.Now().Add(browserHandoffLifetime),
 	}
 	if errorValue := service.registerHandoffWithTheRelay(ctx, handoff); errorValue != nil {
@@ -106,6 +117,9 @@ func (service Service) reportTheSecretPage(ctx context.Context, request capabili
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, secretProvider, errorValue.Error()), nil
 	}
+	if !status.hasEnded() {
+		return pageUnfinishedResponse(request.ToolName, secretProvider), nil
+	}
 	service.letGoOfTheSecretPage(openHandoff{requester: requesterKeyOf(request.Context), handoffID: handoffID})
 	document, errorValue := json.Marshal(secretRequestResult{Ended: status.endedAs(), Name: name})
 	if errorValue != nil {
@@ -117,8 +131,11 @@ func (service Service) reportTheSecretPage(ctx context.Context, request capabili
 	})
 }
 
-func secretPageWaitingResponse(toolName string, handoff openHandoff) capabilities.ToolInvokeResponse {
-	return commandFailedResponse(toolName, secretProvider, fmt.Sprintf(
+func secretPageStillOpenResponse(request capabilities.ToolInvokeRequest, open openHandoff, requirement secretRequirement) capabilities.ToolInvokeResponse {
+	if open.askedIn == askingPlaceOf(request.Context) && open.requirement.asksForTheSameAs(requirement) {
+		return handoffRequiredResponse(request.ToolName, open)
+	}
+	return commandFailedResponse(request.ToolName, secretProvider, fmt.Sprintf(
 		"the requester already has a page open to enter %s until they keep it, close it or it ends at %s, so nothing more was asked; wait for it to end",
-		handoff.requirement.Name, handoff.expiresAt.UTC().Format(time.RFC3339)))
+		open.requirement.Name, open.expiresAt.UTC().Format(time.RFC3339)))
 }
