@@ -258,14 +258,14 @@ func (service Service) grantOf(ctx context.Context, request capabilities.ToolInv
 	if errorValue != nil {
 		return "", connectionRefusal(request.ToolName, "server_unreadable", errorValue)
 	}
-	fields, errorValue := service.secrets.Open(ctx, theRequestersOwn(requesterKeyOf(request.Context)), server.Name, binding)
+	grant, errorValue := service.secrets.Open(ctx, theRequestersOwn(requesterKeyOf(request.Context)), server.Name, binding)
 	if errors.Is(errorValue, errSecretNotKept) {
 		return "", connectionRefusal(request.ToolName, "not_connected", fmt.Errorf("the requester has not connected %s, so there is nothing to disconnect", server.Name))
 	}
 	if errorValue != nil {
 		return "", connectionRefusal(request.ToolName, "grant_unreadable", errorValue)
 	}
-	return fields[externalplugin.RefreshTokenFieldLabel], nil
+	return grant.withheldFields[externalplugin.RefreshTokenFieldLabel], nil
 }
 
 func (service Service) revokeTheGrant(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer, refreshToken string) connectionDeleteResult {

@@ -49,8 +49,8 @@ type secretOwner struct {
 }
 
 type secretKeeper interface {
-	Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error)
-	OpenBoundTo(ctx context.Context, owner secretOwner, binding secretBinding) (map[string]string, error)
+	Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (openedSecret, error)
+	OpenBoundTo(ctx context.Context, owner secretOwner, binding secretBinding) (openedSecret, error)
 	Keep(ctx context.Context, owner secretOwner, name string, binding secretBinding, plainFields map[string]string, secretFields map[string]string) error
 	RefusalToKeep(ctx context.Context, owner secretOwner, name string) (string, error)
 }

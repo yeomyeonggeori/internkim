@@ -16,9 +16,6 @@ type listedSecret struct {
 	Owner         string `json:"owner"`
 	BindingKind   string `json:"bindingKind"`
 	BindingTarget string `json:"bindingTarget"`
-	PlainFields   []struct {
-		Label string `json:"label"`
-	} `json:"plainFields"`
 }
 
 func (service Service) clientsFor(ctx context.Context, request capabilities.ToolInvokeRequest, offered []externalplugin.OfferedServer) (map[string]serverClient, error) {
@@ -84,15 +81,7 @@ func (service Service) companyClientBindings(ctx context.Context, request capabi
 }
 
 func (secret listedSecret) isACompanyClient() bool {
-	if secret.Owner != externalplugin.ClientSecretOwner || secret.BindingKind != externalplugin.ClientBindingKind {
-		return false
-	}
-	for _, field := range secret.PlainFields {
-		if field.Label == externalplugin.ClientIDFieldLabel {
-			return true
-		}
-	}
-	return false
+	return secret.Owner == externalplugin.ClientSecretOwner && secret.BindingKind == externalplugin.ClientBindingKind
 }
 
 func (service Service) registerClients(ctx context.Context, owner secretOwner, installation *pluginInstallation) error {

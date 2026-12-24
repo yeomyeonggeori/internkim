@@ -95,7 +95,7 @@ func (service Service) mintAccessToken(ctx context.Context, requesterEmail strin
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, fmt.Errorf("opening %s's grant to %s: %w", requesterEmail, server.Name, errorValue)
 	}
-	refreshToken := grant[externalplugin.RefreshTokenFieldLabel]
+	refreshToken := grant.withheldFields[externalplugin.RefreshTokenFieldLabel]
 	if refreshToken == "" {
 		return externalplugin.AccessToken{}, errNotConnected
 	}
@@ -122,17 +122,18 @@ func (service Service) oauthClientOf(ctx context.Context, requesterEmail string,
 	if errorValue != nil {
 		return externalplugin.OAuthClient{}, errorValue
 	}
-	fields, errorValue := service.secrets.OpenBoundTo(ctx, theCompanysOwn(requesterEmail), secretBinding{Kind: externalplugin.ClientBindingKind, Target: bindingTarget})
+	kept, errorValue := service.secrets.OpenBoundTo(ctx, theCompanysOwn(requesterEmail), secretBinding{Kind: externalplugin.ClientBindingKind, Target: bindingTarget})
 	if errors.Is(errorValue, errSecretNotKept) {
 		return externalplugin.OAuthClient{}, fmt.Errorf("%w: %s", errClientMissing, bindingTarget)
 	}
 	if errorValue != nil {
 		return externalplugin.OAuthClient{}, fmt.Errorf("opening the company's client for %s: %w", bindingTarget, errorValue)
 	}
-	if fields[externalplugin.ClientIDFieldLabel] == "" {
-		return externalplugin.OAuthClient{}, fmt.Errorf("%w: %s", errClientMissing, bindingTarget)
+	client, errorValue := externalplugin.ClientHeldIn(kept.readableFields, kept.withheldFields)
+	if errorValue != nil {
+		return externalplugin.OAuthClient{}, fmt.Errorf("reading the company's secret bound to %s: %w", bindingTarget, errorValue)
 	}
-	return externalplugin.OAuthClient{ID: fields[externalplugin.ClientIDFieldLabel], Secret: fields[externalplugin.ClientSecretFieldLabel]}, nil
+	return client, nil
 }
 
 func (service Service) keepRotatedRefreshToken(ctx context.Context, requesterEmail string, serverName string, binding secretBinding, previous string, rotated string) {

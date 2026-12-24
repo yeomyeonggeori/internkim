@@ -233,7 +233,7 @@ func TestARotatedRefreshTokenIsKeptAsTheRequestersGrantAndUsedNext(t *testing.T)
 	second := rig.callCreateEvent(t)
 
 	rotated, errorValue := rig.keeper.Open(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer, secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()})
-	if errorValue != nil || rotated[externalplugin.RefreshTokenFieldLabel] != "scripted-refresh-2" {
+	if errorValue != nil || rotated.withheldFields[externalplugin.RefreshTokenFieldLabel] != "scripted-refresh-2" {
 		t.Fatalf("the requester's grant now holds %v", rotated)
 	}
 	requests := rig.provider.TokenRequests()
