@@ -46,6 +46,7 @@ import { arrivalTeller, type ShownArrival } from './arrival-telling';
 import { changeTeller, changesPath, deliveredChangeKinds, readChange } from './changes';
 import { connectToGateway, type GatewayConnection } from './gateway-socket';
 import { MessengerRelay } from './messenger-calls';
+import { buzzPlatform } from './messenger-platform';
 import { FileCopies } from './file-copies';
 import { fileRecordOf } from './file-record';
 import { confirmingKeptAttachments, diskQuestionOf, keptAttachmentRecordOf } from './kept-attachments';
@@ -158,8 +159,6 @@ const workShownToBrowsers: WorkWatcher = {
 	said: (addressing, said) =>
 		gateway?.deliver({ kind: saidEventKind, conversationID: addressing.conversationID, work: { threadID: replyThreadOf(addressing), ...said } })
 };
-
-const buzzPlatform = 'buzz';
 
 const credentials = new CredentialCache(readMessengerCredential);
 

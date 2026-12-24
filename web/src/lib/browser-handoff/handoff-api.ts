@@ -1,5 +1,6 @@
 import { callCompanyApp, type HostAnswer } from '$lib/host-bridge';
 import { readSecretRequirement, type SecretRequirement } from '$lib/secret/secret';
+import { readHandoffConversation, type HandoffConversation } from './handoff-conversation';
 import type { HandoffInput, Viewport } from './handoff-input';
 
 export type RedirectRequirement = {
@@ -19,12 +20,13 @@ export type HandoffWatch = {
 	signInOrigin: string;
 	requirement: SecretRequirement | null;
 	redirect: RedirectRequirement | null;
+	conversation: HandoffConversation | null;
 	expiresAt: string;
 };
 
 export type WatchAnswer =
 	| { state: 'watching'; watch: HandoffWatch }
-	| { state: 'missing' }
+	| { state: 'missing'; conversation: HandoffConversation | null }
 	| { state: 'refused' }
 	| { state: 'failed'; reason: string };
 
@@ -32,14 +34,14 @@ export type FinishingOutcome = 'done' | 'abandoned';
 
 export type ConsentCallback = { handoffID: string; outcome: FinishingOutcome; code: string };
 
-export type FinishedConnection = FinishingOutcome | 'missing' | 'refused';
+export type FinishedConnection = { ending: FinishingOutcome | 'missing' | 'refused'; conversation: HandoffConversation | null };
 
 export async function watchHandoff(handoffID: string, viewport: Viewport | null): Promise<WatchAnswer> {
 	const answer = await callCompanyApp({
 		capability: 'person.browser.handoff.watch',
 		body: { handoffID, ...(viewport ? { viewport } : {}) }
 	});
-	if (answer.status === 404) return { state: 'missing' };
+	if (answer.status === 404) return { state: 'missing', conversation: conversationIn(answer.body) };
 	if (answer.status === 403) return { state: 'refused' };
 	if (answer.status !== 200) return { state: 'failed', reason: refusalReasonOf(answer.status, answer.body) };
 	const watch = readHandoffWatch(answer.body);
@@ -71,10 +73,11 @@ export function consentCallbackOf(search: URLSearchParams): ConsentCallback | nu
 export async function finishConnection(callback: ConsentCallback): Promise<FinishedConnection> {
 	const { handoffID, outcome, code } = callback;
 	const answer = await askToFinish(handoffID, outcome, code);
-	if (answer.status === 404) return 'missing';
-	if (answer.status === 403) return 'refused';
+	const conversation = conversationIn(answer.body);
+	if (answer.status === 404) return { ending: 'missing', conversation };
+	if (answer.status === 403) return { ending: 'refused', conversation };
 	if (answer.status >= 400) throw new Error(refusalReasonOf(answer.status, answer.body));
-	return outcome;
+	return { ending: outcome, conversation };
 }
 
 export function readHandoffWatch(offered: unknown): HandoffWatch | null {
@@ -89,8 +92,13 @@ export function readHandoffWatch(offered: unknown): HandoffWatch | null {
 		signInOrigin: textOf(held.signInOrigin),
 		requirement: held.place === 'secret' ? readSecretRequirement(held.requirement) : null,
 		redirect: held.place === 'redirect' ? readRedirectRequirement(held.redirect) : null,
+		conversation: conversationIn(held),
 		expiresAt: held.expiresAt
 	};
+}
+
+function conversationIn(body: unknown): HandoffConversation | null {
+	return readHandoffConversation(recordOf(body).conversation);
 }
 
 function placeOf(offered: unknown): HandoffWatch['place'] {

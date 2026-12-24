@@ -14,12 +14,16 @@ function finishesOf(calls: Call[]): Call[] {
 }
 
 test('a person sent back after consenting finishes the connection with the code, which then leaves the address', async ({ page }, testInfo) => {
-	const calls = await arriveFromTheProvider(page, 'code=code-1&state=handoff-3&scope=calendar.events');
+	const conversation = { conversationID: 'conversation-1', threadID: 'buzz:conversation-1:message-1', isDirect: true };
+	const calls = await arriveFromTheProvider(page, 'code=code-1&state=handoff-3&scope=calendar.events', { status: 200, body: { status: 'done', conversation } });
 
 	await expect(page.getByText('연결했어요')).toBeVisible();
 	await page.screenshot({ path: testInfo.outputPath('connected.png') });
 	expect(finishesOf(calls)).toEqual([{ capability: 'person.browser.handoff.finish', body: { handoffID: 'handoff-3', outcome: 'done', code: 'code-1' } }]);
 	expect(page.url()).not.toContain('code-1');
+
+	await page.getByRole('link', { name: '대화로 돌아가기' }).click();
+	await expect(page).toHaveURL(/\/example-co\/assistant\/?\?session=message-1$/);
 });
 
 test('a person who declined at the provider ends the connection abandoned', async ({ page }) => {

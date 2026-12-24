@@ -31,6 +31,7 @@ import {
 	type Addressing,
 	type Delivery,
 	type HandoffClaim,
+	type HandoffConversation,
 	type HandoffsForQuestions,
 	type MessageFacts,
 	type PostedReply,
@@ -1119,11 +1120,11 @@ test('a refusal the agent answers with stays a refusal', async () => {
 });
 
 function handoffsFor(claimant: string, claimOfTheClaimant: HandoffClaim = 'open') {
-	const claims: { handoffID: string; sessionID: string }[] = [];
+	const claims: { handoffID: string; sessionID: string; conversation?: HandoffConversation }[] = [];
 	const closed: string[] = [];
 	const handoffs: HandoffsForQuestions = {
-		claim: async (handoffID, requesterEmail, sessionID) => {
-			claims.push({ handoffID, sessionID });
+		claim: async (handoffID, requesterEmail, sessionID, conversation) => {
+			claims.push({ handoffID, sessionID, conversation });
 			return requesterEmail === claimant ? claimOfTheClaimant : 'refused';
 		},
 		linkOf: (handoffID) => `https://intern.example.com/handoff/${handoffID}`,
@@ -1146,7 +1147,8 @@ test('a hand-over question is posted with its link, and the hand-over is claimed
 	await agent.speakWithNoTurnOpen('session-1', { type: 'text', text: '아래 링크에서 직접 로그인해 주세요.' }, handoffQuestionDelivery);
 	await waitUntil(() => agent.deliveryReports.length === 1, 'the relay to report the hand-over question');
 
-	expect(handover.claims).toEqual([{ handoffID: 'handoff-1', sessionID: 'session-1' }]);
+	const conversationAsked = { conversationID: 'conversation-1', threadID: questionThread.replyTargetID, isDirect: false };
+	expect(handover.claims).toEqual([{ handoffID: 'handoff-1', sessionID: 'session-1', conversation: conversationAsked }]);
 	expect(conversation.posted[0]?.message).toBe('아래 링크에서 직접 로그인해 주세요.\n\nhttps://intern.example.com/handoff/handoff-1');
 	expect(agent.deliveryReports[0].method).toBe(deliveredExtensionMethod);
 });

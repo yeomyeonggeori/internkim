@@ -16,6 +16,7 @@ export const callbackText = {
 		failedTitle: '연결을 마무리하지 못했어요',
 		failedDescription: '회사 컴퓨터에 닿지 못했거나 연결을 받지 않았어요. 다시 시도해 보고, 계속되면 아래 이유를 관리자에게 알려 주세요.',
 		retry: '다시 시도',
+		returnToConversation: '대화로 돌아가기',
 		leave: '처음으로'
 	},
 	en: {
@@ -35,6 +36,7 @@ export const callbackText = {
 		failedTitle: 'Could not finish the connection',
 		failedDescription: 'The company computer could not be reached or did not take the connection. Try again, and if it keeps happening, share the reason below with your admin.',
 		retry: 'Try again',
+		returnToConversation: 'Back to the conversation',
 		leave: 'Home'
 	}
 };
