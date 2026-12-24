@@ -1136,10 +1136,12 @@
 		: undefined}
 	{@const surface =
 		message.interaction?.card && isAskingReader(message.interaction, currentUserID) ? cardSurfaceOf(message.interaction.card) : undefined}
+	{@const mine = isMine(message)}
+	{@const presentation = presentationOf(mine)}
 	{#snippet choiceFooter()}
 		{#if choice && message.interaction}
 			{@const interaction = message.interaction}
-			<ChoiceCard footer={choice} onChoose={(option) => answerQuestion(message, interaction, option)} />
+			<ChoiceCard footer={choice} {presentation} onChoose={(option) => answerQuestion(message, interaction, option)} />
 		{/if}
 	{/snippet}
 	{@const bodyText = textWithoutOptionLines(
@@ -1149,8 +1151,6 @@
 		),
 		choice?.kind === 'choosing' ? choice.card.options : []
 	)}
-	{@const mine = isMine(message)}
-	{@const presentation = presentationOf(mine)}
 	{@const bodyTime = presentation === 'document' ? documentTimeStamp : timeStamp}
 	{@const loneImage =
 		attachments.length === 1 && attachments[0].kind === 'image' && attachments[0].source && !attachments[0].isUploading
