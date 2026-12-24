@@ -125,6 +125,31 @@ test('the count is of the messages still there, whatever moment they were signed
 	expect(await unread()).toEqual({ status: 'exact', value: 0 });
 }, 60_000);
 
+test('a thread is listed and read whole after more was said elsewhere than one page holds', async () => {
+	const [owner = writer, ...members] = Array.from({ length: 3 }, aPerson);
+	const writers = [owner, ...members];
+	const channel = await messenger.createChannel(owner, {
+		name: `${name}-threads`,
+		visibility: 'private',
+		memberExternalIDs: [reader, ...members].map((person) => person.externalID)
+	});
+	const briefing = await messenger.sendMessage(owner, channel.id, 'a briefing');
+	await messenger.sendMessage(reader, channel.id, 'an answer to it', briefing.id);
+	const elsewhere = await messenger.sendMessage(reader, channel.id, 'a question of mine');
+	for (let sent = 0; sent < 50; sent += 1) {
+		await messenger.sendMessage(writers[sent % writers.length] ?? owner, channel.id, `reply ${sent}`, elsewhere.id);
+	}
+
+	const newest = await messenger.listMessages(reader, channel.id);
+	const roots = await messenger.listThreadRoots(reader, channel.id);
+	const thread = await messenger.listThread(reader, channel.id, briefing.id);
+
+	expect(newest.messages.map((message) => message.id)).not.toContain(briefing.id);
+	expect(roots.messages.map((message) => message.body).toSorted()).toEqual(['a briefing', 'a question of mine']);
+	expect(thread.messages.map((message) => message.body)).toEqual(['a briefing', 'an answer to it']);
+	expect(roots.messages.find((message) => message.id === briefing.id)?.lastReplyAt).toBe(thread.messages[1]?.postedAt);
+}, 120_000);
+
 test('past a hundred, the count is a lower bound', async () => {
 	const writers = Array.from({ length: 4 }, aPerson);
 	const [owner = writer, ...members] = writers;

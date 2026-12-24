@@ -92,6 +92,7 @@ export type MessengerPost = {
 	isRawError?: boolean;
 	failureCause?: FailureCause;
 	isTemporary?: boolean;
+	lastReplyAt?: string;
 };
 
 export type MessengerSearchMatch = Pick<
@@ -216,7 +217,8 @@ export function asPost(message: PersonalMessage): MessengerPost {
 		isError: message.isFailure === true,
 		isRawError: message.isRawFailure === true,
 		failureCause: failureCauseOf(message.failureCause),
-		isTemporary: message.isTemporary
+		isTemporary: message.isTemporary,
+		lastReplyAt: message.lastReplyAt
 	};
 }
 
@@ -362,9 +364,21 @@ function askForMessages(body: Record<string, unknown>): Promise<MessagesAnswer> 
 	return ask<MessagesAnswer>('person.messages.list', body);
 }
 
-export async function fetchPosts(channelID: string, before?: string): Promise<MessengerPostPage> {
-	const answer = await askForMessages({ conversationID: channelID, before });
+async function readPostPage(body: Record<string, unknown>): Promise<MessengerPostPage> {
+	const answer = await askForMessages(body);
 	return { posts: answer.messages.map(asPost), hasMoreBefore: answer.hasMoreBefore === true, readAt: answer.readAt };
+}
+
+export function fetchPosts(channelID: string, before?: string): Promise<MessengerPostPage> {
+	return readPostPage({ conversationID: channelID, before });
+}
+
+export function fetchThreadRootPosts(channelID: string): Promise<MessengerPostPage> {
+	return readPostPage({ conversationID: channelID, threadRootsOnly: true });
+}
+
+export function fetchThreadPosts(channelID: string, threadRootID: string): Promise<MessengerPostPage> {
+	return readPostPage({ conversationID: channelID, threadRootID });
 }
 
 export async function fetchPostChanges(channelID: string, since: string): Promise<MessengerPostChanges | undefined> {

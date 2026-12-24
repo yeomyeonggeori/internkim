@@ -18,6 +18,8 @@ import {
 	fetchInbox,
 	fetchPostChanges,
 	fetchPosts,
+	fetchThreadPosts,
+	fetchThreadRootPosts,
 	openDirectChannel,
 	removeReaction,
 	searchPosts,
@@ -91,6 +93,7 @@ type Message = {
 	isRawError?: boolean;
 	failureCause?: FailureCause;
 	isTemporary?: boolean;
+	lastReplyAt?: string;
 };
 type Mentions = { externalIDs: string[]; isEveryone: boolean };
 type Conversation = {
@@ -258,16 +261,24 @@ export async function bridgeAgentConversation(): Promise<string> {
 }
 
 export async function bridgeConversation(channelID?: string, before?: string): Promise<Conversation> {
+	if (channelID) return conversationToShow(channelID, () => fetchPosts(channelID, before));
+	const viewer = await whoIsReading(await fetchMessengerPeople());
+	return { conversationID: '', currentUserID: viewer.key, messages: [], hasMoreBefore: false, historyCursor: '' };
+}
+
+export function bridgeThreadRoots(channelID: string): Promise<Conversation> {
+	return conversationToShow(channelID, () => fetchThreadRootPosts(channelID));
+}
+
+export function bridgeThread(channelID: string, threadRootID: string): Promise<Conversation> {
+	return conversationToShow(channelID, () => fetchThreadPosts(channelID, threadRootID));
+}
+
+async function conversationToShow(channelID: string, readPage: () => Promise<MessengerPostPage>): Promise<Conversation> {
 	const scope = await messengerCacheScope();
-	const [people, page] = await Promise.all([
-		fetchMessengerPeople(),
-		channelID ? fetchPosts(channelID, before) : Promise.resolve(null)
-	]);
+	const [people, page] = await Promise.all([fetchMessengerPeople(), readPage()]);
 	const viewer = await whoIsReading(people);
 	await requireCurrentMessengerScope(scope);
-	if (!channelID || !page) {
-		return { conversationID: '', currentUserID: viewer.key, messages: [], hasMoreBefore: false, historyCursor: '' };
-	}
 	prepareToShow(page.posts, people);
 	return conversationPageOf(channelID, page, people, viewer);
 }
@@ -348,6 +359,7 @@ function messageOf(post: MessengerPost, people: MessengerPeople, viewer: Viewer)
 		isRawError: post.isRawError,
 		failureCause: post.failureCause,
 		isTemporary: post.isTemporary,
+		lastReplyAt: post.lastReplyAt,
 		reactions: post.reactions.map((reaction) => ({
 			emoji: glyphOfEmojiName(reaction.emoji) ?? reaction.emoji,
 			value: reaction.emoji,
