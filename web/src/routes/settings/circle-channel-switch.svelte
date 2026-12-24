@@ -6,7 +6,6 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { Spinner } from '$lib/components/ui/spinner';
-	import { Switch } from '$lib/components/ui/switch';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import { invokeTool } from '$lib/public-api-call';
 	import { circleName } from '$lib/data-room/model';
@@ -14,6 +13,7 @@
 	import { dataRoomText } from '$lib/data-room/text';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import CircleChannelField from './circle-channel-field.svelte';
 
 	let { circle, onChanged }: { circle: ListedCircle; onChanged: () => Promise<void> } = $props();
 	const text = createPageText(dataRoomText);
@@ -75,13 +75,7 @@
 	}
 </script>
 
-<Field.Field orientation="horizontal"
-	><Field.Content
-		><Field.Label for="{fieldID}-channel">{text.circleChannel}</Field.Label><Field.Description
-			>{status}</Field.Description
-		></Field.Content
-	><Switch id="{fieldID}-channel" bind:checked={() => hasChannel, ask} /></Field.Field
->
+<CircleChannelField description={status} bind:isOn={() => hasChannel, ask} />
 
 <Dialog.Root bind:open={() => isAdding, (isOpen) => { if (!isSaving) isAdding = isOpen; }}
 	><Dialog.Content class="sm:max-w-md"

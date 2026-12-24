@@ -144,22 +144,25 @@ if (scenario === 'leave-policy') {
 	circles.read.remember([circle]);
 	mock.module('../../../src/routes/settings/settings-reads', () => ({ circlesRead: circles.read, companyPeopleRead: people.read, dataRoomRead: room.read }));
 	const { default: Circles } = await import('../../../src/routes/settings/circles.svelte');
+	const { CompanyCirclesState } = await import('../../../src/routes/settings/company-circles-state.svelte');
 	const { dataRoomText } = await import('../../../src/lib/data-room/text');
 	const circleText = createPageText(dataRoomText);
+	const choosable = new CompanyCirclesState(circleText);
+	void choosable.load();
 	mount(Circles, { target });
 	await people.arrive([person]);
-	const look = () => ({ shown: target.textContent?.includes('샘플 서클'), canChoose: !buttonNamed(circleText.chooseCircles).disabled });
+	const showsTheCircle = () => target.textContent?.includes('샘플 서클');
 	if (scenario === 'circles') {
 		await room.arrive({ categories: [], canManage: true });
-		const remembered = { ...look(), canEditCircle: !buttonNamed('샘플 서클').disabled };
+		const look = () => ({ shown: showsTheCircle(), canChoose: choosable.isFresh, canEditCircle: !buttonNamed(circleText.edit).disabled });
+		const remembered = look();
 		await circles.arrive([circle]);
-		console.log(JSON.stringify({ remembered, fresh: { ...look(), canEditCircle: !buttonNamed('샘플 서클').disabled } }));
+		console.log(JSON.stringify({ remembered, fresh: look() }));
 	} else {
 		await circles.arrive([circle]);
+		const pendingSkeletons = skeletonCount() > 0;
 		await room.refuse();
-		buttonNamed(circleText.chooseCircles).click();
-		flushSync();
-		console.log(JSON.stringify({ skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
+		console.log(JSON.stringify({ pendingSkeletons, shown: showsTheCircle(), skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
 	}
 } else if (scenario === 'company-fields') {
 	const circles = new Answer<(typeof circle)[]>();

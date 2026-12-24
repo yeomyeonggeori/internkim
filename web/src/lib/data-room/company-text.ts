@@ -68,10 +68,15 @@ export type CompanyText = {
 		description: string;
 		field: string;
 		category: string;
+		categoryOf: string;
 		readers: string;
+		readersOf: string;
 		publicPage: string;
+		showOnPublicPage: string;
 		unlisted: string;
+		everyone: string;
 		nobody: string;
+		saveFailed: string;
 		kinds: Record<'profile' | 'metric' | 'record' | 'empty', string>;
 	};
 	metricNames: Record<string, string>;
@@ -142,14 +147,19 @@ export const dataRoomCompanyText: Record<Locale, CompanyText> = {
 		email: '이메일',
 		settings: {
 			title: '회사 소개 공개 범위',
-			description: '필드마다 어느 분류의 열람자에게 보일지 정합니다. 그 분류를 읽는 서클과 공유 링크에 값이 전달되고, 공개 페이지에 올린 필드는 누구나 봅니다.',
+			description: '필드마다 어느 분류의 열람자에게 보일지 정합니다.',
 			field: '필드',
 			category: '열람 분류',
+			categoryOf: '{field} 열람 분류',
 			readers: '볼 수 있는 서클',
+			readersOf: '볼 수 있는 서클: {circles}',
 			publicPage: '공개 페이지',
+			showOnPublicPage: '{field} 공개 페이지에 보이기',
 			unlisted: '비공개 (X)',
+			everyone: '전체',
 			nobody: '없음',
-			kinds: { profile: '회사 정보', metric: '지표', record: '연혁', empty: '아직 값이 없는 필드' }
+			saveFailed: '저장하지 못했습니다.',
+			kinds: { profile: '회사 정보', metric: '지표', record: '연혁', empty: '아직 값이 없는 필드 {count}개' }
 		},
 		fields: {
 			name: '법인명',
@@ -256,14 +266,19 @@ export const dataRoomCompanyText: Record<Locale, CompanyText> = {
 		email: 'Email',
 		settings: {
 			title: 'Company page visibility',
-			description: 'Choose which category each field belongs to. The circles and share links that read that category receive its value, and anyone sees a field put on the public page.',
+			description: 'Choose which category of readers sees each field.',
 			field: 'Field',
 			category: 'Category',
+			categoryOf: 'Category of {field}',
 			readers: 'Circles that see it',
+			readersOf: 'Circles that see it: {circles}',
 			publicPage: 'Public page',
+			showOnPublicPage: 'Show {field} on the public page',
 			unlisted: 'Private (X)',
+			everyone: 'All',
 			nobody: 'None',
-			kinds: { profile: 'Company', metric: 'Metrics', record: 'Timeline', empty: 'Fields without a value yet' }
+			saveFailed: 'That did not save.',
+			kinds: { profile: 'Company', metric: 'Metrics', record: 'Timeline', empty: 'Fields without a value yet ({count})' }
 		},
 		fields: {
 			name: 'Legal name',

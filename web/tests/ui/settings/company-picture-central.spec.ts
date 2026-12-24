@@ -21,12 +21,14 @@ test.afterAll(async () => {
 
 test('a phone photo chosen as the company picture stands upright and names neither the place nor the phone', async ({ page }) => {
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/settings/company`, member1Email);
-	await expect(page.getByRole('button', { name: '회사 사진', exact: true })).toBeEnabled({ timeout: 20000 });
+	const basics = page.getByRole('region', { name: '기본 정보', exact: true });
+	await expect(basics.getByRole('button', { name: '사진 바꾸기', exact: true })).toBeEnabled({ timeout: 20000 });
+	await expect(basics.getByRole('button', { name: '사진 지우기', exact: true })).toBeDisabled();
 
 	await page.getByRole('main').locator('input[type="file"]').setInputFiles(fileURLToPath(sidewaysPhonePhoto));
 	await expect(page.getByText('회사 사진을 바꿨습니다.', { exact: true })).toBeVisible({ timeout: 20000 });
 
-	const shown = page.getByRole('button', { name: '회사 사진', exact: true }).getByRole('img');
+	const shown = basics.getByRole('img');
 	expect(await shown.evaluate((picture: HTMLImageElement) => [picture.naturalWidth, picture.naturalHeight])).toEqual([72, 96]);
 	const kept = await keptPicture();
 	expect(kept.type).toBe('image/webp');
