@@ -181,6 +181,7 @@
 
 <svelte:head>
 	<title>{text.pageTitle}</title>
+	<meta name="description" content={text.linkDescription} />
 </svelte:head>
 
 {#if phase.name === 'watching' && phase.watch.place === 'secret'}

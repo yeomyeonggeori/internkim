@@ -12,6 +12,7 @@ const assetNames = [
   'favicon.png',
   'favicon-192.png',
   'favicon-512.png',
+  'link-preview.png',
 ];
 
 for (const assetName of assetNames) {
