@@ -1,10 +1,16 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import type { EmptyBox } from '$lib/company/box';
+	import { companySlugOf } from '$lib/company-path';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
+	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { appReadsBoxCodes, readBoxCode } from '$lib/native-shell/box-code';
 	import SettingsRow from '../settings-row.svelte';
+	import { codePageAddress, handOverPlace, waitForCodeOf } from './box-code-hand-over';
 	import { shortBoxName } from './box-step';
+	import { readCodeUntilItAnswers } from './read-code-until';
 	import RowLine from './row-line.svelte';
 	import { hostSetupText } from './text';
 
@@ -12,23 +18,45 @@
 		box,
 		isConnecting,
 		isBusy,
-		typedCode = $bindable(),
+		isReadingACode = $bindable(),
+		onCodeRead,
 		onCodeTyped
 	}: {
 		box: EmptyBox;
 		isConnecting: boolean;
 		isBusy: boolean;
-		typedCode: string;
+		isReadingACode: boolean;
+		onCodeRead: (publicKey: string, code: string) => Promise<boolean>;
 		onCodeTyped: (publicKey: string, code: string) => Promise<void>;
 	} = $props();
 
 	const text = createPageText(hostSetupText);
 	const shortName = $derived(shortBoxName(box.publicKey));
-	const connectLabel = $derived(isConnecting ? text.connecting : text.connect);
+	const codePage = $derived(codePageAddress(box, handOverPlace(), companySlugOf(page.url.pathname)));
+	let isReading = $state(false);
+	let isAskingForCode = $state(false);
+	let couldNotRead = $state(false);
+	let typedCode = $state('');
+	const isWorking = $derived(isReading || isConnecting);
 
-	function whereTheCodeIs(): string {
-		const [address] = box.pairingPageAddresses;
-		return address ? text.pairingCodeAt.replace('{address}', address) : text.pairingCodeOnTheBox;
+	async function connect() {
+		if (!appReadsBoxCodes()) {
+			isAskingForCode = true;
+			return;
+		}
+		isReading = true;
+		isReadingACode = true;
+		try {
+			const code = await readCodeUntilItAnswers(() => readBoxCode(box));
+			isAskingForCode = !(code && (await onCodeRead(box.publicKey, code)));
+		} catch (error) {
+			console.warn('the box could not be connected by its own code', error);
+			isAskingForCode = true;
+		} finally {
+			couldNotRead = isAskingForCode;
+			isReading = false;
+			isReadingACode = false;
+		}
 	}
 
 	function sendTypedCode(event: SubmitEvent) {
@@ -37,21 +65,46 @@
 	}
 </script>
 
-<SettingsRow title={box.hostName ?? text.foundBox} description={text.pairingCodeDescription} isField>
+{#snippet connectButton()}
+	<Button aria-label="{isWorking ? text.connecting : text.connect} {shortName}" onclick={() => void connect()} disabled={isBusy}>
+		{#if isWorking}<Spinner />{text.connecting}{:else}{text.connect}{/if}
+	</Button>
+{/snippet}
+
+{#snippet codeForm()}
+	<form class="grid gap-3" onsubmit={sendTypedCode}>
+		<RowLine role="status">
+			{couldNotRead ? `${text.couldNotReadCode} ` : ''}{codePage ? text.pairingCodeOnItsPage : text.pairingCodeOnTheBox}
+		</RowLine>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if codePage}
+				<Button variant="outline" href={codePage} target="_blank" rel="noreferrer" onclick={() => waitForCodeOf(box.publicKey)}>
+					{text.showCode}
+				</Button>
+			{/if}
+			<div class="flex min-w-0 flex-[1_1_240px] items-center gap-2">
+				<Input
+					class="min-w-0 flex-1 font-mono uppercase"
+					aria-label="{text.pairingCode} {shortName}"
+					placeholder="ABCD-EFGH"
+					autocomplete="off"
+					maxlength={32}
+					bind:value={typedCode}
+				/>
+				<Button type="submit" aria-label="{isConnecting ? text.connecting : text.confirmConnect} {shortName}" disabled={isBusy}>
+					{isConnecting ? text.connecting : text.confirmConnect}
+				</Button>
+			</div>
+		</div>
+	</form>
+{/snippet}
+
+<SettingsRow
+	title={box.hostName ?? text.foundBox}
+	control={isAskingForCode ? undefined : connectButton}
+	below={isAskingForCode ? codeForm : undefined}
+>
 	{#snippet details()}
-		<RowLine><code class="font-mono text-xs">{shortName}</code> · {whereTheCodeIs()}</RowLine>
-	{/snippet}
-	{#snippet control()}
-		<form class="flex min-w-0 flex-1 items-center gap-2" onsubmit={sendTypedCode}>
-			<Input
-				class="min-w-0 flex-1 font-mono uppercase"
-				aria-label="{text.pairingCode} {shortName}"
-				placeholder="ABCD-EFGH"
-				autocomplete="off"
-				maxlength={32}
-				bind:value={typedCode}
-			/>
-			<Button type="submit" aria-label="{connectLabel} {shortName}" disabled={isBusy}>{connectLabel}</Button>
-		</form>
+		<RowLine><code class="font-mono text-xs">{shortName}</code></RowLine>
 	{/snippet}
 </SettingsRow>

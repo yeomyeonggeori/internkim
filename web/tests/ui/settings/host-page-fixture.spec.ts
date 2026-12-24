@@ -225,10 +225,11 @@ test('a waiting box is connected beside the first after its code and a question'
 	await openHostPage(page);
 	const computers = blockNamed(page, '연결된 컴퓨터');
 
-	await computers.getByRole('button', { name: '연결 대기 중인 새 박스 1개 보기', exact: true }).click({ timeout: 20000 });
+	await computers.getByRole('button', { name: '연결 대기 중인 새 김미니 1대 보기', exact: true }).click({ timeout: 20000 });
+	await computers.getByRole('button', { name: '연결하기 …e5f6', exact: true }).click();
 	await computers.getByLabel('연결 코드 …e5f6', { exact: true }).fill('ABCD-EFGH');
-	await computers.getByRole('button', { name: '이 박스 연결 …e5f6', exact: true }).click();
-	await expect(computers.getByText('이 박스를 예시 회사에 연결할까요?', { exact: true })).toBeVisible();
+	await computers.getByRole('button', { name: '연결 …e5f6', exact: true }).click();
+	await expect(computers.getByText('이 김미니를 예시 회사에 연결할까요?', { exact: true })).toBeVisible();
 	await computers.getByRole('button', { name: '추가로 연결', exact: true }).click();
 
 	await expect(computers.getByRole('group', { name: '…e5f6' }).getByText('준비 중', { exact: true })).toBeVisible();
