@@ -11,6 +11,7 @@ import {
 import { RootProvider } from 'fumadocs-ui/provider/react-router';
 import { localeOfPath, pathInLocale } from '@/lib/i18n';
 import { i18nUI } from '@/lib/layout.shared';
+import { appName, docsOrigin } from '@/lib/shared';
 import type { Route } from './+types/root';
 import './app.css';
 import SearchDialog from '@/components/search';
@@ -33,6 +34,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content={appName[lang]} />
+        <meta property="og:image" content={`${docsOrigin}/link-preview.png`} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={appName[lang]} />
+        <meta name="twitter:card" content="summary_large_image" />
         <Meta />
         <Links />
       </head>

@@ -1,6 +1,7 @@
 export const handoffText = {
 	ko: {
 		pageTitle: '브라우저 넘겨받기 · 김인턴',
+		linkDescription: '김인턴에게 요청한 사람만 열 수 있어요. 여기서 마치면 김인턴이 대화에서 이어서 진행해요.',
 		title: '브라우저를 넘겨받았어요',
 		description: '김인턴이 쓰던 브라우저예요. 직접 로그인하거나 필요한 단계를 마친 뒤 완료를 눌러 주세요. 김인턴은 이 화면과 입력 내용을 보지 못해요.',
 		desktopTitle: '컴퓨터에서 직접 해 주세요',
@@ -55,6 +56,7 @@ export const handoffText = {
 	},
 	en: {
 		pageTitle: 'Browser handoff · internkim',
+		linkDescription: 'Only the person who asked the intern can open this. Finish here, and the intern continues in the conversation.',
 		title: 'The browser is yours',
 		description: 'This is the browser the intern was using. Sign in or finish the step yourself, then press Done. The intern never sees this screen or what you type.',
 		desktopTitle: 'Do this on your computer',

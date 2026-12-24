@@ -40,6 +40,7 @@
 	import { LightSwitch } from '$lib/components/ui/light-switch';
 	import { Button } from '$lib/components/ui/button';
 	import { Kbd } from '$lib/components/ui/kbd';
+	import LinkPreviewTags from '$lib/components/link-preview-tags.svelte';
 	import { LanguageSwitcher } from '$lib/components/ui/language-switcher';
 	import { Separator } from '$lib/components/ui/separator/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -314,6 +315,8 @@
 	<link rel="preload" as="font" type="font/woff2" href={regularLatinFont} crossorigin="anonymous" />
 	<link rel="preload" as="font" type="font/woff2" href={regularHangul0Font} crossorigin="anonymous" />
 </svelte:head>
+
+<LinkPreviewTags siteName={text.assistant} />
 
 <svelte:window onkeydown={handleKeydown} onmessage={handleFrameShortcut} />
 
