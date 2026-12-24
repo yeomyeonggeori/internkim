@@ -83,7 +83,7 @@ async function unsealForTheWaitingBox(page: Page): Promise<Answer> {
 	const unseal = page.getByRole('button', { name: inEitherLanguage((text) => text.companyKeyUnseal) });
 	await unseal.first().click({ timeout: longestWaitMilliseconds });
 	await unseal.first().waitFor({ state: 'detached', timeout: longestWaitMilliseconds });
-	const refused = await page.locator('.text-destructive').allInnerTexts();
+	const refused = await page.locator('main').getByRole('alert').allInnerTexts();
 	return { unsealed: refused.length === 0, refused };
 }
 
