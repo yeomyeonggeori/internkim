@@ -1,44 +1,36 @@
 <script lang="ts">
-	import type { AdminPageText, AttendanceWorkMode } from './admin-types';
+	import * as RadioGroup from '$lib/components/ui/radio-group';
+	import { isAttendanceWorkMode, type AttendanceWorkMode } from '$lib/attendance/work-mode';
+	import SettingsBlock from '../settings/settings-block.svelte';
+	import SettingsChoice from '../settings/settings-choice.svelte';
+	import type { AdminPageText } from './admin-types';
+
+	type Choice = { mode: AttendanceWorkMode; title: string; description: string };
 
 	type Props = {
-		value: AttendanceWorkMode | undefined;
-		text: AdminPageText;
+		chosen: AttendanceWorkMode | undefined;
+		text: AdminPageText['workSettings'];
 		disabled: boolean;
 		onChange: (mode: AttendanceWorkMode) => void;
 	};
 
-	let { value, text, disabled, onChange }: Props = $props();
+	let { chosen, text, disabled, onChange }: Props = $props();
 
-	const modes: AttendanceWorkMode[] = ['autonomous', 'flexible', 'fixed'];
+	const choices = $derived<Choice[]>([
+		{ mode: 'fixed', title: text.fixed, description: text.fixedDescription },
+		{ mode: 'flexible', title: text.flexible, description: text.flexibleDescription },
+		{ mode: 'autonomous', title: text.autonomous, description: text.autonomousDescription }
+	]);
 
-	function modeLabel(mode: AttendanceWorkMode): string {
-		return text.workSettings[mode];
-	}
-
-	function modeDescription(mode: AttendanceWorkMode): string {
-		return text.workSettings[`${mode}Description`];
+	function choose(mode: string): void {
+		if (isAttendanceWorkMode(mode)) onChange(mode);
 	}
 </script>
 
-<div class="grid gap-3 md:grid-cols-3">
-	{#each modes as mode (mode)}
-		<button
-			type="button"
-			class={[
-				'relative rounded-xl border p-4 text-left transition-colors',
-				value === mode
-					? 'border-foreground bg-background ring-1 ring-foreground'
-					: 'border-border hover:border-foreground/40'
-			]}
-			aria-pressed={value === mode}
-			{disabled}
-			onclick={() => onChange(mode)}
-		>
-			<span class="block text-sm font-semibold">{modeLabel(mode)}</span>
-			<span class="mt-2 block text-xs leading-5 text-muted-foreground">
-				{modeDescription(mode)}
-			</span>
-		</button>
-	{/each}
-</div>
+<SettingsBlock title={text.workMode} description={text.workModeDescription}>
+	<RadioGroup.Root bind:value={() => chosen ?? '', choose} aria-label={text.workMode} {disabled} class="gap-0 divide-y">
+		{#each choices as { mode, title, description } (mode)}
+			<SettingsChoice value={mode} {title} {description} />
+		{/each}
+	</RadioGroup.Root>
+</SettingsBlock>

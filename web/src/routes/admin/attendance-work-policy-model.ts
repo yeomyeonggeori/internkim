@@ -52,6 +52,28 @@ export function currentAttendanceWorkPolicyRevision(
 	return copyAttendanceWorkPolicyRevision(latest);
 }
 
+export function changeAttendanceWorkPolicyRevision(
+	revision: AttendanceWorkPolicyRevision,
+	change: Partial<AttendanceWorkPolicyRevision>
+): AttendanceWorkPolicyRevision {
+	const next = copyAttendanceWorkPolicyRevision({ ...revision, ...change });
+	return next.workMode === 'fixed' ? withFixedAttendanceTarget(next) : next;
+}
+
+function withFixedAttendanceTarget(revision: AttendanceWorkPolicyRevision): AttendanceWorkPolicyRevision {
+	const dailyTargetMinutes = fixedAttendanceTargetMinutes(
+		revision.fixedStartTime,
+		revision.fixedEndTime,
+		revision.breakPeriods
+	);
+	return {
+		...revision,
+		dailyTargetMinutes,
+		weeklyTargetMinutes: dailyTargetMinutes * revision.workingWeekdays.length,
+		referenceStartTime: revision.fixedStartTime
+	};
+}
+
 export function setAttendanceWorkingWeekdays(
 	revision: AttendanceWorkPolicyRevision,
 	workingWeekdays: number[]
@@ -141,14 +163,7 @@ export function setAttendanceWorkMode(
 		next.coreTimeEnabled = false;
 		next.coreStartTime = '';
 		next.coreEndTime = '';
-		next.dailyTargetMinutes = fixedAttendanceTargetMinutes(
-			next.fixedStartTime,
-			next.fixedEndTime,
-			next.breakPeriods
-		);
-		next.weeklyTargetMinutes = next.dailyTargetMinutes * next.workingWeekdays.length;
-		next.referenceStartTime = next.fixedStartTime;
-		return next;
+		return withFixedAttendanceTarget(next);
 	}
 	next.fixedStartTime = '';
 	next.fixedEndTime = '';

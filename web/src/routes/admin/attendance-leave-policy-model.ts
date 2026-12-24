@@ -1,10 +1,5 @@
-import type {
-	LeaveAllowedUnit,
-	LeaveBalanceMode,
-	LeaveExpiryMode,
-	LeaveGrantCadence,
-	LeaveType
-} from './admin-types';
+import { annualLeaveTypeID } from '$lib/attendance/leave-policy-defaults';
+import type { AttendanceLeavePolicy, LeaveAllowedUnit, LeaveBalanceMode, LeaveType } from './admin-types';
 
 export function copyLeaveType(leaveType: LeaveType): LeaveType {
 	return { ...leaveType, allowedUnits: [...leaveType.allowedUnits] };
@@ -51,7 +46,7 @@ export function leaveTypeWithBalanceMode(
 	leaveType: LeaveType,
 	balanceMode: LeaveBalanceMode
 ): LeaveType {
-	if (balanceMode === 'separate' || (balanceMode === 'annual' && leaveType.id === 'annual')) {
+	if (balanceMode === 'separate' || (balanceMode === 'annual' && leaveType.id === annualLeaveTypeID)) {
 		return {
 			...leaveType,
 			balanceMode,
@@ -73,19 +68,30 @@ export function leaveTypeWithBalanceMode(
 }
 
 export function leaveTypeAccrues(leaveType: LeaveType): boolean {
-	return leaveType.balanceMode === 'annual' && leaveType.id === 'annual';
+	return leaveType.balanceMode === 'annual' && leaveType.id === annualLeaveTypeID;
 }
 
-export function isLeaveBalanceMode(value: string | undefined): value is LeaveBalanceMode {
-	return value === 'annual' || value === 'separate' || value === 'none';
+export function leaveTypeSharesAnnualBalance(leaveType: LeaveType): boolean {
+	return leaveType.balanceMode === 'annual' && leaveType.id !== annualLeaveTypeID;
 }
 
-export function isLeaveGrantCadence(value: string | undefined): value is LeaveGrantCadence {
-	return value === 'annual' || value === 'monthly' || value === 'none';
+export function leaveTypeMustStayActive(leaveType: LeaveType, policy: AttendanceLeavePolicy): boolean {
+	if (leaveType.id !== annualLeaveTypeID || !leaveType.isActive) return false;
+	if (policy.balanceTrackingMode === 'managed') return true;
+	return policy.leaveTypes.some((other) => other.isActive && leaveTypeSharesAnnualBalance(other));
 }
 
-export function isLeaveExpiryMode(value: string | undefined): value is LeaveExpiryMode {
-	return value === 'fiscalYearEnd' || value === 'monthsAfterGrant' || value === 'none';
+export function leaveTypeAsRecorded(leaveType: LeaveType): LeaveType {
+	return { ...copyLeaveType(leaveType), includeInSummary: leaveType.isActive && leaveType.includeInSummary };
+}
+
+export function sameLeaveExpiry(left: LeaveType, right: LeaveType): boolean {
+	return (
+		left.expiryMode === right.expiryMode &&
+		left.expiryMonths === right.expiryMonths &&
+		left.carryoverEnabled === right.carryoverEnabled &&
+		left.carryoverLimitMilliDays === right.carryoverLimitMilliDays
+	);
 }
 
 export function daysFromMilliDays(value: number | undefined): number {

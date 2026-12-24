@@ -1,194 +1,56 @@
 <script lang="ts">
-	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import PageNotice from '$lib/components/page-notice.svelte';
-	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
-	import * as Empty from '$lib/components/ui/empty';
-	import * as Field from '$lib/components/ui/field';
-	import DatePicker from '$lib/components/date-picker.svelte';
-	import { Input } from '$lib/components/ui/input';
-	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { Switch } from '$lib/components/ui/switch';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { onMount } from 'svelte';
+	import SettingsBlock from '../settings/settings-block.svelte';
+	import SettingsNote from '../settings/settings-note.svelte';
+	import SettingsRow from '../settings/settings-row.svelte';
+	import type { CompanyHoliday } from './admin-types';
+	import CompanyHolidayDialog from './company-holiday-dialog.svelte';
 	import { CompanyHolidaySettingsState } from './company-holiday-settings-state.svelte';
-	import type { AdminPageText, CompanyHoliday } from './admin-types';
+	import { adminText } from './text';
 
-	type Props = {
-		adminBaseURL: string;
-		text: AdminPageText;
-	};
+	const text = createPageText(adminText).companyHolidays;
+	const holidaySettings = new CompanyHolidaySettingsState(text);
 
-	let { adminBaseURL, text }: Props = $props();
-	const settingsState = new CompanyHolidaySettingsState();
-	let removalConfirmationOpen = $state(false);
+	onMount(() => void holidaySettings.load());
 
-	$effect(() => {
-		settingsState.sync(adminBaseURL, text.companyHolidays);
-	});
-
-	function holidayDateLabel(holiday: CompanyHoliday): string {
-		const [year, month, day] = holiday.date.split('-').map(Number);
-		const locale = currentLocale.value === 'ko' ? 'ko-KR' : 'en-US';
-		const options: Intl.DateTimeFormatOptions = holiday.recursAnnually
-			? { month: 'long', day: 'numeric', timeZone: 'UTC' }
-			: { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' };
-		const formatted = new Intl.DateTimeFormat(locale, options).format(
-			new Date(Date.UTC(year, month - 1, day))
-		);
-		const recurrence = holiday.recursAnnually
-			? text.companyHolidays.annual
-			: text.companyHolidays.oneTime;
-		return `${formatted} · ${recurrence}`;
+	function dayAndRecurrence(holiday: CompanyHoliday): string {
+		const shape: Intl.DateTimeFormatOptions = holiday.recursAnnually ? { month: 'long', day: 'numeric' } : { dateStyle: 'medium' };
+		const day = new Intl.DateTimeFormat(currentLocale.value, { ...shape, timeZone: 'UTC' }).format(new Date(holiday.date));
+		return `${day} · ${holiday.recursAnnually ? text.annual : text.oneTime}`;
 	}
-
 </script>
 
-{#if settingsState.loadError}<PageNotice icon={TriangleAlertIcon} title={settingsState.loadError} />{/if}
+{#if holidaySettings.loadError}<PageNotice icon={TriangleAlertIcon} title={holidaySettings.loadError} />{/if}
 
-<Card.Root data-testid="company-holiday-settings">
-	<Card.Header>
-		<div class="flex items-start justify-between gap-4">
-			<div class="space-y-1">
-				<Card.Title>{text.companyHolidays.title}</Card.Title>
-				<Card.Description>{text.companyHolidays.description}</Card.Description>
-			</div>
-			{#if !settingsState.draft}
-				<Button onclick={() => settingsState.startCreate()}>{text.companyHolidays.add}</Button>
-			{/if}
-		</div>
-	</Card.Header>
-	<Card.Content class="grid gap-4">
-		{#if settingsState.draft}
-			<div class="grid gap-5 rounded-lg border p-4" data-testid="company-holiday-editor">
-				<h3 class="font-semibold">
-					{settingsState.draft.id ? text.companyHolidays.editTitle : text.companyHolidays.createTitle}
-				</h3>
-				<div class="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(12rem,2fr)]">
-					<Field.Field data-invalid={settingsState.validationAttempted && !settingsState.draft.title.trim()}>
-						<Field.Label for="company-holiday-title">{text.companyHolidays.name}</Field.Label>
-						<Input
-							id="company-holiday-title"
-							value={settingsState.draft.title}
-							oninput={(event) => settingsState.updateDraft({ title: event.currentTarget.value })}
-							placeholder={text.companyHolidays.namePlaceholder}
-							disabled={settingsState.isSaving}
-							aria-invalid={settingsState.validationAttempted && !settingsState.draft.title.trim()}
-						/>
-					</Field.Field>
-					<Field.Field data-invalid={settingsState.validationAttempted && !settingsState.draft.date}>
-						<Field.Label for="company-holiday-date">{text.companyHolidays.date}</Field.Label>
-						<DatePicker
-							id="company-holiday-date"
-							value={settingsState.draft.date}
-							onValueChange={(date) => settingsState.updateDraft({ date })}
-							disabled={settingsState.isSaving}
-							aria-invalid={settingsState.validationAttempted && !settingsState.draft.date}
-						/>
-					</Field.Field>
-				</div>
-				<Field.Field orientation="horizontal">
-					<Field.Content>
-						<Field.Label for="company-holiday-annual">
-							{text.companyHolidays.recursAnnually}
-						</Field.Label>
-						<Field.Description>{text.companyHolidays.recurrenceDescription}</Field.Description>
-					</Field.Content>
-					<Switch
-						id="company-holiday-annual"
-						checked={settingsState.draft.recursAnnually}
-						onCheckedChange={(checked) => settingsState.updateDraft({ recursAnnually: checked })}
-						disabled={settingsState.isSaving}
-					/>
-				</Field.Field>
-				<div class="flex items-center justify-between gap-3">
-					<div>
-						{#if settingsState.draft.id}
-							<Button
-								variant="destructive"
-								onclick={() => (removalConfirmationOpen = true)}
-								disabled={settingsState.isSaving}
-							>
-								{text.companyHolidays.remove}
-							</Button>
-						{/if}
-					</div>
-					<div class="flex gap-2">
-						<Button variant="outline" onclick={() => settingsState.cancel()} disabled={settingsState.isSaving}>
-							{text.companyHolidays.cancel}
-						</Button>
-						<Button onclick={() => void settingsState.save()} disabled={settingsState.isSaving}>
-							{text.companyHolidays.save}
-						</Button>
-					</div>
-				</div>
-			</div>
-		{/if}
+<SettingsBlock title={text.title} description={text.description} isList={holidaySettings.holidays.length > 0}>
+	{#snippet actions()}
+		<Button type="button" variant="outline" onclick={() => holidaySettings.startCreate()}><PlusIcon />{text.add}</Button>
+	{/snippet}
+	{#each holidaySettings.holidays as holiday (holiday.id)}
+		<SettingsRow title={holiday.title} description={dayAndRecurrence(holiday)} isListItem>
+			{#snippet control()}
+				<Button
+					type="button"
+					variant="outline"
+					aria-label={text.editNamed.replace('{name}', () => holiday.title)}
+					disabled={holidaySettings.isSaving}
+					onclick={() => holidaySettings.startEdit(holiday)}
+				>
+					{text.edit}
+				</Button>
+			{/snippet}
+		</SettingsRow>
+	{:else}
+		{#if holidaySettings.loadError}<SettingsNote>{holidaySettings.loadError}</SettingsNote>
+		{:else if holidaySettings.hasLoadedHolidays}<SettingsNote>{text.empty}</SettingsNote>
+		{:else}<SettingsRow title={text.loading} isPending />{/if}
+	{/each}
+</SettingsBlock>
 
-		{#if !settingsState.hasLoadedHolidays && !settingsState.loadError && settingsState.holidays.length === 0}
-			<div role="status" aria-busy="true" class="flex items-center gap-3 border border-transparent p-3">
-				<span class="sr-only">{text.companyHolidays.loading}</span>
-				<Skeleton aria-hidden="true" class="size-2 shrink-0 rounded-full" />
-				<div aria-hidden="true">
-					<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-28" /></div>
-					<div class="flex h-5 items-center"><Skeleton class="h-3.5 w-36" /></div>
-				</div>
-			</div>
-		{:else if settingsState.hasLoadedHolidays && settingsState.holidays.length === 0 && !settingsState.draft && !settingsState.loadError}
-			<Empty.Root class="min-h-16.5 border p-3">
-				<Empty.Header><Empty.Title>{text.companyHolidays.empty}</Empty.Title></Empty.Header>
-			</Empty.Root>
-		{:else}
-			<div class="grid gap-2">
-				{#each settingsState.holidays as holiday (holiday.id)}
-					<div class="flex items-center justify-between gap-4 rounded-lg border p-3">
-						<div class="flex min-w-0 items-center gap-3">
-							<span class="size-2 shrink-0 rounded-full bg-red-500"></span>
-							<div class="min-w-0">
-								<p class="truncate font-medium">{holiday.title}</p>
-								<p class="text-sm text-muted-foreground">{holidayDateLabel(holiday)}</p>
-							</div>
-						</div>
-						<Button
-							variant="outline"
-							size="sm"
-							onclick={() => settingsState.startEdit(holiday)}
-							disabled={settingsState.isSaving}
-						>
-							{text.companyHolidays.edit}
-						</Button>
-					</div>
-				{/each}
-			</div>
-		{/if}
-
-		{#if settingsState.message}
-			<p class="text-sm text-muted-foreground" role="status">{settingsState.message}</p>
-		{/if}
-	</Card.Content>
-</Card.Root>
-
-<AlertDialog.Root
-	open={removalConfirmationOpen}
-	onOpenChange={(open) => (removalConfirmationOpen = open)}
->
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>{text.companyHolidays.removeConfirmationTitle}</AlertDialog.Title>
-			<AlertDialog.Description>
-				{text.companyHolidays.removeConfirmationDescription}
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>{text.companyHolidays.cancel}</AlertDialog.Cancel>
-			<AlertDialog.Action
-				onclick={() => {
-					removalConfirmationOpen = false;
-					void settingsState.remove();
-				}}
-			>
-				{text.companyHolidays.remove}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
+<CompanyHolidayDialog {holidaySettings} {text} />

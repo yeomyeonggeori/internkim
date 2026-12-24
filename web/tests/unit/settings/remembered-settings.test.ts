@@ -8,8 +8,8 @@ async function outcome(...scenario: string[]): Promise<unknown> {
 describe('a remembered document is shown but not editable until this visit has read it', () => {
 	test('leave policy', async () => {
 		expect(await outcome('leave-policy')).toEqual({
-			remembered: { showsOld: true, showsNew: false, canRename: false, canAdd: false, canChangeTracking: false },
-			fresh: { showsOld: false, showsNew: true, canRename: true, canAdd: true, canChangeTracking: true }
+			remembered: { showsOld: true, showsNew: false, canEdit: false, canAdd: false, canChangeTracking: false },
+			fresh: { showsOld: false, showsNew: true, canEdit: true, canAdd: true, canChangeTracking: true }
 		});
 	}, ownProcessTimeoutMilliseconds);
 

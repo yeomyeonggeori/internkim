@@ -1,20 +1,16 @@
-import { userFacingFailure } from '$lib/user-facing-failure';
-import { ToolRefused } from '$lib/public-api-call';
-import { companyHolidaysRead } from '../settings/settings-reads';
-import {
-	createCompanyHoliday,
-	deleteCompanyHoliday,
-	updateCompanyHoliday
-} from './company-holidays-api';
-import type { AdminPageText, CompanyHoliday, CompanyHolidayInput } from './admin-types';
 import { localDateKey } from '$lib/local-day';
+import { isAccessDenied, userFacingFailure } from '$lib/user-facing-failure';
+import { toast } from 'svelte-sonner';
+import { companyHolidaysRead } from '../settings/settings-reads';
+import type { AdminPageText, CompanyHoliday, CompanyHolidayInput } from './admin-types';
+import { createCompanyHoliday, deleteCompanyHoliday, updateCompanyHoliday } from './company-holidays-api';
 
-export type CompanyHolidayDraft = CompanyHolidayInput & {
-	id?: string;
-};
+export type CompanyHolidayDraft = CompanyHolidayInput & { id?: string };
 
-function todayDate(): string {
-	return localDateKey(new Date());
+const failureContext = 'admin company holiday settings state request failed';
+
+function newCompanyHoliday(): CompanyHolidayDraft {
+	return { title: '', date: localDateKey(new Date()), recursAnnually: false };
 }
 
 function sortCompanyHolidays(holidays: CompanyHoliday[]): CompanyHoliday[] {
@@ -25,108 +21,85 @@ function sortCompanyHolidays(holidays: CompanyHoliday[]): CompanyHoliday[] {
 
 export class CompanyHolidaySettingsState {
 	holidays = $state<CompanyHoliday[]>(sortCompanyHolidays(companyHolidaysRead.value?.holidays ?? []));
-	draft = $state<CompanyHolidayDraft | null>(null);
-	message = $state('');
-	loadError = $state('');
 	hasLoadedHolidays = $state(companyHolidaysRead.value !== undefined);
+	loadError = $state('');
+	draft = $state<CompanyHolidayDraft>(newCompanyHoliday());
+	isEditing = $state(false);
 	isSaving = $state(false);
 	validationAttempted = $state(false);
+	saveError = $state('');
 
-	private adminBaseURL = '';
-	private text: AdminPageText['companyHolidays'] | null = null;
-	private hasLoaded = false;
+	private opened = $state<CompanyHolidayDraft>(newCompanyHoliday());
+	private readonly text: AdminPageText['companyHolidays'];
 	private loadSequence = 0;
 
-	sync(adminBaseURL: string, text: AdminPageText['companyHolidays']): void {
-		this.adminBaseURL = adminBaseURL;
+	constructor(text: AdminPageText['companyHolidays']) {
 		this.text = text;
-		if (this.hasLoaded) return;
-		this.hasLoaded = true;
-		void this.load();
+	}
+
+	get hasChanges(): boolean {
+		return JSON.stringify(this.draft) !== JSON.stringify(this.opened);
 	}
 
 	startCreate(): void {
-		this.draft = { title: '', date: todayDate(), recursAnnually: false };
-		this.validationAttempted = false;
-		this.message = '';
+		this.edit(newCompanyHoliday());
 	}
 
 	startEdit(holiday: CompanyHoliday): void {
-		this.draft = {
+		this.edit({
 			id: holiday.id,
 			title: holiday.title,
 			date: holiday.date,
 			recursAnnually: holiday.recursAnnually
-		};
-		this.validationAttempted = false;
-		this.message = '';
+		});
 	}
 
 	updateDraft(change: Partial<CompanyHolidayInput>): void {
-		if (!this.draft) return;
 		this.draft = { ...this.draft, ...change };
 	}
 
 	cancel(): void {
-		this.draft = null;
-		this.validationAttempted = false;
-		this.message = '';
+		if (!this.isSaving) this.isEditing = false;
 	}
 
 	async save(): Promise<void> {
-		if (!this.draft || !this.text) return;
+		if (!this.isEditing || this.isSaving) return;
 		this.validationAttempted = true;
-		if (!this.draft.title.trim() || !this.draft.date) return;
+		const { id, title, date, recursAnnually } = this.draft;
+		if (!title.trim() || !date) return;
 		this.isSaving = true;
-		this.message = '';
-		const input: CompanyHolidayInput = {
-			title: this.draft.title.trim(),
-			date: this.draft.date,
-			recursAnnually: this.draft.recursAnnually
-		};
+		this.saveError = '';
+		const input: CompanyHolidayInput = { title: title.trim(), date, recursAnnually };
 		try {
-			const saved = this.draft.id
-				? await updateCompanyHoliday(this.draft.id, input)
-				: await createCompanyHoliday(input);
-			this.keepChanged(sortCompanyHolidays([
-				...this.holidays.filter((holiday) => holiday.id !== saved.id),
-				saved
-			]));
-			this.draft = null;
-			this.validationAttempted = false;
-			this.message = this.text.saveSuccess;
+			const saved = id ? await updateCompanyHoliday(id, input) : await createCompanyHoliday(input);
+			this.keepChanged(sortCompanyHolidays([...this.holidays.filter((holiday) => holiday.id !== saved.id), saved]));
+			this.isEditing = false;
+			toast.success(this.text.saveSuccess);
 		} catch (error) {
-			this.message = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.saveError });
+			this.saveError = userFacingFailure(failureContext, error, { failed: this.text.saveError });
 		} finally {
 			this.isSaving = false;
 		}
 	}
 
 	async remove(): Promise<void> {
-		if (!this.draft?.id || !this.text) return;
+		const removedID = this.draft.id;
+		if (!removedID || this.isSaving) return;
 		this.isSaving = true;
-		this.message = '';
+		this.saveError = '';
 		try {
-			await deleteCompanyHoliday(this.draft.id);
-			this.keepChanged(this.holidays.filter((holiday) => holiday.id !== this.draft?.id));
-			this.draft = null;
-			this.validationAttempted = false;
-			this.message = this.text.removeSuccess;
+			await deleteCompanyHoliday(removedID);
+			this.keepChanged(this.holidays.filter((holiday) => holiday.id !== removedID));
+			this.isEditing = false;
+			toast.success(this.text.removeSuccess);
 		} catch (error) {
-			this.message = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.removeError });
+			this.saveError = userFacingFailure(failureContext, error, { failed: this.text.removeError });
 		} finally {
 			this.isSaving = false;
 		}
 	}
 
-	private keepChanged(holidays: CompanyHoliday[]): void {
-		this.holidays = holidays;
-		if (this.hasLoadedHolidays) companyHolidaysRead.remember({ holidays });
-		else void this.load(true);
-	}
-
-	private async load(isAfterChange = false): Promise<void> {
-		if (!this.text) return;
+	async load(isAfterChange = false): Promise<void> {
 		const sequence = ++this.loadSequence;
 		this.loadError = '';
 		const shownHolidays = this.holidays;
@@ -137,15 +110,29 @@ export class CompanyHolidaySettingsState {
 			this.hasLoadedHolidays = true;
 		} catch (error) {
 			if (sequence !== this.loadSequence) return;
-			if (error instanceof ToolRefused && (error.status === 401 || error.status === 403)) {
-				companyHolidaysRead.forget();
-				this.holidays = [];
-				this.draft = null;
-				this.hasLoadedHolidays = false;
-				this.validationAttempted = false;
-				this.message = '';
-			}
-			this.loadError = userFacingFailure('admin company holiday settings state request failed', error, { failed: this.text.loadError });
+			if (isAccessDenied(error)) this.forgetEverything();
+			this.loadError = userFacingFailure(failureContext, error, { failed: this.text.loadError });
 		}
+	}
+
+	private edit(draft: CompanyHolidayDraft): void {
+		this.draft = draft;
+		this.opened = draft;
+		this.validationAttempted = false;
+		this.saveError = '';
+		this.isEditing = true;
+	}
+
+	private keepChanged(holidays: CompanyHoliday[]): void {
+		this.holidays = holidays;
+		if (this.hasLoadedHolidays) companyHolidaysRead.remember({ holidays });
+		else void this.load(true);
+	}
+
+	private forgetEverything(): void {
+		companyHolidaysRead.forget();
+		this.holidays = [];
+		this.hasLoadedHolidays = false;
+		this.isEditing = false;
 	}
 }
