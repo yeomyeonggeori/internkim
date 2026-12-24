@@ -81,6 +81,13 @@ export function leaveTypeMustStayActive(leaveType: LeaveType, policy: Attendance
 	return policy.leaveTypes.some((other) => other.isActive && leaveTypeSharesAnnualBalance(other));
 }
 
+export function managedLeaveLacksAnnualGrant(policy: AttendanceLeavePolicy): boolean {
+	if (policy.balanceTrackingMode !== 'managed') return false;
+	return !policy.leaveTypes.some(
+		(leaveType) => leaveType.isActive && leaveTypeAccrues(leaveType) && leaveType.grantCadence !== 'none'
+	);
+}
+
 export function leaveTypeAsRecorded(leaveType: LeaveType): LeaveType {
 	return { ...copyLeaveType(leaveType), includeInSummary: leaveType.isActive && leaveType.includeInSummary };
 }

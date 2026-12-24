@@ -65,7 +65,7 @@
 		onEscapeKeydown={keepWhatWasTyped}
 		onInteractOutside={keepWhatWasTyped}
 	>
-		<form class="grid gap-4" onsubmit={save}>
+		<form class="grid gap-4" novalidate onsubmit={save}>
 			<Dialog.Header>
 				<Dialog.Title>{draft.id ? text.editTitle : text.add}</Dialog.Title>
 			</Dialog.Header>

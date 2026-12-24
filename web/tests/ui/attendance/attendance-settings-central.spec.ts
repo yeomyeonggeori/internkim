@@ -106,6 +106,7 @@ test('a leave type an administrator adds is offered on the leave request form', 
 	const dialog = page.getByRole('dialog', { name: '휴가 종류 추가', exact: true });
 	await dialog.getByLabel('이름', { exact: true }).fill(customLeaveTypeName);
 	await dialog.getByRole('button', { name: '반차', exact: true }).click();
+	await dialog.getByLabel('사용 최대 한도', { exact: true }).fill('12.3');
 	await dialog.getByRole('button', { name: '저장', exact: true }).click();
 	await expect(page.getByText('휴가 설정을 저장했습니다.')).toBeVisible({ timeout: 20_000 });
 	await expect(dialog).toHaveCount(0);
@@ -124,6 +125,7 @@ test('a leave type taken out of use waits below the others and can be put back',
 	const notInUse = leaveTypes.getByRole('button', { name: '사용 중지한 휴가 종류 1개', exact: true });
 
 	const dialog = await editCustomLeaveType(page, leaveTypes);
+	await expect(dialog.getByLabel('사용 최대 한도', { exact: true })).toHaveValue('12.3');
 	await dialog.getByRole('switch', { name: '사용 중', exact: true }).click();
 	await dialog.getByRole('button', { name: '저장', exact: true }).click();
 	await expect(notInUse).toBeVisible({ timeout: 20_000 });
@@ -168,4 +170,26 @@ test('a company holiday an administrator adds survives a reload', async ({ page 
 	await waitForWorkSettings(page);
 	await openSettingsTab(page, '휴일');
 	await expect(holidays.getByRole('listitem').filter({ hasText: companyHolidayName })).toContainText('2026. 7. 17. · 1회');
+});
+
+test('managing leave days without annual leave in use says what to turn on, and saves nothing', async ({ page }) => {
+	await openAttendanceSettings(page);
+	const leaveTypes = await openLeaveTypes(page);
+	const operation = settingsBlock(page, '휴가 운영 방식');
+	const save = operation.getByRole('button', { name: '운영 방식 저장', exact: true });
+	await operation.getByRole('radio', { name: '휴가 자유 사용', exact: true }).click();
+	await save.click();
+	await expect(page.getByText('휴가 설정을 저장했습니다.')).toBeVisible({ timeout: 20_000 });
+	await leaveTypes.getByRole('button', { name: '연차 편집', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: '휴가 종류 편집', exact: true });
+	await dialog.getByRole('switch', { name: '사용 중', exact: true }).click();
+	await dialog.getByRole('button', { name: '저장', exact: true }).click();
+	await expect(dialog).toHaveCount(0, { timeout: 20_000 });
+
+	const written = recordSettingsWrites(page);
+	await operation.getByRole('radio', { name: '휴가 일수 관리', exact: true }).click();
+	await save.click();
+
+	await expect(operation.getByText('먼저 휴가 종류에서 연차를 사용 중으로 켜고', { exact: false })).toBeVisible();
+	expect(written).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { userFacingFailure } from '$lib/user-facing-failure';
 import { attendanceLeavePolicyRead } from '../settings/settings-reads';
 import type { AdminPageText, AttendanceLeavePolicy } from './admin-types';
+import { managedLeaveLacksAnnualGrant } from './attendance-leave-policy-model';
 import { updateAttendanceLeavePolicy } from './attendance-settings-api';
 
 const failureContext = 'admin attendance leave policy settings request failed';
@@ -29,6 +30,7 @@ export class LeavePolicyState {
 	}
 
 	async save(policy: AttendanceLeavePolicy, failed: string = this.text.saveError): Promise<string> {
+		if (managedLeaveLacksAnnualGrant(policy)) return this.text.managedNeedsAnnualGrant;
 		this.isSaving = true;
 		try {
 			const saved = await updateAttendanceLeavePolicy(policy);
