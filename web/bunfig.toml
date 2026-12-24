@@ -1,2 +1,3 @@
 [test]
 root = "tests"
+preload = ["../host/relay/test-preload.ts"]

@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { SQL } from 'bun';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { AbstractRelay } from 'nostr-tools/abstract-relay';
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type EventTemplate } from 'nostr-tools/pure';
 import { asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
@@ -23,7 +22,6 @@ const stamp = Date.now();
 const slug = `gateway-app-${stamp}`;
 const publicHost = `${slug}.example.test`;
 const processes = new LocalProcesses();
-const workDirectory = processes.directory;
 
 let companyID = '';
 let hostAccountID = '';
@@ -46,7 +44,7 @@ async function connectTheHost(): Promise<void> {
 		companyID,
 		access: hostAccess,
 		record: fileRecordOf(asMember(credentials, session.accessToken)),
-		report: (line) => writeFileSync(join(workDirectory, 'host.log'), `${line}\n`, { flag: 'a' })
+		report: (line) => writeFileSync(processes.logPath('host'), `${line}\n`, { flag: 'a' })
 	});
 	const messenger = new MessengerRelay(`http://127.0.0.1:${relayPort}`, {
 		companyID,
@@ -61,7 +59,7 @@ async function connectTheHost(): Promise<void> {
 		hostAccessToken: async () => session.accessToken,
 		dispatch: dispatch as unknown as Dispatch,
 		messengerRelayURL: `ws://127.0.0.1:${relayPort}`,
-		report: (line) => writeFileSync(join(workDirectory, 'host.log'), `${line}\n`, { flag: 'a' })
+		report: (line) => writeFileSync(processes.logPath('host'), `${line}\n`, { flag: 'a' })
 	});
 	const users = await client.auth.admin.listUsers({ perPage: 1000 });
 	hostAccountID = users.data.users.find((user) => user.email?.startsWith(`host.${companyID}@`))?.id ?? '';
@@ -101,7 +99,7 @@ beforeAll(async () => {
 		if (probe.ok) return;
 		await Bun.sleep(100);
 	}
-	throw new Error(`the host never connected to the gateway; see ${workDirectory}`);
+	throw new Error(`the host never connected to the gateway:\n${processes.endOfLog('host')}`);
 }, startupMilliseconds);
 
 afterAll(async () => {

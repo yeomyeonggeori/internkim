@@ -1,5 +1,5 @@
 import { SQL } from 'bun';
-import { mkdtempSync, openSync } from 'node:fs';
+import { existsSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { generateSecretKey } from 'nostr-tools/pure';
@@ -8,6 +8,7 @@ import { freePort } from './free-port';
 import { projectURL, serviceRoleKey } from './supabase-environment';
 
 const repositoryRoot = resolve(import.meta.dir, '../../..');
+const shownLogLength = 4000;
 
 export type PinnedMessengerRelay = {
 	port: number;
@@ -21,7 +22,7 @@ export class LocalProcesses {
 	private readonly started: Bun.Subprocess[] = [];
 
 	spawn(name: string, command: string[], options: { cwd?: string; env?: Record<string, string> } = {}): Bun.Subprocess {
-		const log = openSync(join(this.directory, `${name}.log`), 'a');
+		const log = openSync(this.logPath(name), 'a');
 		const child = Bun.spawn(command, {
 			cwd: options.cwd,
 			env: { ...process.env, ...options.env },
@@ -32,13 +33,22 @@ export class LocalProcesses {
 		return child;
 	}
 
+	logPath(name: string): string {
+		return join(this.directory, `${name}.log`);
+	}
+
+	endOfLog(name: string): string {
+		const path = this.logPath(name);
+		return existsSync(path) ? readFileSync(path, 'utf8').slice(-shownLogLength) : 'nothing was logged';
+	}
+
 	async untilAnswered(name: string, probe: () => Promise<boolean>, child: Bun.Subprocess): Promise<void> {
 		for (let attempt = 0; attempt < 240; attempt += 1) {
 			if (await probe().catch(() => false)) return;
-			if (child.exitCode !== null) throw new Error(`${name} exited with ${child.exitCode}; see ${this.directory}/${name}.log`);
+			if (child.exitCode !== null) throw new Error(`${name} exited with ${child.exitCode}:\n${this.endOfLog(name)}`);
 			await Bun.sleep(250);
 		}
-		throw new Error(`${name} never answered; see ${this.directory}/${name}.log`);
+		throw new Error(`${name} never answered:\n${this.endOfLog(name)}`);
 	}
 
 	async stop(): Promise<void> {
