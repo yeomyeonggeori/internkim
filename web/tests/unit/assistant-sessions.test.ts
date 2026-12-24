@@ -19,15 +19,24 @@ describe('sessionsOf', () => {
 		expect(sessions).toEqual([{ rootID: 'root', title: '견적서 정리해줘', lastActivityAt: '2026-12-01T09:00:00Z' }]);
 	});
 
-	test('roots the agent sent and thread replies are not sessions', () => {
+	test('a thread is a session whoever opened it, and its replies are not', () => {
 		const sessions = sessionsOf(
 			conversationOf([
-				messageOf('agent-root', agent, '알림', '2026-12-01T09:00:00Z'),
+				messageOf('briefing', agent, '## **오늘의** 브리핑\n- 10시 주간 회의', '2026-12-01T09:00:00Z'),
 				messageOf('root', person, '질문', '2026-12-01T10:00:00Z'),
 				messageOf('reply', person, '추가', '2026-12-01T11:00:00Z', 'root')
 			])
 		);
-		expect(sessions.map((session) => session.rootID)).toEqual(['root']);
+		expect(sessions.map((session) => [session.rootID, session.title])).toEqual([
+			['root', '질문'],
+			['briefing', '오늘의 브리핑']
+		]);
+	});
+
+	test('a session whose replies were not read is placed by when it was last answered', () => {
+		const answered: ChannelMessage = { ...messageOf('older', person, '먼저 시작', '2026-12-01T09:00:00Z'), lastReplyAt: '2026-12-03T09:00:00Z' };
+		const sessions = sessionsOf(conversationOf([answered, messageOf('newer', agent, '브리핑', '2026-12-02T09:00:00Z')]));
+		expect(sessions.map((session) => session.rootID)).toEqual(['older', 'newer']);
 	});
 
 	test('the latest reply orders sessions, newest first', () => {

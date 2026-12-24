@@ -148,6 +148,8 @@ if (scenario === 'mail') {
 		removeReaction: async () => {}, searchPosts: async () => [], fetchInbox: async () => [], writePost: async () => {}, keepStagedAttachment: async () => ({}), stageAttachmentForSending: async () => ({}),
 		asPost: () => ({}),
 		fetchPostChanges: async () => undefined,
+		fetchThreadPosts: async () => undefined,
+		fetchThreadRootPosts: async () => undefined,
 		fetchPosts: async () => {
 			postsStarted = true;
 			return {

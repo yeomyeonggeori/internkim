@@ -11,7 +11,9 @@ import {
 	bridgeDirectMessage,
 	bridgePeople,
 	bridgeRemoveReaction,
-	bridgeSendMessage
+	bridgeSendMessage,
+	bridgeThread,
+	bridgeThreadRoots
 } from '$lib/messenger/channel-over-bridge';
 import type { FailureCause } from '$lib/messenger/failure-cause';
 
@@ -103,6 +105,7 @@ export type ChannelMessage = {
 	attachments?: ChannelMessageAttachment[];
 	customEmoji?: ChannelCustomEmoji[];
 	thread?: ThreadSummary;
+	lastReplyAt?: string;
 };
 
 export type ChannelConversation = {
@@ -238,6 +241,14 @@ export async function fetchChannelConversation(
 		hasMoreBefore: document.hasMoreBefore ?? false,
 		historyCursor: document.historyCursor ?? ''
 	};
+}
+
+export function fetchThreadRoots(channelID: string): Promise<ChannelConversation> {
+	return isSupabaseConfigured() ? bridgeThreadRoots(channelID) : fetchChannelConversation(channelID);
+}
+
+export function fetchThread(channelID: string, threadRootID: string): Promise<ChannelConversation> {
+	return isSupabaseConfigured() ? bridgeThread(channelID, threadRootID) : fetchChannelConversation(channelID);
 }
 
 export async function fetchChannelChanges(channelID: string, since: string): Promise<ChannelConversationChanges | undefined> {

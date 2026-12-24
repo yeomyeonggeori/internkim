@@ -38,5 +38,6 @@ export const personalMessageSchema = z.object({
 	isFailure: z.unknown().optional(),
 	isRawFailure: z.unknown().optional(),
 	failureCause: z.unknown().optional(),
-	isTemporary: z.boolean().optional()
+	isTemporary: z.boolean().optional(),
+	lastReplyAt: z.string().optional()
 });

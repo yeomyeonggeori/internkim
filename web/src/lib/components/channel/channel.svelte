@@ -72,6 +72,7 @@
 		canChangeMessages,
 		fetchChannelChanges,
 		fetchChannelConversation,
+		fetchThread,
 		applyCustomEmoji,
 		sendChannelAnswer,
 		sendOutgoingMessage,
@@ -608,6 +609,7 @@
 	});
 
 	const isConversationBehindThread = $derived(threadLayout === 'focus' && openThreadRoot !== null);
+	const sessionRootFromSomeoneElse = $derived(isSessionView && openThreadRoot && !isMine(openThreadRoot) ? openThreadRoot : undefined);
 
 	$effect(() => {
 		if (messagesChannelID !== channelId) return;
@@ -615,9 +617,9 @@
 			activeChannelID: channelId,
 			messagesChannelID,
 			isPageVisible,
-			isSuppressed: isConversationBehindThread,
-			isAwayFromLatest: conversationAnchor.isAwayFromLatest,
-			latestMessageID: latestSettledMessage?.id
+			isSuppressed: !isSessionView && isConversationBehindThread,
+			isAwayFromLatest: isSessionView ? threadAnchor.isAwayFromLatest : conversationAnchor.isAwayFromLatest,
+			latestMessageID: isSessionView ? sessionRootFromSomeoneElse?.id : latestSettledMessage?.id
 		});
 		if (!onReadThrough || !target) return;
 		onReadThrough(target.messageID, undefined, channelId);
@@ -905,6 +907,31 @@
 			if (openThreadRoot?.id !== wantedRoot.id) openThread(wantedRoot);
 		});
 	});
+
+	let sessionRootIDBeingRead = $state<string | null>(null);
+	const missingSessionRootID = $derived(
+		isSessionView && hasLoadedOnce && !visibleMessages.some((message) => message.id === sessionRootID) ? sessionRootID : null
+	);
+	const isSessionLoading = $derived(!hasLoadedOnce || (sessionRootID !== null && sessionRootIDBeingRead === sessionRootID));
+
+	$effect(() => {
+		if (channelId && missingSessionRootID) void readSession(channelId, missingSessionRootID);
+	});
+
+	async function readSession(conversationID: string, rootID: string): Promise<void> {
+		sessionRootIDBeingRead = rootID;
+		try {
+			const thread = await fetchThread(conversationID, rootID);
+			if (isDestroyed || channelId !== conversationID || sessionRootID !== rootID) return;
+			olderMessages = mergeOlderMessages(thread.messages, olderMessages);
+			messages = mergeOlderMessages(thread.messages, messages);
+		} catch (failure) {
+			console.warn('the session was not read', failure);
+			toast.error(text.loadMessagesFailed);
+		} finally {
+			if (sessionRootIDBeingRead === rootID) sessionRootIDBeingRead = null;
+		}
+	}
 
 	$effect(() => {
 		if (!isSessionView) return;
@@ -1516,7 +1543,7 @@
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
 			{#if isSessionView && !hasLoadedOnce && !sessionRootID}
 				{@render sessionGreeting()}
-		{:else if isSessionView && !hasLoadedOnce}
+		{:else if isSessionView && isSessionLoading}
 				<SessionLoadingSkeleton label={text.loadingMessages} />
 		{:else if !hasLoadedOnce}
 				<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />

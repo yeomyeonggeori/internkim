@@ -1,4 +1,5 @@
 import type { ChannelConversation, ChannelMessage } from '$lib/components/channel/channel-api';
+import { messagePlainText } from '$lib/messenger/message-plain-text';
 
 export type AssistantSession = {
 	rootID: string;
@@ -9,11 +10,11 @@ export type AssistantSession = {
 export function sessionsOf(conversation: ChannelConversation): AssistantSession[] {
 	const latestReplyAtByRoot = latestReplyTimesOf(conversation.messages);
 	return conversation.messages
-		.filter((message) => !message.threadRootId && !message.isTemporary && message.sender.id === conversation.currentUserID)
+		.filter((message) => !message.threadRootId && !message.isTemporary)
 		.map((root) => ({
 			rootID: root.id,
 			title: titleOf(root),
-			lastActivityAt: laterOf(root.sentAt, latestReplyAtByRoot.get(root.id) ?? root.thread?.lastReplyAt)
+			lastActivityAt: laterOf(root.sentAt, latestReplyAtByRoot.get(root.id) ?? root.lastReplyAt)
 		}))
 		.sort((first, second) => Date.parse(second.lastActivityAt) - Date.parse(first.lastActivityAt));
 }
@@ -33,9 +34,6 @@ function laterOf(first: string, second: string | undefined): string {
 }
 
 function titleOf(root: ChannelMessage): string {
-	const firstLine = root.text
-		.split('\n')
-		.map((line) => line.trim())
-		.find((line) => line !== '');
-	return firstLine ?? root.attachments?.[0]?.filename ?? '';
+	const firstLine = root.text.split('\n').find((line) => messagePlainText(line) !== '');
+	return firstLine ? messagePlainText(firstLine) : (root.attachments?.[0]?.filename ?? '');
 }

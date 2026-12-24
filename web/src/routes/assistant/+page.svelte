@@ -13,7 +13,7 @@
 	import { page } from '$app/state';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import AgentSessionView from '$lib/components/agent-session-view.svelte';
-	import { ensureAgentConversation, fetchChannelConversation } from '$lib/components/channel/channel-api';
+	import { ensureAgentConversation, fetchThreadRoots } from '$lib/components/channel/channel-api';
 	import { relativeTime } from '$lib/components/channel/channel-time';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -44,7 +44,7 @@
 
 	async function loadSessions(): Promise<void> {
 		agentChannelID ??= await ensureAgentConversation();
-		sessions = sessionsOf(await fetchChannelConversation(agentChannelID));
+		sessions = sessionsOf(await fetchThreadRoots(agentChannelID));
 		hasLoadedSessions = true;
 	}
 
@@ -99,9 +99,10 @@
 	});
 
 	$effect(() => {
-		const rootID = sessionRootID;
-		if (!rootID || !hasLoadedSessions) return;
-		if (!untrack(() => sessions).some((session) => session.rootID === rootID)) refreshSessions();
+		const rootIDsToList = [...(sessionRootID ? [sessionRootID] : []), ...messengerUnread.agentSessions.keys()];
+		if (!hasLoadedSessions) return;
+		const listedRootIDs = new Set(untrack(() => sessions).map((session) => session.rootID));
+		if (rootIDsToList.some((rootID) => !listedRootIDs.has(rootID))) refreshSessions();
 	});
 
 	onMount(refreshSessions);
