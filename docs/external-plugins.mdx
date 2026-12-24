@@ -300,9 +300,10 @@ person mid-call refuses the call, and the model says so. Every call lands in
 `task_event` like any other tool call, for as long as
 [What is kept](#retention) says.
 
-Skills from the plugin join the skill search, and one whose tools are not offered
-is withheld. Only a selected skill's body reaches the model, and its scripts run
-as the requester's own Linux user, like any skill's.
+Skills from the plugin join the skill search, and a run is not offered one that
+names a tool its session does not carry; the log says which as
+`skill.tools.missing`. Only a selected skill's body reaches the model, and its
+scripts run as the requester's own Linux user, like any skill's.
 
 ## What is kept [#retention]
 

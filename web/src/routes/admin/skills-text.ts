@@ -10,7 +10,7 @@ export const skillsText = {
 		unavailableTitle: '사용 불가',
 		unavailableDescription: '이 컴퓨터가 갖추지 못한 것이 있어 에이전트가 쓰지 않는 스킬입니다.',
 		missingEnvironment: '없는 환경 변수',
-		missingTools: '없는 도구',
+		missingAnyFile: '이 중 하나가 필요한 파일',
 		toolReferences: '사용하는 도구',
 		rootLabel: '읽어온 위치'
 	},
@@ -25,7 +25,7 @@ export const skillsText = {
 		unavailableTitle: 'Unavailable',
 		unavailableDescription: 'Skills the agent leaves out because this computer lacks something they need.',
 		missingEnvironment: 'Missing environment',
-		missingTools: 'Missing tools',
+		missingAnyFile: 'Needs one of these files',
 		toolReferences: 'Tools used',
 		rootLabel: 'Read from'
 	}

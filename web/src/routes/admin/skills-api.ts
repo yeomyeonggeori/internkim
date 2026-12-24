@@ -15,7 +15,7 @@ export type UnavailableSkill = {
 	description: string;
 	path: string;
 	missingEnvironmentVariables: string[];
-	missingToolNames: string[];
+	missingAnyFilePaths: string[];
 };
 
 export type SkillInventory = {
@@ -84,7 +84,7 @@ function readUnavailableSkill(document: unknown): UnavailableSkill | undefined {
 		description: readString(record.description) ?? '',
 		path: readString(record.path) ?? '',
 		missingEnvironmentVariables: readStringArray(record.missingEnvironmentVariables),
-		missingToolNames: readStringArray(record.missingToolNames)
+		missingAnyFilePaths: readStringArray(record.missingAnyFilePaths)
 	};
 }
 

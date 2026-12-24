@@ -94,7 +94,6 @@ type SkillInventory = {
 		name: string;
 		path: string;
 		missingEnvironmentVariables: string[];
-		missingToolNames?: string[];
 	}[];
 };
 

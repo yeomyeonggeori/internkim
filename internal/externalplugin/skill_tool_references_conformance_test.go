@@ -8,7 +8,10 @@ import (
 	"testing"
 )
 
-const blueclawSkillLoaderSourcePath = "../../.dependency/blueclaw/internal/skill/skill_loader.go"
+const (
+	blueclawSkillLoaderSourcePath      = "../../.dependency/blueclaw/internal/skill/skill_loader.go"
+	blueclawExternalToolNameSourcePath = "../../.dependency/blueclaw/internal/capability/external_tool_name.go"
+)
 
 func blueclawStringConstant(t *testing.T, sourcePath string, name string) string {
 	t.Helper()
@@ -51,5 +54,12 @@ func TestInstallReadsTheToolsASkillNamesUnderTheKeyBlueclawReads(t *testing.T) {
 	theirs := blueclawStringConstant(t, blueclawSkillLoaderSourcePath, "vendorToolReferencesKey")
 	if theirs != SkillToolReferencesKey {
 		t.Fatalf("Blueclaw reads a skill's tools under %q and install under %q, so a plugin's default tools are not the ones its skills need", theirs, SkillToolReferencesKey)
+	}
+}
+
+func TestAnExternalToolIsNamedTheWayBlueclawTellsOneApart(t *testing.T) {
+	theirs := blueclawStringConstant(t, blueclawExternalToolNameSourcePath, "externalToolNameSeparator")
+	if theirs != ToolNameSeparator {
+		t.Fatalf("Blueclaw tells an external server's tool by %q and install names one with %q, so its runs would be remembered and learned from", theirs, ToolNameSeparator)
 	}
 }

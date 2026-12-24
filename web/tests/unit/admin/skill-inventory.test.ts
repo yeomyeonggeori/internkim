@@ -21,7 +21,7 @@ const relayAnswer = {
 			description: 'Look up a forecast.',
 			path: '/delivery/skills/weather',
 			missingEnvironmentVariables: ['OPEN_METEO_BASE_URL'],
-			missingToolNames: []
+			missingAnyFilePaths: ['/usr/share/fonts/sample.ttf']
 		}
 	]
 };
@@ -46,7 +46,7 @@ describe('the skill inventory, read out of a relay answer', () => {
 		const [unavailable] = readSkillInventory(relayAnswer).unavailableSkills;
 
 		expect(unavailable.missingEnvironmentVariables).toEqual(['OPEN_METEO_BASE_URL']);
-		expect(unavailable.missingToolNames).toEqual([]);
+		expect(unavailable.missingAnyFilePaths).toEqual(['/usr/share/fonts/sample.ttf']);
 	});
 
 	test('an answer with no lists at all reads as an empty inventory', () => {
