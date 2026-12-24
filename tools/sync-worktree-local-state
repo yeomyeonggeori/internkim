@@ -110,17 +110,12 @@ installBunWorkspaces() {
 }
 
 syncSharedDependencyArtifacts() {
-  syncLocalState ".dependency/container-kernel"
-  syncLocalState ".dependency/device-browser"
-  syncLocalState ".dependency/agent-browser"
-  syncLocalState ".dependency/buzz-relay"
-  syncLocalState ".dependency/llama-server-linux-arm64"
-  syncLocalState ".dependency/llama-server-linux-amd64"
-  syncLocalState ".dependency/audio-server-linux-arm64"
-  syncLocalState ".dependency/audio-server-linux-amd64"
-  syncLocalState ".dependency/postgresql-linux-arm64"
-  syncLocalState ".dependency/postgresql-linux-amd64"
-  syncLocalState ".dependency/postgresql-darwin-arm64"
+  for sourcePath in "$mainWorktreePath"/.dependency/*; do
+    relativePath=".dependency/${sourcePath##*/}"
+    if git -C "$mainWorktreePath" check-ignore -q "$relativePath"; then
+      syncLocalState "$relativePath"
+    fi
+  done
 }
 
 syncMode="link"
