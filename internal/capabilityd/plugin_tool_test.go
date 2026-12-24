@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -97,13 +96,13 @@ func (keeper *recordingSecretKeeper) Keep(_ context.Context, owner secretOwner, 
 	return nil
 }
 
-func (keeper *recordingSecretKeeper) Open(_ context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error) {
+func (keeper *recordingSecretKeeper) Open(_ context.Context, owner secretOwner, name string, binding secretBinding) (openedSecret, error) {
 	return keeper.latest(func(secret keptSecret) bool {
 		return isOwnedBy(secret.owner, owner) && secret.name == name && secret.binding == binding
 	})
 }
 
-func (keeper *recordingSecretKeeper) OpenBoundTo(_ context.Context, owner secretOwner, binding secretBinding) (map[string]string, error) {
+func (keeper *recordingSecretKeeper) OpenBoundTo(_ context.Context, owner secretOwner, binding secretBinding) (openedSecret, error) {
 	return keeper.latest(func(secret keptSecret) bool {
 		return isOwnedBy(secret.owner, owner) && secret.binding == binding
 	})
@@ -113,17 +112,15 @@ func (keeper *recordingSecretKeeper) RefusalToKeep(context.Context, secretOwner,
 	return "", nil
 }
 
-func (keeper *recordingSecretKeeper) latest(isWanted func(keptSecret) bool) (map[string]string, error) {
+func (keeper *recordingSecretKeeper) latest(isWanted func(keptSecret) bool) (openedSecret, error) {
 	keeper.mutex.Lock()
 	defer keeper.mutex.Unlock()
 	for _, secret := range slices.Backward(keeper.kept) {
 		if isWanted(secret) {
-			fields := maps.Clone(secret.plainFields)
-			maps.Copy(fields, secret.secretFields)
-			return fields, nil
+			return openedSecret{readableFields: secret.plainFields, withheldFields: secret.secretFields}, nil
 		}
 	}
-	return nil, errSecretNotKept
+	return openedSecret{}, errSecretNotKept
 }
 
 func isOwnedBy(kept secretOwner, asked secretOwner) bool {
@@ -385,7 +382,7 @@ func TestAServerThatRegistersClientsGetsOneKeptForTheCompanyOnceApproved(t *test
 
 func TestAClientTheCompanyKeepsIsNeitherRegisteredAgainNorAskedFor(t *testing.T) {
 	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true, HasRegistration: true}, "")
-	kept := `[{"owner":"company","bindingKind":"host","bindingTarget":"` + rig.provider.TokenEndpointHost() + `","plainFields":[{"label":"client ID","value":"entered"}]}]`
+	kept := `[{"owner":"company","bindingKind":"host","bindingTarget":"` + rig.provider.TokenEndpointHost() + `","plainFields":[{"label":"클라이언트 ID","value":"entered"}]}]`
 	rig.record.answers[secretListToolName] = `{"result":{"count":1,"secrets":` + kept + `}}`
 	response := rig.invoke(t, pluginAddCall("[]"))
 	var answer struct {

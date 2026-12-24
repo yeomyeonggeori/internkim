@@ -45,6 +45,11 @@ type answeredSecret struct {
 	SecretFields  []sealedSecretField `json:"secretFields"`
 }
 
+type openedSecret struct {
+	readableFields map[string]string
+	withheldFields map[string]string
+}
+
 type plainSecretField struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
@@ -83,34 +88,34 @@ func companyKeyringOf(configuration Configuration) func() (box.Keyring, error) {
 	}
 }
 
-func (secrets recordSecrets) Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (map[string]string, error) {
+func (secrets recordSecrets) Open(ctx context.Context, owner secretOwner, name string, binding secretBinding) (openedSecret, error) {
 	kept, errorValue := secrets.read(ctx, owner, url.Values{"name": {name}})
 	if errorValue != nil {
-		return nil, errorValue
+		return openedSecret{}, errorValue
 	}
 	if len(kept.Secrets) == 0 {
-		return nil, errSecretNotKept
+		return openedSecret{}, errSecretNotKept
 	}
 	secret := kept.Secrets[0]
 	if secret.binding() != binding {
-		return nil, fmt.Errorf("the secret %s is bound to the %s %s, so it is not opened for the %s %s", name, secret.BindingKind, secret.BindingTarget, binding.Kind, binding.Target)
+		return openedSecret{}, fmt.Errorf("the secret %s is bound to the %s %s, so it is not opened for the %s %s", name, secret.BindingKind, secret.BindingTarget, binding.Kind, binding.Target)
 	}
 	return secrets.opened(owner, kept.OwnerID, secret)
 }
 
-func (secrets recordSecrets) OpenBoundTo(ctx context.Context, owner secretOwner, binding secretBinding) (map[string]string, error) {
+func (secrets recordSecrets) OpenBoundTo(ctx context.Context, owner secretOwner, binding secretBinding) (openedSecret, error) {
 	kept, errorValue := secrets.read(ctx, owner, url.Values{"bindingKind": {binding.Kind}, "bindingTarget": {binding.Target}})
 	if errorValue != nil {
-		return nil, errorValue
+		return openedSecret{}, errorValue
 	}
 	if len(kept.Secrets) == 0 {
-		return nil, errSecretNotKept
+		return openedSecret{}, errSecretNotKept
 	}
 	if len(kept.Secrets) > 1 {
-		return nil, fmt.Errorf("%d secrets are bound to the %s %s (%s), so none is chosen", len(kept.Secrets), binding.Kind, binding.Target, strings.Join(namesOf(kept.Secrets), ", "))
+		return openedSecret{}, fmt.Errorf("%d secrets are bound to the %s %s (%s), so none is chosen", len(kept.Secrets), binding.Kind, binding.Target, strings.Join(namesOf(kept.Secrets), ", "))
 	}
 	if kept.Secrets[0].binding() != binding {
-		return nil, fmt.Errorf("asked for a secret bound to the %s %s, the company app answered one bound to the %s %s", binding.Kind, binding.Target, kept.Secrets[0].BindingKind, kept.Secrets[0].BindingTarget)
+		return openedSecret{}, fmt.Errorf("asked for a secret bound to the %s %s, the company app answered one bound to the %s %s", binding.Kind, binding.Target, kept.Secrets[0].BindingKind, kept.Secrets[0].BindingTarget)
 	}
 	return secrets.opened(owner, kept.OwnerID, kept.Secrets[0])
 }
@@ -149,28 +154,28 @@ func (secrets recordSecrets) RefusalToKeep(ctx context.Context, owner secretOwne
 	return kept.KeepRefusal, errorValue
 }
 
-func (secrets recordSecrets) opened(owner secretOwner, answeredOwnerID string, secret answeredSecret) (map[string]string, error) {
+func (secrets recordSecrets) opened(owner secretOwner, answeredOwnerID string, secret answeredSecret) (openedSecret, error) {
 	connected, errorValue := secrets.connected()
 	if errorValue != nil {
-		return nil, fmt.Errorf("the secret %s is sealed to the company key this box holds: %w", secret.Name, errorValue)
+		return openedSecret{}, fmt.Errorf("the secret %s is sealed to the company key this box holds: %w", secret.Name, errorValue)
 	}
 	ownerID, errorValue := ownerIDOf(owner, answeredOwnerID, connected.CompanyID)
 	if errorValue != nil {
-		return nil, errorValue
+		return openedSecret{}, errorValue
 	}
 	place := box.SecretPlace{CompanyID: connected.CompanyID, OwnerID: ownerID, Name: secret.Name, BindingKind: secret.BindingKind, BindingTarget: secret.BindingTarget}
-	fields := map[string]string{}
+	opened := openedSecret{readableFields: map[string]string{}, withheldFields: map[string]string{}}
 	for _, field := range secret.PlainFields {
-		fields[field.Label] = field.Value
+		opened.readableFields[field.Label] = field.Value
 	}
 	for _, field := range secret.SecretFields {
 		value, errorValue := connected.Keyring.OpenSecret(field.Sealed, box.SecretPurpose(place, field.Label))
 		if errorValue != nil {
-			return nil, fmt.Errorf("the %s of the secret %s: %w", field.Label, secret.Name, errorValue)
+			return openedSecret{}, fmt.Errorf("the %s of the secret %s: %w", field.Label, secret.Name, errorValue)
 		}
-		fields[field.Label] = value
+		opened.withheldFields[field.Label] = value
 	}
-	return fields, nil
+	return opened, nil
 }
 
 func ownerIDOf(owner secretOwner, answeredOwnerID string, companyID string) (string, error) {

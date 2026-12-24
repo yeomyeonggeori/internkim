@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -164,13 +165,13 @@ func TestASecretKeptForARequesterIsSealedOnTheWayAndOpensForThem(t *testing.T) {
 	rig := newSecretResolverRig(t)
 	rig.keepTheHoldersGrant(t)
 
-	fields, errorValue := rig.secrets.Open(t.Context(), requesterOwning(resolverTestHolder), "calendar", resolverTestBinding)
+	opened, errorValue := rig.secrets.Open(t.Context(), requesterOwning(resolverTestHolder), "calendar", resolverTestBinding)
 
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	if fields["account"] != "sample@example.com" || fields["refresh token"] != "sample-refresh-token" {
-		t.Fatalf("opened %v", fields)
+	if opened.readableFields["account"] != "sample@example.com" || opened.withheldFields["refresh token"] != "sample-refresh-token" {
+		t.Fatalf("opened %v", opened)
 	}
 	if written := strings.Join(rig.record.writes, "\n"); strings.Contains(written, "sample-refresh-token") {
 		t.Fatalf("the company app was sent the withheld value: %s", written)
@@ -207,13 +208,13 @@ func TestTheCompanysSecretIsKeptByAnAdministratorAndFoundByWhereItIsBound(t *tes
 
 	byAMember := rig.secrets.Keep(t.Context(), theCompanyAsAskedBy(resolverTestHolder), "oauth.example.com", resolverTestBinding, client, withheld)
 	byAnAdministrator := rig.secrets.Keep(t.Context(), theCompanyAsAskedBy(resolverTestAdministrator), "oauth.example.com", resolverTestBinding, client, withheld)
-	fields, errorValue := rig.secrets.OpenBoundTo(t.Context(), theCompanyAsAskedBy(resolverTestHolder), resolverTestBinding)
+	opened, errorValue := rig.secrets.OpenBoundTo(t.Context(), theCompanyAsAskedBy(resolverTestHolder), resolverTestBinding)
 
 	if byAMember == nil || byAnAdministrator != nil {
 		t.Fatalf("kept by a member: %v, by an administrator: %v", byAMember, byAnAdministrator)
 	}
-	if errorValue != nil || fields["client ID"] != "sample-client" || fields["client secret"] != "sample-client-secret" {
-		t.Fatalf("opened %v, %v", fields, errorValue)
+	if errorValue != nil || !reflect.DeepEqual(opened, openedSecret{readableFields: client, withheldFields: withheld}) {
+		t.Fatalf("opened %v, %v", opened, errorValue)
 	}
 }
 

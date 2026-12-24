@@ -37,6 +37,20 @@ type RegisteredClient struct {
 	Secret string `json:"client_secret"`
 }
 
+func ClientHeldIn(readableFields map[string]string, withheldFields map[string]string) (OAuthClient, error) {
+	if len(readableFields) != 1 || len(withheldFields) != 1 {
+		return OAuthClient{}, fmt.Errorf("an OAuth client is one readable field, its ID, and one withheld field, its secret, and this secret has %d readable and %d withheld", len(readableFields), len(withheldFields))
+	}
+	return OAuthClient{ID: onlyValueOf(readableFields), Secret: onlyValueOf(withheldFields)}, nil
+}
+
+func onlyValueOf(fields map[string]string) string {
+	for _, value := range fields {
+		return value
+	}
+	return ""
+}
+
 type clientRegistration struct {
 	ClientName              string   `json:"client_name"`
 	RedirectURIs            []string `json:"redirect_uris"`

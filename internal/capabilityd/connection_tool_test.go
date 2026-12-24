@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -92,12 +93,19 @@ func connectableCalendarAnswers(provider *externalplugintest.Provider, clientSou
 }
 
 func (rig *connectionRig) keepTheCompanysClient() {
+	rig.keepACompanySecret(
+		map[string]string{externalplugin.ClientIDFieldLabel: externalplugintest.ScriptedClientID},
+		map[string]string{externalplugin.ClientSecretFieldLabel: externalplugintest.ScriptedClientSecret},
+	)
+}
+
+func (rig *connectionRig) keepACompanySecret(plainFields map[string]string, secretFields map[string]string) {
 	rig.keeper.kept = append(rig.keeper.kept, keptSecret{
 		owner:        theCompanysOwn(pluginTestRequester),
 		name:         "scripted oauth client",
 		binding:      secretBinding{Kind: externalplugin.ClientBindingKind, Target: rig.provider.TokenEndpointHost()},
-		plainFields:  map[string]string{externalplugin.ClientIDFieldLabel: externalplugintest.ScriptedClientID},
-		secretFields: map[string]string{externalplugin.ClientSecretFieldLabel: externalplugintest.ScriptedClientSecret},
+		plainFields:  plainFields,
+		secretFields: secretFields,
 	})
 }
 
@@ -124,6 +132,32 @@ func (rig *connectionRig) resumeOnTheHold(t *testing.T, handoffID string) connec
 		t.Fatalf("the answer carries the grant: %s", answered.Result)
 	}
 	return result
+}
+
+func TestACompanysClientIsReadWhateverLanguageItsFieldsAreLabelledIn(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepACompanySecret(
+		map[string]string{"클라이언트 ID": externalplugintest.ScriptedClientID},
+		map[string]string{"클라이언트 시크릿": externalplugintest.ScriptedClientSecret},
+	)
+
+	handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+
+	address, errorValue := url.Parse(rig.relay.registered(t).Redirect.AuthorizationURL)
+	if errorValue != nil || address.Query().Get("client_id") != externalplugintest.ScriptedClientID {
+		t.Fatalf("the consent address names the client %q, %v", address, errorValue)
+	}
+}
+
+func TestACompanySecretThatIsNoClientIsSaidToBeUnreadableInsteadOfMissing(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.keepACompanySecret(map[string]string{}, map[string]string{"비밀번호": "sample-password"})
+
+	answered := rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester))
+
+	if !answered.IsError || answered.ErrorCode != "client_unreadable" || !strings.Contains(answered.Message, "0 readable and 1 withheld") {
+		t.Fatalf("answered %+v", answered)
+	}
 }
 
 func TestAPersonConnectsTheirOwnAccountByConsentAndTheGrantIsKeptAsTheirSecret(t *testing.T) {

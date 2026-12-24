@@ -222,8 +222,9 @@ and takes the first rung of this ladder that the metadata offers.
    and asks for the client with `secret_request`: owned by the company, bound to
    that host, the client ID readable and the client secret withheld.
 
-The runtime finds a server's client by that binding and nothing else. Google
-lands on the third rung.
+The runtime finds a server's client by that binding and nothing else, and reads
+the ID from the readable field and the secret from the withheld one, whatever the
+fields are called. Google lands on the third rung.
 
 ## Signing a person in [#sign-in]
 
