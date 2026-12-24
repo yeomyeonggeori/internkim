@@ -160,7 +160,7 @@ test('an administrator of a subscribed company with nothing waiting to be billed
 
 test('a member sees their own usage as a share and nothing of the billing', async ({ page }) => {
 	await signInToTheCentralPlane(page, `${settingsPath}/my-agent`, member3Email);
-	await expect(page.getByRole('main').locator('[data-slot="card-title"]').first()).toHaveText('내 사용량', { timeout: 20000 });
+	await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('내 사용량', { timeout: 20000 });
 	await expect(page.getByText('0% 사용')).toBeVisible();
 	await expect(page.getByRole('heading', { name: '사용량 및 결제' })).toHaveCount(0);
 });

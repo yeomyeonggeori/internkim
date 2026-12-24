@@ -1,21 +1,20 @@
 <script lang="ts">
-	import * as Card from '$lib/components/ui/card';
-	import * as Field from '$lib/components/ui/field';
-	import * as ToggleGroup from '$lib/components/ui/toggle-group';
 	import { Button } from '$lib/components/ui/button';
-	import { Skeleton } from '$lib/components/ui/skeleton';
-	import PlayIcon from '@lucide/svelte/icons/play';
-	import SquareIcon from '@lucide/svelte/icons/square';
-	import { toast } from 'svelte-sonner';
+	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { chooseVoice, spokenAudioOf, type Voice } from '$lib/voice/speech';
+	import SquareIcon from '@lucide/svelte/icons/square';
+	import Volume2Icon from '@lucide/svelte/icons/volume-2';
+	import { toast } from 'svelte-sonner';
+	import SettingsBlock from './settings-block.svelte';
+	import SettingsChoice from './settings-choice.svelte';
 	import { speechVoiceRead } from './settings-reads';
 	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 	const voices: { voice: Voice; label: () => string }[] = [
-		{ voice: 'M2', label: () => text.voice.male },
-		{ voice: 'F1', label: () => text.voice.female }
+		{ voice: 'F1', label: () => text.voice.female },
+		{ voice: 'M2', label: () => text.voice.male }
 	];
 
 	let chosen = $state<Voice | undefined>(speechVoiceRead.value);
@@ -66,30 +65,20 @@
 	}
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{text.voice.title}</Card.Title>
-		<Card.Description>{text.voice.description}</Card.Description>
-	</Card.Header>
-	<Card.Content>
-		<Field.Field>
-			{#if chosen}
-				<ToggleGroup.Root type="single" value={chosen} onValueChange={choose} variant="outline" spacing={2} aria-label={text.voice.title} class="justify-start">
-					{#each voices as option (option.voice)}
-						<ToggleGroup.Item value={option.voice}>{option.label()}</ToggleGroup.Item>
-					{/each}
-				</ToggleGroup.Root>
-				<div class="flex gap-2">
-					{#each voices as option (option.voice)}
-						<Button type="button" variant="ghost" size="sm" onclick={() => preview(option.voice)}>
-							{#if previewing === option.voice}<SquareIcon class="fill-current" />{:else}<PlayIcon />{/if}
-							{text.voice.preview} · {option.label()}
-						</Button>
-					{/each}
-				</div>
-			{:else}
-				<Skeleton aria-hidden="true" class="h-9 w-40" />
-			{/if}
-		</Field.Field>
-	</Card.Content>
-</Card.Root>
+<SettingsBlock title={text.voice.title} description={text.voice.description}>
+	<RadioGroup.Root bind:value={() => chosen ?? '', (voice) => void choose(voice)} aria-label={text.voice.title} disabled={!chosen} class="gap-0 divide-y">
+		{#each voices as option (option.voice)}
+			<SettingsChoice value={option.voice} title={option.label()}>
+				{#snippet control()}
+					<Button
+						variant="outline"
+						aria-label={(previewing === option.voice ? text.voice.stopNamed : text.voice.previewNamed).replace('{voice}', option.label())}
+						onclick={() => preview(option.voice)}
+					>
+						{#if previewing === option.voice}<SquareIcon class="fill-current" />{text.voice.stop}{:else}<Volume2Icon />{text.voice.preview}{/if}
+					</Button>
+				{/snippet}
+			</SettingsChoice>
+		{/each}
+	</RadioGroup.Root>
+</SettingsBlock>

@@ -68,11 +68,11 @@ test('explicit retry recovers personal settings without showing defaults after f
 	await expect(page.locator('[data-slot="notice"]').filter({ hasText: 'Could not load your settings.' })).toBeVisible();
 	await expect(page.locator('[data-slot="notice"]').getByRole('button', { name: 'Try again' })).toBeVisible();
 	await expect(settings.getByLabel('What to call me')).toHaveCount(0);
-	await expect(settings.getByLabel('Time to receive it')).toHaveCount(0);
+	await expect(page.getByLabel('When the briefing arrives', { exact: true })).toHaveCount(0);
 
 	await page.locator('[data-slot="notice"]').getByRole('button', { name: 'Try again' }).click();
 	await expect(settings.getByLabel('What to call me')).toHaveValue('Sample');
-	await expect(settings.getByRole('group', { name: 'Morning briefing' }).getByLabel('Time to receive it')).toHaveValue('11:00');
+	await expect(page.getByRole('region', { name: 'Regular reports', exact: true }).getByLabel('When the briefing arrives', { exact: true })).toHaveValue('11:00');
 });
 
 test('online recovery uses one request and focus after loading preserves edits', async ({ page }) => {

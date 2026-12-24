@@ -12,6 +12,6 @@ for (const width of everyScreen) {
 		await prepareWorkspaceLoading(page, fixture);
 		await page.goto('/example-co/settings/my-agent');
 		await expect.poll(() => fixture.requested.has(creditsTool)).toBe(true);
-		await expect(page.getByRole('main').locator('[data-slot="card-title"]').first()).toHaveText('김인턴이 나를 대하는 방식');
+		await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('나를 대하는 방식');
 	});
 }

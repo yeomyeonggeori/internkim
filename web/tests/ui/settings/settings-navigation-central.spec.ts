@@ -13,7 +13,7 @@ const cardsByEntry: { entry: string; cards: string[] }[] = [
 	{ entry: '로그인·보안', cards: ['로그인 방법', '개인 액세스 토큰'] },
 	{ entry: '알림', cards: ['이 기기', '받을 알림'] },
 	{ entry: '메신저', cards: ['내 메신저 계정', '아카이브된 채널', '차단한 사람'] },
-	{ entry: '내 김인턴', cards: ['김인턴이 나를 대하는 방식', '목소리'] },
+	{ entry: '내 김인턴', cards: ['나를 대하는 방식', '정기 보고', '목소리'] },
 	{ entry: '회사 정보', cards: ['기준 통화', '회사 소개 공개 범위'] },
 	{ entry: '구성원', cards: ['서클'] },
 	{ entry: '이름과 원칙', cards: ['이름과 소개', '일하는 원칙'] },
