@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { answerThatTheMemberConsented } from '../support/member-consent';
+import { phoneWidth } from '../support/screen-widths';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -109,8 +110,12 @@ function settingsMenu(page: Page) {
 	return page.getByRole('navigation', { name: '설정', exact: true });
 }
 
+function reportList(page: Page, name: string) {
+	return page.getByRole('main').getByRole('region', { name, exact: true });
+}
+
 function reportRow(page: Page, text: string) {
-	return page.getByRole('row').filter({ hasText: text });
+	return page.getByRole('main').getByRole('listitem').filter({ hasText: text });
 }
 
 function updatesOf(calls: ToolCall[]): Record<string, unknown>[] {
@@ -144,23 +149,27 @@ test('the pending list shows a message, an AI answer and a person with the actio
 	await page.goto('/example-co/settings/reports/');
 
 	await expect(page.getByRole('tab', { name: '처리 전 3' })).toBeVisible({ timeout: 20000 });
-	const message = reportRow(page, '신고된 메시지 예시');
+	await expect(reportList(page, '처리할 신고').getByRole('listitem')).toHaveCount(3);
+	const message = reportRow(page, '“신고된 메시지 예시”');
 	await expect(message.locator('[data-slot="badge"]')).toHaveText('메시지');
 	await expect(message).toContainText('욕설이나 괴롭힘');
 	await expect(message).toContainText('신고한 사람의 설명: 어제부터 계속 이런 말을 합니다.');
-	await expect(message).toContainText('박예시');
-	await expect(message).toContainText('최견본');
-	await expect(message.getByRole('button')).toHaveText(['지우기', '문제없음']);
+	await expect(message).toContainText('박예시가 보냄');
+	await expect(message).toContainText('최견본이 신고');
+	await expect(message).toContainText('2026. 12. 17.');
+	await expect(message.getByRole('button')).toHaveText(['문제없음', '지우기']);
 	await expect(message.getByRole('button', { name: '지우기 (박예시, 메시지 신고)', exact: true })).toBeVisible();
 
 	const agentAnswer = reportRow(page, '신고된 AI 답변 예시');
 	await expect(agentAnswer.locator('[data-slot="badge"]')).toHaveText('AI 답변');
 	await expect(agentAnswer).toContainText('위험하거나 불법인 내용');
-	await expect(agentAnswer).toContainText('김인턴');
-	await expect(agentAnswer.getByRole('button')).toHaveText(['지우기', '문제없음']);
+	await expect(agentAnswer).toContainText('최견본이 신고');
+	await expect(agentAnswer.getByRole('button')).toHaveText(['문제없음', '지우기']);
+	await expect(agentAnswer.getByRole('button', { name: '지우기 (김인턴, AI 답변 신고)', exact: true })).toBeVisible();
 
 	const person = reportRow(page, '1:1 대화 상대를 신고했습니다');
 	await expect(person.locator('[data-slot="badge"]')).toHaveText('사람');
+	await expect(person).toContainText('박예시를 신고');
 	await expect(person.getByRole('button')).toHaveText(['확인함']);
 	await expect(person.getByRole('button', { name: '확인함 (박예시, 사람 신고)', exact: true })).toBeVisible();
 });
@@ -190,19 +199,18 @@ test('two reports decided at once both wait for their answers', async ({ page })
 	await expect(page.getByRole('tab', { name: '처리 전 1' })).toBeVisible();
 });
 
-test('on a phone each report is a card whose actions name the report', async ({ page }) => {
+test('on a phone each report is a row whose actions name the report', async ({ page }) => {
 	const calls: ToolCall[] = [];
-	await page.setViewportSize({ width: 390, height: 844 });
+	await page.setViewportSize({ width: phoneWidth, height: 844 });
 	await signIn(page, true);
 	await answerReportTools(page, calls);
 	await page.goto('/example-co/settings/reports/');
 
 	await expect(page.getByRole('tab', { name: '처리 전 3' })).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole('table')).toBeHidden();
-	const card = page.locator('[data-slot="card"]').filter({ hasText: '신고된 메시지 예시', hasNotText: '신고된 AI 답변 예시', visible: true });
-	await expect(card).toContainText('욕설이나 괴롭힘');
-	await expect(card).toContainText('최견본');
-	await card.getByRole('button', { name: '문제없음 (박예시, 메시지 신고)', exact: true }).click();
+	const message = reportRow(page, '신고된 메시지 예시');
+	await expect(message).toContainText('욕설이나 괴롭힘');
+	await expect(message).toContainText('최견본이 신고');
+	await message.getByRole('button', { name: '문제없음 (박예시, 메시지 신고)', exact: true }).click();
 
 	await expect.poll(() => updatesOf(calls)).toEqual([{ reportID: 'report-message', resolution: 'dismissed' }]);
 	await expect(page.getByText('신고된 메시지 예시')).toHaveCount(0);
@@ -305,14 +313,16 @@ test('the handled tab shows what was done and by whom', async ({ page }) => {
 
 	await page.getByRole('tab', { name: '처리 완료' }).click();
 
-	await expect(page.getByRole('columnheader', { name: '결과' })).toBeVisible();
-	await expect(page.getByRole('columnheader', { name: '처리한 관리자' })).toBeVisible();
-	const removed = page.getByRole('row').filter({ hasText: '음란한 내용' });
+	const handled = reportList(page, '처리한 신고');
+	await expect(handled.getByRole('listitem')).toHaveCount(3);
+	const removed = reportRow(page, '음란한 내용');
 	await expect(removed).toContainText('지움');
-	await expect(removed).toContainText('이샘플');
-	await expect(page.getByRole('row').filter({ hasText: '1:1 대화 상대를 신고했습니다' })).toContainText('확인함');
-	await expect(page.getByRole('row').filter({ hasText: '신고된 AI 답변 예시' })).toContainText('문제없음');
-	await expect(page.getByText('처리한 신고는 90일 뒤 지워집니다.')).toBeVisible();
+	await expect(removed).toContainText('이샘플이 처리');
+	await expect(removed).toContainText('2026. 12. 10.');
+	await expect(removed.getByRole('button')).toHaveCount(0);
+	await expect(reportRow(page, '1:1 대화 상대를 신고했습니다')).toContainText('확인함');
+	await expect(reportRow(page, '신고된 AI 답변 예시')).toContainText('문제없음');
+	await expect(handled.getByText('처리한 신고는 90일 뒤 지워집니다.')).toBeVisible();
 });
 
 test('a report about someone who has since left names them as a member who left', async ({ page }) => {
@@ -322,6 +332,28 @@ test('a report about someone who has since left names them as a member who left'
 	await page.goto('/example-co/settings/reports/');
 
 	const person = reportRow(page, '1:1 대화 상대를 신고했습니다');
-	await expect(person).toContainText('탈퇴한 구성원', { timeout: 20000 });
+	await expect(person).toContainText('탈퇴한 구성원을 신고', { timeout: 20000 });
 	await expect(person.getByRole('button', { name: '확인함 (탈퇴한 구성원, 사람 신고)', exact: true })).toBeVisible();
+});
+
+test('an empty list says there is nothing to handle and still says how long reports are kept', async ({ page }) => {
+	await signIn(page, true);
+	await answerReportTools(page, [], new Map(), Promise.resolve(), []);
+	await page.goto('/example-co/settings/reports/');
+
+	const pending = reportList(page, '처리할 신고');
+	await expect(pending.getByText(/^처리할 신고가 없습니다\./)).toBeVisible({ timeout: 20000 });
+	await expect(pending.getByRole('listitem')).toHaveCount(0);
+	await expect(pending.getByText(/처리 완료한 신고는 90일 뒤 지워집니다\.$/)).toBeVisible();
+});
+
+test('reports that cannot be read say so where the list would be', async ({ page }) => {
+	await signIn(page, true);
+	await answerReportTools(page, []);
+	await page.route('**/api/v1/tools/conversation_report_list/invoke', (route) =>
+		route.fulfill({ status: 503, json: { error: 'refused by the fixture' } })
+	);
+	await page.goto('/example-co/settings/reports/');
+
+	await expect(reportList(page, '처리할 신고').getByText('신고를 불러오지 못했습니다.', { exact: true })).toBeVisible({ timeout: 20000 });
 });
