@@ -10,7 +10,7 @@
 	const playableVideo = $derived(preview.video && preview.video.url !== failedVideoURL ? preview.video : null);
 
 	const cardClass =
-		'flex w-full max-w-[min(70%,20rem)] flex-col self-start overflow-hidden rounded-lg border bg-card text-card-foreground no-underline group-data-[align=end]/message:self-end';
+		'flex w-full flex-col overflow-hidden rounded-lg border bg-card text-card-foreground no-underline';
 </script>
 
 {#snippet summary()}

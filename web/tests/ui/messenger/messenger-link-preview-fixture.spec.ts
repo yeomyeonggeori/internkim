@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForHydration } from '../support/hydration';
 import { answerThatTheMemberConsented } from '../support/member-consent';
+import { everyScreen } from '../support/screen-widths';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
 const companyID = '20000000-0000-4000-8000-000000000001';
@@ -27,7 +28,7 @@ const videoFile: LinkVideo = { url: 'https://cdn.example.com/one.mp4', kind: 'fi
 const videoPlayer: LinkVideo = { url: 'https://player.example.com/embed/one', kind: 'player', width: 0, height: 0 };
 const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="191" height="100"><rect width="191" height="100" fill="#466baa"/></svg>';
 
-async function signInWithOneMessage(page: Page, preview: LinkPreview): Promise<{ previewsAsked: number }> {
+async function signInWithOneMessage(page: Page, preview: LinkPreview | null, body = link): Promise<{ previewsAsked: number }> {
 	const asked = { previewsAsked: 0 };
 	await page.addInitScript(({ memberID, email }) => {
 		const issuedAt = Math.floor(Date.now() / 1000);
@@ -53,10 +54,10 @@ async function signInWithOneMessage(page: Page, preview: LinkPreview): Promise<{
 		socket.onMessage((raw) => {
 			const message: { kind: string; capability: string; requestID: string } = JSON.parse(String(raw));
 			if (message.kind !== 'call') return;
-			const answer = (body: object) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
+			const answer = (body: object | null) => socket.send(JSON.stringify({ kind: 'result', requestID: message.requestID, status: 200, body }));
 			if (message.capability === 'person.conversations.list') return answer({ conversations: [channel, otherChannel] });
 			if (message.capability === 'person.identity') return answer({ externalID: readerExternalID, name: '이샘플' });
-			if (message.capability === 'person.messages.list') return answer({ messages: [linkMessage], hasMoreBefore: false });
+			if (message.capability === 'person.messages.list') return answer({ messages: [{ ...linkMessage, body }], hasMoreBefore: false });
 			if (message.capability === 'person.inbox.list') return answer({ items: [] });
 			if (message.capability === 'asset.link') {
 				asked.previewsAsked++;
@@ -70,6 +71,42 @@ async function signInWithOneMessage(page: Page, preview: LinkPreview): Promise<{
 const card = (page: Page) => page.locator(`a[href="${link}"]`).filter({ hasText: preview.title });
 
 test.use({ locale: 'ko-KR' });
+
+const messageOf = (page: Page) => page.locator(`[data-message-id="${linkMessage.id}"]`);
+const handOverWords = '아래 링크에서 샘플 계정을 연결해 주세요.';
+
+for (const width of everyScreen) {
+	test(`a closing address gives way to the card that shows it, at ${width}px`, async ({ page }, testInfo) => {
+		await page.setViewportSize({ width, height: 800 });
+		await signInWithOneMessage(page, preview, `${handOverWords}\n\n${link}`);
+		await page.route(preview.imageURL, (route) => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
+		await page.goto(`/messenger?channel=${channel.id}`);
+		await waitForHydration(page);
+		await expect(card(page)).toBeVisible();
+		await expect(messageOf(page).getByText(handOverWords)).toBeVisible();
+		await expect(messageOf(page).getByText(link)).toHaveCount(0);
+		await page.screenshot({ path: testInfo.outputPath(`closing-address-${width}.png`) });
+	});
+}
+
+test('an address sent by itself is only its card, with the time beside it', async ({ page }, testInfo) => {
+	await signInWithOneMessage(page, preview);
+	await page.route(preview.imageURL, (route) => route.fulfill({ contentType: 'image/svg+xml', body: poster }));
+	await page.goto(`/messenger?channel=${channel.id}`);
+	await waitForHydration(page);
+	await expect(card(page)).toBeVisible();
+	await expect(messageOf(page).getByText(link)).toHaveCount(0);
+	await expect(messageOf(page).locator('time')).toBeVisible();
+	await page.screenshot({ path: testInfo.outputPath('address-alone.png') });
+});
+
+test('a closing address no preview was found for stays readable', async ({ page }) => {
+	const asked = await signInWithOneMessage(page, null, `${handOverWords}\n\n${link}`);
+	await page.goto(`/messenger?channel=${channel.id}`);
+	await waitForHydration(page);
+	await expect.poll(() => asked.previewsAsked).toBe(1);
+	await expect(messageOf(page).getByRole('link', { name: link })).toBeVisible();
+});
 
 test('a link card whose picture loads shows it above the title', async ({ page }) => {
 	await signInWithOneMessage(page, preview);

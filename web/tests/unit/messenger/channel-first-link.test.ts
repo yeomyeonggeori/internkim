@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { firstLinkIn } from '../../../src/lib/components/channel/channel-link';
+import { firstLinkIn, textWithoutClosingLink } from '../../../src/lib/components/channel/channel-link';
 
 describe('firstLinkIn', () => {
 	test('finds the link somebody pasted', () => {
@@ -22,5 +22,27 @@ describe('firstLinkIn', () => {
 	test('a message without a link has none', () => {
 		expect(firstLinkIn('그냥 안녕')).toBe('');
 		expect(firstLinkIn('ftp://example.com/file')).toBe('');
+	});
+});
+
+describe('textWithoutClosingLink', () => {
+	const shownBesideItsCard = (text: string) => textWithoutClosingLink(text, firstLinkIn(text));
+
+	test('drops the address standing alone on the last line', () => {
+		expect(shownBesideItsCard('아래 링크에서 연결해 주세요.\n\nhttps://example.com/handoff/1?from=chat&step=2')).toBe('아래 링크에서 연결해 주세요.');
+		expect(shownBesideItsCard('이거 봐\nhttps://example.com/article\n')).toBe('이거 봐');
+		expect(shownBesideItsCard('https://example.com/article')).toBe('');
+	});
+
+	test('keeps an address the sentence is written around', () => {
+		const inside = '이거 봐 https://example.com/article';
+		expect(shownBesideItsCard(inside)).toBe(inside);
+		const named = '이거 봐\n[기사](https://example.com/article)';
+		expect(shownBesideItsCard(named)).toBe(named);
+	});
+
+	test('keeps a last address the card does not show', () => {
+		const two = 'https://one.example\nhttps://two.example';
+		expect(shownBesideItsCard(two)).toBe(two);
 	});
 });

@@ -11,7 +11,7 @@
 	import ChannelComposer, { type OutgoingMessage } from './channel-composer.svelte';
 	import ChannelLightbox, { type LightboxView } from './channel-lightbox.svelte';
 	import ChannelVideoPlayer from './channel-video-player.svelte';
-	import ChannelLinkPreview from './channel-link-preview.svelte';
+	import ChannelLinkedText from './channel-linked-text.svelte';
 	import FailedMessageActions from './failed-message-actions.svelte';
 	import ReportDialog from './report-dialog.svelte';
 	import { ReportFlow } from './report-flow.svelte';
@@ -54,7 +54,6 @@
 	import { messageTextBeside } from './message-text-beside';
 	import { canEditMessage, editableTextOf, saveEditing, type EditOutcome } from './message-edit';
 	import type { MessageEditTarget } from './composer-message-edit.svelte';
-	import { firstLinkIn } from './channel-link';
 	import { ConversationFileDrag, receivesFileDrag } from './conversation-file-drag.svelte';
 	import ConversationFileDropOverlay from './conversation-file-drop-overlay.svelte';
 	import { clockTime, relativeTime } from './channel-time';
@@ -1192,19 +1191,23 @@
 			{@render bodyTime(message)}
 		</AgentErrorBubble>
 	{:else if bodyText}
-		<ChannelTextBubble
-			{mine}
-			source={applyCustomEmoji(bodyText, message.customEmoji, customEmoji.nameToURL)}
-			mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
-			footer={choice && !surface ? choiceFooter : undefined}
-			{presentation}
-		>
+		{@const footer = choice && !surface ? choiceFooter : undefined}
+		{#snippet textTime()}
 			{#if attachments.length === 0}{@render bodyTime(message)}{/if}
-		</ChannelTextBubble>
-		{@const previewLink = firstLinkIn(bodyText)}
-		{#if previewLink}
-			<ChannelLinkPreview url={previewLink} />
-		{/if}
+		{/snippet}
+		<ChannelLinkedText text={bodyText} mustShowBubble={footer !== undefined} time={textTime}>
+			{#snippet bubble(shownText: string)}
+				<ChannelTextBubble
+					{mine}
+					source={applyCustomEmoji(shownText, message.customEmoji, customEmoji.nameToURL)}
+					mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
+					{footer}
+					{presentation}
+				>
+					{@render textTime()}
+				</ChannelTextBubble>
+			{/snippet}
+		</ChannelLinkedText>
 	{/if}
 	{#if loneVideo}
 		<div class={`relative w-fit max-w-[80%] self-start group-data-[align=end]/message:self-end`}>
