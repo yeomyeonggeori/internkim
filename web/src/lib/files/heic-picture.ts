@@ -11,6 +11,7 @@ export function isHeicPicture(picture: Blob): boolean {
 
 export async function pictureEveryBrowserShows(picture: Blob): Promise<Blob> {
 	if (!isHeicPicture(picture)) return picture;
+	if (import.meta.env.SSR) throw new Error('a HEIC picture is turned into a JPEG in the browser, never on the server');
 	const { heicTo } = await import('heic-to/csp');
 	try {
 		return await heicTo({ blob: picture, type: shownFormat, quality: shownQuality });
