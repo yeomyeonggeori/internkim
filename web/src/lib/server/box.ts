@@ -10,6 +10,7 @@ import {
 	keptBackupManifestSchema,
 	keptBaseBackupSchema,
 	nearbyNetworkListSchema,
+	normalizedPairingCode,
 	sealedSecretSchema,
 	wifiOutcomeSchema,
 	type BoxConfiguration,
@@ -154,10 +155,6 @@ function freshPairingCode(): string {
 		(byte) => pairingCodeAlphabet[byte % pairingCodeAlphabet.length]
 	);
 	return `${symbols.slice(0, 4).join('')}-${symbols.slice(4).join('')}`;
-}
-
-function normalizedPairingCode(typed: string): string {
-	return typed.toUpperCase().replace(/[^0-9A-Z]/g, '');
 }
 
 function freshSince(now: Date): string {

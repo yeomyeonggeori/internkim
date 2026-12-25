@@ -33,6 +33,10 @@ export const boxVerificationSchema = z.object({
 	pairingCode: z.string().trim().min(1).max(32)
 }).strict();
 
+export function normalizedPairingCode(typed: string): string {
+	return typed.toUpperCase().replace(/[^0-9A-Z]/g, '');
+}
+
 export const boxClaimIntentSchema = z.enum(['add', 'replace']);
 
 export type BoxClaimIntent = z.infer<typeof boxClaimIntentSchema>;

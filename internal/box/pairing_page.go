@@ -77,10 +77,10 @@ func (daemon Daemon) pairingPageHandler(identity Identity) http.Handler {
 			log.Printf("the pairing page was not written: %v", errorValue)
 		}
 	})
-	routes.HandleFunc("GET "+pairingCodePath, func(writer http.ResponseWriter, request *http.Request) {
-		answerPairingCode(writer, request, identity.PublicKey(), daemon.shownCode())
+	routes.HandleFunc("GET "+pairingCodePath, func(writer http.ResponseWriter, _ *http.Request) {
+		answerPairingCode(writer, identity.PublicKey(), daemon.shownCode())
 	})
-	return routes
+	return onlyForThisNetwork(routes)
 }
 
 func (daemon Daemon) shownCode() *PairingCode {
