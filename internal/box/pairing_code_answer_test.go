@@ -51,9 +51,11 @@ func TestTheAppReadsTheCodeWithTheKeyOfTheBoxThatShowsIt(t *testing.T) {
 
 func TestAPublicNamePointedAtTheBoxReadsNoCode(t *testing.T) {
 	handler, _ := pairingPageOf(t, liveCode())
-	answer := askThePage(handler, "rebound.example.com:18088", pairingCodePath, "")
-	if answer.Code != http.StatusMisdirectedRequest || strings.Contains(answer.Body.String(), "ABCD") {
-		t.Fatalf("a public name was answered %d %q", answer.Code, answer.Body)
+	for _, path := range []string{pairingCodePath, "/", "/?to=app"} {
+		answer := askThePage(handler, "rebound.example.com:18088", path, "")
+		if answer.Code != http.StatusMisdirectedRequest || strings.Contains(answer.Body.String(), "ABCD") {
+			t.Errorf("a public name asking for %s was answered %d %q", path, answer.Code, answer.Body)
+		}
 	}
 }
 
