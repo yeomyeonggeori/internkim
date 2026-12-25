@@ -29,11 +29,5 @@ export function readBoxCode(box: EmptyBox): Promise<BoxCodeReading> {
 
 export async function followCodesHandedToTheApp(onHanded: (handed: HandedCode) => void): Promise<() => void> {
 	if (!appTakesHandedCodes()) return () => {};
-	let stopped = false;
-	await followHandedCodesInTauri((handed) => {
-		if (!stopped) onHanded(handed);
-	});
-	return () => {
-		stopped = true;
-	};
+	return followHandedCodesInTauri(onHanded);
 }

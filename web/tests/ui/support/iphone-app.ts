@@ -115,6 +115,22 @@ export async function tapNotificationOnTheWayBack(page: Page, openPath: string) 
 	}, openPath);
 }
 
+export async function tellTheFollowerOf(page: Page, command: string, argument: string) {
+	await expect.poll(async () => (await invocationsOf(page, command)).length).toBeGreaterThan(0);
+	await page.evaluate(
+		([followed, name]) => {
+			type Following = { command: string; args: Record<string, { id: number }> };
+			type ChannelCallback = (message: { message: unknown; index: number }) => void;
+			const invocations: Following[] = Reflect.get(window, 'tauriInvocations');
+			const callbacks: ChannelCallback[] = Reflect.get(window, 'tauriChannelCallbacks');
+			const channel = invocations.findLast(({ command: invoked }) => invoked === followed)?.args[name]?.id;
+			if (channel === undefined) throw new Error(`nothing follows ${followed}`);
+			callbacks[channel]?.({ message: null, index: 0 });
+		},
+		[command, argument] as const
+	);
+}
+
 export type SentFile = { filename: string; mediaType: string; text: string };
 
 export async function filesSentTo(page: Page, command: string): Promise<SentFile[]> {

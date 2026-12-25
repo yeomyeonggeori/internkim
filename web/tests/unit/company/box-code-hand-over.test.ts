@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { codeInHash, codePageAddress, takeAwaitedCode, waitForCodeOf } from '../../../src/routes/settings/setup/box-code-hand-over';
+import { codeInHash, codePageAddress, isAwaitedCode, waitForCodeOf } from '../../../src/routes/settings/setup/box-code-hand-over';
 
 const publicKey = 'oYwaGe-VYDGlZRd4ButkPDL65UP6m3BBNTUfLugolZI';
 const anotherKey = 'A'.repeat(43);
@@ -14,8 +14,7 @@ function emptyStorage() {
 	const kept = new Map<string, string>();
 	return {
 		getItem: (key: string) => kept.get(key) ?? null,
-		setItem: (key: string, value: string) => void kept.set(key, value),
-		removeItem: (key: string) => void kept.delete(key)
+		setItem: (key: string, value: string) => void kept.set(key, value)
 	};
 }
 
@@ -40,19 +39,19 @@ describe('a code handed back', () => {
 		expect(codeInHash('#elsewhere')).toBeNull();
 	});
 
-	test('is taken once, for the box this person asked about', () => {
+	test('can be sent again, for the box this person asked about', () => {
 		const storage = emptyStorage();
 		waitForCodeOf(publicKey, storage, 0);
-		expect(takeAwaitedCode(handed, storage, 1000)).toBe(true);
-		expect(takeAwaitedCode(handed, storage, 1000)).toBe(false);
+		expect(isAwaitedCode(handed, storage, 1000)).toBe(true);
+		expect(isAwaitedCode(handed, storage, 1000)).toBe(true);
 	});
 
 	test('is refused when nobody asked, for another box, or long after', () => {
-		expect(takeAwaitedCode(handed, emptyStorage(), 0)).toBe(false);
+		expect(isAwaitedCode(handed, emptyStorage(), 0)).toBe(false);
 		const storage = emptyStorage();
 		waitForCodeOf(anotherKey, storage, 0);
-		expect(takeAwaitedCode(handed, storage, 1000)).toBe(false);
+		expect(isAwaitedCode(handed, storage, 1000)).toBe(false);
 		waitForCodeOf(publicKey, storage, 0);
-		expect(takeAwaitedCode(handed, storage, 16 * 60_000)).toBe(false);
+		expect(isAwaitedCode(handed, storage, 16 * 60_000)).toBe(false);
 	});
 });

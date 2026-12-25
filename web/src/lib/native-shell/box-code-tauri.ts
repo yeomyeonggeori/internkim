@@ -16,9 +16,11 @@ export async function readBoxCodeInTauri(addresses: string[], publicKey: string)
 	}
 }
 
-export async function followHandedCodesInTauri(onHanded: (handed: HandedCode) => void): Promise<void> {
+export async function followHandedCodesInTauri(onHanded: (handed: HandedCode) => void): Promise<() => void> {
 	const { Channel, invoke } = await import('@tauri-apps/api/core');
+	let isStopped = false;
 	const takeHandedCode = () => {
+		if (isStopped) return;
 		invoke<HandedCode | null>('plugin:box-code|take_handed_code').then(
 			(handed) => {
 				if (handed) onHanded(handed);
@@ -27,4 +29,7 @@ export async function followHandedCodesInTauri(onHanded: (handed: HandedCode) =>
 		);
 	};
 	await invoke<void>('plugin:box-code|follow_handed_code', { onHanded: new Channel<null>(takeHandedCode) });
+	return () => {
+		isStopped = true;
+	};
 }

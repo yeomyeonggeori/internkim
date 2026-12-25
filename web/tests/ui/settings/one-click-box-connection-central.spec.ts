@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { exampleCompanySlug, member1Email } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
-import { answerCommandWith, insideTheIPhoneApp, invocationsOf, refuseCommandWith } from '../support/iphone-app';
+import { answerCommandWith, insideTheIPhoneApp, invocationsOf, refuseCommandWith, tellTheFollowerOf } from '../support/iphone-app';
 
 test.describe.configure({ timeout: 60_000 });
 test.use({ locale: 'ko-KR' });
@@ -88,6 +88,7 @@ test('the app shows the way to the code only after it could not read it', async 
 	await connect.click();
 
 	await expect(page.getByText('자동으로 연결하지 못했습니다.')).toBeVisible();
+	await expect(page.getByRole('link', { name: '코드 보기' })).toBeFocused();
 	await expect(page.getByRole('link', { name: '코드 보기' })).toHaveAttribute('href', 'http://192.168.0.7:18088/?to=app');
 	await expect(page.getByLabel('연결 코드')).toBeVisible();
 	expect(asked.verified).toEqual([]);
@@ -131,6 +132,89 @@ test('a link nobody asked for connects nothing', async ({ page }) => {
 	await page.goto(`${setupPath}/#box=${publicKey}&code=ABCD-EFGH`);
 	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
 	await expect.poll(() => page.url()).not.toContain('ABCD');
+	await expect(page.getByRole('alert').filter({ hasText: '전달된 코드를 쓰지 못했습니다.' })).toBeVisible();
 	expect(asked.verified).toEqual([]);
 	expect(asked.claimed).toEqual([]);
+});
+
+const secondKey = 'B'.repeat(43);
+
+async function withASecondBoxWaiting(page: Page): Promise<{ verified: unknown[]; claimed: unknown[]; unreadableReads: number }> {
+	const asked: { verified: unknown[]; claimed: unknown[]; unreadableReads: number } = { verified: [], claimed: [], unreadableReads: 0 };
+	await page.route('**/api/company/box/verification', async (route) => {
+		asked.verified.push(route.request().postDataJSON());
+		await route.fulfill({
+			json: { ticket: 'T'.repeat(43), publicKey: secondKey, hostName: 'kimmini-2', publicAddress: '198.51.100.7', companyName: '샘플 회사' }
+		});
+	});
+	await page.route('**/api/company/box', async (route) => {
+		if (route.request().method() === 'POST') {
+			asked.claimed.push(route.request().postDataJSON());
+			await route.fulfill({ json: connected });
+			return;
+		}
+		if (asked.unreadableReads > 0) {
+			asked.unreadableReads -= 1;
+			await route.fulfill({ status: 503, json: { message: 'the list could not be read' } });
+			return;
+		}
+		const waiting = { publicKey: secondKey, announcedAt: new Date().toISOString(), hostName: 'kimmini-2', pairingPageAddresses };
+		await route.fulfill({ json: { ...connected, empty: [waiting] } });
+	});
+	return asked;
+}
+
+async function askForTheCodeOf(page: Page, key: string) {
+	await page.evaluate(
+		(boxKey) => localStorage.setItem('internkim.box-waiting-for-its-code', JSON.stringify({ publicKey: boxKey, until: Date.now() + 60_000 })),
+		key
+	);
+}
+
+test('a handed code waits for the box list before asking whether to add or replace', async ({ page }) => {
+	const asked = await withASecondBoxWaiting(page);
+	await signInToTheCentralPlane(page, setupPath, member1Email);
+	await expect(page.getByRole('button', { name: '연결 해제' })).toBeVisible({ timeout: 20_000 });
+	await askForTheCodeOf(page, secondKey);
+	asked.unreadableReads = 3;
+	await page.goto('about:blank');
+	await page.goto(`${setupPath}/#box=${secondKey}&code=ABCD-EFGH`);
+	await expect(page.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeVisible({ timeout: 30_000 });
+	expect(asked.claimed).toEqual([]);
+});
+
+test('a cancelled connection goes on with the code that was already verified', async ({ page }) => {
+	const asked = await withASecondBoxWaiting(page);
+	await signInToTheCentralPlane(page, setupPath, member1Email);
+	await expect(page.getByRole('button', { name: '연결 해제' })).toBeVisible({ timeout: 20_000 });
+	await askForTheCodeOf(page, secondKey);
+	for (const _ of ['first', 'again']) {
+		await page.goto('about:blank');
+		await page.goto(`${setupPath}/#box=${secondKey}&code=ABCD-EFGH`);
+		await expect(page.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeVisible({ timeout: 30_000 });
+		await page.getByRole('button', { name: '취소' }).click();
+	}
+	expect(asked.verified).toEqual([{ publicKey: secondKey, pairingCode: 'ABCD-EFGH' }]);
+});
+
+test('a code handed to the app connects on setup and is left alone elsewhere', async ({ page }) => {
+	await withTheBoxCodePlugin(page);
+	await answerCommandWith(page, 'plugin:box-code|take_handed_code', { publicKey, code: 'ABCD-EFGH' });
+	const asked = await withABoxWaiting(page);
+	await signInToTheCentralPlane(page, setupPath, member1Email);
+	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
+	await askForTheCodeOf(page, publicKey);
+	await expect.poll(async () => (await invocationsOf(page, 'plugin:box-code|follow_handed_code')).length).toBe(1);
+
+	await page.locator('a[href*="/settings/"]:not([href*="setup"])').first().click();
+	await expect.poll(() => page.url()).not.toContain('setup');
+	await expect(page.getByRole('button', { name: '연결하기' })).toHaveCount(0);
+	await tellTheFollowerOf(page, 'plugin:box-code|follow_handed_code', 'onHanded');
+	expect(await invocationsOf(page, 'plugin:box-code|take_handed_code')).toEqual([]);
+
+	await page.goBack();
+	await expect.poll(async () => (await invocationsOf(page, 'plugin:box-code|follow_handed_code')).length).toBe(2);
+	await tellTheFollowerOf(page, 'plugin:box-code|follow_handed_code', 'onHanded');
+	await expect(page.getByRole('button', { name: '연결 해제' })).toBeVisible({ timeout: 20_000 });
+	expect(asked.claimed).toEqual([{ publicKey, ticket: 'T'.repeat(43), intent: 'add' }]);
 });

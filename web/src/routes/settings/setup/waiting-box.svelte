@@ -7,6 +7,7 @@
 	import { Spinner } from '$lib/components/ui/spinner';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { appReadsBoxCodes, readBoxCode } from '$lib/native-shell/box-code';
+	import { tick } from 'svelte';
 	import SettingsRow from '../settings-row.svelte';
 	import { codePageAddress, handOverPlace, waitForCodeOf } from './box-code-hand-over';
 	import { shortBoxName } from './box-step';
@@ -39,6 +40,8 @@
 	let isAskingForCode = $state(false);
 	let couldNotRead = $state(false);
 	let typedCode = $state('');
+	let codePageLink = $state<HTMLElement | null>(null);
+	let codeField = $state<HTMLInputElement | null>(null);
 	const isWorking = $derived(isReading || isConnecting);
 
 	function whereTheCodeIs(): string {
@@ -48,7 +51,7 @@
 
 	async function connect() {
 		if (!appReadsBoxCodes()) {
-			isAskingForCode = true;
+			await askForCode();
 			return;
 		}
 		isReading = true;
@@ -64,6 +67,17 @@
 			isReading = false;
 			isReadingACode = false;
 		}
+		if (isAskingForCode) await askForCode();
+	}
+
+	async function askForCode() {
+		isAskingForCode = true;
+		await tick();
+		(codePageLink ?? codeField)?.focus();
+	}
+
+	function waitForItsCode() {
+		waitForCodeOf(box.publicKey);
 	}
 
 	function sendTypedCode(event: SubmitEvent) {
@@ -85,7 +99,7 @@
 		</RowLine>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if codePage}
-				<Button variant="outline" href={codePage} target="_blank" rel="noreferrer" onclick={() => waitForCodeOf(box.publicKey)}>
+				<Button variant="outline" href={codePage} target="_blank" rel="noreferrer" onpointerdown={waitForItsCode} onclick={waitForItsCode} bind:ref={codePageLink}>
 					{text.showCode}
 				</Button>
 			{/if}
@@ -96,6 +110,7 @@
 					placeholder="ABCD-EFGH"
 					autocomplete="off"
 					maxlength={32}
+					bind:ref={codeField}
 					bind:value={typedCode}
 				/>
 				<Button type="submit" aria-label="{isConnecting ? text.connecting : text.confirmConnect} {shortName}" disabled={isBusy}>

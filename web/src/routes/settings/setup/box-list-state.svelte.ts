@@ -3,12 +3,13 @@ import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import { boxesRead } from '../settings-reads';
 import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
-import { connectBox, disconnectBox, verifyBoxCode, type Boxes } from './host-setup-client';
+import { connectBox, disconnectBox, type Boxes } from './host-setup-client';
 import type { HostSetupText } from './text';
+import { forgetVerifiedBox, verifiedBoxOf } from './verified-box';
 
 type BoxListText = Pick<
 	HostSetupText,
-	'boxAwaitingCompanyKey' | 'boxAwaitingUnseal' | 'boxFailed' | 'boxNotReady' | 'boxReady' | 'boxShare' | 'pairingCodeMissing'
+	'boxAwaitingCompanyKey' | 'boxAwaitingUnseal' | 'boxFailed' | 'boxNotReady' | 'boxReady' | 'boxShare' | 'handedCodeRefused' | 'pairingCodeMissing'
 >;
 
 const refreshMilliseconds = 5000;
@@ -54,13 +55,15 @@ export class BoxList {
 		return () => clearInterval(timer);
 	}
 
-	async refresh(): Promise<void> {
+	async refresh(): Promise<boolean> {
 		try {
 			await boxesRead.read();
 			this.readAt = Date.now();
 			this.loadError = '';
+			return true;
 		} catch (error) {
 			this.loadError = this.failureOf(error);
+			return false;
 		}
 	}
 
@@ -91,16 +94,20 @@ export class BoxList {
 			return;
 		}
 		await this.whileConnecting(publicKey, async () => {
-			this.verified = await verifyBoxCode(publicKey, pairingCode);
+			this.verified = await verifiedBoxOf(publicKey, pairingCode);
 		});
 	}
 
 	async connectWithItsOwnCode(publicKey: string, pairingCode: string): Promise<boolean> {
 		return this.whileConnecting(publicKey, async () => {
-			const answered = await verifyBoxCode(publicKey, pairingCode);
+			const answered = await verifiedBoxOf(publicKey, pairingCode);
 			if (this.isServed) this.verified = answered;
 			else await this.claim(answered, 'add');
 		});
+	}
+
+	refuseHandedCode(): void {
+		this.errorMessage = this.text.handedCodeRefused;
 	}
 
 	async confirm(intent: BoxClaimIntent): Promise<void> {
@@ -120,6 +127,7 @@ export class BoxList {
 
 	private async claim(box: VerifiedBoxAnswer, intent: BoxClaimIntent): Promise<void> {
 		this.show(await connectBox(box.publicKey, box.ticket, intent), []);
+		forgetVerifiedBox();
 	}
 
 	private refreshWhenDue(): void {

@@ -7,7 +7,7 @@ const waitingKey = 'internkim.box-waiting-for-its-code';
 const waitingMilliseconds = 15 * 60_000;
 const waitingSchema = z.object({ publicKey: boxKeySchema, until: z.number() });
 
-type HandOverStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+type HandOverStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export type HandOverPlace = 'app' | 'browser' | 'nowhere';
 
 export function handOverPlace(): HandOverPlace {
@@ -31,13 +31,11 @@ export function waitForCodeOf(publicKey: string, storage: HandOverStorage = loca
 	storage.setItem(waitingKey, JSON.stringify({ publicKey, until: now + waitingMilliseconds }));
 }
 
-export function takeAwaitedCode(handed: HandedCode, storage: HandOverStorage = localStorage, now = Date.now()): boolean {
+export function isAwaitedCode(handed: HandedCode, storage: HandOverStorage = localStorage, now = Date.now()): boolean {
 	const kept = storage.getItem(waitingKey);
 	if (!kept) return false;
 	const waiting = waitingSchema.safeParse(JSON.parse(kept));
-	if (!waiting.success || waiting.data.until < now || waiting.data.publicKey !== handed.publicKey) return false;
-	storage.removeItem(waitingKey);
-	return true;
+	return waiting.success && waiting.data.until >= now && waiting.data.publicKey === handed.publicKey;
 }
 
 export function codeInHash(hash: string): HandedCode | null {
