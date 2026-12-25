@@ -33,6 +33,11 @@ describe('the box, the app and the page agree on how a code travels', () => {
 		expect(only(readFileSync(`${plugin}/lib.rs`, 'utf8'), /defineProperty\(window, '(\w+)'/)).toBe(boxCodePresenceMarker);
 	});
 
+	test('the page asks whether codes can be handed by the name the app answers with', () => {
+		const answered = only(readFileSync(`${plugin}/lib.rs`, 'utf8'), /value: \{\{ (\w+):/);
+		expect(only(readFileSync('src/lib/native-shell/box-code.ts', 'utf8'), /presenceSchema = z\.object\(\{ (\w+):/)).toBe(answered);
+	});
+
 	test('the page knows every reason the app gives', () => {
 		const variants = only(reading, /pub enum ReadFailure \{([\s\S]*?)\n\}/).matchAll(/^    ([A-Z]\w+)/gm);
 		const reasons = [...variants].map(([, name = '']) => name.charAt(0).toLowerCase() + name.slice(1));

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { boxKeySchema, type EmptyBox } from '$lib/company/box';
-import { appReadsBoxCodes, type HandedCode } from '$lib/native-shell/box-code';
+import { appTakesHandedCodes, type HandedCode } from '$lib/native-shell/box-code';
 import { isInsideTauriShell } from '$lib/native-shell/shell';
 
 const waitingKey = 'internkim.box-waiting-for-its-code';
@@ -12,7 +12,7 @@ export type HandOverPlace = 'app' | 'browser' | 'nowhere';
 
 export function handOverPlace(): HandOverPlace {
 	if (!isInsideTauriShell()) return 'browser';
-	return appReadsBoxCodes() ? 'app' : 'nowhere';
+	return appTakesHandedCodes() ? 'app' : 'nowhere';
 }
 
 export function codePageAddress(box: EmptyBox, place: HandOverPlace, companySlug: string): string | null {

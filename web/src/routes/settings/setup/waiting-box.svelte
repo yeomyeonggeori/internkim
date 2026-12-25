@@ -32,12 +32,19 @@
 
 	const text = createPageText(hostSetupText);
 	const shortName = $derived(shortBoxName(box.publicKey));
-	const codePage = $derived(codePageAddress(box, handOverPlace(), companySlugOf(page.url.pathname)));
+	const place = handOverPlace();
+	const codePage = $derived(codePageAddress(box, place, companySlugOf(page.url.pathname)));
+	const wayToTheCode = $derived(whereTheCodeIs());
 	let isReading = $state(false);
 	let isAskingForCode = $state(false);
 	let couldNotRead = $state(false);
 	let typedCode = $state('');
 	const isWorking = $derived(isReading || isConnecting);
+
+	function whereTheCodeIs(): string {
+		if (!codePage) return text.pairingCodeOnTheBox;
+		return place === 'nowhere' ? text.pairingCodeToType : text.pairingCodeOnItsPage;
+	}
 
 	async function connect() {
 		if (!appReadsBoxCodes()) {
@@ -74,7 +81,7 @@
 {#snippet codeForm()}
 	<form class="grid gap-3" onsubmit={sendTypedCode}>
 		<RowLine role="status">
-			{couldNotRead ? `${text.couldNotReadCode} ` : ''}{codePage ? text.pairingCodeOnItsPage : text.pairingCodeOnTheBox}
+			{couldNotRead ? `${text.couldNotReadCode} ` : ''}{wayToTheCode}
 		</RowLine>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if codePage}

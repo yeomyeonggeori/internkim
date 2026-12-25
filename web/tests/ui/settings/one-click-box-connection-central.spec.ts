@@ -59,9 +59,9 @@ async function withABoxWaiting(page: Page): Promise<{ verified: unknown[]; claim
 	return asked;
 }
 
-async function withTheBoxCodePlugin(page: Page) {
+async function withTheBoxCodePlugin(page: Page, takesHandedCodes = true) {
 	await insideTheIPhoneApp(page);
-	await page.addInitScript(() => Object.defineProperty(window, '__INTERNKIM_BOX_CODE__', { value: true }));
+	await page.addInitScript((takes) => Object.defineProperty(window, '__INTERNKIM_BOX_CODE__', { value: { takesHandedCodes: takes } }), takesHandedCodes);
 }
 
 test('one press in the app connects the box with the code the app read itself', async ({ page }) => {
@@ -91,6 +91,20 @@ test('the app shows the way to the code only after it could not read it', async 
 	await expect(page.getByRole('link', { name: '코드 보기' })).toHaveAttribute('href', 'http://192.168.0.7:18088/?to=app');
 	await expect(page.getByLabel('연결 코드')).toBeVisible();
 	expect(asked.verified).toEqual([]);
+});
+
+test('an app no page can hand a code to asks for the code to be typed', async ({ page }) => {
+	await withTheBoxCodePlugin(page, false);
+	await withABoxWaiting(page);
+	await signInToTheCentralPlane(page, setupPath, member1Email);
+	const connect = page.getByRole('button', { name: '연결하기' });
+	await expect(connect).toBeVisible({ timeout: 20_000 });
+	await refuseCommandWith(page, 'plugin:box-code|read', { reason: 'tooOldToAnswer' });
+	await connect.click();
+
+	await expect(page.getByText('열린 페이지에 보이는 코드를 입력하세요.')).toBeVisible();
+	await expect(page.getByRole('link', { name: '코드 보기' })).toHaveAttribute('href', 'http://192.168.0.7:18088/');
+	expect(await invocationsOf(page, 'plugin:box-code|follow_handed_code')).toEqual([]);
 });
 
 test('a browser opens the code page and connects when the code comes back', async ({ page, context }) => {
