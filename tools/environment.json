@@ -485,6 +485,10 @@
     "process": "relay, host",
     "description": "where the relay keeps the state it must survive a restart with, chiefly the durable queue of inbound messenger events under inbound/; defaults to /var/lib/internkim/relay"
   },
+  "SSR": {
+    "process": "web",
+    "description": "Vite's own flag for a module running on the server (import.meta.env.SSR), not a deployment setting"
+  },
   "STRIPE_PRICE_ID": {
     "process": "web",
     "description": "the Stripe price a subscription checkout bills per member; Stripe billing answers 503 while it is unset",
