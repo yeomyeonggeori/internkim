@@ -1,32 +1,41 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
-	import * as Field from '$lib/components/ui/field';
-	import type { CompanyBoxes } from '$lib/company/box';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import { toast } from 'svelte-sonner';
+	import SettingsBlock from '../settings-block.svelte';
+	import SettingsRow from '../settings-row.svelte';
+	import type { BoxList } from './box-list-state.svelte';
+	import BoxModelKey from './box-model-key.svelte';
 	import { forgetModelKey } from './host-setup-client';
+	import RowLine from './row-line.svelte';
+	import SubscribeInstead from './subscribe-instead.svelte';
 	import { hostSetupText } from './text';
 
-	let {
-		boxes,
-		onChanged,
-		onChangeModelKey
-	}: { boxes: CompanyBoxes; onChanged: (boxes: CompanyBoxes) => void; onChangeModelKey: (() => void) | null } = $props();
+	let { list }: { list: BoxList } = $props();
 
 	const text = createPageText(hostSetupText);
-	let errorMessage = $state('');
+	let isChangingModelKey = $state(false);
 
+	const boxes = $derived(list.boxes);
+	const isSubscribed = $derived(boxes.paidBy === 'subscription');
+	const canChangeModelKey = $derived(list.step === 'connected' && !isChangingModelKey);
+	const hasKeyRow = $derived(list.isPending || list.step === 'connected' || boxes.isModelKeyOnlyOnTheComputer);
 	const payingNow = $derived(
 		{ company_key: text.paidByCompanyKey, subscription: text.paidBySubscription, nothing: text.paidByNothing, unknown: text.paidByUnknown }[boxes.paidBy]
 	);
+	const keyDescription = $derived.by(() => {
+		if (boxes.hasModelKey) return isSubscribed ? text.modelKeyAfterSubscription : '';
+		return boxes.isModelKeyOnlyOnTheComputer ? text.modelKeyOnTheComputer : text.noModelKey;
+	});
 
 	async function removeKey() {
-		errorMessage = '';
 		try {
-			onChanged(await forgetModelKey());
+			list.show(await forgetModelKey());
 		} catch (error) {
-			errorMessage = userFacingFailure('settings setup model payer request failed', error, { failed: text.removeModelKeyFailed });
+			toast.error(userFacingFailure('settings setup model payer request failed', error, { failed: text.removeModelKeyFailed }));
 		}
 	}
 
@@ -41,19 +50,29 @@
 	}
 </script>
 
-<Field.Set>
-	<Field.Legend>{text.modelPayer}</Field.Legend>
-	<p role="status" class="text-sm">{payingNow}</p>
-	<Field.Description>{text.payerRule}</Field.Description>
-	{#if boxes.isPayerChangeWaiting}<p class="text-sm text-muted-foreground">{text.payerChangeWaiting}</p>{/if}
-	{#if onChangeModelKey || boxes.hasModelKey}
-		<div class="flex flex-wrap gap-2">
-			{#if onChangeModelKey}<Button variant="outline" onclick={onChangeModelKey}>{text.changeModelKey}</Button>{/if}
-			{#if boxes.hasModelKey}<Button variant="outline" onclick={askToRemoveKey}>{text.removeModelKey}</Button>{/if}
-		</div>
+{#snippet subscriptionBadge()}<Badge variant="secondary">{text.subscriptionActive}</Badge>{/snippet}
+{#snippet keyActions()}
+	{#if boxes.hasModelKey}<Button variant="ghost" onclick={askToRemoveKey}>{text.removeModelKey}</Button>{/if}
+	{#if canChangeModelKey}<Button variant="outline" onclick={() => (isChangingModelKey = true)}>{text.changeModelKey}</Button>{/if}
+{/snippet}
+
+<SettingsBlock title={text.modelPayer} description={text.payerRule}>
+	<SettingsRow title={text.payingNow} control={isSubscribed ? subscriptionBadge : undefined} isPending={list.isPending}>
+		{#snippet details()}
+			<RowLine role="status">{payingNow}</RowLine>
+			{#if boxes.isPayerChangeWaiting}<RowLine>{text.payerChangeWaiting}</RowLine>{/if}
+		{/snippet}
+	</SettingsRow>
+	{#if hasKeyRow}
+		<SettingsRow
+			title={text.companyModelKey}
+			description={keyDescription}
+			control={boxes.hasModelKey || canChangeModelKey ? keyActions : undefined}
+			isPending={list.isPending}
+		/>
 	{/if}
-	{#if !boxes.hasModelKey && boxes.isModelKeyOnlyOnTheComputer}
-		<p class="text-sm text-muted-foreground">{text.modelKeyOnTheComputer}</p>
+	{#if list.step === 'givingModelKey'}<SubscribeInstead />{/if}
+	{#if list.step === 'givingModelKey' || isChangingModelKey}
+		<BoxModelKey {list} onSent={() => (isChangingModelKey = false)} />
 	{/if}
-	{#if errorMessage}<Field.Error>{errorMessage}</Field.Error>{/if}
-</Field.Set>
+</SettingsBlock>

@@ -1,46 +1,35 @@
 <script lang="ts">
-	import PersonNameCell from '$lib/components/person-name-cell.svelte';
-	import * as Table from '$lib/components/ui/table';
+	import * as Item from '$lib/components/ui/item';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { MessageReport, ReportDecision } from '$lib/messenger/message-reports';
+	import { agentName } from '$lib/messenger/messenger-people';
+	import { displayPersonName } from '$lib/person-name.svelte';
 	import ReportActions from './report-actions.svelte';
 	import ReportResult from './report-result.svelte';
 	import ReportSummary from './report-summary.svelte';
+	import { companySettingsText } from './text';
 
 	let {
 		report,
-		reportedName,
-		dayFormat,
 		isWorking,
 		choose
 	}: {
 		report: MessageReport;
-		reportedName: string;
-		dayFormat: Intl.DateTimeFormat;
 		isWorking: boolean;
 		choose: (report: MessageReport, decision: ReportDecision) => void;
 	} = $props();
+
+	const text = createPageText(companySettingsText);
+	const reportedName = $derived.by(() => {
+		if (report.reportedKind === 'agent') return agentName();
+		return report.reported ? displayPersonName(report.reported.name) : text.memberWhoLeft;
+	});
 </script>
 
-<Table.Row>
-	<Table.Cell class="align-top"><ReportSummary {report} /></Table.Cell>
-	<Table.Cell class="align-top">
-		{#if report.reported === null && report.reportedKind !== 'agent'}
-			<span class="text-muted-foreground">{reportedName}</span>
-		{:else}
-			<PersonNameCell name={reportedName} personID={report.reported?.memberID} />
-		{/if}
-	</Table.Cell>
-	<Table.Cell class="align-top"><PersonNameCell name={report.reporter.name} personID={report.reporter.memberID} /></Table.Cell>
-	{#if report.resolvedAt === null}
-		<Table.Cell class="align-top text-muted-foreground">{dayFormat.format(new Date(report.reportedAt))}</Table.Cell>
-		<Table.Cell class="align-top"><ReportActions {report} {reportedName} {isWorking} {choose} /></Table.Cell>
-	{:else}
-		<Table.Cell class="align-top"><ReportResult {report} /></Table.Cell>
-		<Table.Cell class="align-top">
-			<span class="grid gap-0.5">
-				<span>{report.resolvedBy?.name ?? '—'}</span>
-				<span class="text-muted-foreground">{dayFormat.format(new Date(report.resolvedAt))}</span>
-			</span>
-		</Table.Cell>
-	{/if}
-</Table.Row>
+<Item.Root role="listitem" class="min-h-15 gap-x-6 gap-y-2.5 rounded-none border-x-0 border-t-0 border-border px-4 py-3 break-keep last:border-b-0">
+	<Item.Content class="min-w-0 flex-[999_1_260px] gap-0.5"><ReportSummary {report} {reportedName} /></Item.Content>
+	<Item.Actions class="ml-auto max-w-full flex-none justify-end">
+		{#if report.resolvedAt === null}<ReportActions {report} {reportedName} {isWorking} {choose} />
+		{:else}<ReportResult {report} />{/if}
+	</Item.Actions>
+</Item.Root>

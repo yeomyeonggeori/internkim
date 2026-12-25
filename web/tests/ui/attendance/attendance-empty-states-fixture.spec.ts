@@ -182,14 +182,17 @@ for (const width of everyScreen) {
 		await fixture.install(page);
 		await page.route('**/api/v1/tokens', route => route.fulfill({ json: { tokens: [] } }));
 		await page.goto('/example-co/settings/attendance');
-		const holidays = page.getByTestId('company-holiday-settings');
+		const holidays = page.getByRole('region', { name: '회사 지정 휴일', exact: true });
+		const editor = page.getByRole('dialog', { name: '회사 휴일 추가', exact: true });
 		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
+		await page.getByRole('tab', { name: '휴일', exact: true }).click();
+		await expect(holidays.getByText('회사 휴일을 불러오지 못했습니다.', { exact: true })).toBeVisible();
 		if (phase !== 'before') await expect(holidays.getByText('등록된 회사 휴일이 없습니다.', { exact: true })).toHaveCount(0);
 		await capture(page, 'holidays-error', width, holidays);
 		await holidays.getByRole('button', { name: '휴일 추가', exact: true }).click();
-		await expect(holidays.getByTestId('company-holiday-editor')).toBeVisible();
-		await holidays.getByRole('button', { name: '취소', exact: true }).click();
-		await expect(holidays.getByTestId('company-holiday-editor')).toHaveCount(0);
+		await expect(editor).toBeVisible();
+		await editor.getByRole('button', { name: '취소', exact: true }).click();
+		await expect(editor).toHaveCount(0);
 		if (phase !== 'before') {
 			await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 			await expect(holidays.locator('[data-slot="empty"]')).toHaveCount(0);

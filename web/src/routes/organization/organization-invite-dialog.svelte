@@ -8,7 +8,17 @@
 	import { organizationDirectoryText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 
-	let { isOpen = $bindable(false), onInvited }: { isOpen?: boolean; onInvited: () => void | Promise<void> } = $props();
+	let {
+		isOpen = $bindable(false),
+		onInvited,
+		placeholders,
+		isFormExplained = true
+	}: {
+		isOpen?: boolean;
+		onInvited: () => void | Promise<void>;
+		placeholders?: { name: string; email: string };
+		isFormExplained?: boolean;
+	} = $props();
 
 	const text = createPageText(organizationDirectoryText);
 	const fieldID = $props.id();
@@ -45,7 +55,7 @@
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>{text.inviteMember}</Dialog.Title>
-			<Dialog.Description>{text.inviteDescription}</Dialog.Description>
+			{#if isFormExplained || invitation}<Dialog.Description>{text.inviteDescription}</Dialog.Description>{/if}
 		</Dialog.Header>
 		{#if invitation}
 			<div class="grid gap-2">
@@ -66,6 +76,7 @@
 					<Input
 						id="invite-name-{fieldID}"
 						autocomplete="off"
+						placeholder={placeholders?.name}
 						bind:value={name}
 						disabled={isSaving}
 					/>
@@ -76,6 +87,7 @@
 						id="invite-email-{fieldID}"
 						type="email"
 						autocomplete="off"
+						placeholder={placeholders?.email}
 						bind:value={email}
 						disabled={isSaving}
 					/>

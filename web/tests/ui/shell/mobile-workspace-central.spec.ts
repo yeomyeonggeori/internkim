@@ -133,7 +133,10 @@ for (const width of everyLayoutBand) {
 		await page.goto(`/${exampleCompanySlug}/settings/members`);
 		await waitForHydration(page);
 		await page.getByRole('button', { name: '서클 추가', exact: true }).click();
-		await expect(page.getByRole('dialog').getByRole('checkbox').first()).toBeVisible();
+		const circleEditor = page.getByRole('dialog', { name: '서클 추가', exact: true });
+		await expect(circleEditor.getByRole('button', { name: folder.nameKO, exact: true })).toBeVisible();
+		await circleEditor.getByRole('button', { name: '하위 분류만 따로 고르기', exact: true }).click();
+		await expect(circleEditor.getByRole('button', { name: subfolders[0].nameKO, exact: true })).toBeVisible();
 		await fits(page, 'circle-editor');
 	});
 }

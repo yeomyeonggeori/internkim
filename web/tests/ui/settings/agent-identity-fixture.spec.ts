@@ -51,8 +51,8 @@ async function recordCompanyComputerCalls(page: Page, capabilities: string[]): P
 	});
 }
 
-function identityCard(page: Page) {
-	return page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^이름과 소개$/ }) });
+function identityBlock(page: Page) {
+	return page.getByRole('region', { name: '이름과 소개', exact: true });
 }
 
 test('an administrator saves a nickname through the identity tools', async ({ page }) => {
@@ -63,12 +63,12 @@ test('an administrator saves a nickname through the identity tools', async ({ pa
 	await recordCompanyComputerCalls(page, capabilities);
 
 	await page.goto('/example-co/settings/agent/');
-	const card = identityCard(page);
-	await expect(card.getByText('김인턴', { exact: true })).toBeVisible();
-	await card.getByRole('button', { name: '별명 추가' }).click();
-	await card.getByRole('textbox', { name: '별명 추가' }).fill('샘플봇');
-	await card.getByRole('textbox', { name: '별명 추가' }).press('Enter');
-	await card.getByRole('button', { name: '저장' }).click();
+	const block = identityBlock(page);
+	await expect(block.getByText('김인턴', { exact: true })).toBeVisible();
+	await block.getByRole('button', { name: '별명 추가' }).click();
+	await block.getByRole('textbox', { name: '별명 추가' }).fill('샘플봇');
+	await block.getByRole('textbox', { name: '별명 추가' }).press('Enter');
+	await block.getByRole('button', { name: '저장' }).click();
 
 	await expect.poll(() => calls.find((call) => call.tool === 'persona_identity_update')?.input).toEqual({
 		names: ['김인턴', 'Intern Kim', '인턴킴', '샘플봇'],
@@ -76,6 +76,6 @@ test('an administrator saves a nickname through the identity tools', async ({ pa
 		role: '업무 보조',
 		introduction: '검증 가능한 도움을 제공합니다.'
 	});
-	await expect(card.getByRole('button', { name: '저장' })).toBeDisabled();
+	await expect(block.getByRole('button', { name: '저장' })).toBeDisabled();
 	expect(capabilities.filter((capability) => capability.startsWith('person.persona.identity'))).toEqual([]);
 });

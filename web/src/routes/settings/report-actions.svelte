@@ -17,23 +17,24 @@
 		choose: (report: MessageReport, decision: ReportDecision) => void;
 	} = $props();
 
+	const shownOrder: ReportDecision[] = ['dismissed', 'removed', 'acknowledged'];
+
 	const text = createPageText(companySettingsText);
 	const labels = $derived({ removed: text.removeReportedMessage, dismissed: text.dismissReport, acknowledged: text.acknowledgeReport });
+	const decisions = $derived(shownOrder.filter((decision) => decisionsFor(report).includes(decision)));
 </script>
 
-<div class="flex flex-wrap gap-1.5">
-	{#each decisionsFor(report) as decision (decision)}
-		<Button
-			variant={decision === 'removed' ? 'destructive' : 'outline'}
-			size="sm"
-			aria-label={text.reportActionOn
-				.replace('{action}', labels[decision])
-				.replace('{name}', reportedName)
-				.replace('{kind}', text.reportKinds[report.reportedKind])}
-			disabled={isWorking}
-			onclick={() => choose(report, decision)}
-		>
-			{labels[decision]}
-		</Button>
-	{/each}
-</div>
+{#each decisions as decision (decision)}
+	<Button
+		variant="outline"
+		class={decision === 'removed' ? 'text-destructive hover:text-destructive' : ''}
+		aria-label={text.reportActionOn
+			.replace('{action}', labels[decision])
+			.replace('{name}', reportedName)
+			.replace('{kind}', text.reportKinds[report.reportedKind])}
+		disabled={isWorking}
+		onclick={() => choose(report, decision)}
+	>
+		{labels[decision]}
+	</Button>
+{/each}

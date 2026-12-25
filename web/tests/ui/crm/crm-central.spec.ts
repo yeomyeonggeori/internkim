@@ -232,13 +232,10 @@ test('an administrator moves the company onto another base currency', async ({ p
 	const currency = page.getByRole('button', { name: '기준 통화', exact: true });
 	await expect(currency).toContainText('KRW', { timeout: 20000 });
 
+	const saved = page.waitForResponse((response) => response.url().includes('/api/v1/tools/company_settings_update/invoke'));
 	await currency.click();
 	await chooseCurrencyOption(page, 'USD');
 	await expect(currency).toContainText('USD');
-	const currencyCard = page.locator('[data-slot="card"]').filter({ has: currency });
-	const saveCurrency = currencyCard.getByRole('button', { name: '저장', exact: true });
-	const saved = page.waitForResponse((response) => response.url().includes('/api/v1/tools/company_settings_update/invoke'));
-	await saveCurrency.click();
 	await saved;
 
 	await page.reload();

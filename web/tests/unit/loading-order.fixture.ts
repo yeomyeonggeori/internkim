@@ -128,19 +128,20 @@ if (scenario === 'mail') {
 	const { default: Notifications } = await import('../../src/routes/settings/notifications.svelte');
 	const target = document.createElement('div');
 	document.body.appendChild(target);
+	const isMessageSwitchDisabled = () => target.querySelector('[role=switch][id$="-message"]')?.hasAttribute('disabled');
 	const component = mount(Notifications, { target });
 	flushSync(); await turn(); flushSync();
 	const visible = target.textContent?.includes('Messages');
-	const pendingDisabled = target.querySelector('[role=switch]')?.hasAttribute('disabled');
+	const pendingDisabled = isMessageSwitchDisabled();
 	releaseReach(); await turn(); flushSync();
-	const onEnabled = !target.querySelector('[role=switch]')?.hasAttribute('disabled');
+	const onEnabled = isMessageSwitchDisabled() === false;
 	await unmount(component);
 	let refusedDisabled = true;
 	for (const refused of ['blocked', 'unsupported', 'unconfigured']) {
 		reach = async () => refused;
 		const next = mount(Notifications, { target });
 		flushSync(); await turn(); flushSync();
-		refusedDisabled &&= Boolean(target.querySelector('[role=switch]')?.hasAttribute('disabled'));
+		refusedDisabled &&= isMessageSwitchDisabled() === true;
 		await unmount(next);
 	}
 	failPreferences = true;

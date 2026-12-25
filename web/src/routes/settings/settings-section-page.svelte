@@ -10,7 +10,7 @@
 </script>
 
 <main data-page-scroll class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
-	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] sm:px-6">
+	<div class="mx-auto grid max-w-3xl gap-8 px-4 pt-7 pb-12 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] sm:px-8">
 		<header data-page-header>
 			<h1 class="text-2xl font-semibold">{text.sections[section]}</h1>
 		</header>

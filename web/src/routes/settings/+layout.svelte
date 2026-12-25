@@ -19,7 +19,7 @@
 	const text = createPageText(companySettingsText);
 	const role = provideSettingsRole();
 	const credits = provideMyCredits();
-	const access = $derived(settingsAccessOf(role, credits, servesCompanies()));
+	const access = $derived(settingsAccessOf(role, servesCompanies()));
 	const sectionID = $derived(settingsSectionIDOf(routePathOf(page.url.pathname)));
 	const availability = $derived(sectionID ? settingsSectionAvailability(sectionID, access) : 'shown');
 	const isRenderedByServer = typeof window === 'undefined';

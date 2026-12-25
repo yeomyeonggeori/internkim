@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 import {
 	cleanupAttendanceEvents,
 	openMonthlyAttendance,
@@ -11,6 +10,7 @@ import {
 	seoulInstant,
 	seoulMonthToday
 } from './attendance-central-test-utils';
+import { openAttendanceSettings, saveWorkSettings, settingsBlock, workModeChoice } from './attendance-settings-test-utils';
 import { member1Email, member1ID, exampleCompanySlug } from '../support/central-test-utils';
 
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -45,24 +45,6 @@ test.afterAll(async () => {
 	await removeCompanyWorkPolicy();
 });
 
-async function openSettings(page: Page): Promise<void> {
-	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/settings/attendance`);
-	await page
-		.getByTestId('attendance-work-settings')
-		.waitFor({ state: 'visible', timeout: 20000 });
-}
-
-async function chooseWorkMode(page: Page, mode: string): Promise<void> {
-	const workSettings = page.getByTestId('attendance-work-settings');
-	await workSettings.getByRole('button', { name: mode }).click();
-}
-
-async function saveWorkSettings(page: Page): Promise<void> {
-	const workSettings = page.getByTestId('attendance-work-settings');
-	await workSettings.getByRole('button', { name: '변경사항 저장' }).click();
-	await expect(page.getByText('근무 설정을 저장했습니다.')).toBeVisible({ timeout: 20000 });
-}
-
 async function openTheMonthBefore(page: Page): Promise<void> {
 	await page.goto(`/${exampleCompanySlug}/attendance`);
 	await openMonthlyAttendance(page);
@@ -84,11 +66,11 @@ function workedDayCell(page: Page) {
 }
 
 test('a fixed schedule nobody meets is reported on both surfaces', async ({ page }) => {
-	await openSettings(page);
-	await chooseWorkMode(page, '고정 근무제');
-	const workSettings = page.getByTestId('attendance-work-settings');
-	await workSettings.getByLabel('출퇴근 시간 시작').fill(wholeDayStart);
-	await workSettings.getByLabel('출퇴근 시간 종료').fill(wholeDayEnd);
+	await openAttendanceSettings(page);
+	await workModeChoice(page, '고정 근무제').click();
+	const workHours = settingsBlock(page, '근무 시간');
+	await workHours.getByLabel('출퇴근 시간 시작').fill(wholeDayStart);
+	await workHours.getByLabel('출퇴근 시간 종료').fill(wholeDayEnd);
 	await saveWorkSettings(page);
 
 	await openTheMonthBefore(page);
@@ -104,8 +86,8 @@ test('a fixed schedule nobody meets is reported on both surfaces', async ({ page
 });
 
 test('an autonomous schedule reports none of the three', async ({ page }) => {
-	await openSettings(page);
-	await chooseWorkMode(page, '자율 근무제');
+	await openAttendanceSettings(page);
+	await workModeChoice(page, '자율 근무제').click();
 	await saveWorkSettings(page);
 
 	await openTheMonthBefore(page);

@@ -1,13 +1,15 @@
 <script lang="ts">
-	import SettingsSectionPage from '../settings-section-page.svelte';
 	import { servesCompanies } from '$lib/supabase';
-	import SignInPasskeys from '../sign-in-passkeys.svelte';
-	import SignInPassword from '../sign-in-password.svelte';
+	import ConnectedApps from '../connected-apps.svelte';
+	import PersonalAccessTokens from '../personal-access-tokens.svelte';
+	import SettingsSectionPage from '../settings-section-page.svelte';
+	import SignInMethods from '../sign-in-methods.svelte';
 </script>
 
 <SettingsSectionPage section="security">
-	<SignInPasskeys />
+	<SignInMethods />
+	<PersonalAccessTokens />
 	{#if servesCompanies()}
-		<SignInPassword />
+		<ConnectedApps />
 	{/if}
 </SettingsSectionPage>

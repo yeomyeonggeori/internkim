@@ -18,17 +18,8 @@ export function storageSize(bytes: number, locale: string): string {
 	return new Intl.NumberFormat(locale, { style: 'unit', unit: storageUnits[exponent], unitDisplay: 'short', maximumFractionDigits: size < 10 ? 1 : 0 }).format(size);
 }
 
-export function storageDay(isoDate: string, locale: string): string {
-	if (!isoDate) return '';
-	return new Date(isoDate).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
-}
-
 export function filled(template: string, values: Record<string, string>): string {
 	return Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), template);
-}
-
-export function invoiceDay(isoDate: string, locale: string): string {
-	return new Date(isoDate).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export function invoiceAmount(invoice: Pick<CompanyInvoice, 'amount' | 'currency'>, locale: string): string {

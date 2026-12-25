@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'bun:test';
+import { defaultLeavePolicy } from '../../../src/lib/attendance/leave-policy-defaults';
 import {
 	createLeaveType,
+	leaveTypeAsRecorded,
 	leaveTypeIsValid,
+	leaveTypeMustStayActive,
 	leaveTypeWithBalanceMode
 } from '../../../src/routes/admin/attendance-leave-policy-model';
-import type { LeaveType } from '../../../src/routes/admin/admin-types';
+import type { AttendanceLeavePolicy, LeaveType } from '../../../src/routes/admin/admin-types';
 
 function annualLeaveType(): LeaveType {
 	return {
@@ -68,5 +71,25 @@ describe('attendance leave policy model', () => {
 
 		expect(created).toEqual(leaveTypeWithBalanceMode(created, 'none'));
 		expect(created.includeInSummary).toBe(false);
+	});
+
+	test('annual leave can be taken out of use only when nothing counts on it', () => {
+		const annual = annualLeaveType();
+		const drawsOnAnnual: LeaveType = { ...createLeaveType(1), id: 'custom-family', name: '가족돌봄 휴가', balanceMode: 'annual' };
+		const managed: AttendanceLeavePolicy = { ...defaultLeavePolicy(), balanceTrackingMode: 'managed', leaveTypes: [annual] };
+		const unlimited: AttendanceLeavePolicy = { ...managed, balanceTrackingMode: 'unlimited' };
+
+		expect(leaveTypeMustStayActive(annual, managed)).toBe(true);
+		expect(leaveTypeMustStayActive(annual, unlimited)).toBe(false);
+		expect(leaveTypeMustStayActive(annual, { ...unlimited, leaveTypes: [annual, drawsOnAnnual] })).toBe(true);
+		expect(leaveTypeMustStayActive(annual, { ...unlimited, leaveTypes: [annual, { ...drawsOnAnnual, isActive: false }] })).toBe(false);
+		expect(leaveTypeMustStayActive(drawsOnAnnual, managed)).toBe(false);
+	});
+
+	test('a leave type out of use is never counted in the summary', () => {
+		const annual = annualLeaveType();
+
+		expect(leaveTypeAsRecorded(annual)).toEqual(annual);
+		expect(leaveTypeAsRecorded({ ...annual, isActive: false })).toEqual({ ...annual, isActive: false, includeInSummary: false });
 	});
 });

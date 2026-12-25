@@ -1,32 +1,32 @@
 export const skillsText = {
 	ko: {
-		title: '스킬',
-		description: '에이전트가 실제로 읽어들인 스킬과, 이 컴퓨터가 만족시키지 못한 스킬입니다.',
+		title: '설치된 스킬',
+		description: '호스트가 읽어들인 스킬입니다.',
+		count: '{count}개',
 		refresh: '새로고침',
 		loadError: '스킬 목록을 불러오지 못했습니다.',
 		empty: '에이전트가 읽어들인 스킬이 없습니다.',
-		loadedCount: '읽어들임 {count}개',
-		unavailableCount: '사용 불가 {count}개',
-		unavailableTitle: '사용 불가',
-		unavailableDescription: '이 컴퓨터가 갖추지 못한 것이 있어 에이전트가 쓰지 않는 스킬입니다.',
+		unavailable: '사용 불가',
+		unavailableDescription: '이 컴퓨터가 갖추지 못한 것이 있어 쓰지 않습니다.',
 		missingEnvironment: '없는 환경 변수',
 		missingAnyFile: '이 중 하나가 필요한 파일',
-		toolReferences: '사용하는 도구',
-		rootLabel: '읽어온 위치'
+		rootsAndTools: '읽어온 위치와 사용하는 도구',
+		rootLabel: '읽어온 위치',
+		noTools: '도구 없음'
 	},
 	en: {
-		title: 'Skills',
-		description: 'Which skills the agent actually loaded, and which ones this computer cannot satisfy.',
+		title: 'Installed skills',
+		description: 'Skills the host has loaded.',
+		count: '{count}',
 		refresh: 'Refresh',
 		loadError: 'Could not load the skill inventory.',
-		empty: 'The agent loaded no skills.',
-		loadedCount: '{count} loaded',
-		unavailableCount: '{count} unavailable',
-		unavailableTitle: 'Unavailable',
-		unavailableDescription: 'Skills the agent leaves out because this computer lacks something they need.',
+		empty: 'Intern Kim loaded no skills.',
+		unavailable: 'Unavailable',
+		unavailableDescription: 'Not used, because this computer lacks something it needs.',
 		missingEnvironment: 'Missing environment',
 		missingAnyFile: 'Needs one of these files',
-		toolReferences: 'Tools used',
-		rootLabel: 'Read from'
+		rootsAndTools: 'Where they were read from and the tools they use',
+		rootLabel: 'Read from',
+		noTools: 'no tools'
 	}
 };

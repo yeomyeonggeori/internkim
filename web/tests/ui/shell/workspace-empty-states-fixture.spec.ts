@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from './workspace-loading-fixture';
 import { everyScreen } from '../support/screen-widths';
@@ -186,25 +186,51 @@ test('files keep loaded records through a failed refresh instead of switching to
 	await capture(page, 'files', 'retained-error');
 });
 
-for (const status of [503, 403]) for (const kind of ['skills', 'learned-skills']) {
+const learnedProcedure = 'Synthetic learned procedure';
+const skillBlocks = [
+	{ kind: 'skills', title: '설치된 스킬', refresh: '새로고침', listed: 'fixture-loaded-skill', capability: 'person.skills.list', empty: '에이전트가 읽어들인 스킬이 없습니다.' },
+	{ kind: 'learned-skills', title: '배운 절차', refresh: '배운 절차 새로고침', listed: learnedProcedure, capability: 'person.agent_learning.skills.list', empty: '아직 배운 절차가 없습니다.' }
+];
+
+function settingsBlock(page: Page, title: string) {
+	return page.getByRole('region', { name: title, exact: true });
+}
+
+function refreshOf(procedures: Locator) {
+	return procedures.getByRole('button', { name: '배운 절차 새로고침', exact: true });
+}
+
+async function lockTheProcedure(page: Page) {
+	await page.getByRole('button', { name: `${learnedProcedure} 더보기`, exact: true }).click();
+	await page.getByRole('menuitem', { name: '더 고치지 않게', exact: true }).click();
+}
+
+for (const status of [503, 403]) for (const { kind, title, refresh, listed, capability, empty } of skillBlocks) {
 	test(`admin ${kind} retains transient failures and clears denied data on ${status}`, async ({ page }) => {
 		test.skip(phase === 'before', 'Behavioral checks for denial-safe retained data');
 		const fixture = new EmptyWorkspaceFixture();
 		fixture.empty = false;
 		await prepareAdmin(page, fixture);
-		await page.goto(kind === 'skills' ? '/example-co/settings/host' : '/example-co/settings/agent');
-		const title = kind === 'skills' ? '스킬' : '스스로 배우기';
-		const name = kind === 'skills' ? 'fixture-loaded-skill' : 'Synthetic learned procedure';
-		const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: new RegExp(`^${title}$`) }) });
-		await expect(card.getByText(name, { exact: true })).toBeVisible();
-		await card.scrollIntoViewIfNeeded();
-		fixture.statuses.set(kind === 'skills' ? 'person.skills.list' : 'person.agent_learning.skills.list', status);
-		await card.getByRole('button', { name: '새로고침', exact: true }).click();
+		await page.goto('/example-co/settings/skills');
+		const block = settingsBlock(page, title);
+		await expect(block.getByText(listed, { exact: true })).toBeVisible();
+		await block.scrollIntoViewIfNeeded();
+		fixture.statuses.set(capability, status);
+		await block.getByRole('button', { name: refresh, exact: true }).click();
 		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
-		if (status === 403) await expect(card.getByText(name, { exact: true })).toHaveCount(0);
-		else await expect(card.getByText(name, { exact: true })).toBeVisible();
-		await expect(card.locator('[data-slot="empty"]')).toHaveCount(0);
+		if (status === 403) await expect(block.getByText(listed, { exact: true })).toHaveCount(0);
+		else await expect(block.getByText(listed, { exact: true })).toBeVisible();
+		await expect(block.getByText(empty)).toHaveCount(0);
 		await capture(page, kind, status === 403 ? 'denied' : 'retained-error');
+	});
+}
+
+for (const { kind, title, empty } of skillBlocks) {
+	test(`admin ${kind} says so when nothing is there`, async ({ page }) => {
+		test.skip(phase === 'before', 'The sentence a denied block must not show');
+		await prepareAdmin(page, new EmptyWorkspaceFixture());
+		await page.goto('/example-co/settings/skills');
+		await expect(settingsBlock(page, title).getByText(empty)).toBeVisible();
 	});
 }
 
@@ -225,32 +251,32 @@ for (const deniedBy of ['newer-refresh', 'history']) {
 			await wait(name);
 		};
 		await prepareAdmin(page, fixture);
-		await page.goto('/example-co/settings/agent');
-		const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
-		const skill = card.getByText('Synthetic learned procedure', { exact: true });
+		await page.goto('/example-co/settings/skills');
+		const procedures = settingsBlock(page, '배운 절차');
+		const skill = procedures.getByText(learnedProcedure, { exact: true });
 		await expect(skill).toBeVisible();
-		await card.getByRole('button', { name: '새로고침', exact: true }).click();
+		await refreshOf(procedures).click();
 		await expect.poll(() => reads).toBe(2);
 		if (deniedBy === 'history') {
 			fixture.statuses.set('person.agent_learning.skills.get', 403);
-			await card.getByRole('button', { name: '내용과 이력', exact: true }).click();
+			await procedures.getByRole('button', { name: `${learnedProcedure} 내용과 이력`, exact: true }).click();
 		} else {
 			fixture.statuses.set(capability, 403);
-			await card.getByRole('button', { name: '더 고치지 않게', exact: true }).click();
+			await lockTheProcedure(page);
 			await expect.poll(() => reads).toBe(3);
 		}
 		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 		await expect(skill).toHaveCount(0);
-		await expect(card.getByRole('button', { name: '새로고침', exact: true })).toBeEnabled();
+		await expect(refreshOf(procedures)).toBeEnabled();
 		fixture.statuses.clear();
 		releaseOlder();
 		await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 		await expect(skill).toHaveCount(0);
 		await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
-		await card.getByRole('button', { name: '새로고침', exact: true }).click();
+		await refreshOf(procedures).click();
 		await expect(skill).toBeVisible();
 		const previousActions = actions;
-		await card.getByRole('button', { name: '더 고치지 않게', exact: true }).click();
+		await lockTheProcedure(page);
 		await expect.poll(() => actions).toBe(previousActions + 1);
 	});
 }
@@ -268,18 +294,18 @@ test('learned skills denial ends loading while a sibling hangs and allows a new 
 		await wait(name);
 	};
 	await prepareAdmin(page, fixture);
-	await page.goto('/example-co/settings/agent');
-	const card = page.locator('[data-slot="card"]').filter({ has: page.locator('[data-slot="card-title"]').filter({ hasText: /^스스로 배우기$/ }) });
-	const skill = card.getByText('Synthetic learned procedure', { exact: true });
+	await page.goto('/example-co/settings/skills');
+	const procedures = settingsBlock(page, '배운 절차');
+	const skill = procedures.getByText(learnedProcedure, { exact: true });
 	await expect(skill).toBeVisible();
 	fixture.statuses.set('person.agent_learning.skills.list', 403);
-	await card.getByRole('button', { name: '새로고침', exact: true }).click();
+	await refreshOf(procedures).click();
 	await expect.poll(() => settingsReads).toBe(2);
 	await expect(page.locator('[data-slot="notice"]').first()).toBeVisible();
 	await expect(skill).toHaveCount(0);
-	await expect(card.getByRole('button', { name: '새로고침', exact: true })).toBeEnabled();
+	await expect(refreshOf(procedures)).toBeEnabled();
 	fixture.statuses.clear();
-	await card.getByRole('button', { name: '새로고침', exact: true }).click();
+	await refreshOf(procedures).click();
 	await expect(skill).toBeVisible();
 	releaseSettings();
 	await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

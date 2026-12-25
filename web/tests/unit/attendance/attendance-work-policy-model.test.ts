@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+	changeAttendanceWorkPolicyRevision,
 	copyAttendanceWorkPolicyRevision,
 	currentAttendanceWorkPolicyRevision,
 	attendanceMonthlyTargetMinutes,
@@ -69,6 +70,23 @@ describe('attendance work policy model', () => {
 		expect(
 			roundedTarget.dailyTargetMinutes * roundedTarget.workingWeekdays.length
 		).toBe(roundedTarget.weeklyTargetMinutes);
+	});
+
+	test('keeps a fixed week in step with its hours and breaks', () => {
+		const fixed = setAttendanceWorkMode(revision(), 'fixed');
+
+		const startsLater = changeAttendanceWorkPolicyRevision(fixed, { fixedStartTime: '10:00' });
+		expect(startsLater.dailyTargetMinutes).toBe(420);
+		expect(startsLater.weeklyTargetMinutes).toBe(2100);
+		expect(startsLater.referenceStartTime).toBe('10:00');
+
+		const withoutBreaks = changeAttendanceWorkPolicyRevision(fixed, { breakPeriods: [] });
+		expect(withoutBreaks.dailyTargetMinutes).toBe(540);
+		expect(withoutBreaks.weeklyTargetMinutes).toBe(2700);
+	});
+
+	test('leaves the target of a flexible week alone when a break is removed', () => {
+		expect(changeAttendanceWorkPolicyRevision(revision(), { breakPeriods: [] })).toEqual({ ...revision(), breakPeriods: [] });
 	});
 
 	test('derives fixed target after subtracting overlapping breaks', () => {

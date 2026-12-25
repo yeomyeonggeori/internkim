@@ -1,76 +1,50 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
 	import { Meter } from '$lib/components/ui/meter';
-	import { saveCreditUsageLimit, type CompanyCredits } from '$lib/company/credits';
+	import type { CompanyCredits } from '$lib/company/credits';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { untrack } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import { billingText } from './billing-text';
 	import { creditCount, filled } from './billing-format';
+	import { billingText } from './billing-text';
+	import { BillingUsageLimitState } from './billing-usage-limit-state.svelte';
+	import SettingsBlock from './settings-block.svelte';
+	import SettingsRow from './settings-row.svelte';
 
 	let { credits, onchange }: { credits: CompanyCredits; onchange: () => void } = $props();
 
 	const text = createPageText(billingText);
 	const fieldID = $props.id();
 	const nearLimitShare = 0.8;
-
-	const savedLimit = $derived(credits.usageLimit);
-	let limit = $state(0);
-	let shownLimit = 0;
-	let isSaving = $state(false);
-
-	$effect.pre(() => {
-		const isUntouched = untrack(() => limit) === shownLimit;
-		shownLimit = savedLimit;
-		if (isUntouched) limit = savedLimit;
-	});
-
-	const isValid = $derived(Number.isInteger(limit) && limit > 0);
-
-	async function save() {
-		isSaving = true;
-		try {
-			await saveCreditUsageLimit(limit);
-			toast.success(text.saved);
-			onchange();
-		} catch (error) {
-			toast.error(userFacingFailure('settings billing member usage card request failed', error, { failed: text.saveFailed }));
-		} finally {
-			isSaving = false;
-		}
-	}
+	const usageLimit = new BillingUsageLimitState(
+		text,
+		() => credits.usageLimit,
+		() => onchange()
+	);
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title>{text.memberUsage}</Card.Title>
-		<Card.Description>{text.memberUsageDescription}</Card.Description>
-	</Card.Header>
-	<Card.Content class="grid gap-5">
-		<div class="flex items-end gap-2">
-			<div class="grid gap-2">
-				<Label for="{fieldID}-limit">{text.usageLimit}</Label>
-				<Input id="{fieldID}-limit" type="number" min="1" class="w-32" bind:value={limit} disabled={isSaving} />
-			</div>
-			<Button variant="outline" onclick={save} disabled={isSaving || !isValid || limit === credits.usageLimit}>{text.save}</Button>
-		</div>
-		<ul class="grid gap-3">
+<SettingsBlock title={text.memberUsage} description={text.memberUsageDescription}>
+	<SettingsRow title={text.usageLimit} labelFor="limit-{fieldID}" isField>
+		{#snippet control()}
+			<Input id="limit-{fieldID}" type="number" min="1" bind:value={usageLimit.limit} disabled={usageLimit.isSaving} />
+			<Button variant="outline" aria-label={text.saveUsageLimit} disabled={!usageLimit.canBeSaved} onclick={() => void usageLimit.save()}>
+				{text.save}
+			</Button>
+		{/snippet}
+	</SettingsRow>
+	{#if credits.members.length > 0}
+		<ul aria-label={text.memberUsage} class="grid grid-cols-[fit-content(40%)_minmax(0,1fr)_max-content] gap-x-4 divide-y">
 			{#each credits.members as member (member.personID)}
 				{@const isNearLimit = member.creditsUsed >= credits.usageLimit * nearLimitShare}
-				<li class="grid grid-cols-[6rem_minmax(0,1fr)_7rem] items-center gap-3 text-sm">
-					<span class="truncate font-medium">{member.name}</span>
+				<li class="col-span-full grid grid-cols-subgrid items-center px-4 py-3">
+					<span class="min-w-16 text-sm font-medium break-keep wrap-anywhere">{member.name}</span>
 					<Meter
 						value={Math.min(member.creditsUsed, credits.usageLimit)}
 						max={credits.usageLimit}
-						aria-label={member.name}
+						aria-label={filled(text.memberUsageOf, { name: member.name })}
 						class={isNearLimit ? '[--meter-background:var(--destructive)]' : ''}
 					/>
-					<span class="text-right tabular-nums {isNearLimit ? 'text-destructive' : 'text-muted-foreground'}">
+					<span class={['text-right text-[13px] tabular-nums', isNearLimit ? 'text-destructive' : 'text-muted-foreground']}>
 						{filled(text.memberUsed, {
 							used: creditCount(member.creditsUsed, currentLocale.value),
 							limit: creditCount(credits.usageLimit, currentLocale.value)
@@ -79,5 +53,5 @@
 				</li>
 			{/each}
 		</ul>
-	</Card.Content>
-</Card.Root>
+	{/if}
+</SettingsBlock>

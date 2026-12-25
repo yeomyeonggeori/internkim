@@ -74,7 +74,7 @@ for (const app of apps) {
 
 		await page.goto('/example-co/settings/notifications/');
 		await expect(page.getByText('이 기기가 이 앱의 알림을 막고 있습니다.', { exact: false })).toBeVisible();
-		await page.getByRole('button', { name: '이 기기에서 알림 받기' }).click();
+		await page.getByRole('switch', { name: '이 기기에서 알림 받기' }).click();
 
 		const dialog = page.getByRole('alertdialog', { name: '알림이 꺼져 있어요' });
 		await dialog.getByRole('button', { name: '설정으로 이동' }).click();
@@ -95,7 +95,7 @@ test('an app too old to open the settings says where to allow notifications', as
 	await blockNotificationsOnTheDevice(page);
 
 	await page.goto('/example-co/settings/notifications/');
-	await page.getByRole('button', { name: '이 기기에서 알림 받기' }).click();
+	await page.getByRole('switch', { name: '이 기기에서 알림 받기' }).click();
 	const dialog = page.getByRole('alertdialog', { name: '알림이 꺼져 있어요' });
 	await expect(dialog).toBeVisible();
 	await refuseCommand(page, 'plugin:opener|open_url');
@@ -112,7 +112,7 @@ test('a browser that blocks notifications explains where to allow them instead o
 
 	await page.goto('/example-co/settings/notifications/');
 	await expect(page.getByText('브라우저가 이 사이트의 알림을 막고 있습니다.', { exact: false })).toBeVisible();
-	await page.getByRole('button', { name: '이 기기에서 알림 받기' }).click();
+	await page.getByRole('switch', { name: '이 기기에서 알림 받기' }).click();
 
 	const dialog = page.getByRole('alertdialog', { name: '알림이 꺼져 있어요' });
 	await expect(dialog).toBeVisible();

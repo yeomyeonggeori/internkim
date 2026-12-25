@@ -8,8 +8,8 @@ async function outcome(...scenario: string[]): Promise<unknown> {
 describe('a remembered document is shown but not editable until this visit has read it', () => {
 	test('leave policy', async () => {
 		expect(await outcome('leave-policy')).toEqual({
-			remembered: { showsOld: true, showsNew: false, canRename: false, canAdd: false, canChangeTracking: false },
-			fresh: { showsOld: false, showsNew: true, canRename: true, canAdd: true, canChangeTracking: true }
+			remembered: { showsOld: true, showsNew: false, canEdit: false, canAdd: false, canChangeTracking: false },
+			fresh: { showsOld: false, showsNew: true, canEdit: true, canAdd: true, canChangeTracking: true }
 		});
 	}, ownProcessTimeoutMilliseconds);
 
@@ -37,8 +37,8 @@ describe('a refused read ends its placeholders for good', () => {
 		expect(await outcome('leave-policy-refused')).toEqual({ pendingSkeletons: true, skeletons: 0, saysWhy: '휴가 설정을 불러오지 못했습니다.' });
 	}, ownProcessTimeoutMilliseconds);
 
-	test('circles after a member is opened', async () => {
-		expect(await outcome('circles-room-refused')).toEqual({ skeletons: 0, saysWhy: '자료를 불러오지 못했습니다.' });
+	test('circles whose categories were refused', async () => {
+		expect(await outcome('circles-room-refused')).toEqual({ pendingSkeletons: true, shown: true, skeletons: 0, saysWhy: '자료를 불러오지 못했습니다.' });
 	}, ownProcessTimeoutMilliseconds);
 
 	test('company fields after a field is published', async () => {

@@ -101,14 +101,16 @@ if (scenario === 'leave-policy') {
 	answer.read.remember(policyWith('지난 휴가'));
 	mock.module('../../../src/routes/settings/settings-reads', () => ({ attendanceLeavePolicyRead: answer.read }));
 	const { default: LeavePolicy } = await import('../../../src/routes/admin/attendance-leave-policy-settings.svelte');
-	mount(LeavePolicy, { target, props: { adminBaseURL: '', text } });
+	mount(LeavePolicy, { target });
 	await settled();
+	const editAnnualLabel = text.attendanceSettings.editNamed.replace('{name}', '샘플 연차');
+	const trackingModes = () => [...target.querySelectorAll('[role="radio"]')];
 	const look = () => ({
 		showsOld: target.textContent?.includes('지난 휴가'),
 		showsNew: target.textContent?.includes('새로 더한 휴가'),
-		canRename: !fieldAt('#leave-name').disabled,
+		canEdit: target.querySelector<HTMLButtonElement>(`[aria-label="${editAnnualLabel}"]`)?.disabled === false,
 		canAdd: !buttonNamed(text.attendanceSettings.add).disabled,
-		canChangeTracking: !target.querySelector('[data-testid="leave-balance-tracking-unlimited"]')?.hasAttribute('disabled')
+		canChangeTracking: trackingModes().length === 2 && trackingModes().every((mode) => !mode.hasAttribute('disabled'))
 	});
 	const remembered = look();
 	await answer.arrive(policyWith('새로 더한 휴가'));
@@ -117,7 +119,7 @@ if (scenario === 'leave-policy') {
 	const answer = new Answer<AttendanceLeavePolicy>();
 	mock.module('../../../src/routes/settings/settings-reads', () => ({ attendanceLeavePolicyRead: answer.read }));
 	const { default: LeavePolicy } = await import('../../../src/routes/admin/attendance-leave-policy-settings.svelte');
-	mount(LeavePolicy, { target, props: { adminBaseURL: '', text } });
+	mount(LeavePolicy, { target });
 	await settled();
 	const pendingSkeletons = skeletonCount() > 0;
 	await answer.refuse();
@@ -144,22 +146,25 @@ if (scenario === 'leave-policy') {
 	circles.read.remember([circle]);
 	mock.module('../../../src/routes/settings/settings-reads', () => ({ circlesRead: circles.read, companyPeopleRead: people.read, dataRoomRead: room.read }));
 	const { default: Circles } = await import('../../../src/routes/settings/circles.svelte');
+	const { CompanyCirclesState } = await import('../../../src/routes/settings/company-circles-state.svelte');
 	const { dataRoomText } = await import('../../../src/lib/data-room/text');
 	const circleText = createPageText(dataRoomText);
+	const choosable = new CompanyCirclesState(circleText);
+	void choosable.load();
 	mount(Circles, { target });
 	await people.arrive([person]);
-	const look = () => ({ shown: target.textContent?.includes('샘플 서클'), canChoose: !buttonNamed(circleText.chooseCircles).disabled });
+	const showsTheCircle = () => target.textContent?.includes('샘플 서클');
 	if (scenario === 'circles') {
 		await room.arrive({ categories: [], canManage: true });
-		const remembered = { ...look(), canEditCircle: !buttonNamed('샘플 서클').disabled };
+		const look = () => ({ shown: showsTheCircle(), canChoose: choosable.isFresh, canEditCircle: !buttonNamed(circleText.edit).disabled });
+		const remembered = look();
 		await circles.arrive([circle]);
-		console.log(JSON.stringify({ remembered, fresh: { ...look(), canEditCircle: !buttonNamed('샘플 서클').disabled } }));
+		console.log(JSON.stringify({ remembered, fresh: look() }));
 	} else {
 		await circles.arrive([circle]);
+		const pendingSkeletons = skeletonCount() > 0;
 		await room.refuse();
-		buttonNamed(circleText.chooseCircles).click();
-		flushSync();
-		console.log(JSON.stringify({ skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
+		console.log(JSON.stringify({ pendingSkeletons, shown: showsTheCircle(), skeletons: skeletonCount(), saysWhy: shownNoticeTitles() }));
 	}
 } else if (scenario === 'company-fields') {
 	const circles = new Answer<(typeof circle)[]>();
@@ -184,8 +189,8 @@ if (scenario === 'leave-policy') {
 	mock.module('../../../src/routes/settings/settings-reads', () => ({ companyHolidaysRead: answer.read }));
 	mock.module('../../../src/routes/admin/company-holidays-api', () => ({ createCompanyHoliday: async () => added, updateCompanyHoliday: async () => added, deleteCompanyHoliday: async () => {} }));
 	const { CompanyHolidaySettingsState } = await import('../../../src/routes/admin/company-holiday-settings-state.svelte');
-	const state = new CompanyHolidaySettingsState();
-	state.sync('', text.companyHolidays);
+	const state = new CompanyHolidaySettingsState(text.companyHolidays);
+	void state.load();
 	if (process.argv[3] === 'refused') await answer.refuse();
 	const arriveLate = answer.startAnother();
 	state.startCreate();

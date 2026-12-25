@@ -1,5 +1,7 @@
 export const myProfileText = {
 	ko: {
+		details: '내 정보',
+		account: '계정',
 		pictureChoose: '사진 바꾸기',
 		pictureChanged: '사진을 바꿨습니다.',
 		pictureFailed: '사진을 바꾸지 못했습니다.',
@@ -13,7 +15,9 @@ export const myProfileText = {
 		saveFailed: '저장하지 못했습니다.',
 		loadFailed: '내 프로필을 불러오지 못했습니다.',
 		logOut: '로그아웃',
+		logOutEffect: '이 기기에서 나갑니다.',
 		accountDelete: '계정 삭제',
+		accountDeleteEffect: '다시 로그인할 수 없고 개인 정보가 지워집니다. 이름과 메시지, 업무, 근태 기록은 회사에 남습니다.',
 		accountDeleteTitle: '계정을 삭제할까요?',
 		accountDeleteDescription: '다시 로그인할 수 없고, 이메일, 사진, 전화번호, 알림 설정 같은 개인 정보가 지워집니다. 이름과 메시지, 업무, 근태 기록은 회사에 남습니다. 되돌릴 수 없습니다. 계속하려면 이메일 주소를 입력하세요.',
 		accountDeleteFailed: '계정을 삭제하지 못했습니다.',
@@ -23,6 +27,8 @@ export const myProfileText = {
 		accountDeleteLastAdministratorDescription: '설정의 구성원에서 다른 관리자를 먼저 정해 주세요.'
 	},
 	en: {
+		details: 'My details',
+		account: 'Account',
 		pictureChoose: 'Change picture',
 		pictureChanged: 'Your picture was changed.',
 		pictureFailed: 'Your picture could not be changed.',
@@ -36,7 +42,9 @@ export const myProfileText = {
 		saveFailed: 'This could not be saved.',
 		loadFailed: 'Your profile could not be loaded.',
 		logOut: 'Log out',
+		logOutEffect: 'Signs you out of this device.',
 		accountDelete: 'Delete account',
+		accountDeleteEffect: 'You will not be able to sign in again, and your personal details are erased. Your name, messages, tasks and attendance stay with the company.',
 		accountDeleteTitle: 'Delete your account?',
 		accountDeleteDescription: 'You will not be able to sign in again, and personal details such as your email address, picture, phone number and notification settings are erased. Your name, messages, tasks and attendance stay with the company. This cannot be undone. Type your email address to continue.',
 		accountDeleteFailed: 'Your account could not be deleted.',

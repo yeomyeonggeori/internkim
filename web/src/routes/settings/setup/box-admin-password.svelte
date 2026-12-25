@@ -1,114 +1,74 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
-	import { onDestroy, onMount } from 'svelte';
+	import type { AdminPasswordStatus, ConnectedBox } from '$lib/company/box';
 	import { Button } from '$lib/components/ui/button';
-	import * as Field from '$lib/components/ui/field';
-	import { Input } from '$lib/components/ui/input';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import { minimumAdminPasswordLength, type AdminPasswordStatus, type ConnectedBox } from '$lib/company/box';
-	import { fetchAdminPasswordStatus, setBoxAdminPassword } from './box-admin-password-client';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import { onMount } from 'svelte';
+	import SettingsRow from '../settings-row.svelte';
+	import { fetchAdminPasswordStatus } from './box-admin-password-client';
+	import BoxAdminPasswordForm from './box-admin-password-form.svelte';
+	import RowLine from './row-line.svelte';
 	import { hostSetupText } from './text';
 
-	let { box }: { box: ConnectedBox } = $props();
+	let { box, changeLabel }: { box: ConnectedBox; changeLabel: string } = $props();
 
 	const text = createPageText(hostSetupText);
-	const pollMilliseconds = 5000;
+	const refreshMilliseconds = 5000;
 
 	let status = $state<AdminPasswordStatus | null>(null);
-	let isFormOpen = $state(false);
-	let password = $state('');
-	let confirmation = $state('');
-	let isSending = $state(false);
-	let errorMessage = $state('');
-	let pollTimer: ReturnType<typeof setInterval> | undefined;
+	let hasSeenAChange = $state(false);
+	let loadError = $state('');
+	let isDialogOpen = $state(false);
 
-	const hasEverBeenSet = $derived(status !== null && (status.pendingSettingID !== null || status.outcome !== null));
+	const hasAccount = $derived(status?.hasAdminAccount ?? box.hasAdminAccount);
 	const isWaitingForTheBox = $derived(Boolean(status?.pendingSettingID));
+	const progress = $derived(status ? progressOf(status) : '');
 
 	onMount(() => {
 		void refresh();
-		pollTimer = setInterval(() => void refreshWhileUnsettled(), pollMilliseconds);
+		const timer = setInterval(() => {
+			if (!status?.hasAdminAccount || isWaitingForTheBox) void refresh();
+		}, refreshMilliseconds);
+		return () => clearInterval(timer);
 	});
-	onDestroy(() => clearInterval(pollTimer));
+
+	function show(changed: AdminPasswordStatus) {
+		status = changed;
+		if (changed.pendingSettingID) hasSeenAChange = true;
+	}
+
+	function progressOf({ pendingSettingID, outcome }: AdminPasswordStatus): string {
+		if (pendingSettingID) return text.adminPasswordApplying;
+		if (!outcome) return text.adminPasswordNotSet;
+		if (outcome.result === 'failed') return text.adminPasswordFailed;
+		return hasSeenAChange ? text.adminPasswordApplied : '';
+	}
 
 	async function refresh() {
 		try {
-			status = await fetchAdminPasswordStatus(box);
-			if (status.hasAdminAccount && !hasEverBeenSet) isFormOpen = true;
+			show(await fetchAdminPasswordStatus(box));
+			loadError = '';
 		} catch (error) {
-			errorMessage = userFacingFailure('settings setup box admin password request failed', error, { failed: text.boxFailed });
+			loadError = userFacingFailure('settings setup box admin password request failed', error, { failed: text.boxFailed });
 		}
-	}
-
-	async function refreshWhileUnsettled() {
-		if (status?.hasAdminAccount && !isWaitingForTheBox) return;
-		await refresh();
-	}
-
-	function problemWith(typed: string, confirmed: string): string {
-		if (typed.length < minimumAdminPasswordLength) return text.adminPasswordTooShort.replace('{count}', String(minimumAdminPasswordLength));
-		if (typed !== confirmed) return text.adminPasswordMismatch;
-		return '';
-	}
-
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
-		errorMessage = problemWith(password, confirmation);
-		if (errorMessage) return;
-		isSending = true;
-		try {
-			status = (await setBoxAdminPassword(box, password)).status;
-			isFormOpen = false;
-			password = '';
-			confirmation = '';
-		} catch (error) {
-			errorMessage = userFacingFailure('settings setup box admin password request failed', error, { failed: text.boxFailed });
-		} finally {
-			isSending = false;
-		}
-	}
-
-	function closeForm() {
-		isFormOpen = false;
-		password = '';
-		confirmation = '';
-		errorMessage = '';
 	}
 </script>
 
-{#if status?.hasAdminAccount}
-	<div class="grid gap-2">
-		{#if isFormOpen}
-			<form class="grid gap-2" onsubmit={submit}>
-				<p class="text-sm font-medium">{text.adminPasswordTitle}</p>
-				<p class="text-muted-foreground text-sm">{text.adminPasswordDescription}</p>
-				<Field.Field>
-					<Field.Label for="box-admin-password">{text.adminPassword}</Field.Label>
-					<Input id="box-admin-password" type="password" bind:value={password} autocomplete="new-password" />
-				</Field.Field>
-				<Field.Field>
-					<Field.Label for="box-admin-password-confirmation">{text.adminPasswordConfirm}</Field.Label>
-					<Input id="box-admin-password-confirmation" type="password" bind:value={confirmation} autocomplete="new-password" />
-				</Field.Field>
-				<div class="flex gap-2">
-					<Button type="submit" disabled={isSending}>{isSending ? text.adminPasswordApplying : text.adminPasswordApply}</Button>
-					{#if hasEverBeenSet}
-						<Button type="button" variant="ghost" onclick={closeForm} disabled={isSending}>{text.cancel}</Button>
-					{/if}
-				</div>
-			</form>
-		{:else}
-			<Button variant="outline" onclick={() => (isFormOpen = true)}>{text.adminPasswordChange}</Button>
-		{/if}
-
-		{#if isWaitingForTheBox}
-			<p role="status" class="text-sm">{text.adminPasswordApplying}</p>
-		{:else if status.outcome?.result === 'applied'}
-			<p role="status" class="text-sm">{text.adminPasswordApplied}</p>
-		{:else if status.outcome?.result === 'failed'}
-			<p role="status" class="text-sm">{text.adminPasswordFailed}</p>
-		{/if}
-
-		{#if errorMessage}<Field.Error>{errorMessage}</Field.Error>{/if}
-	</div>
+{#if hasAccount}
+	<SettingsRow title={text.adminPasswordTitle} description={text.adminPasswordDescription}>
+		{#snippet details()}
+			{#if progress}<RowLine role="status">{progress}</RowLine>{/if}
+			{#if loadError}<RowLine role="alert">{loadError}</RowLine>{/if}
+		{/snippet}
+		{#snippet control()}
+			<Button variant="outline" aria-label={changeLabel} onclick={() => (isDialogOpen = true)}>{text.change}</Button>
+		{/snippet}
+	</SettingsRow>
 {/if}
+
+<Dialog.Root bind:open={isDialogOpen}>
+	<Dialog.Content class="break-keep sm:max-w-md">
+		<BoxAdminPasswordForm {box} onSent={show} onClose={() => (isDialogOpen = false)} />
+	</Dialog.Content>
+</Dialog.Root>

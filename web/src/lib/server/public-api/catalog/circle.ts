@@ -11,7 +11,7 @@ export const circleSetInputSchema = z.strictObject({
 	name: z.string().trim().min(1).optional().describe('What people call a circle the company made. Required for one; a default circle takes none, because the product names it'),
 	readableCategories: z.array(z.string())
 });
-export const circleMemberSetInputSchema = z.strictObject({ memberID: z.string().uuid(), circleIDs: z.array(z.string()) });
+export const circleMemberSetInputSchema = z.strictObject({ memberID: z.guid(), circleIDs: z.array(z.string()) });
 export const circleChannelAddInputSchema = z.strictObject({
 	circleID: z.string().describe('The exact id of the circle, as circle_list shows it'),
 	name: z.string().trim().min(1).describe("What the channel is called on the messenger, usually the circle's own name")

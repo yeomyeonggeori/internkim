@@ -1,21 +1,21 @@
 <script lang="ts">
-	import { userFacingFailure } from '$lib/user-facing-failure';
+	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
-	import * as Card from '$lib/components/ui/card';
+	import * as Field from '$lib/components/ui/field';
 	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { connectMessengerAccount, type CredentialField, type CredentialRequirement } from '$lib/messenger/messenger-account';
-	import { messengerConnectionRead, messengerRequirementRead } from './settings-reads';
-	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
-	import { onMount } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import { companySettingsText } from './text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import { connectMessengerAccount, type CredentialRequirement } from '$lib/messenger/messenger-account';
+	import { userFacingFailure } from '$lib/user-facing-failure';
+	import MessageCircleIcon from '@lucide/svelte/icons/message-circle';
+	import { onMount, tick } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import SettingsBlock from './settings-block.svelte';
+	import { messengerConnectionRead, messengerRequirementRead } from './settings-reads';
+	import SettingsRow from './settings-row.svelte';
+	import { companySettingsText } from './text';
 
 	const text = createPageText(companySettingsText);
 	const fieldID = $props.id();
-	const unansweredFields: CredentialField[] = [{ name: 'unanswered', label: '', isSecret: true }];
 
 	let requirement = $state<CredentialRequirement | null>(messengerRequirementRead.value ?? null);
 	let answers = $state<Record<string, string>>(emptyAnswersOf(messengerRequirementRead.value ?? null));
@@ -24,8 +24,14 @@
 	let isConnectionPending = $state(messengerConnectionRead.value === undefined);
 	let isRequirementPending = $state(messengerRequirementRead.value === undefined);
 	let isConnecting = $state(false);
+	let isReconnecting = $state(false);
+	let answerFields = $state<HTMLElement | null>(null);
 
-	const shownFields = $derived(requirement?.fields ?? (isRequirementPending ? unansweredFields : []));
+	const isPending = $derived(isConnectionPending || isRequirementPending);
+	const fields = $derived(requirement?.fields ?? []);
+	const connectLabel = $derived(hasConnected ? text.messengerReconnect : text.messengerConnect);
+	const isReady = $derived(Boolean(requirement) && !isPending);
+	const isAsking = $derived(isReady && fields.length > 0 && (!hasConnected || isReconnecting));
 
 	onMount(() => {
 		void readWhetherIAmConnected();
@@ -66,6 +72,7 @@
 			const identity = await connectMessengerAccount(answers);
 			connectedAs = identity.name || identity.externalID;
 			hasConnected = true;
+			isReconnecting = false;
 			messengerConnectionRead.remember(true);
 			answers = Object.fromEntries(Object.keys(answers).map((field) => [field, '']));
 			toast.success(text.messengerConnected);
@@ -75,53 +82,65 @@
 			isConnecting = false;
 		}
 	}
+
+	async function startConnecting() {
+		if (fields.length === 0) return connect();
+		isReconnecting = true;
+		await tick();
+		answerFields?.querySelector('input')?.focus();
+	}
+
+	function stopReconnecting() {
+		answers = emptyAnswersOf(requirement);
+		isReconnecting = false;
+	}
+
+	function submitAnswers(event: SubmitEvent) {
+		event.preventDefault();
+		void connect();
+	}
 </script>
 
-<Card.Root>
-	<Card.Header>
-		<Card.Title class="flex items-center gap-2">
-			<MessageSquareIcon class="size-4 text-muted-foreground" />
-			{text.myMessenger}
-		</Card.Title>
-		<Card.Description>{text.myMessengerDescription}</Card.Description>
-	</Card.Header>
-	<Card.Content class="grid gap-4">
-		{#if !requirement && !isRequirementPending}
-			<p class="text-sm text-muted-foreground">{text.messengerUnavailable}</p>
-		{:else}
-			{#if isConnectionPending || isRequirementPending}<p role="status" aria-busy="true" aria-label={text.messengerLoading} class="sr-only"></p>{/if}
-			{#if isConnectionPending}
-				<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-40" /></div>
-			{:else if connectedAs}
-				<p class="text-sm text-muted-foreground">
-					{text.messengerConnectedAs.replace('{name}', connectedAs)}
-				</p>
-			{:else if hasConnected}
-				<p class="text-sm text-muted-foreground">{text.messengerAlreadyConnected}</p>
-			{/if}
-			{#each shownFields as field (field.name)}
-				<div class="grid gap-2">
-					{#if isRequirementPending && !requirement}<Skeleton aria-hidden="true" class="h-3.5 w-32" />
-					{:else}<Label for="{field.name}-{fieldID}">{field.label}</Label>{/if}
+{#snippet connectButton()}
+	<Button variant="outline" onclick={startConnecting} disabled={isConnecting}>{connectLabel}</Button>
+{/snippet}
+
+{#snippet answerForm()}
+	<form class="grid gap-3.5 py-1" onsubmit={submitAnswers}>
+		<div bind:this={answerFields} class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+			{#each fields as field (field.name)}
+				<Field.Field>
+					<Field.Label for="{field.name}-{fieldID}">{field.label}</Field.Label>
 					<Input
 						id="{field.name}-{fieldID}"
 						type={field.isSecret ? 'password' : 'text'}
 						bind:value={answers[field.name]}
 						autocomplete={field.isSecret ? 'current-password' : 'username'}
-						disabled={!requirement}
+						disabled={isConnecting}
 					/>
-				</div>
+				</Field.Field>
 			{/each}
-			<div>
-				<Button onclick={connect} disabled={!requirement || isConnectionPending || isConnecting}>
-					{#if isConnectionPending}
-						<Skeleton aria-hidden="true" class="h-3.5 w-12" />
-						<span class="sr-only">{text.messengerConnect}</span>
-					{:else}
-						{hasConnected ? text.messengerReconnect : text.messengerConnect}
-					{/if}
-				</Button>
-			</div>
-		{/if}
-	</Card.Content>
-</Card.Root>
+		</div>
+		<div class="flex justify-end gap-2">
+			{#if isReconnecting}
+				<Button variant="outline" onclick={stopReconnecting} disabled={isConnecting}>{text.cancel}</Button>
+			{/if}
+			<Button type="submit" disabled={isConnecting}>{connectLabel}</Button>
+		</div>
+	</form>
+{/snippet}
+
+<SettingsBlock title={text.myMessenger} description={text.myMessengerDescription}>
+	<SettingsRow
+		icon={MessageCircleIcon}
+		title={isPending ? text.messengerLoading : connectedAs || text.messengerAccount}
+		description={requirement ? '' : text.messengerUnavailable}
+		control={isReady && !isAsking ? connectButton : undefined}
+		below={isAsking ? answerForm : undefined}
+		{isPending}
+	>
+		{#snippet tags()}
+			<Badge variant={hasConnected ? 'secondary' : 'outline'}>{hasConnected ? text.messengerLinked : text.messengerNotLinked}</Badge>
+		{/snippet}
+	</SettingsRow>
+</SettingsBlock>
