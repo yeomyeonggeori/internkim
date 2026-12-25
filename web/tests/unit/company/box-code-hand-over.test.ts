@@ -41,17 +41,18 @@ describe('a code handed back', () => {
 
 	test('can be sent again, for the box this person asked about', () => {
 		const storage = emptyStorage();
-		waitForCodeOf(publicKey, storage, 0);
-		expect(isAwaitedCode(handed, storage, 1000)).toBe(true);
-		expect(isAwaitedCode(handed, storage, 1000)).toBe(true);
+		waitForCodeOf(publicKey, 'acme', storage, 0);
+		expect(isAwaitedCode(handed, 'acme', storage, 1000)).toBe(true);
+		expect(isAwaitedCode(handed, 'acme', storage, 1000)).toBe(true);
 	});
 
-	test('is refused when nobody asked, for another box, or long after', () => {
-		expect(isAwaitedCode(handed, emptyStorage(), 0)).toBe(false);
+	test('is refused when nobody asked, for another box or company, or long after', () => {
+		expect(isAwaitedCode(handed, 'acme', emptyStorage(), 0)).toBe(false);
 		const storage = emptyStorage();
-		waitForCodeOf(anotherKey, storage, 0);
-		expect(isAwaitedCode(handed, storage, 1000)).toBe(false);
-		waitForCodeOf(publicKey, storage, 0);
-		expect(isAwaitedCode(handed, storage, 16 * 60_000)).toBe(false);
+		waitForCodeOf(anotherKey, 'acme', storage, 0);
+		expect(isAwaitedCode(handed, 'acme', storage, 1000)).toBe(false);
+		waitForCodeOf(publicKey, 'acme', storage, 0);
+		expect(isAwaitedCode(handed, 'another', storage, 1000)).toBe(false);
+		expect(isAwaitedCode(handed, 'acme', storage, 16 * 60_000)).toBe(false);
 	});
 });

@@ -141,13 +141,13 @@ const secondKey = 'B'.repeat(43);
 
 async function withASecondBoxWaiting(page: Page): Promise<{ verified: unknown[]; claimed: unknown[]; unreadableReads: number }> {
 	const asked: { verified: unknown[]; claimed: unknown[]; unreadableReads: number } = { verified: [], claimed: [], unreadableReads: 0 };
-	await page.route('**/api/company/box/verification', async (route) => {
+	await page.context().route('**/api/company/box/verification', async (route) => {
 		asked.verified.push(route.request().postDataJSON());
 		await route.fulfill({
 			json: { ticket: 'T'.repeat(43), publicKey: secondKey, hostName: 'kimmini-2', publicAddress: '198.51.100.7', companyName: '샘플 회사' }
 		});
 	});
-	await page.route('**/api/company/box', async (route) => {
+	await page.context().route('**/api/company/box', async (route) => {
 		if (route.request().method() === 'POST') {
 			asked.claimed.push(route.request().postDataJSON());
 			await route.fulfill({ json: connected });
@@ -166,8 +166,9 @@ async function withASecondBoxWaiting(page: Page): Promise<{ verified: unknown[];
 
 async function askForTheCodeOf(page: Page, key: string) {
 	await page.evaluate(
-		(boxKey) => localStorage.setItem('internkim.box-waiting-for-its-code', JSON.stringify({ publicKey: boxKey, until: Date.now() + 60_000 })),
-		key
+		([boxKey, companySlug]) =>
+			localStorage.setItem('internkim.box-waiting-for-its-code', JSON.stringify({ companySlug, publicKey: boxKey, until: Date.now() + 60_000 })),
+		[key, exampleCompanySlug] as const
 	);
 }
 
@@ -183,16 +184,15 @@ test('a handed code waits for the box list before asking whether to add or repla
 	expect(asked.claimed).toEqual([]);
 });
 
-test('a cancelled connection goes on with the code that was already verified', async ({ page }) => {
+test('a cancelled connection goes on in another tab with the code that was already verified', async ({ page }) => {
 	const asked = await withASecondBoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
 	await expect(page.getByRole('button', { name: '연결 해제' })).toBeVisible({ timeout: 20_000 });
 	await askForTheCodeOf(page, secondKey);
-	for (const _ of ['first', 'again']) {
-		await page.goto('about:blank');
-		await page.goto(`${setupPath}/#box=${secondKey}&code=ABCD-EFGH`);
-		await expect(page.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeVisible({ timeout: 30_000 });
-		await page.getByRole('button', { name: '취소' }).click();
+	for (const tab of [await page.context().newPage(), await page.context().newPage()]) {
+		await tab.goto(`${setupPath}/#box=${secondKey}&code=ABCD-EFGH`);
+		await expect(tab.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeVisible({ timeout: 30_000 });
+		await tab.getByRole('button', { name: '취소' }).click();
 	}
 	expect(asked.verified).toEqual([{ publicKey: secondKey, pairingCode: 'ABCD-EFGH' }]);
 });

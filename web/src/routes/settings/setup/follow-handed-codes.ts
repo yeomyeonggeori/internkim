@@ -1,5 +1,6 @@
 import { replaceState } from '$app/navigation';
 import { page } from '$app/state';
+import { companySlugOf } from '$lib/company-path';
 import { followCodesHandedToTheApp, type HandedCode } from '$lib/native-shell/box-code';
 import { codeInHash, isAwaitedCode } from './box-code-hand-over';
 import type { BoxList } from './box-list-state.svelte';
@@ -8,7 +9,7 @@ const rereadMilliseconds = 2000;
 
 async function connectHandedCode(list: BoxList, handed: HandedCode): Promise<void> {
 	if (list.connectingKey !== '') return;
-	if (!isAwaitedCode(handed)) {
+	if (!isAwaitedCode(handed, companySlugOf(page.url.pathname))) {
 		list.refuseHandedCode();
 		return;
 	}

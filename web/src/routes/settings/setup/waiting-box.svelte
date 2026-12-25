@@ -34,7 +34,8 @@
 	const text = createPageText(hostSetupText);
 	const shortName = $derived(shortBoxName(box.publicKey));
 	const place = handOverPlace();
-	const codePage = $derived(codePageAddress(box, place, companySlugOf(page.url.pathname)));
+	const companySlug = $derived(companySlugOf(page.url.pathname));
+	const codePage = $derived(codePageAddress(box, place, companySlug));
 	const wayToTheCode = $derived(whereTheCodeIs());
 	let isReading = $state(false);
 	let isAskingForCode = $state(false);
@@ -77,7 +78,7 @@
 	}
 
 	function waitForItsCode() {
-		waitForCodeOf(box.publicKey);
+		waitForCodeOf(box.publicKey, companySlug);
 	}
 
 	function sendTypedCode(event: SubmitEvent) {
