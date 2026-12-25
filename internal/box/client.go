@@ -172,6 +172,28 @@ func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (Lea
 	return claim, nil
 }
 
+func (client Client) ReleaseTheCompany(ctx context.Context, identity Identity, epoch int64) (bool, error) {
+	body, errorValue := json.Marshal(map[string]int64{"epoch": epoch})
+	if errorValue != nil {
+		return false, errorValue
+	}
+	response, errorValue := client.post(ctx, identity, "/api/box/lease/released", body)
+	if errorValue != nil {
+		return false, errorValue
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return false, refusalOf(response, "releasing the company")
+	}
+	var answer struct {
+		IsReleased bool `json:"isReleased"`
+	}
+	if errorValue := json.NewDecoder(response.Body).Decode(&answer); errorValue != nil {
+		return false, fmt.Errorf("releasing the company: %w", errorValue)
+	}
+	return answer.IsReleased, nil
+}
+
 func (client Client) AimTheOtherBoxesAt(ctx context.Context, identity Identity, targetVersion string) ([]BoxShortOfRelease, error) {
 	body, errorValue := json.Marshal(map[string]string{"targetVersion": targetVersion})
 	if errorValue != nil {

@@ -1,6 +1,7 @@
 package blueclaw
 
 const (
+	boxStopTimeoutSeconds              = 600
 	CompanyHostTakeOverServiceName     = "internkim-take-over"
 	CompanyHostLiveDatabaseServiceName = "internkim-postgres-live"
 	CompanyHostLiveDatabasePath        = CompanyHostDatabaseDataPath + "-live"
@@ -29,6 +30,7 @@ func companyHostBoxService(layout CompanyHostLayout) CompanyHostService {
 		Description:         "internkim box, which a company claims from its own network",
 		Command:             []string{layout.CommandPath(), "box"},
 		RestartAfterSeconds: 30,
+		StopTimeoutSeconds:  boxStopTimeoutSeconds,
 	}
 }
 

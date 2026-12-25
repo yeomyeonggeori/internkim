@@ -640,6 +640,41 @@ describe('connecting an empty box', () => {
 		await client.storage.from('box_backup').remove(kept);
 	});
 
+	test('a follower takes the company at once from a holder that released it, and the holder keeps it when no follower does', async () => {
+		const stopping = await aCompany('stopping');
+		const first = await aBox();
+		const second = await aBox();
+		await claimWithCode(stopping.companyID, first.publicKey, await announcedCode(first));
+		await claimWithCode(stopping.companyID, second.publicKey, await announcedCode(second), 'add');
+		const holder = await boxOfPublicKey(client, first.publicKey);
+		if (!holder) throw new Error('a claimed box is found by its public key');
+		const sealed = { version: 1 as const, recipient: second.encryptionKey, enc: second.encryptionKey, ciphertext: 'a2V5' };
+		await keepSealedCompanyKeys(client, holder, [sealed]);
+		const held = await boxSessionFor(credentials, first.publicKey, environment, appURL);
+		if (!held?.lease) throw new Error('the holder is told its lease');
+		await boxSessionFor(credentials, second.publicKey, environment, appURL);
+		const kept = await followTheWholeLogOn(client, stopping.companyID, second.publicKey);
+		const { POST: releasedRoute } = await import('../../src/routes/api/box/lease/released/+server');
+		const releasing = async (box: Box, epoch: number) => {
+			const request = new Request('https://intern.example.test/api/box/lease/released', {
+				method: 'POST',
+				headers: { authorization: `Bearer ${await box.sign()}`, 'content-type': 'application/json' },
+				body: JSON.stringify({ epoch })
+			});
+			const response = await releasedRoute({ request, platform: { env: environment }, url: new URL(request.url) } as never);
+			expect(response.status).toBe(200);
+			return z.object({ isReleased: z.boolean() }).parse(await response.json()).isReleased;
+		};
+
+		expect(await releasing(second, held.lease.epoch)).toBe(false);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toMatchObject({ outcome: 'unbounded' });
+		expect(await releasing(first, held.lease.epoch)).toBe(true);
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.holdsTheCompany).toBe(true);
+		expect(await takeTheCompanyIfItsHolderStopped(credentials, second.publicKey)).toEqual({ outcome: 'taken', epoch: held.lease.epoch + 1, lapsesInMilliseconds: null });
+		expect((await boxSessionFor(credentials, first.publicKey, environment, appURL))?.holdsTheCompany).toBe(false);
+		await client.storage.from('box_backup').remove(kept);
+	});
+
 	test('the other boxes are aimed at the release the holder is about to take, and the holder waits for them', async () => {
 		const updating = await aCompany('updating');
 		const first = await aBox();
