@@ -2,6 +2,7 @@ package blueclaw
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -213,6 +214,7 @@ func CompanyHostSystemdUnits(layout CompanyHostLayout) []CompanyPackageUnit {
 type companyHostUnitOrdering struct {
 	SupplementaryGroups []string
 	After               []string
+	Before              []string
 	Wants               []string
 	Requires            []string
 	BindsTo             []string
@@ -229,6 +231,7 @@ func companyHostOrderingFor(serviceName string) companyHostUnitOrdering {
 	switch serviceName {
 	case BoxServiceName:
 		return companyHostUnitOrdering{
+			After:            []string{companyHostDatabaseUnitName, CompanyHostWALFollowServiceName + ".service", CompanyHostFileFollowServiceName + ".service"},
 			DocumentationURL: "https://docs.intern.kim/kim-mini/",
 		}
 	case CompanyHostLiveDatabaseServiceName:
@@ -290,8 +293,30 @@ func companyHostOrderingFor(serviceName string) companyHostUnitOrdering {
 	return companyHostUnitOrdering{}
 }
 
+func companyHostOrderingIn(layout CompanyHostLayout, serviceName string) companyHostUnitOrdering {
+	ordering := companyHostOrderingFor(serviceName)
+	if serviceName == BoxServiceName {
+		ordering.Before = unitNamesOf(companyServicesThatStopBeforeTheBox(layout))
+	}
+	return ordering
+}
+
+func companyServicesThatStopBeforeTheBox(layout CompanyHostLayout) []CompanyHostService {
+	return slices.DeleteFunc(CompanyHostServices(layout), func(service CompanyHostService) bool {
+		return service.Name == CompanyHostWALFollowServiceName || service.Name == CompanyHostFileFollowServiceName
+	})
+}
+
+func unitNamesOf(services []CompanyHostService) []string {
+	names := make([]string, 0, len(services))
+	for _, service := range services {
+		names = append(names, service.Name+".service")
+	}
+	return names
+}
+
 func systemdUnitFor(layout CompanyHostLayout, service CompanyHostService) string {
-	ordering := companyHostOrderingFor(service.Name)
+	ordering := companyHostOrderingIn(layout, service.Name)
 	unit := &strings.Builder{}
 	unit.WriteString("[Unit]\nDescription=" + service.Description + "\n")
 	if ordering.DocumentationURL != "" {
@@ -299,6 +324,7 @@ func systemdUnitFor(layout CompanyHostLayout, service CompanyHostService) string
 	}
 	unit.WriteString("After=" + strings.Join(append([]string{"network-online.target"}, ordering.After...), " ") + "\n")
 	unit.WriteString("Wants=" + strings.Join(append([]string{"network-online.target"}, ordering.Wants...), " ") + "\n")
+	writeSystemdList(unit, "Before", ordering.Before)
 	writeSystemdList(unit, "Requires", ordering.Requires)
 	writeSystemdList(unit, "BindsTo", ordering.BindsTo)
 	writeSystemdList(unit, "OnFailure", ordering.OnFailure)

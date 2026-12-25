@@ -352,6 +352,8 @@ func boxDaemon(appURL string) box.Daemon {
 			return companyhost.RestartTheServices(thisComputer{}, os.Stdout)
 		},
 		Heartbeat:              thisBoxHeartbeat(),
+		MachineIsStopping:      thisMachineIsStopping,
+		KeepABaseBackup:        keepABaseBackupAsTheMachineStops,
 		HolderWatch:            &box.HolderWatch{},
 		Woken:                  make(chan struct{}, 1),
 		FollowTheHolder:        followTheHolder,

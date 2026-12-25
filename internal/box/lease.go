@@ -96,6 +96,12 @@ func (heartbeat *Heartbeat) Release() {
 	<-stopped
 }
 
+func (heartbeat *Heartbeat) HeldEpoch() int64 {
+	heartbeat.mutex.Lock()
+	defer heartbeat.mutex.Unlock()
+	return heartbeat.lease.Epoch
+}
+
 func (heartbeat *Heartbeat) Acknowledgment() *int64 {
 	heartbeat.mutex.Lock()
 	defer heartbeat.mutex.Unlock()

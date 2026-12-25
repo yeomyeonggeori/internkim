@@ -782,6 +782,12 @@ export async function takeTheCompanyIfItsHolderStopped(credentials: SigningCrede
 	return leaseClaimOfRecord(data);
 }
 
+export async function releaseTheCompany(credentials: SigningCredentials, publicKey: string, epoch: number): Promise<boolean> {
+	const { data, error } = await controlPlane(credentials).rpc('release_the_company', { box_key: publicKey, released_epoch: epoch });
+	if (error) throw new Error(`box ${publicKey} releasing the company under epoch ${epoch}: ${error.message}`);
+	return data === true;
+}
+
 export const checkViolation = '23514';
 
 const insufficientPrivilege = '42501';

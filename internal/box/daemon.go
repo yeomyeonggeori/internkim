@@ -72,6 +72,8 @@ type Daemon struct {
 	Sleep                  func(context.Context, time.Duration) error
 	Now                    func() time.Time
 	Heartbeat              *Heartbeat
+	MachineIsStopping      func() bool
+	KeepABaseBackup        func(ctx context.Context) error
 	HolderWatch            *HolderWatch
 	Woken                  chan struct{}
 }
@@ -122,6 +124,7 @@ func (daemon Daemon) Run(ctx context.Context) error {
 			daemon.getOnlineWhenOffline(ctx, identity)
 		}
 		if errorValue := daemon.sleep(ctx, wait); errorValue != nil {
+			daemon.releaseTheCompanyIfTheMachineStops(identity)
 			return nil
 		}
 	}

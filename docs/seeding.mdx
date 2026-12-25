@@ -95,6 +95,16 @@ A take-over fetches from the store what the follower has not applied, sixteen
 pieces at a time (`offsite.FetchAhead`), promotes the live copy and writes the
 file journal entries kept since the follower's last round.
 
+A machine that shuts down lets its company go without the wait. The box unit
+stops after every service that writes and before the database and the log
+followers, so by the time the holder's box stops nothing writes. If the machine
+itself is stopping, the box keeps a base backup, waits until the store holds
+everything the database wrote, and calls `/api/box/lease/released` under its
+epoch (`public.release_the_company`). A follower then takes the company at once.
+With no follower the box stays the holder, and when it starts again it replays
+the log from that base backup. A service restarted on a running machine, as an
+upgrade does, releases nothing.
+
 ## Snapshots
 
 Every fifteen minutes the holder dumps both databases and archives every file
