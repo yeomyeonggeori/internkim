@@ -15,9 +15,9 @@
 	let { list }: { list: BoxList } = $props();
 
 	const text = createPageText(hostSetupText);
-	let pairingCodes = $state<Record<string, string>>({});
+	let isReadingACode = $state(false);
 	const waiting = $derived(list.boxes.empty);
-	const isBusy = $derived(list.connectingKey !== '');
+	const isBusy = $derived(isReadingACode || list.connectingKey !== '');
 </script>
 
 {#snippet waitingBoxes()}
@@ -26,7 +26,8 @@
 			{box}
 			isConnecting={list.connectingKey === box.publicKey}
 			{isBusy}
-			bind:typedCode={() => pairingCodes[box.publicKey] ?? '', (typed) => (pairingCodes[box.publicKey] = typed)}
+			bind:isReadingACode
+			onCodeRead={(publicKey, code) => list.connectWithItsOwnCode(publicKey, code)}
 			onCodeTyped={(publicKey, code) => list.verify(publicKey, code)}
 		/>
 	{/each}

@@ -11,6 +11,7 @@
 	import { exactMoment } from './box-moment';
 	import BoxPairing from './box-pairing.svelte';
 	import ConnectedBox from './connected-box.svelte';
+	import { followHandedCodes } from './follow-handed-codes';
 	import { hostSetupText } from './text';
 
 	let { list, isFirstStart }: { list: BoxList; isFirstStart: boolean } = $props();
@@ -20,6 +21,7 @@
 	const pendingRows = $derived(isFirstStart ? [] : [text.placement, text.wifi, text.adminPasswordTitle, text.companyKeyTitle]);
 
 	onMount(() => list.keepFresh());
+	onMount(() => followHandedCodes(list));
 </script>
 
 {#if list.loadError}<PageNotice icon={TriangleAlertIcon} title={list.loadError} />{/if}

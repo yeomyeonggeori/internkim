@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{.Text.Language}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Text.Title}}</title>
+<style>{{style}}</style>
+</head>
+<body>
+<main>
+<h1>{{.Text.Title}}</h1>
+<p>{{.Text.Box}} …{{.Fingerprint}}</p>
+{{if .Shown}}<output>{{.Shown.Code}}</output>
+<p>{{printf .Text.Until (.Shown.ExpiresAt.Local.Format "15:04")}}</p>
+{{if .HandOver}}<a class="button" href="{{.HandOver}}">{{.Text.HandOver}}</a>
+{{end}}{{else}}<p>{{.Text.NoCode}}</p>
+{{end}}</main>
+</body>
+</html>

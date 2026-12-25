@@ -126,11 +126,14 @@ hardware installs Raspberry Pi OS and the host package themselves.
 2. An administrator opens `intern.kim` from the same office network. The address the
    box announced from and the address of the browser match, so the empty box appears
    in a list.
-3. The administrator types the code the box shows. The setup page then names the box,
-   the last four characters of its key and the address it announced from, and binds
-   its public key to the company only once the administrator confirms. The box's own
-   page shows the same four characters. A company that already has a box chooses
-   whether the new one is added beside it or replaces every box it has.
+3. The administrator presses Connect. The Intern Kim app reads the code from the box
+   over the office network and binds the box's public key to the company. A browser
+   cannot read it, so it opens the box's own page, where Send code brings the code
+   back. The app does the same when it could not read the code, except on Windows and
+   Linux, where the code is typed. A company that
+   already has a box chooses whether the new one is added beside it or replaces
+   every box it has. A code typed by hand is confirmed first, against the last four
+   characters of the box's key, which its page shows too.
 4. The box stops announcing and trades a signed assertion for the company's settings
    and a session. It then holds the company and starts its services, or follows the
    box that holds it.
@@ -146,7 +149,10 @@ company from trying until the hour is up.
 
 While it is empty, the box shows its current code on a read-only page on its own
 network, port 18088, at its `.local` name and its LAN address. It reports both
-when it announces, and the setup page tells the administrator where to look.
+when it announces, and the setup page opens the page or the app asks it for the
+code. The app takes a code only from the box whose key it was asked to connect,
+and the setup page takes one handed back only for a box this administrator opened
+the page of in the last fifteen minutes.
 Anyone on that network can read the code, which the owner accepted in exchange
 for a box that needs no screen. The page closes once the box is claimed. The box
 also logs each code, and `sudo internkim box code` prints the current one.

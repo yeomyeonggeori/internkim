@@ -95,12 +95,18 @@ export class BoxList {
 		});
 	}
 
+	async connectWithItsOwnCode(publicKey: string, pairingCode: string): Promise<boolean> {
+		return this.whileConnecting(publicKey, async () => {
+			const answered = await verifyBoxCode(publicKey, pairingCode);
+			if (this.isServed) this.verified = answered;
+			else await this.claim(answered, 'add');
+		});
+	}
+
 	async confirm(intent: BoxClaimIntent): Promise<void> {
 		if (!this.verified) return;
 		const confirmed = this.verified;
-		await this.whileConnecting(confirmed.publicKey, async () => {
-			this.show(await connectBox(confirmed.publicKey, confirmed.ticket, intent), []);
-		});
+		await this.whileConnecting(confirmed.publicKey, () => this.claim(confirmed, intent));
 		this.verified = null;
 	}
 
@@ -112,19 +118,25 @@ export class BoxList {
 		}
 	}
 
+	private async claim(box: VerifiedBoxAnswer, intent: BoxClaimIntent): Promise<void> {
+		this.show(await connectBox(box.publicKey, box.ticket, intent), []);
+	}
+
 	private refreshWhenDue(): void {
 		const isSettled = this.step === 'connected' && !this.hasSeveralBoxes && this.isEveryBoxReady;
 		if (isSettled && Date.now() - this.readAt < settledRefreshMilliseconds) return;
 		void this.refresh();
 	}
 
-	private async whileConnecting(publicKey: string, work: () => Promise<void>): Promise<void> {
+	private async whileConnecting(publicKey: string, work: () => Promise<void>): Promise<boolean> {
 		this.connectingKey = publicKey;
 		this.errorMessage = '';
 		try {
 			await work();
+			return true;
 		} catch (error) {
 			this.errorMessage = this.failureOf(error);
+			return false;
 		} finally {
 			this.connectingKey = '';
 		}
