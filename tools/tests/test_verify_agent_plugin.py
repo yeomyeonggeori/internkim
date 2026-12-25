@@ -64,10 +64,12 @@ class VerifyAgentPluginTest(unittest.TestCase):
         (self.plugin_root / "tests" / "test_bundle.py").write_text("")
         self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])
 
-    def test_repository_ci_the_registry_listing_and_the_plugins_intern_kim_installs_are_allowed(self):
+    def test_repository_ci_build_scripts_the_registry_listing_and_the_plugins_intern_kim_installs_are_allowed(self):
         (self.plugin_root / ".github" / "workflows").mkdir(parents=True)
         (self.plugin_root / ".github" / "workflows" / "tests.yml").write_text("on: push\n")
         (self.plugin_root / "server.json").write_text("{}")
+        (self.plugin_root / "tools").mkdir()
+        (self.plugin_root / "tools" / "build_edition.py").write_text("print()\n")
         (self.plugin_root / "plugins" / "sample-calendar").mkdir(parents=True)
         (self.plugin_root / "plugins" / "sample-calendar" / "plugin.json").write_text("{}")
         self.assertEqual(verify_agent_plugin.findings_for(self.plugin_root), [])

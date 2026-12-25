@@ -65,9 +65,8 @@ Then an image-reading decision model (clef) looks at each rendered slide, and
 at the whole deck for repeated layouts. It reports only objective defects:
 overlap, cramped or wasted space, misalignment, an unreadable chart, a bad
 picture. The host rewrites the pages it flags, for at most two rounds, and
-leaves clean pages untouched. When the file is delivered, a last claim check
-reads its text once more as a safety net, and a value the sources do not
-support is left blank for the reply to offer to complete.
+leaves clean pages untouched. When the file is delivered, it goes through the
+same [fact check](#facts) as every other file.
 
 InternKim picks a deck's typeface from the request: Paperlogy by default,
 otherwise Freesentation or A2Z. A font the person names is looked for among
@@ -87,11 +86,18 @@ carries the operation that clears it, or says that no single operation can.
 
 ## Spreadsheets [#spreadsheets]
 
-A CSV becomes a typed workbook with `office create`, and `office apply`
-adds what the request needs: formulas, conditional formats, validation,
-tables, charts, pivot tables and page setup. Formulas are computed when the
-file is written, so a workbook opened in a viewer that does not recalculate
-still shows numbers.
+For a new workbook the agent declares what it holds: the source tables or the
+CSV they come from, the summaries and cross-tabs built from them, the
+assumptions a forecast starts from, the months it runs over and the month a
+payment falls in, the cells to mark, such as spending over budget, and the charts. `office create` compiles that into
+live formulas, so a changed assumption changes the forecast, and sets each sheet
+up to print. A sum missing one of its values carries a `*` in the table and in
+its chart, and a note under the table names what was missing.
+
+A workbook someone already has is edited in place with `office apply`: formulas,
+conditional formats, validation, tables, charts, pivot tables and page setup.
+Formulas are computed when the file is written, so a workbook opened in a viewer
+that does not recalculate still shows numbers.
 
 `office check` reports formula errors, values left stale by an edit,
 numbers stored as text, charts that read nothing, and a sheet that prints
@@ -106,8 +112,14 @@ author's name and accepted or rejected later, and comments can be added,
 answered and resolved. `office render` lays the pages out the way Word
 would, and `office check` uses that layout to catch a heading left alone
 at the bottom of a page before the file is attached. A last page filled under
-30% is drawn again a little tighter when a small step removes it. Korean text
-breaks only at spaces.
+30% is drawn again a little tighter when a small step removes it. Table columns
+take the width their content needs, and Korean text breaks only at spaces.
+
+A page people look at, such as a notice, a poster, an invitation or a datasheet,
+is designed as one: the agent writes it in HTML, and
+`office create <title>.pdf <title>.html` draws it at the paper size it names. The
+result reports text that is cut off, covered, too small or too faint, and any
+style the renderer cannot draw.
 
 PDFs are created from a layout spec, read page by page, rendered to images,
 and extended with section pages; a scanned PDF is read with `--ocr`, and a
@@ -122,6 +134,20 @@ as `kr/` and `intl/`, and the company's working language picks one. A letter
 is drawn on the same stationery, with the seal over the signer. A filled form
 is registered in the document ledger and its file filed in the data room.
 `office guide form` lists the forms.
+
+## Checking the facts [#facts]
+
+Before a file is attached, a decision model reads each statement in it against
+the request, the attachments and what the company profile says.
+
+- **A figure from an attached table** is calculated again by a program, and
+  corrected only when two separate looks agree on a different value.
+- **A statement the sources support only in part** is cut back to that part.
+- **A value with nothing behind it** is left blank, and the reply names it and
+  offers to complete the file.
+- **General knowledge in a guide or a training deck** stays when people who know
+  the subject would agree with it. A rule or tool the company never mentioned, or
+  a statistic nobody gave, does not.
 
 ## Results [#results]
 
