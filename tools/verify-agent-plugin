@@ -9,9 +9,10 @@ client's catalog directory is accepted when it holds that catalog and nothing
 else, because a catalog points at the plugin and adds nothing to it. Beside its
 catalog, .claude-plugin/ may hold Claude Code's manifest, which the plugin's own
 tests hold to the fields of plugin.json, and the icon Claude's plugin directory
-lists. The repository's own CI under .github/, its MCP Registry listing
-server.json, and the plugins Intern Kim installs, under plugins/, are accepted
-too: a client installs none of them as part of this plugin.
+lists. The repository's own CI under .github/, its build scripts under tools/,
+its MCP Registry listing server.json, and the plugins Intern Kim installs, under
+plugins/, are accepted too: a client installs none of them as part of this
+plugin.
 """
 
 import json
@@ -30,7 +31,7 @@ MCP_TRANSPORTS = {"stdio": "command", "streamable-http": "url", "sse": "url"}
 PORTABLE_ROOT_ENTRIES = {"plugin.json", "mcp.json", "skills", "tests", "README.md", "DOCS.md", "LICENSE", "NOTICE", ".gitignore", ".git"}
 MARKETPLACE_CATALOGS = {".claude-plugin": {"marketplace.json"}, ".agents": {"plugins/marketplace.json"}}
 CATALOG_COMPANIONS = {".claude-plugin": {"plugin.json", "icon.png"}}
-REPOSITORY_DIRECTORIES = {".github", "plugins"}
+REPOSITORY_DIRECTORIES = {".github", "plugins", "tools"}
 REPOSITORY_FILES = {"server.json"}
 REVERSE_DOMAIN_DIRECTORY = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
 
