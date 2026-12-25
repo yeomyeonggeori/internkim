@@ -112,6 +112,7 @@ test('a browser opens the code page and connects when the code comes back', asyn
 test('a link nobody asked for connects nothing', async ({ page }) => {
 	const asked = await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
+	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
 	await page.goto('about:blank');
 	await page.goto(`${setupPath}/#box=${publicKey}&code=ABCD-EFGH`);
 	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
