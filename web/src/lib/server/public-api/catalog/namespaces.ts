@@ -4,7 +4,7 @@ export const capabilityNamespaceSummaries = {
   browser: "Operate web pages in the requester's browser, on their computer when the internkim app is open there, with agent-browser command lines, several in one call: read them, act on them, run JavaScript in them, and hand the browser to the requester for a sign-in.",
   calendar: 'The company calendar: events, and the approved leave that falls in a time window.',
   channel: 'Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.',
-  circle: 'Groups of people who share a workspace folder, a memory, and the data room categories they read.',
+  circle: 'Groups of people who share a memory and the data room categories they read.',
   company: "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
   connection: "The requester's own accounts at the external servers of the company's plugins: connect one by consenting at the server's sign-in page, and disconnect it again.",
   crm: 'Organizations and contacts the company deals with, deals moving through a pipeline, and the work recorded against them.',

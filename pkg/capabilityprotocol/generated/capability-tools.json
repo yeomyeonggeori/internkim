@@ -29620,7 +29620,7 @@
         "state": "ok"
       },
       "canonicalName": "circle_list",
-      "description": "Company circles: Read every circle with the members who belong to it and the data room categories it reads. A circle is also a shared workspace folder and a shared memory on the company computer. A parent category grants all its children.",
+      "description": "Company circles: Read every circle with the members who belong to it and the data room categories it reads. A circle's members also share a memory on the company computer. A parent category grants all its children.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -29639,7 +29639,7 @@
       "modelVisible": true,
       "name": "circle_list",
       "namespace": "circle",
-      "namespaceSummary": "Groups of people who share a workspace folder, a memory, and the data room categories they read.",
+      "namespaceSummary": "Groups of people who share a memory and the data room categories they read.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -29820,7 +29820,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "The lowercase English name the company host gives its folder and group, such as sales-team; it never changes",
+            "description": "The lowercase English name the company host knows it by, such as sales-team; it never changes",
             "pattern": "^[a-z][a-z0-9-]*$",
             "type": "string"
           },
@@ -29843,7 +29843,7 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "description": "The lowercase English name the company host gives its folder and group, such as sales-team; it never changes",
+            "description": "The lowercase English name the company host knows it by, such as sales-team; it never changes",
             "pattern": "^[a-z][a-z0-9-]*$",
             "type": "string"
           },
@@ -29871,7 +29871,7 @@
       "modelVisible": true,
       "name": "circle_update",
       "namespace": "circle",
-      "namespaceSummary": "Groups of people who share a workspace folder, a memory, and the data room categories they read.",
+      "namespaceSummary": "Groups of people who share a memory and the data room categories they read.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -29923,7 +29923,7 @@
         "state": "ok"
       },
       "canonicalName": "circle_member_update",
-      "description": "Company circles: Set the circles an active member belongs to, replacing them atomically. Only administrators place people in circles. A member gains each circle's workspace folder, memory and data room categories, and joins its channel when it has one.",
+      "description": "Company circles: Set the circles an active member belongs to, replacing them atomically. Only administrators place people in circles. A member gains each circle's memory and data room categories, and joins its channel when it has one.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -29976,7 +29976,7 @@
       "modelVisible": true,
       "name": "circle_member_update",
       "namespace": "circle",
-      "namespaceSummary": "Groups of people who share a workspace folder, a memory, and the data room categories they read.",
+      "namespaceSummary": "Groups of people who share a memory and the data room categories they read.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -30077,7 +30077,7 @@
       "modelVisible": true,
       "name": "circle_channel_add",
       "namespace": "circle",
-      "namespaceSummary": "Groups of people who share a workspace folder, a memory, and the data room categories they read.",
+      "namespaceSummary": "Groups of people who share a memory and the data room categories they read.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -30176,7 +30176,7 @@
       "modelVisible": true,
       "name": "circle_channel_delete",
       "namespace": "circle",
-      "namespaceSummary": "Groups of people who share a workspace folder, a memory, and the data room categories they read.",
+      "namespaceSummary": "Groups of people who share a memory and the data room categories they read.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
