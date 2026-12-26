@@ -19,6 +19,8 @@ func (request Request) RunsCommands() bool {
 
 type Request struct {
 	RequestID string           `json:"requestID,omitempty"`
+	Program   string           `json:"program,omitempty"`
+	Desktop   DesktopSession   `json:"desktop,omitzero"`
 	Requester string           `json:"requester"`
 	Kind      commandline.Kind `json:"kind"`
 	Commands  [][]string       `json:"commands,omitempty"`
@@ -26,6 +28,11 @@ type Request struct {
 	CookiesOf string           `json:"cookiesOf,omitempty"`
 	ScreenURL string           `json:"screenURL,omitempty"`
 	HandoffID string           `json:"handoffID,omitempty"`
+}
+
+type DesktopSession struct {
+	Name            string `json:"name,omitempty"`
+	MacOSHelperPath string `json:"macosHelperPath,omitempty"`
 }
 
 type Page struct {

@@ -34,11 +34,11 @@ func TestALaunchAnswersWithTheWindowItOpened(t *testing.T) {
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	asked := []string{"snapshot", "--window-id", "w-14363", "-i", "--compact"}
+	asked := []string{"snapshot", "--window-id", "w-14363", "--compact"}
 	if len(relay.posted) != 2 || !slices.Equal(relay.posted[1].Work.Arguments, asked) || relay.posted[1].DesktopOwner != "sample@example.com" {
 		t.Fatalf("the desktop was asked %+v", relay.posted)
 	}
-	want := launchedEnvelope + "\n\n" + `the screen after the last act, read with ["snapshot","--window-id","w-14363","-i","--compact"]:` + "\n" + windowSnapshotEnvelope
+	want := asTheModelReads(launchedEnvelope) + "\n\n" + `the screen after the last act, read with ["snapshot","--window-id","w-14363","--compact"]:` + "\n" + asTheModelReads(windowSnapshotEnvelope)
 	if response.Content != want {
 		t.Fatalf("the model reads %q", response.Content)
 	}
@@ -60,7 +60,7 @@ func TestAnActOnARefAnswersWithTheWindowThatRefWasReadFromAndItsNewRefsWorkTheSa
 		}
 		return answeredByTheDesktop(answer)(posted)
 	})
-	service.observedWindows = &observedWindows{}
+	service.observedWindows = &commandline.ObservedWindows{}
 
 	for _, input := range []string{
 		`{"commands":[["snapshot","--app","TextEdit"]]}`,
@@ -73,11 +73,11 @@ func TestAnActOnARefAnswersWithTheWindowThatRefWasReadFromAndItsNewRefsWorkTheSa
 	}
 
 	asked := [][]string{
-		{"snapshot", "--app", "TextEdit", "-i", "--compact"},
+		{"snapshot", "--app", "TextEdit", "--compact"},
 		{"click", "@s8f3k2p9:e4"},
-		{"snapshot", "--window-id", "w-14363", "-i", "--compact"},
+		{"snapshot", "--window-id", "w-14363", "--compact"},
 		{"click", "@s3ev5ejd:e1"},
-		{"snapshot", "--window-id", "w-14401", "-i", "--compact"},
+		{"snapshot", "--window-id", "w-14401", "--compact"},
 	}
 	if len(relay.posted) != len(asked) {
 		t.Fatalf("the desktop was asked %+v", relay.posted)
@@ -104,11 +104,11 @@ func TestAnActThatReplacedItsWindowAnswersWithTheWindowItsAppShowsNow(t *testing
 
 	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","TextEdit"]]}`))
 
-	want := launchedEnvelope + "\n\n" + `the screen after the last act, read with ["snapshot","--app","TextEdit","-i","--compact"]:` + "\n" + laterSnapshotEnvelope
+	want := asTheModelReads(launchedEnvelope) + "\n\n" + `the screen after the last act, read with ["snapshot","--app","TextEdit","--compact"]:` + "\n" + asTheModelReads(laterSnapshotEnvelope)
 	if errorValue != nil || response.IsError || response.Content != want {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	if len(relay.posted) != 3 || !slices.Equal(relay.posted[1].Work.Arguments, []string{"snapshot", "--window-id", "w-14363", "-i", "--compact"}) {
+	if len(relay.posted) != 3 || !slices.Equal(relay.posted[1].Work.Arguments, []string{"snapshot", "--window-id", "w-14363", "--compact"}) {
 		t.Fatalf("the desktop was asked %+v", relay.posted)
 	}
 }
@@ -118,12 +118,12 @@ func TestAWindowOneRequesterReadIsNotTheScreenAfterAnothersAct(t *testing.T) {
 		"click":    {Output: clickedEnvelope},
 		"snapshot": {Output: windowSnapshotEnvelope},
 	}))
-	service.observedWindows = &observedWindows{}
+	service.observedWindows = &commandline.ObservedWindows{}
 
 	service.invokeDesktopTool(context.Background(), desktopCall(desktopReadToolName, "sample@example.com", `{"commands":[["snapshot","--app","TextEdit"]]}`))
 	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "other@example.com", `{"commands":[["click","@s8f3k2p9:e4"]]}`))
 
-	if errorValue != nil || response.IsError || response.Content != clickedEnvelope || len(relay.posted) != 2 {
+	if errorValue != nil || response.IsError || response.Content != asTheModelReads(clickedEnvelope) || len(relay.posted) != 2 {
 		t.Fatalf("answered %+v, %v after %d calls", response, errorValue, len(relay.posted))
 	}
 }
@@ -139,21 +139,21 @@ func TestNoScreenIsReadAfterAnActThatDeliveredNothingOrACommandThatOnlyReads(t *
 
 		response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", input))
 
-		if errorValue != nil || response.IsError || response.Content != answer || len(relay.posted) != 1 {
+		if errorValue != nil || response.IsError || response.Content != asTheModelReads(answer) || len(relay.posted) != 1 {
 			t.Errorf("%s was answered %+v, %v after %d calls", input, response, errorValue, len(relay.posted))
 		}
 	}
 }
 
 func TestAnActStandsWhenTheScreenAfterItCouldNotBeReadAndSaysWhy(t *testing.T) {
-	asked := `the screen after the last act, read with ["snapshot","--window-id","w-14363","-i","--compact"]:` + "\n"
+	asked := `the screen after the last act, read with ["snapshot","--window-id","w-14363","--compact"]:` + "\n"
 	windowGone := `{"version":"2.6","ok":false,"command":"snapshot","error":{"code":"WINDOW_NOT_FOUND","message":"no matching window"}}`
 	for name, example := range map[string]struct {
 		answer func(postedDesktopWork) (int, string)
 		want   string
 	}{
 		"the computer refused": {answeredPerCommand(map[string]commandline.Answer{"launch": {Output: launchedEnvelope}, "snapshot": {Refusal: "agent-desktop ran longer than 110 seconds and was stopped"}}), asked + "it was not read: agent-desktop ran longer than 110 seconds and was stopped"},
-		"the program failed":   {answeredPerCommand(map[string]commandline.Answer{"launch": {Output: launchedEnvelope}, "snapshot": {Output: windowGone}}), `the screen after the last act, read with ["snapshot","--app","TextEdit","-i","--compact"]:` + "\n" + windowGone},
+		"the program failed":   {answeredPerCommand(map[string]commandline.Answer{"launch": {Output: launchedEnvelope}, "snapshot": {Output: windowGone}}), `the screen after the last act, read with ["snapshot","--app","TextEdit","--compact"]:` + "\n" + asTheModelReads(windowGone) + "\n\n" + commandline.Programs[desktopProgram].Observation.Windowless},
 		"no computer took it": {func(posted postedDesktopWork) (int, string) {
 			if posted.Work.Arguments[0] == "snapshot" {
 				return answeredByTheGateway(http.StatusServiceUnavailable, `{"error":"this person has no desktop connected"}`)(posted)
@@ -165,7 +165,7 @@ func TestAnActStandsWhenTheScreenAfterItCouldNotBeReadAndSaysWhy(t *testing.T) {
 
 		response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","TextEdit"]]}`))
 
-		if errorValue != nil || response.IsError || response.Content != launchedEnvelope+"\n\n"+example.want {
+		if errorValue != nil || response.IsError || response.Content != asTheModelReads(launchedEnvelope)+"\n\n"+example.want {
 			t.Errorf("%s: answered %+v, %v", name, response, errorValue)
 		}
 	}
@@ -185,7 +185,7 @@ func TestAnActStandsWhenItsCallIsCancelledBeforeTheScreenIsRead(t *testing.T) {
 	response, errorValue := service.invokeDesktopTool(ctx, desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","TextEdit"]]}`))
 	close(callReturned)
 
-	if errorValue != nil || response.IsError || !strings.HasPrefix(response.Content, launchedEnvelope+"\n\n") || !strings.Contains(response.Content, "it was not read: ") || !strings.Contains(response.Content, context.Canceled.Error()) {
+	if errorValue != nil || response.IsError || !strings.HasPrefix(response.Content, asTheModelReads(launchedEnvelope)+"\n\n") || !strings.Contains(response.Content, "it was not read: ") || !strings.Contains(response.Content, context.Canceled.Error()) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
 	if len(relay.posted) != 2 {
@@ -200,7 +200,7 @@ func TestAnActStandsWhenTooLittleOfItsCallIsLeftToReadTheScreen(t *testing.T) {
 
 	response, errorValue := service.invokeDesktopTool(ctx, desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","TextEdit"]]}`))
 
-	if errorValue != nil || response.IsError || !strings.HasPrefix(response.Content, launchedEnvelope+"\n\n") || !strings.Contains(response.Content, "it was not read: ") || !strings.Contains(response.Content, context.DeadlineExceeded.Error()) {
+	if errorValue != nil || response.IsError || !strings.HasPrefix(response.Content, asTheModelReads(launchedEnvelope)+"\n\n") || !strings.Contains(response.Content, "it was not read: ") || !strings.Contains(response.Content, context.DeadlineExceeded.Error()) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
 	if len(relay.posted) != 1 {
@@ -219,7 +219,7 @@ func TestTheScreenAfterAnActIsShallowerToo(t *testing.T) {
 
 	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["launch","Slack"]]}`))
 
-	screen := launchedEnvelope + "\n\n" + `the screen after the last act, read with ["snapshot","--window-id","w-14363","--skeleton","-i","--compact","--max-depth","3"]:` + "\n" + snapshotOf(900) + "\n\n"
+	screen := asTheModelReads(launchedEnvelope) + "\n\n" + `the screen after the last act, read with ["snapshot","--window-id","w-14363","--skeleton","--compact","--max-depth","3"]:` + "\n" + asTheModelReads(snapshotOf(900)) + "\n\n"
 	note, isNoted := strings.CutPrefix(response.Content, screen)
 	if errorValue != nil || response.IsError || !isNoted || !strings.Contains(note, "stops 3 levels down") || commandline.IsTooLong(response.Content) {
 		t.Fatalf("answered %+v, %v", response, errorValue)

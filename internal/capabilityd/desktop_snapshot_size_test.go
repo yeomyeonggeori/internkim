@@ -43,11 +43,11 @@ func TestASnapshotLongerThanOneAnswerCarriesComesBackShallowerWithWhatNarrowsIt(
 	if errorValue != nil || response.IsError {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	if len(relay.posted) != 3 || !slices.Equal(relay.posted[2].Work.Arguments, []string{"snapshot", "--app", "Slack", "--skeleton", "-i", "--compact", "--max-depth", "2"}) {
+	if len(relay.posted) != 3 || !slices.Equal(relay.posted[2].Work.Arguments, []string{"snapshot", "--app", "Slack", "--skeleton", "--compact", "--max-depth", "2"}) {
 		t.Fatalf("the desktop was asked %+v", relay.posted)
 	}
 	result := desktopResultIn(t, response.Result)
-	note, isNoted := strings.CutPrefix(response.Content, snapshotOf(900)+"\n\n")
+	note, isNoted := strings.CutPrefix(response.Content, asTheModelReads(snapshotOf(900))+"\n\n")
 	if !isNoted || result.Output != response.Content || commandline.IsTooLong(response.Content) {
 		t.Fatalf("the model reads %d characters", len(response.Content))
 	}

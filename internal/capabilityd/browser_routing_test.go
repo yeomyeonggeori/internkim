@@ -86,7 +86,7 @@ func serviceWithItsRelayAt(t *testing.T, recorder *commandLineRecorder, relayURL
 	service.Configuration.ServiceTokenPath = tokenPath
 	service.browserHandoffs = &browserHandoffs{}
 	service.browserLocations = &browserLocations{}
-	service.requesterBrowserStations = relayedBrowserStations{service: service}
+	service.requesterBrowserStations = relayedStations{service: service, capability: browserStationCapability}
 	return service
 }
 

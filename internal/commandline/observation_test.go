@@ -15,9 +15,9 @@ func argumentsOf(t *testing.T, kind Kind, program string, arguments ...string) [
 	return call.Arguments
 }
 
-func TestASnapshotThatChoosesNoSizeIsAskedForInItsCompactInteractiveForm(t *testing.T) {
+func TestASnapshotThatChoosesNoSizeIsAskedForInItsCompactForm(t *testing.T) {
 	for program, want := range map[string][]string{
-		"agent-desktop": {"snapshot", "--app", "Finder", "-i", "--compact"},
+		"agent-desktop": {"snapshot", "--app", "Finder", "--compact"},
 		"agent-browser": {"snapshot", "-i", "--json"},
 	} {
 		arguments := []string{"snapshot"}
@@ -54,7 +54,7 @@ func TestAShallowerSnapshotKeepsWhatIsObservedAndReplacesHowMuchOfIt(t *testing.
 		{"snapshot", "--app", "Finder"},
 	} {
 		call, _ := NewCall(KindRead, "agent-desktop", asked)
-		want := []string{"snapshot", "--app", "Finder", "--skeleton", "-i", "--compact", "--max-depth", "2"}
+		want := []string{"snapshot", "--app", "Finder", "--skeleton", "--compact", "--max-depth", "2"}
 		if got := call.Shallower(2).Arguments; !slices.Equal(got, want) {
 			t.Errorf("%v became %v", asked, got)
 		}
@@ -105,18 +105,18 @@ func TestTheScreenAfterAnActIsTheWindowThenTheAppItsEnvelopeOrItsOwnArgumentsNam
 		want      [][]string
 	}{
 		"the window a launch reports, then its app": {launchedEnvelope, []string{"launch", "TextEdit"}, [][]string{
-			{"snapshot", "--window-id", "w-14363", "-i", "--compact"},
-			{"snapshot", "--app", "TextEdit", "-i", "--compact"},
+			{"snapshot", "--window-id", "w-14363", "--compact"},
+			{"snapshot", "--app", "TextEdit", "--compact"},
 		}},
 		"the app a key press was sent to": {clickedEnvelope, []string{"press", "cmd+n", "--app", "TextEdit"}, [][]string{
-			{"snapshot", "--app", "TextEdit", "-i", "--compact"},
+			{"snapshot", "--app", "TextEdit", "--compact"},
 		}},
 		"the window a window command names, then the app it names": {clickedEnvelope, []string{"focus-window", "--window-id=w-7", "--app", "Notes"}, [][]string{
-			{"snapshot", "--window-id", "w-7", "-i", "--compact"},
-			{"snapshot", "--app", "Notes", "-i", "--compact"},
+			{"snapshot", "--window-id", "w-7", "--compact"},
+			{"snapshot", "--app", "Notes", "--compact"},
 		}},
 		"the app an envelope alone reports": {`{"ok":true,"command":"close-app","data":{"action":"close-app","app":"Calculator"}}`, []string{"close-app", "Calculator"}, [][]string{
-			{"snapshot", "--app", "Calculator", "-i", "--compact"},
+			{"snapshot", "--app", "Calculator", "--compact"},
 		}},
 	} {
 		if got := observationsAfter(t, "agent-desktop", example.output, noSnapshotIsRemembered, example.arguments...); !sameCalls(got, example.want) {
@@ -132,7 +132,7 @@ func TestTheScreenAfterARefActIsTheWindowItsSnapshotWasTakenOf(t *testing.T) {
 		}
 		return Scope{}
 	}
-	want := [][]string{{"snapshot", "--window-id", "w-99", "-i", "--compact"}, {"snapshot", "--app", "Ghostty", "-i", "--compact"}}
+	want := [][]string{{"snapshot", "--window-id", "w-99", "--compact"}, {"snapshot", "--app", "Ghostty", "--compact"}}
 	if got := observationsAfter(t, "agent-desktop", clickedEnvelope, remembered, "click", "@s8f3k2p9:e4"); !sameCalls(got, want) {
 		t.Fatalf("asked %v", got)
 	}
@@ -165,17 +165,20 @@ func TestAnEnvelopeWhoseDataIsNotAnObjectIsStillAnEnvelope(t *testing.T) {
 	}
 }
 
-func TestAnActIsDeliveredUnlessItsEnvelopeSaysNothingWas(t *testing.T) {
+func TestAnActMayHaveLandedUnlessItsEnvelopeSaysNothingWasDelivered(t *testing.T) {
 	for output, want := range map[string]bool{
 		launchedEnvelope: true,
-		`{"ok":true,"command":"check","data":{"disposition":{"delivery":"not_delivered","retry":"safe"}}}`:        false,
-		`{"ok":true,"command":"check","data":{"disposition":{"delivery":"delivered_verified","retry":"unsafe"}}}`: true,
-		`{"ok":false,"command":"click","error":{"code":"STALE_REF"}}`:                                             false,
-		`{"success":true,"data":{"clicked":true},"error":null}`:                                                   true,
+		`{"ok":true,"command":"check","data":{"disposition":{"delivery":"not_delivered","retry":"safe"}}}`:                                       false,
+		`{"ok":true,"command":"check","data":{"disposition":{"delivery":"delivered_verified","retry":"unsafe"}}}`:                                true,
+		`{"ok":false,"command":"click","error":{"code":"STALE_REF"}}`:                                                                            false,
+		`{"ok":false,"command":"launch","error":{"code":"APP_UNRESPONSIVE","disposition":{"delivery":"delivered_unverified","retry":"unsafe"}}}`: true,
+		`{"ok":false,"command":"click","error":{"code":"ACTION_FAILED","disposition":{"delivery":"not_delivered","retry":"safe"}}}`:              false,
+		`{"success":false,"data":null,"error":"the page went away"}`:                                                                             false,
+		`{"success":true,"data":{"clicked":true},"error":null}`:                                                                                  true,
 	} {
 		envelope, _ := ReadEnvelope(output)
-		if envelope.Delivered() != want {
-			t.Errorf("%s was read as delivered=%v", output, envelope.Delivered())
+		if envelope.MayHaveLanded() != want {
+			t.Errorf("%s was read as landed=%v", output, envelope.MayHaveLanded())
 		}
 	}
 }

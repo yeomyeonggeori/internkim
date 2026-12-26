@@ -21,6 +21,7 @@ import (
 
 type postedDesktopWork struct {
 	RequestID    string           `json:"requestID"`
+	Needs        string           `json:"needs"`
 	DesktopOwner string           `json:"desktopOwner"`
 	Work         commandline.Call `json:"work"`
 }
@@ -43,6 +44,12 @@ func serviceWithARelay(t *testing.T, answer func(postedDesktopWork) (int, string
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(body, &posted) != nil || json.Unmarshal(body, &fields) != nil {
 			t.Errorf("the relay was sent %s", body)
+		}
+		if posted.Needs == desktopStationCapability {
+			status, document := answeredByTheGateway(http.StatusServiceUnavailable, `{"error":"this person has no desktop that can run this","reason":"cannot_run"}`)(posted)
+			writer.WriteHeader(status)
+			writer.Write([]byte(document))
+			return
 		}
 		relay.posted = append(relay.posted, posted)
 		relay.bodies = append(relay.bodies, body)
@@ -78,6 +85,11 @@ func desktopCall(toolName string, requesterEmail string, input string) capabilit
 	}
 }
 
+func asTheModelReads(envelope string) string {
+	call, _ := commandline.NewCall(commandline.KindRead, desktopProgram, []string{"snapshot"})
+	return call.Readable(envelope)
+}
+
 const snapshotEnvelope = `{"version":"2.6","ok":true,"command":"snapshot","data":{"snapshot_id":"s8f3k2p9","tree":{"role":"window","name":"Finder","ref":"@s8f3k2p9:e1"}}}`
 
 func TestDesktopWorkIsAddressedToTheRequesterAloneWhateverCaseTheirAddressArrivesIn(t *testing.T) {
@@ -98,7 +110,7 @@ func TestDesktopWorkIsAddressedToTheRequesterAloneWhateverCaseTheirAddressArrive
 	if !slices.Equal(posted.Work.Arguments, []string{"snapshot", "--app", "Finder", "-i"}) || posted.Work.Text != "" {
 		t.Fatalf("the desktop was asked %+v", posted.Work)
 	}
-	if response.Content != snapshotEnvelope {
+	if response.Content != asTheModelReads(snapshotEnvelope) {
 		t.Fatalf("the model reads %q", response.Content)
 	}
 }
@@ -134,7 +146,7 @@ func TestAnActThatOnlyReadsIsRunLikeARead(t *testing.T) {
 
 	response, errorValue := service.invokeDesktopTool(context.Background(), desktopCall(desktopActToolName, "sample@example.com", `{"commands":[["snapshot","-i"]]}`))
 
-	if errorValue != nil || response.IsError || response.Content != snapshotEnvelope {
+	if errorValue != nil || response.IsError || response.Content != asTheModelReads(snapshotEnvelope) {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
 	if len(relay.posted) != 1 || !slices.Equal(relay.posted[0].Work.Arguments, []string{"snapshot", "-i"}) {
@@ -186,7 +198,7 @@ func TestAFailedEnvelopeComesBackAsAFailedCallCarryingAgentDesktopsOwnSuggestion
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	if response.Content != failed {
+	if response.Content != asTheModelReads(failed) {
 		t.Fatalf("the model reads %q", response.Content)
 	}
 }
@@ -201,7 +213,7 @@ func TestArgumentsTheProgramRefusedComeBackWithItsUsageForThatCommandAfterItsOwn
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	want := refused + "\n\nagent-desktop type --help:\nInsert text into a text target\n\nUsage: agent-desktop type [OPTIONS] <REF> [TEXT]"
+	want := asTheModelReads(refused) + "\n\nagent-desktop type --help:\nInsert text into a text target\n\nUsage: agent-desktop type [OPTIONS] <REF> [TEXT]"
 	if response.Content != want {
 		t.Fatalf("the model reads %q", response.Content)
 	}
@@ -302,7 +314,7 @@ func TestAnUnexplainedInterruptionAfterACommandRanStillReportsThatCommand(t *tes
 	if errorValue != nil || !response.IsError || response.Outcome != capabilities.ToolOutcomeFailed {
 		t.Fatalf("answered %+v, %v", response, errorValue)
 	}
-	for _, said := range []string{"[1 of 3]", snapshotEnvelope, "stopped at command 2 of 3, so the 1 after it did not run", "Then the call could not go on:", "answered 409"} {
+	for _, said := range []string{"[1 of 3]", asTheModelReads(snapshotEnvelope), "stopped at command 2 of 3, so the 1 after it did not run", "Then the call could not go on:", "answered 409"} {
 		if !strings.Contains(response.Content, said) {
 			t.Fatalf("the answer does not say %q: %s", said, response.Content)
 		}

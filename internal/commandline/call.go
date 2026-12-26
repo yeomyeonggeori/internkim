@@ -107,6 +107,25 @@ type Envelope struct {
 	OK      bool         `json:"ok"`
 	Success bool         `json:"success"`
 	Data    EnvelopeData `json:"data"`
+	Error   struct {
+		Disposition disposition `json:"disposition"`
+	} `json:"error"`
+}
+
+type disposition struct {
+	Delivery string `json:"delivery"`
+}
+
+func (envelope *Envelope) UnmarshalJSON(document []byte) error {
+	type fields Envelope
+	var read fields
+	errorValue := json.Unmarshal(document, &read)
+	var mistyped *json.UnmarshalTypeError
+	if errors.As(errorValue, &mistyped) && strings.HasPrefix(mistyped.Field, "error") {
+		errorValue = nil
+	}
+	*envelope = Envelope(read)
+	return errorValue
 }
 
 type EnvelopeData struct {
@@ -116,9 +135,7 @@ type EnvelopeData struct {
 	Window      struct {
 		ID string `json:"id"`
 	} `json:"window"`
-	Disposition struct {
-		Delivery string `json:"delivery"`
-	} `json:"disposition"`
+	Disposition disposition `json:"disposition"`
 }
 
 func (data *EnvelopeData) UnmarshalJSON(document []byte) error {
@@ -136,8 +153,11 @@ func (envelope Envelope) Succeeded() bool {
 
 const deliveryOfNothing = "not_delivered"
 
-func (envelope Envelope) Delivered() bool {
-	return envelope.Succeeded() && envelope.Data.Disposition.Delivery != deliveryOfNothing
+func (envelope Envelope) MayHaveLanded() bool {
+	if envelope.Succeeded() {
+		return envelope.Data.Disposition.Delivery != deliveryOfNothing
+	}
+	return envelope.Error.Disposition.Delivery != "" && envelope.Error.Disposition.Delivery != deliveryOfNothing
 }
 
 type Screenshot struct {

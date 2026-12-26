@@ -11,11 +11,29 @@ import (
 
 	"github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
+	"github.com/yeomyeonggeori/internkim/internal/desktopstation"
 )
 
 type stationSettings struct {
 	browsers         browser.DeviceBrowserSettings
 	agentBrowserPath string
+	agentDesktopPath string
+}
+
+type stations struct {
+	browsers browserstation.Pool
+	desktop  desktopstation.Station
+}
+
+func (stations stations) Answer(ctx context.Context, request browserstation.Request) (browserstation.Answer, error) {
+	if request.Program != desktopstation.Program {
+		return stations.browsers.Answer(ctx, request)
+	}
+	if stations.desktop.ProgramPath == "" {
+		return browserstation.Answer{}, errors.New("this station was given no agent-desktop")
+	}
+	return stations.desktop.Answer(ctx, request), nil
 }
 
 func main() {
@@ -36,9 +54,10 @@ func run(arguments []string) error {
 	tidying, stopTidying := context.WithCancel(context.Background())
 	defer stopTidying()
 	go browsers.KeepTidy(tidying)
-	stations := browserstation.Pool{Browsers: browsers, AgentBrowserPath: settings.agentBrowserPath, Desks: &browserstation.Desks{}}
-	defer stations.Stop()
-	return browserstation.Serve(signalled, os.Stdin, os.Stdout, stations)
+	pool := browserstation.Pool{Browsers: browsers, AgentBrowserPath: settings.agentBrowserPath, Desks: &browserstation.Desks{}}
+	defer pool.Stop()
+	desktop := desktopstation.Station{ProgramPath: settings.agentDesktopPath, Windows: &commandline.ObservedWindows{}}
+	return browserstation.Serve(signalled, os.Stdin, os.Stdout, stations{browsers: pool, desktop: desktop})
 }
 
 func settingsFrom(arguments []string) (stationSettings, error) {
@@ -47,6 +66,7 @@ func settingsFrom(arguments []string) (stationSettings, error) {
 	moliPath := flags.String("moli", "", "the Moli executable")
 	chromePath := flags.String("chrome", "", "a Chrome executable; when named, each requester's browser is a window of it, kept minimized while the agent works and brought forward when a step is handed to them, instead of Moli")
 	agentBrowserPath := flags.String("agent-browser", "", "the agent-browser executable")
+	agentDesktopPath := flags.String("agent-desktop", "", "the agent-desktop executable that operates this computer's own apps; without one the station answers no desktop request")
 	firstPort := flags.Int("first-port", browser.DeviceBrowsersFirstPort, "the DevTools port of the first browser; each further browser takes the next free one")
 	if errorValue := flags.Parse(arguments); errorValue != nil {
 		return stationSettings{}, errorValue
@@ -58,5 +78,5 @@ func settingsFrom(arguments []string) (stationSettings, error) {
 	if *chromePath != "" {
 		browsers.Kind, browsers.ExecutablePath = browser.ChromeBrowser, *chromePath
 	}
-	return stationSettings{browsers: browsers, agentBrowserPath: *agentBrowserPath}, nil
+	return stationSettings{browsers: browsers, agentBrowserPath: *agentBrowserPath, agentDesktopPath: *agentDesktopPath}, nil
 }
