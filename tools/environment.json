@@ -74,6 +74,10 @@
     "process": "tools/render-company-runtime",
     "description": "chatd's endpoint rendered into the company plane's runtime document; defaults to http://127.0.0.1:18090"
   },
+  "CLOUD_KIM_BOX_IDENTITY": {
+    "process": "host/cloud-kim/entry.sh",
+    "description": "the box identity a Cloud Kim container starts with, written to the box's state before systemd starts and unset, so a container that wakes is the same box; unset, the box makes an identity of its own"
+  },
   "CLOUDFLARE_ACCOUNT_ID": {
     "process": "cli, let-files-go and tell-the-operator-of-an-agent-report edge functions",
     "description": "the Cloudflare account ID for R2 release uploads and Pages deploys, and the account let-files-go sends the notices about kept attachments through",
