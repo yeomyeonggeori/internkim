@@ -52,8 +52,7 @@ jobs:
             sleep 2
           done
           in_systemd systemctl status --no-pager internkim-box.service
-          docker stop --time 60 cloud-kim
-          docker logs --tail 20 cloud-kim
+          docker stop --timeout 60 cloud-kim
           test "$(docker inspect --format '{{.State.ExitCode}}' cloud-kim)" = 0
 
       - name: push it to the Cloudflare registry
