@@ -41,7 +41,7 @@ jobs:
           sha256sum --check --ignore-missing SHA256SUMS
 
       - name: build the image
-        run: docker build --tag "cloud-kim-host:$TAG" host/cloud-kim
+        run: docker build --file host/cloud-kim/Containerfile --tag "cloud-kim-host:$TAG" host/cloud-kim
 
       - name: boot it until systemd reports the box running
         run: |
