@@ -24,6 +24,7 @@ dist/
 !.github/workflows/
 host/relay/node_modules/
 workers/*/node_modules/
+workers/cloud-kim/wrangler.deployed.jsonc
 .env
 .dev.vars
 secrets/

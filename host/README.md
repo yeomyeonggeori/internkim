@@ -168,7 +168,19 @@ published release, boots it until the box unit is active, stops it, and pushes
 it to `ghcr.io/yeomyeonggeori/cloud-kim-host:<tag>` with the token GitHub gives
 the run. Cloudflare does not pull from there, so whoever deploys Cloud Kim copies
 the image into the Cloudflare registry with their own Cloudflare token, and
-GitHub holds none.
+GitHub holds none:
+
+```bash
+monkeys run @production bun run web/scripts/deploy-cloud-kim.ts --release vX.Y.Z
+```
+
+This needs `crane`, copies that release's image and deploys `workers/cloud-kim`
+with it. The worker keeps one Durable Object per company. It draws the box's
+keys once and keeps them, runs the container with 1 vCPU, 2 GiB and a 16 GB
+disk, looks at it every minute and starts it again when it has stopped. A
+container already running takes a newly deployed image between 04:00 and 05:00
+Korean time. The worker has no address of its own; the web app reaches it
+through a service binding to its `CloudKim` entrypoint.
 
 The entry script gives systemd a PID and cgroup namespace of its own and turns
 the container's SIGTERM into systemd's halt, so a sleeping container shuts
