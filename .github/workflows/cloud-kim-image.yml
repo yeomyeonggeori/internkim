@@ -45,13 +45,15 @@ jobs:
 
       - name: boot it until systemd reports the box running
         run: |
+          in_systemd() { docker exec cloud-kim sh -c 'exec nsenter --target "$(pgrep -xo systemd)" --all "$@"' sh "$@"; }
           docker run --detach --name cloud-kim --privileged --cgroupns private "cloud-kim-host:$TAG"
           for attempt in $(seq 60); do
-            if docker exec cloud-kim systemctl is-active --quiet internkim-box.service; then break; fi
+            if in_systemd systemctl is-active --quiet internkim-box.service; then break; fi
             sleep 2
           done
-          docker exec cloud-kim systemctl status --no-pager internkim-box.service
+          in_systemd systemctl status --no-pager internkim-box.service
           docker stop --time 60 cloud-kim
+          docker logs --tail 20 cloud-kim
           test "$(docker inspect --format '{{.State.ExitCode}}' cloud-kim)" = 0
 
       - name: push it to the Cloudflare registry
