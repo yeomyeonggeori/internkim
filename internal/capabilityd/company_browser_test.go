@@ -323,7 +323,7 @@ func testDeviceBrowser(t *testing.T) (string, func(context.Context, browserrunti
 
 func launchMoliThatReachesLoopback(ctx context.Context, launch browserruntime.DeviceBrowserLaunch) (browserruntime.RunningDeviceBrowser, error) {
 	command := exec.Command(launch.ExecutablePath, "serve",
-		"--host", "127.0.0.1", "--port", strconv.Itoa(launch.Port), "--layout", "--resource",
+		"--host", "127.0.0.1", "--port", strconv.Itoa(launch.Port), "--realtime", "--resource",
 		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory)
 	if errorValue := os.MkdirAll(launch.ProfileDirectory, 0o700); errorValue != nil {
 		return nil, errorValue
