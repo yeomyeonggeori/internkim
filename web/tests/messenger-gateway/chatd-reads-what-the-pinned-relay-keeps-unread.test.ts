@@ -136,6 +136,7 @@ test('a thread is listed and read whole after more was said elsewhere than one p
 	const briefing = await messenger.sendMessage(owner, channel.id, 'a briefing');
 	await messenger.sendMessage(reader, channel.id, 'an answer to it', briefing.id);
 	const elsewhere = await messenger.sendMessage(reader, channel.id, 'a question of mine');
+	await Bun.sleep(1100);
 	for (let sent = 0; sent < 50; sent += 1) {
 		await messenger.sendMessage(writers[sent % writers.length] ?? owner, channel.id, `reply ${sent}`, elsewhere.id);
 	}
