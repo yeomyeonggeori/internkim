@@ -136,6 +136,7 @@ Five things, deployed by us.
 | the app | a SvelteKit build on Cloudflare Pages, serving the pages people sign into | `web/` |
 | the public API | server routes in the same build, answering tokens and MCP clients | `web/src/routes/api/v1/` |
 | the connection gateway | a Worker with one Durable Object per company, carrying browser calls, API calls, the native messenger apps, the company's work queue and desktop work for a person's own computer | `workers/connection-gateway/` |
+| Cloud Kim | a Worker with one Durable Object per company that runs its host there, keeping the box's keys and its container, reached only by the app's service binding | `workers/cloud-kim/` |
 
 The record answers every read and write as some member, never as an
 administrator. Which rows a session sees is decided by the database itself.

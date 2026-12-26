@@ -1,8 +1,10 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import type { BoxPublicKeys } from './box-identity';
+import { isBoxClaimed } from './claim-check';
 import { ComputerKeeper, type ComputerState } from './computer-keeper';
 
 export type WorkerEnvironment = {
+	APP_URL: string;
 	COMPANY_COMPUTERS: DurableObjectNamespace<CompanyComputer>;
 };
 
@@ -13,7 +15,12 @@ export class CompanyComputer extends DurableObject<WorkerEnvironment> {
 	constructor(context: DurableObjectState, environment: WorkerEnvironment) {
 		super(context, environment);
 		if (!context.container) throw new Error('CompanyComputer runs only where a container is configured for it');
-		this.keeper = new ComputerKeeper(context.container, context.storage, (milliseconds) => scheduler.wait(milliseconds));
+		this.keeper = new ComputerKeeper(
+			context.container,
+			context.storage,
+			(milliseconds) => scheduler.wait(milliseconds),
+			(identity) => isBoxClaimed(environment.APP_URL, identity)
+		);
 		void context.blockConcurrencyWhile(() => this.keeper.resumeAfterRestart());
 	}
 

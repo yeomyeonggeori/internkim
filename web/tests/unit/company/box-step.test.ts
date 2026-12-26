@@ -12,10 +12,11 @@ const connected = {
 	holdsCompanyKey: true,
 	hasAdminAccount: false,
 	isReady: true,
-	share: null
+	share: null,
+	isCloudKim: false
 };
 const announced = { publicKey, announcedAt: '2026-09-27T00:00:00.000Z', hostName: null, pairingPageAddresses: [] };
-const noBoxes = { boxes: [], sealingKey: null, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false };
+const noBoxes = { boxes: [], sealingKey: null, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, offersCloudKim: false };
 
 describe('the company computer step', () => {
 	test('waits for a box when none is announcing on this network', () => {
@@ -27,16 +28,16 @@ describe('the company computer step', () => {
 	});
 
 	test('asks for the model key once a box is connected', () => {
-		expect(boxStepOf({ boxes: [connected], sealingKey: publicKey, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [announced] })).toBe('givingModelKey');
+		expect(boxStepOf({ boxes: [connected], sealingKey: publicKey, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, offersCloudKim: false, empty: [announced] })).toBe('givingModelKey');
 	});
 
 	test('is done once the company has its model key, however many boxes it runs on', () => {
 		const follower = { ...connected, publicKey: 'p'.repeat(43), holdsCompanyKey: false };
-		expect(boxStepOf({ boxes: [connected, follower], sealingKey: publicKey, hasModelKey: true, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [] })).toBe('connected');
+		expect(boxStepOf({ boxes: [connected, follower], sealingKey: publicKey, hasModelKey: true, newestBackupAt: null, creditsCanPayForModels: false, usesOwnModelKey: true, paidBy: 'nothing' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, offersCloudKim: false, empty: [] })).toBe('connected');
 	});
 
 	test('is done without a model key while a subscription pays for the models', () => {
-		expect(boxStepOf({ boxes: [connected], sealingKey: publicKey, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: true, usesOwnModelKey: true, paidBy: 'subscription' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, empty: [] })).toBe('connected');
+		expect(boxStepOf({ boxes: [connected], sealingKey: publicKey, hasModelKey: false, newestBackupAt: null, creditsCanPayForModels: true, usesOwnModelKey: true, paidBy: 'subscription' as const, isPayerChangeWaiting: false, isModelKeyOnlyOnTheComputer: false, offersCloudKim: false, empty: [] })).toBe('connected');
 	});
 });
 

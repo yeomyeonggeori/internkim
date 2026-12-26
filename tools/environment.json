@@ -38,6 +38,10 @@
     "description": "the PEM contents of that In-App Purchase key (.p8), which signs every App Store Server API request; the App Store endpoints answer 503 while it is unset",
     "isInVault": true
   },
+  "APP_URL": {
+    "process": "cloud-kim worker",
+    "description": "the web app the worker asks, as the box, whether a Cloud Kim's box still belongs to a company, set in workers/cloud-kim/wrangler.jsonc"
+  },
   "ARRIVALS_PORT": {
     "process": "relay",
     "description": "the loopback port the relay listens on for the messenger connector's arrival notifications; defaults to 18091"

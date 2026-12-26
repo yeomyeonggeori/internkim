@@ -25,6 +25,11 @@
 					"binding": "COMPANY_CALLS",
 					"service": "internkim-connection-gateway",
 					"entrypoint": "CompanyCalls"
+				},
+				{
+					"binding": "CLOUD_KIM",
+					"service": "internkim-cloud-kim",
+					"entrypoint": "CloudKim"
 				}
 			]
 		}

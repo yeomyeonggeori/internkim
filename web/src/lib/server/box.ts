@@ -24,6 +24,7 @@ import {
 import type { Environment } from './agent-request';
 import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
 import { otherBoxesShortOf, targetAFollowerTakes } from './box-release-target';
+import { cloudKimOfferOf } from './cloud-kim-offer';
 import {
 	controlPlane,
 	hashOf,
@@ -415,14 +416,17 @@ export function holdsCompanyKey(box: BoxRow, keyring: Keyring | null): boolean {
 }
 
 export async function companyBoxesOf(client: SupabaseClient, companyID: string): Promise<CompanyBoxes> {
-	const [boxes, keyring, readiness] = await Promise.all([
+	const [boxes, keyring, readiness, cloudKim] = await Promise.all([
 		boxesOfCompany(client, companyID),
 		keyringOf(client, companyID),
-		boxReadinessOf(client, companyID)
+		boxReadinessOf(client, companyID),
+		cloudKimOfferOf(client, companyID)
 	]);
+	const cloudBox = boxes.find((box) => box.publicKey === cloudKim?.boxKey);
 	const payer = await modelPayerOf(client, companyID, keyring);
 	return {
-		boxes: boxes.map((box) => connectedBoxOf(box, keyring, readiness.get(box.publicKey))),
+		boxes: boxes.map((box) => ({ ...connectedBoxOf(box, keyring, readiness.get(box.publicKey)), isCloudKim: box === cloudBox })),
+		offersCloudKim: cloudKim !== null && !cloudBox,
 		sealingKey: keyring?.sealingKey ?? null,
 		hasModelKey: Boolean(keyring?.sealedModelKey),
 		newestBackupAt: keyring ? await newestKeptBackupAt(client, companyID, keyring.sealingKey) : null,
@@ -528,7 +532,7 @@ async function boxReadinessOf(client: SupabaseClient, companyID: string): Promis
 	);
 }
 
-function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxReadiness | undefined): ConnectedBox {
+function connectedBoxOf(box: BoxRow, keyring: Keyring | null, readiness: BoxReadiness | undefined): Omit<ConnectedBox, 'isCloudKim'> {
 	return {
 		companyID: box.companyID,
 		publicKey: box.publicKey,

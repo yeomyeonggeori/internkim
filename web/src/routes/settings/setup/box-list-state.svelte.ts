@@ -3,13 +3,13 @@ import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import { boxesRead } from '../settings-reads';
 import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
-import { connectBox, disconnectBox, type Boxes } from './host-setup-client';
+import { connectBox, disconnectBox, removeCloudKim, type Boxes } from './host-setup-client';
 import type { HostSetupText } from './text';
 import { forgetVerifiedBox, verifiedBoxOf } from './verified-box';
 
 type BoxListText = Pick<
 	HostSetupText,
-	'boxAwaitingCompanyKey' | 'boxAwaitingUnseal' | 'boxFailed' | 'boxNotReady' | 'boxReady' | 'boxShare' | 'handedCodeRefused' | 'pairingCodeMissing'
+	'boxAwaitingCompanyKey' | 'boxAwaitingUnseal' | 'boxFailed' | 'boxNotReady' | 'boxReady' | 'boxShare' | 'cloudKimRemoveFailed' | 'handedCodeRefused' | 'pairingCodeMissing'
 >;
 
 const refreshMilliseconds = 5000;
@@ -25,6 +25,7 @@ const noBoxes: Boxes = {
 	paidBy: 'nothing',
 	isPayerChangeWaiting: false,
 	isModelKeyOnlyOnTheComputer: false,
+	offersCloudKim: false,
 	empty: []
 };
 
@@ -119,9 +120,9 @@ export class BoxList {
 
 	async disconnect(box: ConnectedBox): Promise<void> {
 		try {
-			this.show(await disconnectBox(box));
+			this.show(await (box.isCloudKim ? removeCloudKim() : disconnectBox(box)));
 		} catch (error) {
-			toast.error(this.failureOf(error));
+			toast.error(this.failureOf(error, box.isCloudKim ? this.text.cloudKimRemoveFailed : this.text.boxFailed));
 		}
 	}
 
@@ -150,7 +151,7 @@ export class BoxList {
 		}
 	}
 
-	private failureOf(error: unknown): string {
-		return userFacingFailure('settings setup box connection request failed', error, { failed: this.text.boxFailed });
+	private failureOf(error: unknown, failed = this.text.boxFailed): string {
+		return userFacingFailure('settings setup box connection request failed', error, { failed });
 	}
 }

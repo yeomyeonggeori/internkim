@@ -15,7 +15,8 @@ const officeBox: ConnectedBox = {
 	holdsCompanyKey: true,
 	hasAdminAccount: true,
 	isReady: true,
-	share: null
+	share: null,
+	isCloudKim: false
 };
 
 const newBox: EmptyBox = {
@@ -43,7 +44,8 @@ class HostPageFixture extends WorkspaceLoadingFixture {
 		usesOwnModelKey: false,
 		paidBy: 'subscription',
 		isPayerChangeWaiting: false,
-		isModelKeyOnlyOnTheComputer: false
+		isModelKeyOnlyOnTheComputer: false,
+		offersCloudKim: false
 	};
 	waiting: EmptyBox[] = [newBox];
 	adminPassword: AdminPasswordStatus = { hasAdminAccount: true, pendingSettingID: null, outcome: null };
@@ -75,6 +77,15 @@ class HostPageFixture extends WorkspaceLoadingFixture {
 		this.waiting = [];
 	}
 
+	startCloudKim(): void {
+		const cloudKim = { ...officeBox, publicKey: `${'G'.repeat(39)}h7i8`, hostName: 'cloud-kim', site: '', hasAdminAccount: false, isReady: false, isCloudKim: true };
+		this.boxes = { ...this.boxes, boxes: [...this.boxes.boxes, cloudKim], offersCloudKim: false };
+	}
+
+	removeCloudKim(): void {
+		this.boxes = { ...this.boxes, boxes: this.boxes.boxes.filter((box) => !box.isCloudKim), offersCloudKim: true };
+	}
+
 	placeTheBoxes(site: string): void {
 		this.boxes = { ...this.boxes, boxes: this.boxes.boxes.map((box) => ({ ...box, site })) };
 	}
@@ -100,6 +111,11 @@ async function answerForTheBoxes(page: Page, fixture: HostPageFixture): Promise<
 		if (method === 'PUT' && site !== undefined) fixture.placeTheBoxes(site);
 		return route.fulfill({ json: fixture.boxes });
 	});
+	await page.route('**/api/company/cloud-kim', (route) => {
+		if (route.request().method() === 'POST') fixture.startCloudKim();
+		else fixture.removeCloudKim();
+		return route.fulfill({ json: fixture.boxes });
+	});
 	await page.route('**/api/company/box/verification', (route) =>
 		route.fulfill({
 			json: { ticket: 'T'.repeat(43), publicKey: newBox.publicKey, hostName: null, publicAddress: '203.0.113.7', companyName: '예시 회사' }
@@ -122,8 +138,7 @@ async function answerForTheBoxes(page: Page, fixture: HostPageFixture): Promise<
 	});
 }
 
-async function openHostPage(page: Page): Promise<HostPageFixture> {
-	const fixture = new HostPageFixture();
+async function openHostPage(page: Page, fixture = new HostPageFixture()): Promise<HostPageFixture> {
 	await prepareWorkspaceLoading(page, fixture);
 	await answerForTheBoxes(page, fixture);
 	await page.goto('/example-co/settings/host/');
@@ -235,4 +250,27 @@ test('a waiting box is connected beside the first after its code and a question'
 	await expect(computers.getByRole('group', { name: '…e5f6' }).getByText('준비 중', { exact: true })).toBeVisible();
 	await expect(computers.getByRole('button', { name: '연결 해제 …c3d4', exact: true })).toBeVisible();
 	await expect(computers.getByRole('button', { name: '연결 해제 …e5f6', exact: true })).toBeVisible();
+});
+
+test('a Cloud Kim is created after a word on who can reach the company key, and removed', async ({ page }) => {
+	const fixture = new HostPageFixture();
+	fixture.boxes = { ...fixture.boxes, offersCloudKim: true };
+	await openHostPage(page, fixture);
+	const computers = blockNamed(page, '연결된 컴퓨터');
+	await expect(computers.getByText('김구름', { exact: true })).toBeVisible({ timeout: 20000 });
+
+	await computers.getByRole('button', { name: '만들기', exact: true }).click();
+	const question = page.getByRole('alertdialog', { name: '김구름을 만들까요?', exact: true });
+	await expect(question).toContainText('운영자가 기술적으로 이 키에 접근할 수 있습니다');
+	await question.getByRole('button', { name: '만들기', exact: true }).click();
+
+	const cloudKim = computers.getByRole('group', { name: '김구름 …h7i8', exact: true });
+	await expect(cloudKim.getByText('준비 중', { exact: true })).toBeVisible();
+	await expect(cloudKim.getByRole('button')).toHaveCount(1);
+	await expect(computers.getByRole('button', { name: '만들기', exact: true })).toHaveCount(0);
+
+	await cloudKim.getByRole('button', { name: '지우기 …h7i8', exact: true }).click();
+	await page.getByRole('alertdialog', { name: '김구름을 지울까요?', exact: true }).getByRole('button', { name: '지우기', exact: true }).click();
+	await expect(cloudKim).toHaveCount(0);
+	await expect(computers.getByRole('button', { name: '만들기', exact: true })).toBeVisible();
 });
