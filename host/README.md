@@ -165,7 +165,10 @@ A company without a computer of its own runs the same package in a Cloudflare
 container. `host/cloud-kim/Containerfile` installs a release's amd64 package
 on Debian 13, and `.github/workflows/cloud-kim-image.yml` builds it for every
 published release, boots it until the box unit is active, stops it, and pushes
-it to the Cloudflare registry as `cloud-kim-host:<tag>`.
+it to `ghcr.io/yeomyeonggeori/cloud-kim-host:<tag>` with the token GitHub gives
+the run. Cloudflare does not pull from there, so whoever deploys Cloud Kim copies
+the image into the Cloudflare registry with their own Cloudflare token, and
+GitHub holds none.
 
 The entry script gives systemd a PID and cgroup namespace of its own and turns
 the container's SIGTERM into systemd's halt, so a sleeping container shuts
