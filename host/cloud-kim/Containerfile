@@ -1,0 +1,13 @@
+FROM debian:trixie
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends systemd systemd-sysv dbus procps ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN systemctl mask getty.target console-getty.service systemd-firstboot.service systemd-logind.service \
+      systemd-modules-load.service systemd-udevd.service systemd-udevd-kernel.socket systemd-udevd-control.socket
+COPY internkim-amd64.deb /tmp/internkim-amd64.deb
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/internkim-amd64.deb \
+ && rm /tmp/internkim-amd64.deb \
+ && rm -rf /var/lib/apt/lists/*
+COPY entry.sh /usr/local/bin/cloud-kim-entry
+ENTRYPOINT ["/usr/local/bin/cloud-kim-entry"]

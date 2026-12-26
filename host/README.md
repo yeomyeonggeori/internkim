@@ -159,6 +159,20 @@ after a crash or a reboot:
 Restarting matters: the relay is the only thing answering the messenger
 screen, and a process that dies without coming back leaves that screen empty.
 
+## Cloud Kim
+
+A company without a computer of its own runs the same package in a Cloudflare
+container. `host/cloud-kim/Containerfile` installs a release's amd64 package
+on Debian 13, and `.github/workflows/cloud-kim-image.yml` builds it for every
+published release, boots it until the box unit is active, stops it, and pushes
+it to the Cloudflare registry as `cloud-kim-host:<tag>`.
+
+The entry script gives systemd a PID and cgroup namespace of its own and turns
+the container's SIGTERM into systemd's halt, so a sleeping container shuts
+down the way a machine does and its box releases the company. A container
+started with the box's identity in `CLOUD_KIM_BOX_IDENTITY` writes it before
+systemd starts, so a container that wakes is the same box.
+
 ## What it holds
 
 The host's Postgres keeps the agent's working memory: raw events, conversations,
