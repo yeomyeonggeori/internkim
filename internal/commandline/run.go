@@ -58,10 +58,10 @@ func Execute(ctx context.Context, runner Runner, calls []Call) Run {
 
 func readThrough(ctx context.Context, runner Runner, call Call) (Step, error) {
 	step, errorValue := runner.Run(ctx, call)
-	if errorValue != nil || !call.Observes() || !IsTooLong(step.Answer.Output) {
+	if errorValue != nil || !call.Observes() || !step.isTooLong() {
 		return step, errorValue
 	}
-	return readShallower(ctx, runner, call, utf8.RuneCountInString(step.Answer.Output))
+	return readShallower(ctx, runner, call, utf8.RuneCountInString(call.Readable(step.Answer.Output)))
 }
 
 func readShallower(ctx context.Context, runner Runner, full Call, fullLength int) (Step, error) {
@@ -71,12 +71,16 @@ func readShallower(ctx context.Context, runner Runner, full Call, fullLength int
 		if errorValue != nil {
 			return Step{}, errorValue
 		}
-		if IsTooLong(step.Answer.Output) {
+		if step.isTooLong() {
 			continue
 		}
 		return step.withNote(fmt.Sprintf("the snapshot asked for is %d characters and one answer carries %d, so this one stops %d levels down; %s", fullLength, LongestObservation, depth, narrowedBy)), nil
 	}
 	return Step{}, fmt.Errorf("%w: the snapshot asked for is %d characters, one answer carries %d, and it is still longer one level down; %s", ErrSnapshotTooLongAtEveryDepth, fullLength, LongestObservation, narrowedBy)
+}
+
+func (step Step) isTooLong() bool {
+	return IsTooLong(step.Call.Readable(step.Answer.Output))
 }
 
 func (step Step) withNote(note string) Step {
@@ -124,11 +128,18 @@ func (run Run) actLeftUnread() *Step {
 	for index := len(run.Steps) - 1; index >= 0; index-- {
 		step := run.Steps[index]
 		if step.Call.Observes() && step.Failure() == "" {
-			return nil
+			return step.whenItShowsNothing()
 		}
-		if step.Call.Acts() && step.Envelope().Delivered() {
+		if step.Call.Acts() && step.Envelope().MayHaveLanded() {
 			return &run.Steps[index]
 		}
+	}
+	return nil
+}
+
+func (step Step) whenItShowsNothing() *Step {
+	if step.Call.WaitsForSomethingGone() && step.Envelope().Data.SnapshotID == "" {
+		return &step
 	}
 	return nil
 }
@@ -140,13 +151,19 @@ func screenAfter(ctx context.Context, runner Runner, act *Step) string {
 	observations := act.Call.ObservationsAfter(act.Envelope(), runner.ScopeOf)
 	readingContext, stopReading := beforeTheCallEnds(ctx)
 	defer stopReading()
+	if wait, isNeeded := act.Call.waitForTheWindowItOpens(act.Envelope()); isNeeded {
+		_, _ = runner.Run(readingContext, wait)
+	}
 	screen := ""
 	for _, observation := range observations {
 		answered, isSettled := screenOf(readingContext, runner, observation)
 		screen = answered
 		if isSettled {
-			break
+			return screen
 		}
+	}
+	if act.Call.opens() {
+		return screen + "\n\n" + act.Call.program().Observation.Windowless
 	}
 	return screen
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/box"
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 	"github.com/yeomyeonggeori/internkim/internal/externalplugin"
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
@@ -81,7 +82,7 @@ type Service struct {
 	HealthState      *platformHealthState
 	DeviceBrowsers   *browserruntime.DeviceBrowsers
 	handedElsewhere  *handedElsewhere
-	observedWindows  *observedWindows
+	observedWindows  *commandline.ObservedWindows
 
 	companyDesks             *browserstation.Desks
 	browserHandoffs          *browserHandoffs
@@ -152,7 +153,7 @@ func (service Service) Run(ctx context.Context) error {
 		service.handedElsewhere = &handedElsewhere{}
 	}
 	if service.observedWindows == nil {
-		service.observedWindows = &observedWindows{}
+		service.observedWindows = &commandline.ObservedWindows{}
 	}
 	if service.companyDesks == nil {
 		service.companyDesks = &browserstation.Desks{}
@@ -173,7 +174,7 @@ func (service Service) Run(ctx context.Context) error {
 		service.browserLocations = &browserLocations{}
 	}
 	if service.requesterBrowserStations == nil {
-		service.requesterBrowserStations = relayedBrowserStations{service: service}
+		service.requesterBrowserStations = relayedStations{service: service, capability: browserStationCapability}
 	}
 	go service.DeviceBrowsers.KeepTidy(ctx)
 	listener, errorValue := service.listen()

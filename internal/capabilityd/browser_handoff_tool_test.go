@@ -39,6 +39,10 @@ func (relay *fakeRelay) serve(writer http.ResponseWriter, request *http.Request)
 	if request.Method == http.MethodPost && request.URL.Path == relayDesktopWorkPath {
 		var posted postedDesktopWork
 		_ = json.NewDecoder(request.Body).Decode(&posted)
+		if posted.Needs == desktopStationCapability {
+			fmt.Fprint(writer, `{"status":503,"body":{"reason":"cannot_run"}}`)
+			return
+		}
 		relay.desktopWork = append(relay.desktopWork, posted)
 		fmt.Fprint(writer, cmp.Or(relay.desktopAnswer, `{"status":200,"body":{"output":"{\"ok\":true,\"command\":\"launch\",\"data\":{}}"}}`))
 		return

@@ -6,6 +6,9 @@ import (
 )
 
 func (call Call) Readable(output string) string {
+	if outlined, isOutlined := outlineOf(output); isOutlined && call.program().Outlined {
+		return outlined
+	}
 	fields := call.program().OmittedFields
 	trimmed := strings.TrimSpace(output)
 	lastLine := lastLineOf(trimmed)
@@ -20,8 +23,7 @@ func (call Call) Readable(output string) string {
 	if !isOmitted {
 		return output
 	}
-	readable, _ := json.Marshal(envelope)
-	return strings.TrimSuffix(trimmed, lastLine) + string(readable)
+	return strings.TrimSuffix(trimmed, lastLine) + compactJSON(envelope)
 }
 
 func withoutField(document map[string]json.RawMessage, path []string) bool {

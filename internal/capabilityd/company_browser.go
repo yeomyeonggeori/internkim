@@ -36,8 +36,12 @@ func browserCallOf(request capabilities.ToolInvokeRequest) (browserstation.Reque
 }
 
 func browserResponse(toolName string, answer browserstation.Answer) (capabilities.ToolInvokeResponse, error) {
+	return stationResponse(toolName, browserProvider, browserActToolName, answer)
+}
+
+func stationResponse(toolName string, provider string, actToolName string, answer browserstation.Answer) (capabilities.ToolInvokeResponse, error) {
 	if answer.Refusal != "" {
-		return deviceBrowserFailedResponse(toolName, refusalNamingTheAct(answer.Refusal, answer.ChangesWhatItRunsOn, browserActToolName)), nil
+		return commandFailedResponse(toolName, provider, refusalNamingTheAct(answer.Refusal, answer.ChangesWhatItRunsOn, actToolName)), nil
 	}
-	return commandLinesResponse(toolName, browserProvider, answer.Run, interruptionAsItSays)
+	return commandLinesResponse(toolName, provider, answer.Run, interruptionAsItSays)
 }

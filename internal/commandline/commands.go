@@ -17,6 +17,7 @@ type Program struct {
 	StandardInputText        map[string]int `json:"standardInputText"`
 	AppendedArguments        []string       `json:"appendedArguments"`
 	OmittedFields            []string       `json:"omittedFields"`
+	Outlined                 bool           `json:"outlined"`
 	Read                     []string       `json:"read"`
 	Act                      []string       `json:"act"`
 	ActingOptions            []string       `json:"actingOptions"`

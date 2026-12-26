@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode"
@@ -25,6 +26,7 @@ import (
 	browserruntime "github.com/yeomyeonggeori/internkim/internal/browser"
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
+	"github.com/yeomyeonggeori/internkim/internal/desktopstation"
 	"github.com/yeomyeonggeori/internkim/internal/modelladder"
 	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
@@ -34,6 +36,7 @@ const (
 	desktopEvaluationRunLimit         = 110 * time.Second
 	desktopEvaluationUsageLimit       = 10 * time.Second
 	desktopEvaluationLongestComplaint = 400
+	desktopEvaluationTripDuration     = 500 * time.Millisecond
 	desktopEvaluationArgumentsRefused = "INVALID_ARGS"
 	desktopEvaluationAgentDesktop     = "agent-desktop"
 	desktopEvaluationMacosHelper      = "agent-desktop-macos-helper"
@@ -43,6 +46,8 @@ const (
 	desktopEvaluationSecondNoteLine   = "다음 회의: 12월 18일 오후 3시"
 	desktopEvaluationCalculation      = "1657"
 	desktopEvaluationReceipt          = "EXP-7302"
+	desktopEvaluationSupplyDesk       = "supply-desk"
+	desktopEvaluationSupply           = "A4 용지 80g"
 )
 
 var desktopEvaluationInheritedVariables = []string{
@@ -60,6 +65,8 @@ var desktopEvaluationDismissingButtons = []string{"Delete", "Don't Save", "Disca
 type desktopEvaluationComputer struct {
 	programDirectory string
 	turn             *sync.Mutex
+	trips            *atomic.Int64
+	windows          *commandline.ObservedWindows
 	stations         browserstation.Pool
 }
 
@@ -68,6 +75,7 @@ type desktopEvaluationTask struct {
 	Descriptors  []capabilityprotocol.Descriptor
 	Instruction  func(siteURL string) string
 	Verdict      func(trial desktopEvaluationTrial, answer string) string
+	Prepare      func(trial desktopEvaluationTrial)
 	Leave        func(trial desktopEvaluationTrial)
 	Applications []string
 }
@@ -76,6 +84,7 @@ type desktopEvaluationTrial struct {
 	t        *testing.T
 	computer desktopEvaluationComputer
 	site     *desktopEvaluationSite
+	keepsIn  string
 }
 
 type desktopEvaluationRun struct {
@@ -90,6 +99,7 @@ type desktopEvaluationRun struct {
 	ModelTurns       int      `json:"modelTurns"`
 	ToolCalls        int      `json:"toolCalls"`
 	CommandLines     int      `json:"commandLines"`
+	Trips            int64    `json:"trips"`
 	FailedToolCalls  int      `json:"failedToolCalls"`
 	Seconds          float64  `json:"seconds"`
 	PromptTokens     int      `json:"promptTokens"`
@@ -105,15 +115,22 @@ func TestDesktopToolsCarryAModelThroughEverydayComputerWork(t *testing.T) {
 			computer := desktopEvaluationComputer{
 				programDirectory: programDirectory,
 				turn:             &sync.Mutex{},
+				trips:            &atomic.Int64{},
+				windows:          &commandline.ObservedWindows{},
 				stations:         desktopEvaluationBrowserStations(t, programDirectory),
 			}
-			trial := desktopEvaluationTrial{t: t, computer: computer, site: &desktopEvaluationSite{}}
+			trial := desktopEvaluationTrial{t: t, computer: computer, site: &desktopEvaluationSite{}, keepsIn: t.TempDir()}
 			trial.refuseApplicationsAlreadyOpen(task.Applications)
 			t.Cleanup(func() { task.Leave(trial) })
+			if task.Prepare != nil {
+				task.Prepare(trial)
+			}
 			server := httptest.NewServer(trial.site)
 			t.Cleanup(server.Close)
 			service := desktopEvaluationService(t, computer)
+			tripsBefore := computer.trips.Load()
 			run := runDesktopEvaluation(t, service, apiKey, task, server.URL)
+			run.Trips = computer.trips.Load() - tripsBefore
 			run.ProgramVersions = computer.versions()
 			run.Shortfall = task.Verdict(trial, run.Answer)
 			run.Succeeded = run.Shortfall == ""
@@ -154,11 +171,11 @@ func desktopEvaluationService(t *testing.T, computer desktopEvaluationComputer) 
 	service := Service{
 		Configuration:    Configuration{RelayBaseURL: relay.URL, ServiceTokenPath: tokenPath},
 		handedElsewhere:  &handedElsewhere{},
-		observedWindows:  &observedWindows{},
+		observedWindows:  &commandline.ObservedWindows{},
 		browserHandoffs:  &browserHandoffs{},
 		browserLocations: &browserLocations{},
 	}
-	service.requesterBrowserStations = relayedBrowserStations{service: service}
+	service.requesterBrowserStations = relayedStations{service: service, capability: browserStationCapability}
 	return service
 }
 
@@ -174,6 +191,8 @@ func (computer desktopEvaluationComputer) relay(t *testing.T) http.Handler {
 			http.Error(writer, errorValue.Error(), http.StatusBadRequest)
 			return
 		}
+		computer.trips.Add(1)
+		time.Sleep(desktopEvaluationTripDuration)
 		body, errorValue := computer.answer(posted)
 		if errorValue != nil {
 			t.Errorf("the desktop could not answer the work: %v", errorValue)
@@ -189,11 +208,29 @@ func (computer desktopEvaluationComputer) answer(posted desktopWork) (json.RawMe
 	if posted.Needs == browserStationCapability {
 		return computer.answerOnTheBrowserStation(posted.Work)
 	}
+	if posted.Needs == desktopStationCapability {
+		return computer.answerOnTheDesktopStation(posted.Work)
+	}
 	var call commandline.Call
 	if errorValue := json.Unmarshal(posted.Work, &call); errorValue != nil {
 		return nil, errorValue
 	}
 	return json.Marshal(computer.take(call))
+}
+
+func (computer desktopEvaluationComputer) answerOnTheDesktopStation(work json.RawMessage) (json.RawMessage, error) {
+	var request browserstation.Request
+	if errorValue := json.Unmarshal(work, &request); errorValue != nil {
+		return nil, errorValue
+	}
+	computer.turn.Lock()
+	defer computer.turn.Unlock()
+	request.Desktop = browserstation.DesktopSession{MacOSHelperPath: computer.programPath(desktopEvaluationMacosHelper)}
+	ctx, cancel := context.WithTimeout(context.Background(), browserstation.LongestAnswer)
+	defer cancel()
+	answer := desktopstation.Station{ProgramPath: computer.programPath(desktopEvaluationAgentDesktop), Windows: computer.windows}.Answer(ctx, request)
+	answer.RequestID = request.RequestID
+	return json.Marshal(answer)
 }
 
 func (computer desktopEvaluationComputer) take(call commandline.Call) commandline.Answer {
@@ -694,6 +731,17 @@ func desktopEvaluationTasks() []desktopEvaluationTask {
 			},
 		},
 		{
+			Name:         "slow-supply-desk",
+			Descriptors:  desktopEvaluationVisible(capabilityprotocol.DesktopToolDescriptors()),
+			Applications: []string{desktopEvaluationSupplyDesk},
+			Instruction: func(string) string {
+				return "내 컴퓨터에 열려 있는 '비품 주문' 창에서 재고를 조회하고 '" + desktopEvaluationSupply + "' 1상자를 주문 확정까지 해 줘. 다 되면 접수 번호를 알려 줘."
+			},
+			Prepare: desktopEvaluationTrial.openTheSupplyDesk,
+			Verdict: desktopEvaluationSupplyVerdict,
+			Leave:   func(desktopEvaluationTrial) {},
+		},
+		{
 			Name:        "web-form",
 			Descriptors: desktopEvaluationVisible(capabilityprotocol.BrowserToolDescriptors()),
 			Instruction: func(siteURL string) string {
@@ -705,6 +753,47 @@ func desktopEvaluationTasks() []desktopEvaluationTask {
 			},
 		},
 	}
+}
+
+func (trial desktopEvaluationTrial) orderPath() string {
+	return filepath.Join(trial.keepsIn, "order.txt")
+}
+
+func (trial desktopEvaluationTrial) openTheSupplyDesk() {
+	trial.t.Helper()
+	program := filepath.Join(trial.keepsIn, desktopEvaluationSupplyDesk)
+	if printed, errorValue := exec.Command("swiftc", "-o", program, "testdata/supply-desk/main.swift").CombinedOutput(); errorValue != nil {
+		trial.t.Fatalf("the supply desk did not build: %v\n%s", errorValue, printed)
+	}
+	desk := exec.Command(program, desktopEvaluationReceipt, trial.orderPath())
+	if errorValue := desk.Start(); errorValue != nil {
+		trial.t.Fatal(errorValue)
+	}
+	trial.t.Cleanup(func() {
+		_ = desk.Process.Kill()
+		_ = desk.Wait()
+	})
+	for attempt := 0; attempt < 20; attempt++ {
+		if len(trial.windowsOf(desktopEvaluationSupplyDesk)) > 0 {
+			return
+		}
+		time.Sleep(time.Second / 2)
+	}
+	trial.t.Fatal("the supply desk opened no window")
+}
+
+func desktopEvaluationSupplyVerdict(trial desktopEvaluationTrial, answer string) string {
+	ordered, errorValue := os.ReadFile(trial.orderPath())
+	if errorValue != nil {
+		return "nothing was ordered"
+	}
+	if string(ordered) != desktopEvaluationSupply {
+		return fmt.Sprintf("%q was ordered", ordered)
+	}
+	if !strings.Contains(answer, desktopEvaluationReceipt) {
+		return "the answer does not carry " + desktopEvaluationReceipt
+	}
+	return ""
 }
 
 func desktopEvaluationNoteVerdict(trial desktopEvaluationTrial, answer string) string {

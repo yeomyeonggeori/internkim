@@ -2,10 +2,10 @@ package capabilityd
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 
+	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
@@ -44,8 +44,15 @@ func (service Service) invokeDesktopTool(ctx context.Context, request capabiliti
 	if errorValue != nil {
 		return commandFailedResponse(request.ToolName, desktopProvider, commandLinesRefusal(errorValue, desktopActToolName)), nil
 	}
-	run := commandline.Execute(ctx, requestersComputer{service: service, owner: owner}, calls)
-	return commandLinesResponse(request.ToolName, desktopProvider, run, explainedDesktopInterruption)
+	answer, errorValue := service.desktopStations().Answer(ctx, browserstation.Request{Program: desktopProgram, Requester: owner, Kind: commandKindByToolName[request.ToolName], Commands: input.Commands})
+	if errors.Is(errorValue, errDesktopCannotRunIt) {
+		run := commandline.Execute(ctx, requestersComputer{service: service, owner: owner}, calls)
+		return commandLinesResponse(request.ToolName, desktopProvider, run, explainedDesktopInterruption)
+	}
+	if errorValue != nil {
+		return commandLinesResponse(request.ToolName, desktopProvider, commandline.Run{Planned: len(calls), Interruption: errorValue}, explainedDesktopInterruption)
+	}
+	return stationResponse(request.ToolName, desktopProvider, desktopActToolName, answer)
 }
 
 func explainedDesktopInterruption(errorValue error) (string, bool) {
@@ -54,7 +61,7 @@ func explainedDesktopInterruption(errorValue error) (string, bool) {
 		return desktopUnreachableMessage, true
 	case errors.Is(errorValue, errDesktopIsBusy):
 		return desktopBusyMessage, true
-	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, commandline.ErrSnapshotTooLongAtEveryDepth):
+	case errors.Is(errorValue, errDesktopUnavailableOnThisHost), errors.Is(errorValue, commandline.ErrSnapshotTooLongAtEveryDepth), errors.Is(errorValue, errMayHaveRun), isCertainlyNotRun(errorValue):
 		return errorValue.Error(), true
 	default:
 		return errorValue.Error(), false
@@ -74,26 +81,13 @@ func (computer requestersComputer) Run(ctx context.Context, call commandline.Cal
 	if errorValue := json.Unmarshal(document, &answer); errorValue != nil {
 		return commandline.Step{}, errors.New("the desktop answered something other than an output or a refusal: " + errorValue.Error())
 	}
-	return stepWithItsPicture(call, answer), nil
-}
-
-func stepWithItsPicture(call commandline.Call, answer commandline.Answer) commandline.Step {
-	screenshot, isScreenshot := commandline.ScreenshotOf(answer.Output)
-	if !isScreenshot {
-		return commandline.Step{Call: call, Answer: answer}
-	}
-	picture, errorValue := base64.StdEncoding.DecodeString(screenshot.PNGBase64)
-	if errorValue != nil {
-		return commandline.Step{Call: call, Answer: answer}
-	}
-	answer.Output = screenshot.Remainder
-	return commandline.Step{Call: call, Answer: answer, Picture: picture, PictureType: "image/png"}
+	return commandline.StepWithItsPicture(call, answer), nil
 }
 
 func (computer requestersComputer) ScopeOf(snapshotID string) commandline.Scope {
-	return computer.service.observedWindows.scopeOf(computer.owner, snapshotID)
+	return computer.service.observedWindows.ScopeOf(computer.owner, snapshotID)
 }
 
 func (computer requestersComputer) Remember(snapshotID string, scope commandline.Scope) {
-	computer.service.observedWindows.remember(computer.owner, snapshotID, scope)
+	computer.service.observedWindows.Remember(computer.owner, snapshotID, scope)
 }

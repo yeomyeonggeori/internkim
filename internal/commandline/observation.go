@@ -21,6 +21,10 @@ type Observation struct {
 	RegionOptions     []string `json:"regionOptions"`
 	WindowOption      string   `json:"windowOption"`
 	ApplicationOption string   `json:"applicationOption"`
+	GoneOption        string   `json:"goneOption"`
+	OpeningCommand    string   `json:"openingCommand"`
+	OpenedWindow      []string `json:"openedWindow"`
+	Windowless        string   `json:"windowless"`
 	NarrowedBy        string   `json:"narrowedBy"`
 }
 
@@ -124,8 +128,33 @@ func (call Call) Scope(envelope Envelope) Scope {
 	}
 	return Scope{
 		Window:      cmp.Or(envelope.Data.Window.ID, call.valueOf(observation.WindowOption)),
-		Application: cmp.Or(call.valueOf(observation.ApplicationOption), envelope.Data.Application),
+		Application: cmp.Or(call.valueOf(observation.ApplicationOption), envelope.Data.Application, call.applicationItOpens()),
 	}
+}
+
+func (call Call) WaitsForSomethingGone() bool {
+	return call.valueOf(call.program().Observation.GoneOption) != ""
+}
+
+func (call Call) opens() bool {
+	return call.Arguments[0] == call.program().Observation.OpeningCommand
+}
+
+func (call Call) applicationItOpens() string {
+	if !call.opens() || len(call.Arguments) < 2 || strings.HasPrefix(call.Arguments[1], "-") {
+		return ""
+	}
+	return call.Arguments[1]
+}
+
+func (call Call) waitForTheWindowItOpens(envelope Envelope) (Call, bool) {
+	observation := call.program().Observation
+	application := call.Scope(envelope).Application
+	if !call.opens() || envelope.Data.Window.ID != "" || application == "" {
+		return Call{}, false
+	}
+	wait, errorValue := NewCall(KindRead, call.Program, slices.Concat(observation.OpenedWindow, []string{observation.ApplicationOption, application}))
+	return wait, errorValue == nil
 }
 
 func (call Call) valueOf(option string) string {
