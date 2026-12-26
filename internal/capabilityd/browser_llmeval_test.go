@@ -304,6 +304,16 @@ func (site *evaluationSite) ServeHTTP(writer http.ResponseWriter, request *http.
 		fmt.Fprint(writer, `{"ok":true}`)
 	case request.URL.Path == "/wizard":
 		fmt.Fprint(writer, evaluationPage("워크스페이스 설정", wizardPage))
+	case request.URL.Path == "/supplies/found":
+		time.Sleep(900 * time.Millisecond)
+		fmt.Fprint(writer, suppliesFound)
+	case request.URL.Path == "/supplies" && request.Method == http.MethodPost:
+		_ = request.ParseForm()
+		time.Sleep(900 * time.Millisecond)
+		site.record("/supplies", request.PostForm)
+		fmt.Fprint(writer, "주문 번호: ORD-7315")
+	case request.URL.Path == "/supplies":
+		fmt.Fprint(writer, evaluationPage("비품 주문", suppliesPage))
 	default:
 		http.NotFound(writer, request)
 	}
@@ -449,8 +459,34 @@ document.getElementById("finish").onclick = async () => {
 };
 </script>`
 
+const suppliesFound = `<ul><li>복사 용지 A4 <button type="button" onclick="choose('paper-a4')">A4 용지 담기</button></li><li>복사 용지 A3 <button type="button" onclick="choose('paper-a3')">A3 용지 담기</button></li></ul>`
+
+const suppliesPage = `<h1>비품 주문</h1><main id="screen"><label>비품 검색 <input id="query"></label><button type="button" onclick="search()">검색</button><div id="found"></div></main>
+<script>
+let item = '';
+const screen = document.getElementById('screen');
+async function search() { document.getElementById('found').innerHTML = await (await fetch('/supplies/found')).text(); }
+function choose(chosen) { item = chosen; setTimeout(() => { screen.innerHTML = '<h2>수량과 받을 곳</h2><label>수량 <input id="count" type="number"></label><label>받을 곳 <input id="place"></label><button type="button" onclick="order()">주문하기</button>'; }, 400); }
+async function order() {
+  const body = new URLSearchParams({ item, count: document.getElementById('count').value, place: document.getElementById('place').value });
+  screen.innerHTML = '<p>처리 중입니다</p>';
+  screen.innerHTML = '<p>' + await (await fetch('/supplies', { method: 'POST', body })).text() + '</p>';
+}
+</script>`
+
 func browserEvaluationTasks() []browserEvaluationTask {
 	return []browserEvaluationTask{
+		{
+			Name: "late-supplies",
+			Instruction: func(siteURL string) string {
+				return siteURL + "/supplies 에서 비품을 주문해 줘. '용지'를 검색해서 A4 용지를 담고, 수량은 5, 받을 곳은 '3층 회의실'로 주문한 뒤 주문 번호를 알려 줘."
+			},
+			Succeeded: func(site *evaluationSite, answer string) bool {
+				posts := site.postsTo("/supplies")
+				return len(posts) == 1 && posts[0].Get("item") == "paper-a4" && posts[0].Get("count") == "5" && posts[0].Get("place") == "3층 회의실" &&
+					strings.Contains(answer, "ORD-7315")
+			},
+		},
 		{
 			Name: "expense-form",
 			Instruction: func(siteURL string) string {

@@ -48,6 +48,26 @@ func TestADeviceBrowserPageCannotReachTheHostsOwnNetwork(t *testing.T) {
 	}
 }
 
+func TestAnElementAPageAddsOrShowsAfterItLoadedHasASizeToClick(t *testing.T) {
+	browser := launchTestDeviceBrowser(t, testMoli(t), "requester")
+	for name, change := range map[string]string{
+		"added":            `document.body.append(button)`,
+		"no longer hidden": `button.hidden = true; document.body.append(button); await later(); button.hidden = false`,
+	} {
+		script := `(async () => {
+			const later = () => new Promise(resolve => setTimeout(resolve, 200));
+			const button = Object.assign(document.createElement('button'), { textContent: 'Next' });
+			document.body.getBoundingClientRect();
+			` + change + `;
+			await later();
+			return button.getBoundingClientRect().width > 0 ? 'has a size' : 'has no size';
+		})()`
+		if outcome := evaluateInDeviceBrowserPage(t, browser, script); outcome != "has a size" {
+			t.Errorf("a button that is %s answered %q, and agent-browser refuses to click what has no size", name, outcome)
+		}
+	}
+}
+
 func launchTestDeviceBrowser(t *testing.T, executablePath string, memberKey string) DeviceBrowser {
 	t.Helper()
 	port, token := freeTestPort(t), newDevtoolsToken()

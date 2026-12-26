@@ -139,7 +139,7 @@ func deviceBrowserArguments(launch DeviceBrowserLaunch) []string {
 			"--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
 			"about:blank"}
 	}
-	return []string{"serve", "--remote-debugging-pipe", "--layout", "--resource", "--block-private-networks",
+	return []string{"serve", "--remote-debugging-pipe", "--realtime", "--resource", "--block-private-networks",
 		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory}
 }
 
