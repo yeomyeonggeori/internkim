@@ -35,7 +35,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["company_document_classify", ["Classify a company document", "Classifies the supplied title and document text or summary against permitted data room categories. Returns a leaf category code or X when the classification is ambiguous."]],
 	["dataroom_get", ["Read the data room", "Returns permitted data room categories and company-page fields, including which fields appear publicly. Parent-category grants include current and future children."]],
 	["task_invitation_list", ["List external task invitations", "Lists open invitations allowing external viewers to read tasks for named businesses, including acceptance dates. Available to company administrators."]],
-	["circle_list", ["List company circles", "Lists company circles with their members and permitted data room categories. Each circle has a shared workspace folder and memory. Parent-category access includes child categories."]],
+	["circle_list", ["List company circles", "Lists company circles with their members and permitted data room categories. Each circle has a shared memory. Parent-category access includes child categories."]],
 	["crm_organization_list", ["List CRM organizations", "Lists customer, partner, and supplier organizations and the owners of those relationships."]],
 	["crm_contact_list", ["List CRM contacts", "Lists external contacts at organizations the company deals with, including their contact details."]],
 	["crm_opportunity_list", ["List sales opportunities", "Lists deals with their stage, value, and associated work."]],
