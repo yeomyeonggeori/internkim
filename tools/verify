@@ -203,6 +203,7 @@ WEB_PATTERNS = [
     "host/relay/*",
     "supabase/*",
     "workers/*",
+    ".github/workflows/cloud-kim-image.yml",
     ".dependency/blueclaw",
     ".dependency/internkim-plugin",
     ".dependency/internkim-app",
@@ -685,6 +686,12 @@ GROUPS = [
         ],
         [BUN_INSTALL, ["bun", "run", "check"], ["bun", "test"]],
         working_directory="workers/connection-gateway",
+    ),
+    Group(
+        "cloud-kim",
+        ["workers/cloud-kim/*"],
+        [BUN_INSTALL, ["bun", "run", "check"], ["bun", "test"]],
+        working_directory="workers/cloud-kim",
     ),
     Group(
         "docs-site",

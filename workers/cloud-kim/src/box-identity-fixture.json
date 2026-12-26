@@ -1,0 +1,11 @@
+{
+	"identity": {
+		"signingSeed": "gvXsNyGmfN2Ej6NWsCer6KydwxN1Hs9wOIwMfEDWalk",
+		"encryptionKey": "r0XCe8GaygOYqjsgnky9GkH26ds4EDovgURc1BE97qk",
+		"publicKeys": {
+			"publicKey": "A_EEArOjet4XTJ5oiNNX9_nEBOIzihcXV-zEDwMovuk",
+			"encryptionKey": "G4OP_Jx3FSkoijba7g2sLbPBpgcHsCrl_JolSIt3FQ8"
+		}
+	},
+	"document": "{\"signingSeed\":\"gvXsNyGmfN2Ej6NWsCer6KydwxN1Hs9wOIwMfEDWalk\",\"encryptionKey\":\"r0XCe8GaygOYqjsgnky9GkH26ds4EDovgURc1BE97qk\"}"
+}

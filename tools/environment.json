@@ -93,6 +93,10 @@
     "description": "a Cloudflare API token with Email Sending rights, the SMTP password production auth mail is sent with from noreply@intern.kim, and the token let-files-go sends the notices about kept attachments with; without it those notices are not sent and the attachments stay",
     "isInVault": true
   },
+  "DOCKER_CONFIG": {
+    "process": "web/scripts/deploy-cloud-kim.ts",
+    "description": "the directory crane keeps registry logins in, pointed at a temporary one so the Cloudflare registry credential is gone when the script ends"
+  },
   "EXTERNAL_SERVERS_URL": {
     "process": "relay",
     "description": "the address capabilityd answers each installed plugin's servers on, ending in a slash, which the relay names to blueclaw under the server's name; unset, the relay names none"
@@ -114,6 +118,10 @@
   "COMPANY_CONNECTIONS": {
     "process": "connection-gateway worker",
     "description": "the Durable Object namespace binding backing one company's gateway connections"
+  },
+  "COMPANY_COMPUTERS": {
+    "process": "cloud-kim worker",
+    "description": "the Durable Object namespace binding that keeps one company's Cloud Kim container and its box keys"
   },
   "COMPANY_PLANE_BIN": {
     "process": "web plane tests",
