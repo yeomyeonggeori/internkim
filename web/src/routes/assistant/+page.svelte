@@ -117,7 +117,7 @@
 	}
 
 	let sessionView = $state<AgentSessionView | null>(null);
-	let isAgentWorkingInSession = $state(false);
+	let isSessionStoppable = $state(false);
 
 	$effect.pre(() =>
 		pageComposer.direct({
@@ -126,9 +126,9 @@
 				await sessionView?.sendFromOutside(message);
 			},
 			get isStoppable() {
-				return isAgentWorkingInSession;
+				return isSessionStoppable;
 			},
-			stop: () => sessionView?.stopSessionWork()
+			stop: () => sessionView?.stopSession()
 		})
 	);
 </script>
@@ -199,7 +199,7 @@
 			channelID={agentChannelID}
 			isComposerOutsideOnPhone
 			bind:sessionRootID
-			bind:isAgentWorkingInSession
+			bind:isSessionStoppable
 			composerPlaceholder={shellText.askAgent}
 		/>
 	</div>

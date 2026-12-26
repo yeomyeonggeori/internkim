@@ -33,7 +33,6 @@
 	let isAsking = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let questionInput = $state<HTMLElement | null>(null);
-	let form = $state<HTMLFormElement | null>(null);
 
 	const hasContent = $derived(question.trim() !== '' || pendingAttachments.items.length > 0);
 	const canSend = $derived(!isAsking && hasContent && pendingAttachments.isReady);
@@ -48,7 +47,7 @@
 		const isWholeQuestion = !hasContent;
 		question = spokenInto(question, spoken);
 		await tick();
-		if (isWholeQuestion) form?.requestSubmit();
+		if (isWholeQuestion) void ask(true);
 		else questionInput?.focus();
 	}
 
@@ -57,15 +56,19 @@
 	});
 	onDestroy(() => pendingAttachments.clear());
 
-	async function ask(event: SubmitEvent) {
+	function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
+		return ask(false);
+	}
+
+	async function ask(isSpoken: boolean): Promise<void> {
 		if (isAsking || !pendingAttachments.isReady) return;
 		isAsking = true;
 		try {
 			const channelID = await ensureAgentConversation();
 			const asked = question.trim();
 			const attachments = pendingAttachments.outgoing;
-			if (asked || attachments.length > 0) agentQuestion.ask(channelID, { text: asked, attachments, mentions: { externalIDs: [], isEveryone: false } });
+			if (asked || attachments.length > 0) agentQuestion.ask(channelID, { text: asked, attachments, mentions: { externalIDs: [], isEveryone: false }, isSpoken });
 			question = '';
 			pendingAttachments.clear();
 			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -79,7 +82,7 @@
 	}
 </script>
 
-<form bind:this={form} data-ask-agent-form class={cn('relative min-w-0', className)} onsubmit={ask}>
+<form data-ask-agent-form class={cn('relative min-w-0', className)} onsubmit={submit}>
 	<input bind:this={fileInput} type="file" multiple class="hidden" onchange={attach} />
 	<InputGroup.Root class="h-9 rounded-xl">
 		<InputGroup.Addon class="pl-[5px] has-[>button]:ml-0">

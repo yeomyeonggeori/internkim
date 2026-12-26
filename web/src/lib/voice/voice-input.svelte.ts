@@ -2,6 +2,7 @@ import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 import { currentLocale } from '$lib/i18n/locale.svelte';
 import { readSpeechStatus, transcribed, type SpeechLanguage } from './speech';
 import { startRecording, type RecordingSession } from './recording';
+import { speechPlayback } from './speech-playback.svelte';
 
 export type VoiceState = 'unavailable' | 'preparing' | 'ready' | 'recording' | 'transcribing' | 'failed';
 
@@ -65,6 +66,7 @@ export class VoiceInput {
 	}
 
 	async #record(): Promise<void> {
+		speechPlayback.prepareDuringPress();
 		try {
 			this.#session = await startRecording();
 		} catch {

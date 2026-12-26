@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+	answerTo,
 	isAnswerAwaited,
 	liveWorkAfterEvent,
 	liveWorkShownIn,
@@ -199,6 +200,24 @@ describe('isAnswerAwaited', () => {
 	test('a message that never went out, or was sent more than a day ago, awaits nothing', () => {
 		expect(isAnswerAwaited([{ ...mine('question-1'), isUnsent: true }], heardAt)).toBe(false);
 		expect(isAnswerAwaited([mine('question-1')], heardAt + 25 * 60 * 60_000)).toBe(false);
+	});
+});
+
+describe('answerTo', () => {
+	const said = (id: string, facts: { isMine?: boolean; isCheckpoint?: boolean; answeredMessageIDs?: string[] } = {}) => ({ id, sentAt: '2026-10-30T01:00:00Z', isMine: false, ...facts });
+
+	test('is the first word written after reading the question, past reports made on the way', () => {
+		const words = [
+			said('question-1', { isMine: true }),
+			said('question-2', { isMine: true }),
+			said('answer-1', { answeredMessageIDs: ['question-1'] }),
+			said('report', { answeredMessageIDs: ['question-2'], isCheckpoint: true }),
+			said('answer-2', { answeredMessageIDs: ['question-2'] })
+		];
+
+		expect(answerTo('question-1', words)?.id).toBe('answer-1');
+		expect(answerTo('question-2', words)?.id).toBe('answer-2');
+		expect(answerTo('question-elsewhere', words)).toBeUndefined();
 	});
 });
 
