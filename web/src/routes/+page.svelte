@@ -3,7 +3,7 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { kimMiniPath } from '$lib/company-path';
+	import { kimMiniPath, translatedPageAddress } from '$lib/company-path';
 	import { hostInstallCommands } from '$lib/company/host-setup';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
@@ -16,11 +16,13 @@
 	import LandingHeader from '$lib/landing/landing-header.svelte';
 	import LandingInvestors from '$lib/landing/landing-investors.svelte';
 	import LandingOwnership from '$lib/landing/landing-ownership.svelte';
+	import LandingSearchLinks from '$lib/landing/landing-search-links.svelte';
 	import { heldWhileSignedInAttribute, holdWhileSignedInScript } from '$lib/landing/hold-while-signed-in';
 	import { docsURL, signInPath, startCompanyPath } from '$lib/landing/links';
 	import { landingText } from '$lib/landing/text';
 
 	const text = createPageText(landingText);
+	const kimMiniAddress = $derived(translatedPageAddress(kimMiniPath, currentLocale.value));
 
 	let { data } = $props();
 
@@ -58,6 +60,8 @@
 		{#if body}<p class="text-muted-foreground max-w-xl text-lg leading-8 break-keep">{body}</p>{/if}
 	</div>
 {/snippet}
+
+<LandingSearchLinks />
 
 <div class="landing bg-background text-foreground min-h-dvh">
 	<LandingHeader />
@@ -116,7 +120,7 @@
 					</Card.Content>
 				</Card.Root>
 				<Card.Root class="gap-0 overflow-hidden py-0 md:grid md:grid-cols-2">
-					<a href={kimMiniPath} tabindex="-1" class="max-md:border-b md:border-r">
+					<a href={kimMiniAddress} tabindex="-1" class="max-md:border-b md:border-r">
 						<img src="/landing/kim-mini.webp" alt={text.plans.run.kimMini} width="1440" height="990" loading="lazy" class="aspect-[16/11] h-full w-full object-cover" />
 					</a>
 					<div class="grid content-start gap-6 py-6">
@@ -129,7 +133,7 @@
 										<dd class="text-muted-foreground grid justify-items-start gap-3 break-keep">
 											{item.body}
 											{#if 'preorder' in item}
-												<Button variant="outline" size="sm" href={kimMiniPath} class="text-foreground">
+												<Button variant="outline" size="sm" href={kimMiniAddress} class="text-foreground">
 													{item.preorder}
 													<ArrowRightIcon />
 												</Button>

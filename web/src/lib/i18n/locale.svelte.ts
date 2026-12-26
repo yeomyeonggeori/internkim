@@ -1,6 +1,7 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { browser } from '$app/environment';
 import { adminApiFetch } from '$lib/admin-api';
+import { localeOfAddress, translatedPageOf } from '$lib/company-path';
 import { isSupabaseConfigured } from '$lib/supabase';
 
 import { chosenLocaleCookie, chosenLocaleInCookies, chosenLocaleKey, parseLocale, resolveLocale, type Locale } from './locale';
@@ -8,6 +9,7 @@ import { chosenLocaleCookie, chosenLocaleInCookies, chosenLocaleKey, parseLocale
 export type { Locale };
 
 let localeValue = $state<Locale>(browser ? renderedLocale() : 'ko');
+let addressLocale = $state<Locale>();
 let requestLocale: (() => Locale) | undefined;
 
 export const localeOptions: { value: Locale; label: string; shortLabel: string }[] = [
@@ -17,12 +19,16 @@ export const localeOptions: { value: Locale; label: string; shortLabel: string }
 
 export const currentLocale = {
 	get value() {
-		return requestLocale ? requestLocale() : localeValue;
+		return requestLocale ? requestLocale() : (addressLocale ?? localeValue);
 	}
 };
 
 export function readLocaleFromRequest(reader: () => Locale) {
 	requestLocale = reader;
+}
+
+export function followLocaleOfAddress(pathname: string) {
+	addressLocale = localeOfAddress(pathname);
 }
 
 export function initializeLocale() {
@@ -31,7 +37,10 @@ export function initializeLocale() {
 
 	const storedLocale = parseLocale(localStorage.getItem(chosenLocaleKey));
 	const cookieLocale = chosenLocaleInCookies(document.cookie);
-	localeValue = resolveLocale(storedLocale ?? cookieLocale, navigator.language);
+	// A crawler that runs scripts reports an English browser without having asked
+	// for English, so a public page keeps the language it was served in.
+	const visitorLanguage = translatedPageOf(location.pathname) ? renderedLocale() : navigator.language;
+	localeValue = resolveLocale(storedLocale ?? cookieLocale, visitorLanguage);
 	if (storedLocale && storedLocale !== cookieLocale) rememberChosenLocale(storedLocale);
 	void loadServerLocale();
 }
