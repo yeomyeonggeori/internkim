@@ -10,14 +10,14 @@
 	let {
 		channelID,
 		sessionRootID = $bindable(null),
-		isAgentWorkingInSession = $bindable(false),
+		isSessionStoppable = $bindable(false),
 		isComposerOutsideOnPhone = false,
 		showsDates = true,
 		composerPlaceholder
 	}: {
 		channelID: string | undefined;
 		sessionRootID?: string | null;
-		isAgentWorkingInSession?: boolean;
+		isSessionStoppable?: boolean;
 		isComposerOutsideOnPhone?: boolean;
 		showsDates?: boolean;
 		composerPlaceholder?: string;
@@ -30,8 +30,8 @@
 		await channel?.sendFromOutside(message);
 	}
 
-	export function stopSessionWork(): void {
-		void channel?.stopSessionWork();
+	export function stopSession(): void {
+		void channel?.stopSession();
 	}
 </script>
 
@@ -47,6 +47,6 @@
 	{showsDates}
 	{composerPlaceholder}
 	bind:sessionRootID
-	bind:isAgentWorkingInSession
+	bind:isSessionStoppable
 	onReadThrough={(messageID, threadRootID, readChannelID) => readThrough(readChannelID, messageID, threadRootID)}
 />

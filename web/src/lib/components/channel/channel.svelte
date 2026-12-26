@@ -102,7 +102,7 @@
 	import { latestSettledOf, readThroughTarget } from '$lib/messenger/conversation-read-marker';
 	import { mentionLabelsOf } from '$lib/messenger/mention-picker.svelte';
 	import { activityLabel } from '$lib/messenger/typing-signal';
-	import { isAnswerAwaited, liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, withSteadyFirstKey, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type ShownWork } from '$lib/messenger/agent-work';
+	import { answerTo, isAnswerAwaited, liveWorkAfterEvent, liveWorkShownIn, liveWorkShownInTimeline, withSteadyFirstKey, withWorkAwaited, workBubblesFromTheBottom, type LiveWork, type SessionWord, type ShownWork } from '$lib/messenger/agent-work';
 	import { whatToCopy } from './message-copy';
 	import { messagesWithReactions } from './channel-reactions';
 	import {
@@ -184,7 +184,7 @@
 		isComposerOutsideOnPhone = false,
 		isSessionView = false,
 		showsDates = true,
-		isAgentWorkingInSession = $bindable(false),
+		isSessionStoppable = $bindable(false),
 		onReadThrough
 	}: {
 		isActive?: boolean;
@@ -207,7 +207,7 @@
 		isComposerOutsideOnPhone?: boolean;
 		isSessionView?: boolean;
 		showsDates?: boolean;
-		isAgentWorkingInSession?: boolean;
+		isSessionStoppable?: boolean;
 		onReadThrough?: (messageID: string, threadRootID?: string, readChannelID?: string) => void;
 	} = $props();
 
@@ -246,16 +246,7 @@
 	let threadComposer = $state<ChannelComposer | null>(null);
 	let conversationComposer = $state<ChannelComposer | null>(null);
 	const hearsTheRequester = $derived(isActive && isSessionView);
-	let spokenQuestion: string | null = null;
-
-	function speakTheAnswerAmong(latest: ChannelMessage[]): void {
-		if (spokenQuestion === null) return;
-		const asked = latest.findLastIndex((message) => isMine(message) && message.text === spokenQuestion);
-		const answer = asked < 0 ? undefined : latest.slice(asked + 1).find((message) => !isMine(message) && !message.threadRootId);
-		if (!answer) return;
-		spokenQuestion = null;
-		void speechPlayback.speak(answer.id, answer.text);
-	}
+	let spokenQuestionID = $state<string | null>(null);
 	const fileDrag = new ConversationFileDrag({
 		onFiles: (files) => void conversationComposer?.attach(files),
 		isDisabled: () => capture.isCapturing || isAwaitingChannel
@@ -360,6 +351,7 @@
 				sentAt: entry.message.sentAt,
 				isTemporary: entry.draft.isTemporary
 			});
+			if (entry.draft.isSpoken && sentID) spokenQuestionID = sentID;
 			if (entry.draft.isTemporary && sentID && entry.channelID) {
 				temporarySessions.begin({ conversationID: entry.channelID, threadRootID: sentID });
 			}
@@ -447,18 +439,19 @@
 	);
 
 	const loadedMessageIDs = $derived(new Set(messages.map((message) => message.id)));
+	const wordsInThread = $derived(openThreadRoot ? [openThreadRoot, ...threadReplies].map(wordOfSession) : []);
 	const workShownInThread = $derived(
-		withAnswerAwaited(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs), openThreadRoot ? [openThreadRoot, ...threadReplies] : [])
+		withAnswerAwaited(liveWorkShownIn(liveWork, openThreadRoot?.id, loadedMessageIDs), wordsInThread)
 	);
 	const workShownInTimeline = $derived(
 		isSessionView
-			? withAnswerAwaited([], messagesNotYetRead(visibleMessages))
+			? withAnswerAwaited([], messagesNotYetRead(visibleMessages).map(wordOfSession))
 			: withSteadyFirstKey(liveWorkShownInTimeline(liveWork, openThreadRoot?.id, loadedMessageIDs))
 	);
 	const isWorkShown = $derived(workShownInThread.length > 0 || workShownInTimeline.length > 0);
 
-	function withAnswerAwaited(shown: ShownWork[], words: ChannelMessage[]): ShownWork[] {
-		const isAwaited = isSessionView && isAnswerAwaited(words.map(wordOfSession), Date.now());
+	function withAnswerAwaited(shown: ShownWork[], words: SessionWord[]): ShownWork[] {
+		const isAwaited = isSessionView && isAnswerAwaited(words, Date.now());
 		return withSteadyFirstKey(withWorkAwaited(shown, isAwaited));
 	}
 
@@ -468,7 +461,22 @@
 	}
 
 	$effect(() => {
-		isAgentWorkingInSession = isSessionView && workShownInThread.length > 0;
+		isSessionStoppable = isSessionView && (workShownInThread.length > 0 || speechPlayback.isSpeaking);
+	});
+
+	$effect(() => {
+		if (openThreadRootID === undefined) return;
+		return () => {
+			spokenQuestionID = null;
+			speechPlayback.stop();
+		};
+	});
+
+	$effect(() => {
+		const answer = spokenQuestionID === null ? undefined : answerTo(spokenQuestionID, wordsInThread);
+		if (!answer) return;
+		spokenQuestionID = null;
+		void speechPlayback.speak(answer.id, answer.text);
 	});
 
 	function presentationOf(mine: boolean): MessagePresentation {
@@ -543,7 +551,6 @@
 		currentUserID = read.currentUserID;
 		agent = read.agent ?? agent;
 		setCachedReaderID(read.currentUserID);
-		speakTheAnswerAmong(read.messages);
 	}
 
 	function showConversation(channelID: string | undefined, conversation: ChannelConversation) {
@@ -791,8 +798,9 @@
 		return openThreadRoot ? sendThreadReply(draft) : sendToConversation(draft);
 	}
 
-	export async function stopSessionWork(): Promise<void> {
-		if (!channelId || !openThreadRoot) return;
+	export async function stopSession(): Promise<void> {
+		speechPlayback.stop();
+		if (!channelId || !openThreadRoot || workShownInThread.length === 0) return;
 		try {
 			await sessionWork.stopSessionWork({ conversationID: channelId, threadRootID: openThreadRoot.id });
 		} catch (failure) {
@@ -1523,8 +1531,8 @@
 			editing={isEditingInThread ? editingMessage : undefined}
 			draftKey={threadDraftKey}
 			onSend={sendThreadReply}
-			isStoppable={isAgentWorkingInSession}
-			onStop={isSessionView ? stopSessionWork : undefined}
+			isStoppable={isSessionStoppable}
+			onStop={isSessionView ? stopSession : undefined}
 			onSaveEdit={saveMessageEdit}
 			onCancelEdit={() => (editingMessage = undefined)}
 			onTyping={() => typing.announce(openThreadRoot?.id)}
@@ -1637,7 +1645,6 @@
 			onTyping={() => typing.announce()}
 			onCapture={capture.begin}
 			hearsRequester={hearsTheRequester}
-			onSpoken={(spoken) => (spokenQuestion = spoken)}
 		/>
 		{/key}
 		{/if}

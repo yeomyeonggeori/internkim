@@ -7,6 +7,7 @@
 		attachments: ChannelOutgoingAttachment[];
 		mentions: DraftMentions;
 		isTemporary?: boolean;
+		isSpoken?: boolean;
 	};
 </script>
 
@@ -71,7 +72,6 @@
 		onTyping,
 		onCapture,
 		hearsRequester = false,
-		onSpoken,
 		isStoppable = false,
 		onStop
 	}: {
@@ -89,7 +89,6 @@
 		onTyping?: () => void;
 		onCapture?: () => void;
 		hearsRequester?: boolean;
-		onSpoken?: (spoken: string) => void;
 		isStoppable?: boolean;
 		onStop?: () => void;
 	} = $props();
@@ -141,8 +140,7 @@
 		keepTypedDraft();
 		await tick();
 		if (!isWholeMessage) return composerEditor?.focus();
-		onSpoken?.(spoken);
-		form?.requestSubmit();
+		void sendWritten(true);
 	}
 
 	export function clear(): void {
@@ -224,8 +222,12 @@
 		});
 	}
 
-	async function submit(event: SubmitEvent) {
+	function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
+		return sendWritten(false);
+	}
+
+	async function sendWritten(isSpoken: boolean): Promise<void> {
 		if (messageEdit.isEditing) return saveEdit();
 		const trimmed = value.trim();
 		const attachments = pendingAttachments.outgoing;
@@ -240,7 +242,7 @@
 		showsSelectionFormatting = false;
 		selectionAnchor = null;
 		activeFormats = [];
-		await onSend({ text: trimmed, attachments, mentions: outgoingMentions })
+		await onSend({ text: trimmed, attachments, mentions: outgoingMentions, isSpoken })
 			.catch(() => restoreUnsent(trimmed, attachments))
 			.finally(() => {
 				if (submitGeneration === generation) isLocalSending = false;

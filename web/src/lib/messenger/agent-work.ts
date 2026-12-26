@@ -96,14 +96,15 @@ export type SessionWord = {
 };
 
 export function isAnswerAwaited(words: SessionWord[], now: number): boolean {
-	const askedAt = words.findLastIndex((word) => word.isMine && !word.isUnsent);
-	if (askedAt === -1 || askedAt <= answeredThrough(words)) return false;
-	return now - Date.parse(words[askedAt].sentAt) < answerAwaitedAtMostMilliseconds;
+	const asked = words.findLast((word) => word.isMine && !word.isUnsent);
+	if (!asked || answerTo(asked.id, words)) return false;
+	return now - Date.parse(asked.sentAt) < answerAwaitedAtMostMilliseconds;
 }
 
-function answeredThrough(words: SessionWord[]): number {
-	const answers = words.flatMap((word, position) => (word.isMine || word.isCheckpoint ? [] : [lastAnsweredBy(word, position, words)]));
-	return Math.max(-1, ...answers);
+export function answerTo<Word extends SessionWord>(questionID: string, words: Word[]): Word | undefined {
+	const askedAt = words.findIndex((word) => word.id === questionID);
+	if (askedAt === -1) return undefined;
+	return words.find((word, position) => !word.isMine && !word.isCheckpoint && lastAnsweredBy(word, position, words) >= askedAt);
 }
 
 function lastAnsweredBy(answer: SessionWord, position: number, words: SessionWord[]): number {
