@@ -15,83 +15,90 @@ because the skill ships the fonts it draws with.
 The same skill comes with the [plugin](/plugin), so a coding agent on
 your own machine makes the same files.
 
+## How a file looks [#look]
+
+Decks, workbooks and documents take their look the same way. One model call
+reads the request and the file's headings and answers with a few values: the
+paper, the ink, an accent and a second colour, a typeface for titles and one for
+text, how far titles stand out, and how dense a page is. Code works out every
+other colour, size and space from them, so nothing in the file sets its own.
+
+The values are kept beside the file as `<title>.look.json`. Ask for your
+company's green, a calmer tone or larger text and the agent changes that value
+and makes the file again; files that belong together share one. A font you name
+is looked for among the attachments, the data room and Google Fonts and
+embedded, and when none is found the reply says so. A Hangul syllable
+a typeface lacks is set in Pretendard, so no character prints blank. Company forms and letters keep the company's stationery.
+
 ## Decks [#decks]
 
-A deck has no preset theme, layout kit or stock graphic. The agent designs each
-one for its request, in stages adapted from
-[GenOffice](https://github.com/genspark-ai/genoffice) (Apache-2.0, credited in
-the plugin's `NOTICE`). Each stage is one file, and each is checked before the
-next begins.
+The agent writes one file, `outline.json`, that says what each page holds: a
+title, a line under it when one helps, one body, and a caveat where the figures
+need one. A body is one of seven forms: points, key figures, a table, a chart,
+steps, a drawing, or what the audience is asked to decide. The outline began
+from [GenOffice](https://github.com/genspark-ai/genoffice)'s (Apache-2.0,
+credited in the plugin's `NOTICE`).
 
-| Stage | File | What it holds |
-|---|---|---|
-| Style sheet | `DESIGN.md` | a palette with up to two accents, a background per page type, type sizes, and one line naming the style |
-| Outline | `outline.json` | the core message, then per page its title, type, brief, figures and the photos it needs |
-| Pages | `pages/01.html`, `pages/02.html`, … | one page per file, written from its outline entry |
-| Build | `build/<name>.pptx` | the PowerPoint, with the PDF beside it |
+Code does the rest. It sets each page in every arrangement that suits its form,
+measures them with the deck's own fonts, and picks the sequence for the whole
+deck at once, so pages are filled and neighbours differ. A series keeps one
+colour on every page, a number is written one way throughout, and the largest
+figure on a page is the one its title names. A table too long for a page goes on
+over the next slides with its head repeated.
 
-The style sheet is checked only for what can be measured: the colours parse,
-text sizes stay above the readable minimum, and text has enough contrast
-against its background.
+The outline has no field for a shape, an icon or a decoration, so everything
+drawn on a page is something the outline says or a photo it names.
 
-Every number in the outline is a figure with a label, a value and a unit.
-Before any page exists, a decision model (jev) reads the outline's text against
-the request and its attachments and refuses what they do not support, such as
-an invented number, a source line or a slogan. In one more call for the whole
-deck, the same model picks each page's layout from GenOffice's library of named
-compositions: covers, three column cards, a hero number, a timeline, two
-columns, a row of KPI cards, a chart with its insight, photo layouts and
-closings. Two body pages in a row never share a layout, and a deck uses at least
-three. The layout names the composition; the model still decides the
-proportions, the elements, their sizes and their colours.
+Before anything is built, a decision model (jev) reads each statement against
+the request and its attachments and [asks about](#facts) what they do not
+support. It also reads a chart's title against the chart's own values, and a
+title that announces three things against the page under it.
 
-A page takes its title from its outline entry, and the build fills it in, so a
-page cannot carry another page's title. A chart plots only its entry's figures
-with their units, and a chart with two units on one axis is refused. After each
-page is written, `office check pages/NN.html` measures that page alone: content
-spilling out of its box or the page, parts drawn over each other, clipped text,
-contrast, and text below the minimum size.
+How the deck will be read sets its smallest text: at a desk, in a room, from
+far away, or on a screen that runs by itself. A deck for a hallway screen drops
+its page numbers, keeps every line large and advances on its own.
 
-`office create build/<name>.pptx .` checks every stage again, renders and
-measures every page, and ends in one verdict the agent acts on:
+`office create build/<name>.pptx .` builds the deck and ends in one verdict the
+agent acts on:
 
 | Verdict | What the agent does |
 |---|---|
 | `ACCEPTABLE` | delivers the named file; remaining notes are advice |
-| `FIX ROUND n OF 2` | fixes only the listed defects in their page files and builds again |
+| `FIX ROUND n OF 2` | fixes only the listed fields of the outline and builds again |
 | `STOP FIXING` | delivers and names what is left |
 
-Then an image-reading decision model (clef) looks at each rendered slide, and
-at the whole deck for repeated layouts. It reports only objective defects:
-overlap, cramped or wasted space, misalignment, an unreadable chart, a bad
-picture. The host rewrites the pages it flags, for at most two rounds, and
-leaves clean pages untouched. When the file is delivered, it goes through the
-same [fact check](#facts) as every other file.
+Then an image-reading decision model (clef) looks at each slide for a defect a
+picture shows plainly. A repair may only take words out of the page. When the
+file is delivered, the reply names any statement still in [doubt](#facts), as for
+every other file.
 
-InternKim picks a deck's typeface from the request: Paperlogy by default,
-otherwise Freesentation or A2Z. A font the person names is looked for among
-the attachments, the data room and Google Fonts and embedded; when none is
-found, the deck is set in Paperlogy and the reply says so. A Hangul syllable
-Paperlogy or A2Z does not draw is set in Pretendard, so no character prints
-blank. The company logo goes on the cover and the closing page. Photos come from the
-request's attachments and the data room images the requester can read, and a
-page with no photo gets no placeholder.
+Hand over the company's own `.pptx` or `.potx` and the deck is made on it, with
+its layouts, logo, colours and fonts. Without one, the company logo goes on the
+cover and the last page. Photos come from the request's attachments and the data
+room images the requester can read. For something only a person can add, such as
+a QR code or a signature, the page keeps a marked space and the reply names it.
 
 In the `.pptx`, text stays editable text, charts and tables are native with
-their data, and the fonts are embedded.
+their data, photos can be moved and cropped again, the colours and typefaces
+follow PowerPoint's theme, and the fonts are embedded.
 
-A `.pptx` someone hands over is edited in place with `office apply`, and
-`office check` previews and measures it. A layout problem it reports
-carries the operation that clears it, or says that no single operation can.
+A `.pptx` someone hands over to be changed is edited in place with
+`office apply`, and `office check` previews and measures it. A layout problem it
+reports carries the operation that clears it, or says that no single operation
+can.
 
 ## Spreadsheets [#spreadsheets]
 
 For a new workbook the agent declares what it holds: the source tables or the
 CSV they come from, the summaries and cross-tabs built from them, the
 assumptions a forecast starts from, the months it runs over and the month a
-payment falls in, the cells to mark, such as spending over budget, and the charts. `office create` compiles that into
-live formulas, so a changed assumption changes the forecast, and sets each sheet
-up to print. A sum missing one of its values carries a `*` in the table and in
+payment falls in, the cells to mark, such as spending over budget, and the
+charts. `office create` compiles that into live formulas, so a changed
+assumption changes the forecast, and sets each sheet up to print. The first
+sheet answers the request: a sentence or two, themselves formulas, over the
+tables they read. Two cases, such as prices now and prices from October, stand
+side by side, and a quotation, an invoice or an expense claim is laid out as a
+page to send. A sum missing one of its values carries a `*` in the table and in
 its chart, and a note under the table names what was missing.
 
 A workbook someone already has is edited in place with `office apply`: formulas,
@@ -106,8 +113,10 @@ draws the printed pages so the agent can look at them.
 
 ## Documents and PDFs [#documents]
 
-Word documents are written from Markdown, which may carry tables, images and
-charts, or edited operation by operation. Edits can be tracked under an
+A report, a memo or a letter is given as values and laid out by code. Any other
+Word document is written from Markdown, which may carry tables, images, charts
+and a list of what happened when, and an existing one is edited operation by
+operation. Edits can be tracked under an
 author's name and accepted or rejected later, and comments can be added,
 answered and resolved. `office render` lays the pages out the way Word
 would, and `office check` uses that layout to catch a heading left alone
@@ -137,17 +146,27 @@ is registered in the document ledger and its file filed in the data room.
 
 ## Checking the facts [#facts]
 
-Before a file is attached, a decision model reads each statement in it against
-the request, the attachments and what the company profile says.
+When a command makes or edits a file, a decision model reads each statement in it
+against the request, the attachments and what the company profile says. It
+changes nothing in the file. It asks the agent, once and about five statements at
+most.
 
-- **A figure from an attached table** is calculated again by a program, and
-  corrected only when two separate looks agree on a different value.
-- **A statement the sources support only in part** is cut back to that part.
-- **A value with nothing behind it** is left blank, and the reply names it and
-  offers to complete the file.
-- **General knowledge in a guide or a training deck** stays when people who know
+- **A figure from an attached table** is calculated again by a program. When the
+  table gives another value, the agent sees both and corrects the file or keeps
+  its own.
+- **A statement nobody gave** is quoted to the agent, which takes it out or keeps
+  it when it knows where it comes from.
+- **A table the agent worked out**, such as a rota or a plan, is not judged cell
+  by cell, because no source holds its cells.
+- **A time, a name or a figure the sources give and the file lacks** is named to
+  the agent once, which adds it or leaves it out on purpose.
+- **General knowledge in a guide or a training deck** passes when people who know
   the subject would agree with it. A rule or tool the company never mentioned, or
-  a statistic nobody gave, does not.
+  a statistic nobody gave, is asked about.
+
+The person hears about whatever is left. The reply names a statement that still
+stands and asks whether to keep it, gives both values where a source disagrees,
+and lists the values nobody gave, which the file leaves blank.
 
 ## Results [#results]
 
