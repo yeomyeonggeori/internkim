@@ -2,6 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import { boxClaimSchema, boxPlacementChangeSchema, boxReleaseSchema } from '$lib/company/box';
 import { environmentOfPlatform } from '$lib/server/agent-request';
 import { BoxRefused, claimBox, companyBoxesOf, emptyBoxesAt, placeBox, releaseBox } from '$lib/server/box';
+import { cloudKimOfferOf } from '$lib/server/cloud-kim-offer';
 import { callingHostAdministrator } from '$lib/server/company-host-setup';
 import type { RequestHandler } from './$types';
 
@@ -38,6 +39,9 @@ export const DELETE: RequestHandler = async ({ request, platform }) => {
 	const member = await callingHostAdministrator(request, environmentOfPlatform(platform?.env));
 	const release = boxReleaseSchema.safeParse(await request.json().catch(() => null));
 	if (!release.success) error(400, 'name the box to disconnect by its public key');
+	if ((await cloudKimOfferOf(member.record, member.companyID))?.boxKey === release.data.publicKey) {
+		error(409, 'Cloud Kim is removed at /api/company/cloud-kim, which stops its computer too');
+	}
 	if (!(await releaseBox(member.record, member.companyID, release.data.publicKey))) {
 		error(404, 'this company has no such box connected');
 	}

@@ -5,6 +5,7 @@
 	import { confirmDelete } from '$lib/components/ui/confirm-delete-dialog';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import SettingsRow from '../settings-row.svelte';
 	import BoxAdminPassword from './box-admin-password.svelte';
@@ -19,16 +20,21 @@
 	let { list, box }: { list: BoxList; box: ConnectedBox } = $props();
 
 	const text = createPageText(hostSetupText);
-	const title = $derived(box.hostName ?? text.foundBox);
+	const title = $derived(box.isCloudKim ? text.cloudKim : (box.hostName ?? text.foundBox));
 	const shortName = $derived(shortBoxName(box.publicKey));
-	const hasRowsOfItsOwn = $derived(list.step === 'connected');
+	const hasRowsOfItsOwn = $derived(list.step === 'connected' && !box.isCloudKim);
+	const removal = $derived(
+		box.isCloudKim
+			? { action: text.cloudKimRemove, title: text.cloudKimRemoveTitle, description: text.cloudKimRemoveDescription }
+			: { action: text.disconnect, title: text.disconnectTitle, description: text.disconnectDescription }
+	);
 	const facts = $derived([list.statusOf(box), hasRowsOfItsOwn ? '' : box.site].filter((fact) => fact !== ''));
 
 	function askToDisconnect() {
 		confirmDelete({
-			title: text.disconnectTitle,
-			description: text.disconnectDescription,
-			confirm: { text: text.disconnect },
+			title: removal.title,
+			description: removal.description,
+			confirm: { text: removal.action },
 			cancel: { text: text.cancel },
 			onConfirm: () => list.disconnect(box)
 		});
@@ -40,7 +46,7 @@
 </script>
 
 <div role="group" aria-label="{title} {shortName}">
-	<SettingsRow icon={MonitorIcon} {title}>
+	<SettingsRow icon={box.isCloudKim ? CloudIcon : MonitorIcon} {title}>
 		{#snippet tags()}<Badge variant="secondary">{list.readinessOf(box)}</Badge>{/snippet}
 		{#snippet details()}
 			<RowLine>
@@ -52,10 +58,10 @@
 			<Button
 				variant="outline"
 				class="text-destructive hover:text-destructive"
-				aria-label={list.actionOn(box, text.disconnect)}
+				aria-label={list.actionOn(box, removal.action)}
 				onclick={askToDisconnect}
 			>
-				{text.disconnect}
+				{removal.action}
 			</Button>
 		{/snippet}
 	</SettingsRow>

@@ -68,6 +68,14 @@ export async function disconnectBox(box: ConnectedBox): Promise<CompanyBoxes> {
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'DELETE', { publicKey: box.publicKey }));
 }
 
+export async function startCloudKim(): Promise<CompanyBoxes> {
+	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/cloud-kim', 'POST'));
+}
+
+export async function removeCloudKim(): Promise<CompanyBoxes> {
+	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/cloud-kim', 'DELETE'));
+}
+
 export async function placeBox(box: ConnectedBox, placement: BoxPlacement): Promise<CompanyBoxes> {
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'PUT', { publicKey: box.publicKey, ...placement }));
 }

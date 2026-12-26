@@ -126,6 +126,7 @@ bluecollar에서 모델의 커널은 `read`, `write`, `edit`, `bash`, `plan`, `e
 | 앱 | Cloudflare Pages 위의 SvelteKit 빌드. 사람이 로그인하는 화면을 서빙 | `web/` |
 | 공개 API | 같은 빌드 안의 서버 라우트. 토큰과 MCP 클라이언트에 답함 | `web/src/routes/api/v1/` |
 | 커넥션 게이트웨이 | 회사마다 Durable Object 하나를 두는 Worker. 브라우저 호출, API 호출, 네이티브 메신저 앱, 회사의 작업 큐, 각자의 컴퓨터로 가는 데스크톱 작업을 함께 나름 | `workers/connection-gateway/` |
+| 김구름 | 회사 호스트를 여기서 돌리는 회사마다 Durable Object 하나를 두는 Worker. 박스의 키와 컨테이너를 맡고, 앱의 서비스 바인딩으로만 닿음 | `workers/cloud-kim/` |
 
 기록은 모든 읽기와 쓰기에 어떤 멤버로서 답하고, 관리자로서 답하는 일은
 없습니다. 세션이 어떤 행을 보는지는 데이터베이스 자신이 정합니다.

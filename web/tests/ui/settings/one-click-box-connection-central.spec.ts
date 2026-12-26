@@ -18,7 +18,8 @@ const noBoxes = {
 	usesOwnModelKey: true,
 	paidBy: 'nothing',
 	isPayerChangeWaiting: false,
-	isModelKeyOnlyOnTheComputer: false
+	isModelKeyOnlyOnTheComputer: false,
+	offersCloudKim: false
 };
 const connected = {
 	...noBoxes,
@@ -34,7 +35,8 @@ const connected = {
 			holdsCompanyKey: true,
 			hasAdminAccount: false,
 			isReady: false,
-			share: null
+			share: null,
+			isCloudKim: false
 		}
 	]
 };

@@ -101,7 +101,8 @@ export const connectedBoxSchema = z.object({
 	holdsCompanyKey: z.boolean(),
 	hasAdminAccount: z.boolean(),
 	isReady: z.boolean(),
-	share: z.number().nullable()
+	share: z.number().nullable(),
+	isCloudKim: z.boolean()
 }).strict();
 
 export type ConnectedBox = z.infer<typeof connectedBoxSchema>;
@@ -119,7 +120,8 @@ export const companyBoxesSchema = z.object({
 	usesOwnModelKey: z.boolean(),
 	paidBy: z.enum(shownModelPayers),
 	isPayerChangeWaiting: z.boolean(),
-	isModelKeyOnlyOnTheComputer: z.boolean()
+	isModelKeyOnlyOnTheComputer: z.boolean(),
+	offersCloudKim: z.boolean()
 }).strict();
 
 export const keptBackupManifestVersion = 2;

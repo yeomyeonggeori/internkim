@@ -1,6 +1,7 @@
 /// <reference lib="dom.asynciterable" />
 import type { WorkersAI } from '$lib/server/residual-personal-data';
 import type { CompanyCallsBinding } from '$lib/server/public-api/company-call';
+import type { CloudKimBinding } from '$lib/server/cloud-kim';
 import type { Locale } from '$lib/i18n/locale';
 
 declare global {
@@ -19,6 +20,7 @@ declare global {
 				CLOUDFLARE_DOMAIN: string;
 				AI?: WorkersAI;
 				COMPANY_CALLS?: CompanyCallsBinding;
+				CLOUD_KIM?: CloudKimBinding;
 			};
 		}
 	}

@@ -10,6 +10,7 @@
 	import type { BoxList } from './box-list-state.svelte';
 	import { exactMoment } from './box-moment';
 	import BoxPairing from './box-pairing.svelte';
+	import CloudKimOffer from './cloud-kim-offer.svelte';
 	import ConnectedBox from './connected-box.svelte';
 	import { followHandedCodes } from './follow-handed-codes';
 	import { hostSetupText } from './text';
@@ -45,4 +46,5 @@
 		{/if}
 	{/if}
 	<BoxPairing {list} />
+	{#if list.boxes.offersCloudKim}<CloudKimOffer {list} />{/if}
 {/if}

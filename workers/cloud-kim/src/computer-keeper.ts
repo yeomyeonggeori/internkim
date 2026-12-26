@@ -22,12 +22,14 @@ const terminationSignal = 15;
 const upkeepIntervalMilliseconds = 60_000;
 const inactivityMilliseconds = 60 * 60_000;
 const shutdownMilliseconds = 60_000;
+const claimCheckMilliseconds = 60 * 60_000;
 
 export class ComputerKeeper {
 	constructor(
 		private readonly container: ComputerContainer,
 		private readonly storage: KeptStorage,
 		private readonly wait: (milliseconds: number) => Promise<unknown>,
+		private readonly isClaimed: (identity: BoxIdentity) => Promise<boolean>,
 		private readonly now: () => number = Date.now
 	) {}
 
@@ -51,6 +53,11 @@ export class ComputerKeeper {
 	async upkeep(): Promise<void> {
 		if (!(await this.isKept())) return;
 		await this.storage.setAlarm(this.now() + upkeepIntervalMilliseconds);
+		await this.keepRunning();
+		if (await this.wasLetGo()) await this.halt();
+	}
+
+	private async keepRunning(): Promise<void> {
 		const step = nextStep({
 			isRunning: this.container.running,
 			runningImage: (await this.container.inspect())?.image ?? '',
@@ -64,9 +71,7 @@ export class ComputerKeeper {
 	}
 
 	async remove(): Promise<void> {
-		await this.storage.put('isKept', false);
-		await this.shutDown();
-		await this.storage.deleteAlarm();
+		await this.halt();
 		await this.storage.deleteAll();
 	}
 
@@ -85,6 +90,20 @@ export class ComputerKeeper {
 			env: { CLOUD_KIM_BOX_IDENTITY: identityDocumentOf(identity) }
 		});
 		await this.container.setInactivityTimeout(inactivityMilliseconds);
+	}
+
+	private async wasLetGo(): Promise<boolean> {
+		const askedAt = (await this.storage.get<number>('claimAskedAt')) ?? 0;
+		if (this.now() - askedAt < claimCheckMilliseconds) return false;
+		const isClaimed = await this.isClaimed(await this.identity());
+		await this.storage.put('claimAskedAt', this.now());
+		return !isClaimed;
+	}
+
+	private async halt(): Promise<void> {
+		await this.storage.put('isKept', false);
+		await this.storage.deleteAlarm();
+		await this.shutDown();
 	}
 
 	private async shutDown(): Promise<void> {

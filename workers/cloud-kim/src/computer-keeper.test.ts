@@ -68,12 +68,17 @@ function keptComputer(startsAt = afternoon) {
 	const clock = { now: startsAt };
 	const storage = new FakeStorage();
 	const container = new FakeContainer();
-	const keeper = new ComputerKeeper(container, storage, () => Promise.resolve(), () => clock.now);
+	const company = { claimsTheBox: true, asked: 0 };
+	const isClaimed = async () => {
+		company.asked += 1;
+		return company.claimsTheBox;
+	};
+	const keeper = new ComputerKeeper(container, storage, () => Promise.resolve(), isClaimed, () => clock.now);
 	const keepAndStart = async () => {
 		await keeper.keep();
 		await keeper.upkeep();
 	};
-	return { clock, storage, container, keeper, keepAndStart };
+	return { clock, company, storage, container, keeper, keepAndStart };
 }
 
 describe('the computer of a company', () => {
@@ -165,5 +170,32 @@ describe('the computer of a company', () => {
 		expect(container.running).toBe(false);
 		expect(storage.held.size).toBe(0);
 		expect(storage.alarmAt).toBeNull();
+	});
+
+	test('is halted within the hour once its box belongs to no company, and keeps its keys', async () => {
+		const { clock, company, storage, container, keeper, keepAndStart } = keptComputer();
+		const claimed = await keeper.publicKeys();
+		await keepAndStart();
+		company.claimsTheBox = false;
+		clock.now += 59 * minute;
+		await keeper.upkeep();
+		expect(container.running).toBe(true);
+
+		clock.now += minute;
+		await keeper.upkeep();
+		expect(container.signals).toEqual([15]);
+		expect(container.running).toBe(false);
+		expect(storage.alarmAt).toBeNull();
+		expect(await keeper.publicKeys()).toEqual(claimed);
+	});
+
+	test('is asked about once an hour, not at every look', async () => {
+		const { clock, company, keeper, keepAndStart } = keptComputer();
+		await keepAndStart();
+		for (let look = 0; look < 120; look += 1) {
+			clock.now += minute;
+			await keeper.upkeep();
+		}
+		expect(company.asked).toBe(3);
 	});
 });

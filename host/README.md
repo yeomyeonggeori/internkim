@@ -179,8 +179,11 @@ with it. The worker keeps one Durable Object per company. It draws the box's
 keys once and keeps them, runs the container with 1 vCPU, 2 GiB and a 16 GB
 disk, looks at it every minute and starts it again when it has stopped. A
 container already running takes a newly deployed image between 04:00 and 05:00
-Korean time. The worker has no address of its own; the web app reaches it
-through a service binding to its `CloudKim` entrypoint.
+Korean time. Once an hour it asks the central plane, as the box, whether the
+box still belongs to a company, and halts the container when it does not,
+keeping the keys. The worker has no address of its own; the web app reaches it
+through a service binding to its `CloudKim` entrypoint, and an administrator
+of a company with a row in `cloud_kim` creates and removes theirs in Settings.
 
 The entry script gives systemd a PID and cgroup namespace of its own and turns
 the container's SIGTERM into systemd's halt, so a sleeping container shuts
