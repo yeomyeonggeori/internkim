@@ -143,6 +143,5 @@ func requesterNamingLanguageModelDocument(endpoint string, keyPath string) Docum
 		}
 	}
 	document.Decision.RequesterEmailHeader = RequesterEmailHeader
-	document.VisualReview.RequesterEmailHeader = RequesterEmailHeader
 	return document
 }

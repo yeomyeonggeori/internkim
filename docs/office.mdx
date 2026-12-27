@@ -176,12 +176,17 @@ made it or a script the agent wrote.
    and a text cut off in its cell each stop the delivery. The agent is told the
    page and the distance. After three attempts the file goes out, and the reply
    says what cannot be read.
-2. **An image-reading decision model scores each page.** It gives a separate
-   probability for each kind of problem: something lying across text, a word broken
-   in its middle, squeezed content, a page left mostly empty, a chart that cannot
-   be read, a stretched or unrelated picture. A page costs about $0.0005.
-3. **The agent sees only the doubted pages**, as pictures. It corrects them, or
+2. **A decision model (jev) says what is wrong, and where.** It answers yes or no
+   for each kind of problem: text cut off, something lying across text, a word
+   broken in its middle, squeezed content, a document page left mostly empty, a
+   chart that cannot be read, a stretched or unrelated picture, code printed as
+   text. A page costs about $0.0002.
+3. **The agent sees only the doubted pages**, as pictures with the place outlined,
+   and the text that stands there. It corrects the layout and adds no text, or
    delivers the same file when the page is right.
+4. **A correction is compared with what it corrected.** The agent hears which
+   problems are gone, which are still there, and what became worse, such as a title
+   that is now smaller than the text under it.
 
 A file sent on as it was received is not judged. In an edited file, what the
 original already showed is left alone.

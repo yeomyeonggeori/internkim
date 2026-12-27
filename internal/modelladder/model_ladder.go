@@ -10,11 +10,10 @@ import (
 const (
 	Endpoint = "https://openrouter.ai/api/v1"
 
-	PrimaryModel      = "meta/muse-ember-1.1"
-	EmbeddingModel    = "google/embeddinggemma-2"
-	ImageModel        = "google/gemini-3.1-flash-lite-image"
-	DecisionModel     = "~typesafe/jev-latest"
-	VisualReviewModel = "cloudflare/clef-2"
+	PrimaryModel   = "meta/muse-ember-1.1"
+	EmbeddingModel = "google/embeddinggemma-2"
+	ImageModel     = "google/gemini-3.1-flash-lite-image"
+	DecisionModel  = "~typesafe/jev-latest"
 
 	EmbeddingDimensions = 768
 )
@@ -66,10 +65,9 @@ type Rung struct {
 }
 
 type Document struct {
-	Tiers        map[string][]Rung `json:"tiers"`
-	Embedding    Rung              `json:"embedding"`
-	Decision     Rung              `json:"decision"`
-	VisualReview Rung              `json:"visualReview"`
+	Tiers     map[string][]Rung `json:"tiers"`
+	Embedding Rung              `json:"embedding"`
+	Decision  Rung              `json:"decision"`
 }
 
 // OpenRouter serves decision-only models on its alpha decisions route, not on
@@ -139,10 +137,9 @@ func LanguageModelDocument(endpointURL string, apiKeyPath string) Document {
 		tiers[tier] = rungsForOneTier(tier, reachedEndpoint, apiKeyPath)
 	}
 	return Document{
-		Tiers:        tiers,
-		Embedding:    Rung{Model: EmbeddingModel, Dimensions: EmbeddingDimensions},
-		Decision:     Rung{Endpoint: DecisionsURL(reachedEndpoint), Model: DecisionModel, APIKeyPath: apiKeyPath},
-		VisualReview: Rung{Endpoint: DecisionsURL(reachedEndpoint), Model: VisualReviewModel, APIKeyPath: apiKeyPath},
+		Tiers:     tiers,
+		Embedding: Rung{Model: EmbeddingModel, Dimensions: EmbeddingDimensions},
+		Decision:  Rung{Endpoint: DecisionsURL(reachedEndpoint), Model: DecisionModel, APIKeyPath: apiKeyPath},
 	}
 }
 

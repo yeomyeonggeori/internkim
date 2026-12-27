@@ -180,10 +180,8 @@ func TestTheLadderReachesTheModelRouteWithTheServiceTokenAndNamesTheRequester(t 
 			}
 		}
 	}
-	for _, rung := range []Rung{document.Decision, document.VisualReview} {
-		if rung.Endpoint != "http://127.0.0.1:18093/api/alpha/decisions" || rung.APIKeyPath != "/run/service-token" || rung.RequesterEmailHeader != RequesterEmailHeader {
-			t.Fatalf("decisions and visual review go through the same route, got %+v", rung)
-		}
+	if rung := document.Decision; rung.Endpoint != "http://127.0.0.1:18093/api/alpha/decisions" || rung.APIKeyPath != "/run/service-token" || rung.RequesterEmailHeader != RequesterEmailHeader {
+		t.Fatalf("decisions go through the same route, got %+v", rung)
 	}
 }
 
