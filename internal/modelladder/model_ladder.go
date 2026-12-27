@@ -14,7 +14,7 @@ const (
 	EmbeddingModel    = "google/embeddinggemma-2"
 	ImageModel        = "google/gemini-3.1-flash-lite-image"
 	DecisionModel     = "~typesafe/jev-latest"
-	VisualReviewModel = "cloudflare/clef"
+	VisualReviewModel = "cloudflare/clef-2"
 
 	EmbeddingDimensions = 768
 )

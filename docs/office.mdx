@@ -67,10 +67,8 @@ agent acts on:
 | `FIX ROUND n OF 2` | fixes only the listed fields of the outline and builds again |
 | `STOP FIXING` | delivers and names what is left |
 
-Then an image-reading decision model (clef) looks at each slide for a defect a
-picture shows plainly. A repair may only take words out of the page. When the
-file is delivered, the reply names any statement still in [doubt](#facts), as for
-every other file.
+Like every other file, the deck is then [looked at](#finished) when it is
+delivered, and the reply names any statement still in [doubt](#facts).
 
 Hand over the company's own `.pptx` or `.potx` and the deck is made on it, with
 its layouts, logo, colours and fonts. Without one, the company logo goes on the
@@ -167,6 +165,26 @@ most.
 The person hears about whatever is left. The reply names a statement that still
 stands and asks whether to keep it, gives both values where a source disagrees,
 and lists the values nobody gave, which the file leaves blank.
+
+## The finished file [#finished]
+
+Every file is drawn and checked once more before it goes out, whether a command
+made it or a script the agent wrote.
+
+1. **A program measures it.** Text or a rule past the edge of the page, one text
+   drawn over another, a formula that shows an error, a number shown as `####`
+   and a text cut off in its cell each stop the delivery. The agent is told the
+   page and the distance. After three attempts the file goes out, and the reply
+   says what cannot be read.
+2. **An image-reading decision model scores each page.** It gives a separate
+   probability for each kind of problem: something lying across text, a word broken
+   in its middle, squeezed content, a page left mostly empty, a chart that cannot
+   be read, a stretched or unrelated picture. A page costs about $0.0005.
+3. **The agent sees only the doubted pages**, as pictures. It corrects them, or
+   delivers the same file when the page is right.
+
+A file sent on as it was received is not judged. In an edited file, what the
+original already showed is left alone.
 
 ## Results [#results]
 
