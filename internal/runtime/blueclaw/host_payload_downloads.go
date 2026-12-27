@@ -32,8 +32,8 @@ type HostPayloadDownload struct {
 }
 
 const (
-	deviceBrowserVersion = "1.1.31"
-	agentBrowserVersion  = "0.45.0"
+	deviceBrowserVersion = "1.1.36"
+	agentBrowserVersion  = "0.45.1"
 	bunVersion           = "1.4.5"
 	uvVersion            = "0.13.14"
 	llamaCppVersion      = "b11476"
@@ -74,22 +74,22 @@ var hostPayloadMachineByTarget = map[string]string{
 
 var hostPayloadDownloadsByTarget = map[string][]HostPayloadDownload{
 	HostPayloadLinuxArm64: {
-		deviceBrowserPayload("aarch64-unknown-linux-gnu", "a836509e9428ea9d77bb3b384ccb28b507e9abdac70e29272432fe3f7b25315c"),
-		agentBrowserPayload("agent-browser-linux-arm64", "dcdab91ae7ce8ee3bd6a189e3e5ce41b8f713e4b07c25cb18506b984960cd224"),
+		deviceBrowserPayload("aarch64-unknown-linux-gnu", "dc82058bb7915ad835a3871e6c99a792047f708f1373414e64d0fcb48b25c58b"),
+		agentBrowserPayload("agent-browser-linux-arm64", "dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"),
 		mediaServerPayload("Linux", "arm64", "3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6"),
 		bunPayload("linux-aarch64", "18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84"),
 		packageResolverPayload("aarch64-unknown-linux-gnu", "491d65a789c851fd4c05d7bcd053086bcfd0c949f4bacf80dff267da2d2b16bc"),
 	},
 	HostPayloadLinuxAmd64: {
-		deviceBrowserPayload("x86_64-unknown-linux-gnu", "53fdb093864b67a645225cedf95f91ffd0243b000984ab80a48ddbdb43828f8b"),
-		agentBrowserPayload("agent-browser-linux-x64", "5eff2baaabb337ec728e4571ccfb228ad1fb6babce529fcaf7a6062fcdec6087"),
+		deviceBrowserPayload("x86_64-unknown-linux-gnu", "3bdd6a56f6f2a3c26c96efc4e3abfa2603ea8b48e51f732f20cd4ae564045efa"),
+		agentBrowserPayload("agent-browser-linux-x64", "02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603"),
 		mediaServerPayload("Linux", "x86_64", "15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e"),
 		bunPayload("linux-x64", "94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"),
 		packageResolverPayload("x86_64-unknown-linux-gnu", "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"),
 	},
 	HostPayloadDarwinArm64: {
-		deviceBrowserPayload("aarch64-apple-darwin", "9d18693c14ca4c0eb0d154eeef1d0593f850e8dd18b25f9a058696cfaf1699bd"),
-		agentBrowserPayload("agent-browser-darwin-arm64", "bdd665cddefcc61488e0ffe383d7aee33d47b7a6b5b36dc75ae10d1e827826f7"),
+		deviceBrowserPayload("aarch64-apple-darwin", "8343ecb09b557a61b0280a32c82bb94d11d218d2d4a7f17277a5e882ce6dc881"),
+		agentBrowserPayload("agent-browser-darwin-arm64", "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"),
 		mediaServerPayload("Darwin", "arm64", "82ac17ed41ab90feff4faf02c4e97ed9ef6bbfa5f20575171376deb54b40f6b3"),
 		bunPayload("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10"),
 		packageResolverPayload("aarch64-apple-darwin", "698daab0890891db80485b6f400c1952b322c651f0a2a0213ce933da91e6a368"),
