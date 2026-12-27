@@ -48,11 +48,14 @@ type hands struct {
 }
 
 func (hands hands) Run(ctx context.Context, call commandline.Call) (commandline.Step, error) {
-	answer := hands.answerTo(ctx, call.Arguments, call.Text)
+	return hands.stepOf(ctx, call, hands.answerTo(ctx, call.Arguments, call.Text)), nil
+}
+
+func (hands hands) stepOf(ctx context.Context, call commandline.Call, answer commandline.Answer) commandline.Step {
 	if refusesItsArguments(answer) {
 		answer.Usage = hands.usageOf(ctx, call.Arguments[0])
 	}
-	return commandline.StepWithItsPicture(call, answer), nil
+	return commandline.StepWithItsPicture(call, answer)
 }
 
 func (hands hands) ScopeOf(snapshotID string) commandline.Scope {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +15,11 @@ type Runner interface {
 	Run(ctx context.Context, call Call) (Step, error)
 	ScopeOf(snapshotID string) Scope
 	Remember(snapshotID string, scope Scope)
+}
+
+type TogetherRunner interface {
+	RunsTogether(call Call) bool
+	RunTogether(ctx context.Context, calls []Call) []Step
 }
 
 type Step struct {
@@ -40,20 +46,47 @@ var ErrSnapshotTooLongAtEveryDepth = errors.New("snapshot_too_long")
 
 func Execute(ctx context.Context, runner Runner, calls []Call) Run {
 	run := Run{Planned: len(calls)}
-	for _, call := range calls {
-		step, errorValue := readThrough(ctx, runner, call)
+	for len(calls) > 0 && run.Failure == "" {
+		steps, errorValue := nextSteps(ctx, runner, calls)
 		if errorValue != nil {
 			run.Interruption = errorValue
 			return run
 		}
-		run.Steps = append(run.Steps, step)
-		if run.Failure = step.Failure(); run.Failure != "" {
-			break
-		}
-		rememberWhatItShowed(runner, step)
+		run.add(runner, steps)
+		calls = calls[len(steps):]
 	}
 	run.Screen = screenAfter(ctx, runner, run.actLeftUnread())
 	return run
+}
+
+func nextSteps(ctx context.Context, runner Runner, calls []Call) ([]Step, error) {
+	if together, count := callsThatRunTogether(runner, calls); count > 1 {
+		return together.RunTogether(ctx, calls[:count]), nil
+	}
+	step, errorValue := readThrough(ctx, runner, calls[0])
+	return []Step{step}, errorValue
+}
+
+func callsThatRunTogether(runner Runner, calls []Call) (TogetherRunner, int) {
+	together, runsSome := runner.(TogetherRunner)
+	if !runsSome {
+		return nil, 0
+	}
+	apart := slices.IndexFunc(calls, func(call Call) bool { return !together.RunsTogether(call) })
+	if apart < 0 {
+		return together, len(calls)
+	}
+	return together, apart
+}
+
+func (run *Run) add(runner Runner, steps []Step) {
+	for _, step := range steps {
+		run.Steps = append(run.Steps, step)
+		if run.Failure = step.Failure(); run.Failure != "" {
+			return
+		}
+		rememberWhatItShowed(runner, step)
+	}
 }
 
 func readThrough(ctx context.Context, runner Runner, call Call) (Step, error) {
