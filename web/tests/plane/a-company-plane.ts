@@ -362,11 +362,9 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 	let broughtUp = false;
 
 	const stop = async () => {
-		for (const child of started.reverse()) {
-			child.kill('SIGTERM');
-			await Promise.race([child.exited, Bun.sleep(2000)]);
-			child.kill('SIGKILL');
-		}
+		for (const child of started) child.kill('SIGTERM');
+		await Promise.race([Promise.all(started.map((child) => child.exited)), Bun.sleep(2000)]);
+		for (const child of started) child.kill('SIGKILL');
 		connector.stop();
 		messenger.stop();
 		model?.stop();
