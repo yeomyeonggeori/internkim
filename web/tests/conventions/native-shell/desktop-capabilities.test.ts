@@ -32,10 +32,11 @@ describe('what the desktop app announces it runs', () => {
 	const desktopRun = sourceOf(new URL('internal/capabilityd/desktop_run_tool.go', repositoryRoot));
 	const gateway = sourceOf(new URL('workers/connection-gateway/src/company-connection.ts', repositoryRoot));
 
-	test('is the desktop program the gateway assumes, and the browser station and shell capabilityd asks for, by the same names', () => {
+	test('is the desktop program the gateway assumes, and the two stations and shell capabilityd asks for, by the same names', () => {
 		const expected = [
 			typeScriptStringConstant(gateway, 'desktopProgramCapability'),
 			goStringConstant(capabilityd, 'browserStationCapability'),
+			goStringConstant(capabilityd, 'desktopStationCapability'),
 			goStringConstant(desktopRun, 'shellCapability')
 		];
 		expect(expected).not.toContain('');
