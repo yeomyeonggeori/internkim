@@ -124,9 +124,10 @@ take the width their content needs, and Korean text breaks only at spaces.
 
 A page people look at, such as a notice, a poster, an invitation or a datasheet,
 is designed as one: the agent writes it in HTML, and
-`office create <title>.pdf <title>.html` draws it at the paper size it names. The
-result reports text that is cut off, covered, too small or too faint, and any
-style the renderer cannot draw.
+`office create <title>.pdf <title>.html` draws it at the paper size it names. Its
+tables size their columns by their content too. The result reports text that is
+cut off, covered, too small or too faint, anything that runs into a margin, and
+any style the renderer cannot draw.
 
 PDFs are created from a layout spec, read page by page, rendered to images,
 and extended with section pages; a scanned PDF is read with `--ocr`, and a
