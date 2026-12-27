@@ -14,7 +14,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -300,14 +299,7 @@ func forgetBrowserSessionOf(service Service, requester capabilities.ToolInvokeCo
 		return
 	}
 	_ = runtime.CloseSession(context.Background())
-	home, errorValue := os.UserHomeDir()
-	if errorValue != nil {
-		return
-	}
-	saved, _ := filepath.Glob(filepath.Join(home, ".agent-browser", "sessions", runtime.SessionName+"-*.json"))
-	for _, path := range saved {
-		_ = os.Remove(path)
-	}
+	_, _ = runtime.RunCommandLine(context.Background(), []string{"state", "clear", runtime.SessionName})
 }
 
 func testDeviceBrowser(t *testing.T) (string, func(context.Context, browserruntime.DeviceBrowserLaunch) (browserruntime.RunningDeviceBrowser, error)) {
