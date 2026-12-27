@@ -17,7 +17,13 @@ const standInProgram = `#!/bin/sh
 here="$(dirname "$0")"
 printf '%s\n' "$*" >> "$here/asked"
 printf '%s|%s|%s\n' "$AGENT_DESKTOP_SESSION" "$AGENT_DESKTOP_AGENT_ID" "$AGENT_DESKTOP_MACOS_HELPER_PATH" > "$here/environment"
+clicked='{"command":"click","ok":true,"data":{"disposition":{"delivery":"delivered_verified"}}}'
+stale='{"command":"click","ok":false,"error":{"code":"STALE_REF","disposition":{"delivery":"not_delivered"}}}'
 case "$*" in
+  batch*:e8*) echo '{"ok":false,"command":"batch","error":{"code":"INTERNAL"}}' ;;
+  batch*:e9*) echo "{\"ok\":true,\"command\":\"batch\",\"data\":{\"results\":[$clicked,$stale]}}" ;;
+  batch*:e7*) echo "{\"ok\":true,\"command\":\"batch\",\"data\":{\"results\":[$clicked]}}" ;;
+  batch*) echo "{\"ok\":true,\"command\":\"batch\",\"data\":{\"results\":[$clicked,$clicked]}}" ;;
   "click @s1:e1") echo '{"ok":true,"command":"click","data":{"disposition":{"delivery":"delivered_verified"}}}' ;;
   "click @s1:e9") echo '{"ok":false,"command":"click","error":{"code":"STALE_REF"}}' ;;
   "launch Notes") echo '{"ok":true,"command":"launch","data":{"app":"Notes"}}' ;;
@@ -69,8 +75,49 @@ func TestACallRunsItsLinesHereAndReadsTheWindowItsLastRefCameFrom(t *testing.T) 
 	if answer.Refusal != "" || answer.Run.Failure != "" || len(answer.Run.Steps) != 2 || !strings.Contains(answer.Run.Screen, "snapshot s1 Notes w-7") {
 		t.Fatalf("answered %+v", answer)
 	}
-	if asked := desktop.read(t, "asked"); !slices.Equal(asked, []string{"snapshot --app Notes --compact", "click @s1:e1", "click @s1:e1", "snapshot --window-id w-7 --compact"}) {
+	if asked := desktop.read(t, "asked"); !slices.Equal(asked, []string{"snapshot --app Notes --compact", batchOf("@s1:e1", "@s1:e1"), "snapshot --window-id w-7 --compact"}) {
 		t.Fatalf("the program was asked %q", asked)
+	}
+}
+
+func batchOf(refs ...string) string {
+	calls := make([]commandline.Call, 0, len(refs))
+	for _, ref := range refs {
+		calls = append(calls, commandline.Call{Arguments: []string{"click", ref}})
+	}
+	return strings.Join(batchLineOf(context.Background(), calls), " ")
+}
+
+func TestOnlyNeighbouringActsOnARefAloneRunTogether(t *testing.T) {
+	desktop := standInDesktop(t)
+
+	desktop.act(context.Background(), []string{"click", "@s1:e1"}, []string{"snapshot", "--app", "Notes"}, []string{"click", "@s1:e1"}, []string{"click", "@s1:e1"}, []string{"wait", "100"})
+
+	if asked := desktop.read(t, "asked"); !slices.Equal(asked[:4], []string{"click @s1:e1", "snapshot --app Notes --compact", batchOf("@s1:e1", "@s1:e1"), "wait 100"}) {
+		t.Fatalf("the program was asked %q", asked)
+	}
+}
+
+func TestABatchThatStopsPartWaySaysWhichActFailedAndRunsNothingAfterIt(t *testing.T) {
+	for name, example := range map[string]struct {
+		last  string
+		steps int
+		says  string
+	}{
+		"a ref went stale":          {"@s1:e9", 2, "STALE_REF"},
+		"the batch ran out of time": {"@s1:e7", 2, batchStoppedBeforeThisAct},
+		"the batch itself failed":   {"@s1:e8", 1, "INTERNAL"},
+	} {
+		desktop := standInDesktop(t)
+
+		answer := desktop.act(context.Background(), []string{"click", "@s1:e1"}, []string{"click", example.last}, []string{"snapshot", "--app", "Slow"})
+
+		if len(answer.Run.Steps) != example.steps || !strings.Contains(answer.Run.Failure, example.says) {
+			t.Errorf("%s: answered %+v", name, answer.Run)
+		}
+		if slices.Contains(desktop.read(t, "asked"), "snapshot --app Slow --compact") {
+			t.Errorf("%s: went on after it", name)
+		}
 	}
 }
 
