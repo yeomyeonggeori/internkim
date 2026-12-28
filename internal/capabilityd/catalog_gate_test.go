@@ -406,7 +406,7 @@ func gateCases() map[string]catalogGateCase {
 		},
 		"message_delete": {
 			kind:    provesBehaviour,
-			reaches: reachingTheMessenger(answering(`{"deleted":true}`)),
+			reaches: reachingTheMessenger(chatdHolding(chatdMessageSearchCandidate{MessageID: "post-1"})),
 			input:   `{"messageIDs":["post-1"]}`,
 			arrives: inAChannel,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {

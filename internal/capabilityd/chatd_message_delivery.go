@@ -205,24 +205,34 @@ func (service Service) invokeChatdPlatformMessageDelete(ctx context.Context, req
 	if isRefused {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	deletion, errorValue := service.messageDeletionOf(ctx, request.Context, change, messageIDs)
+	if errorValue != nil {
+		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("message_lookup", "platform_unavailable", errorValue)), nil
+	}
+	if failure, isRefused := service.messageDeletionRefusal(ctx, request.Context, deletion); isRefused {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	deleted := []string{}
-	for _, messageID := range messageIDs {
-		trimmedMessageID := strings.TrimSpace(messageID)
-		if trimmedMessageID == "" {
-			continue
-		}
+	for _, messageID := range deletion.repliesThenRoots() {
 		var response map[string]any
-		change.MessageID = trimmedMessageID
+		change.MessageID = messageID
 		if errorValue := service.chatdRequest(ctx, "message_delete", change, &response); errorValue != nil {
-			failure := platformToolStaticFailure("message_delete_failed", "platform_delete", trimmedMessageID+": "+errorValue.Error())
-			return platformToolErrorResponse(request.ToolName, failure), nil
+			return platformToolErrorResponse(request.ToolName, deletionStoppedFailure(messageID, errorValue, deleted)), nil
 		}
-		deleted = append(deleted, trimmedMessageID)
+		deleted = append(deleted, messageID)
 	}
 	return platformToolSuccessResponse(request.ToolName, "deleted", platformMessageDeleteResult{
-		MessageIDs:     deleted,
+		MessageIDs:     deletion.everyMessageID(),
 		DeliveryStatus: "deleted",
 	})
+}
+
+func deletionStoppedFailure(messageID string, errorValue error, deleted []string) platformToolFailure {
+	alreadyGone := "nothing had been deleted before it"
+	if len(deleted) > 0 {
+		alreadyGone = "already deleted before it, each with every reply under it: " + strings.Join(deleted, ", ")
+	}
+	return platformToolStaticFailure("message_delete_failed", "platform_delete", messageID+": "+errorValue.Error()+"; "+alreadyGone)
 }
 
 // An edit either rewrites the message whole or names a quoted span of it. For a

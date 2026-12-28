@@ -459,16 +459,9 @@ func TestChatdMessageSendToAStrangerFailsClosed(testContext *testing.T) {
 // messenger screen learned to. Only the route from here was missing, and the
 // agent was told deletion did not exist on this platform.
 func TestChatdPlatformDeletesAMessageThroughChatd(testContext *testing.T) {
-	askedPath := ""
-	service := Service{
-		Configuration: Configuration{ChatdEndpoint: "http://127.0.0.1:18090", ChatdPlatform: "buzz"},
-		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			askedPath = request.URL.Path
-			return testJSONResponse(http.StatusOK, map[string]any{}), nil
-		})},
-	}
+	chatd := chatdHolding(chatdMessageSearchCandidate{MessageID: "message-1"})
 
-	response, errorValue := service.invokePlatformMessageDelete(context.Background(), capabilities.ToolInvokeRequest{
+	response, errorValue := channelService(testContext, chatd).invokePlatformMessageDelete(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_delete",
 		Input:    json.RawMessage(`{"messageIDs":["message-1"]}`),
 		Context:  capabilities.ToolInvokeContext{Platform: "buzz", ReplyTargetID: "buzz:channel-1:message-0", RequesterPlatformUserID: strings.Repeat("a", 64)},
@@ -479,8 +472,8 @@ func TestChatdPlatformDeletesAMessageThroughChatd(testContext *testing.T) {
 	if response.Outcome != capabilities.ToolOutcomeSucceeded {
 		testContext.Fatalf("expected the deletion to be carried out, got %+v", response)
 	}
-	if !strings.Contains(askedPath, "message_delete") {
-		testContext.Fatalf("expected chatd to be asked to delete, it was asked %q", askedPath)
+	if asked := askedToDelete(chatd); len(asked) != 1 || asked[0] != "message-1" {
+		testContext.Fatalf("expected chatd to be asked to delete the message, it was asked %v", asked)
 	}
 }
 
@@ -545,17 +538,9 @@ func TestChatdMessageUpdateNamesTheRequesterToChatd(testContext *testing.T) {
 }
 
 func TestChatdPlatformDeleteNamesTheRequesterToChatd(testContext *testing.T) {
-	deleted := ""
-	service := Service{
-		Configuration: Configuration{ChatdEndpoint: "http://127.0.0.1:18090", ChatdPlatform: "buzz"},
-		HTTPClient: &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			body, _ := io.ReadAll(request.Body)
-			deleted = string(body)
-			return testJSONResponse(http.StatusOK, map[string]any{}), nil
-		})},
-	}
+	chatd := chatdHolding(chatdMessageSearchCandidate{MessageID: "message-1"})
 
-	response, errorValue := service.invokePlatformMessageDelete(context.Background(), capabilities.ToolInvokeRequest{
+	response, errorValue := channelService(testContext, chatd).invokePlatformMessageDelete(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_delete",
 		Input:    json.RawMessage(`{"messageIDs":["message-1"]}`),
 		Context:  capabilities.ToolInvokeContext{Platform: "buzz", ReplyTargetID: "buzz:channel-1:message-0", RequesterPlatformUserID: "requester-pubkey"},
@@ -566,8 +551,8 @@ func TestChatdPlatformDeleteNamesTheRequesterToChatd(testContext *testing.T) {
 	if response.Outcome != capabilities.ToolOutcomeSucceeded {
 		testContext.Fatalf("expected the deletion to be carried out, got %+v", response)
 	}
-	if !strings.Contains(deleted, `"requesterPubkeyHex":"requester-pubkey"`) {
-		testContext.Fatalf("expected the deletion to name who is asking, got %s", deleted)
+	if asked := askedOf(chatd, "message_delete"); len(asked) != 1 || !strings.Contains(asked[0].Body, `"requesterPubkeyHex":"requester-pubkey"`) {
+		testContext.Fatalf("expected the deletion to name who is asking, got %+v", asked)
 	}
 }
 
@@ -618,6 +603,8 @@ func TestChatdMessageChangeNamesTheRequesterByKeyAlone(testContext *testing.T) {
 		case "/v1/platform/buzz/message.edit":
 			edited = string(body)
 			writer.Write([]byte(`{"dispatchID":"m2"}`))
+		case "/v1/platform/buzz/message.replies":
+			writer.Write([]byte(`{"replies":[],"isWhole":true}`))
 		case "/v1/platform/buzz/message_delete":
 			deleted = string(body)
 			writer.Write([]byte(`{}`))

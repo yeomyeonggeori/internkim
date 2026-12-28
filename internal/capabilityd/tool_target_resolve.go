@@ -92,36 +92,24 @@ func (service Service) resolveMessageDeleteTarget(ctx context.Context, request c
 	if errorValue != nil {
 		return capabilityToolWithoutTargetResponse(request.ToolName), nil
 	}
-	messageTexts := service.messageTextsForApproval(ctx, request.Context, input.MessageIDs)
+	change, _, isRequesterUnknown := service.messageChangeAskedBy(ctx, request)
+	if isRequesterUnknown {
+		return capabilityToolWithoutTargetResponse(request.ToolName), nil
+	}
+	deletion, errorValue := service.messageDeletionOf(ctx, request.Context, change, input.MessageIDs)
+	if errorValue != nil {
+		return capabilityToolWithoutTargetResponse(request.ToolName), nil
+	}
+	if failure, isRefused := service.messageDeletionRefusal(ctx, request.Context, deletion); isRefused {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
+	messageTexts := deletion.textsOfTheFirst(messageDeletePreviewMessageLimit)
 	if len(messageTexts) == 0 {
 		return capabilityToolWithoutTargetResponse(request.ToolName), nil
 	}
 	return capabilityToolTargetResponse(request.ToolName, capabilities.ApprovalTarget{
 		Preview: messageDeletePreview(messageTexts, len(input.MessageIDs)),
 	}), nil
-}
-
-func (service Service) messageTextsForApproval(ctx context.Context, toolContext capabilities.ToolInvokeContext, messageIDs []string) []string {
-	limitedMessageIDs := messageIDs
-	if len(limitedMessageIDs) > messageDeletePreviewMessageLimit {
-		limitedMessageIDs = limitedMessageIDs[:messageDeletePreviewMessageLimit]
-	}
-	return service.chatdMessageTexts(ctx, toolContext, limitedMessageIDs)
-}
-
-func (service Service) chatdMessageTexts(ctx context.Context, toolContext capabilities.ToolInvokeContext, messageIDs []string) []string {
-	searchRequest := chatdMessageSearchRequest{MessageIDs: messageIDs, Queries: []string{}, Limit: len(messageIDs)}
-	response, errorValue := service.readMessages(ctx, toolContext, searchRequest)
-	if errorValue != nil {
-		return nil
-	}
-	messageTexts := []string{}
-	for _, candidate := range response.Candidates {
-		if text := strings.TrimSpace(candidate.Text); text != "" {
-			messageTexts = append(messageTexts, text)
-		}
-	}
-	return messageTexts
 }
 
 func messageDeletePreview(messageTexts []string, totalMessageCount int) string {
