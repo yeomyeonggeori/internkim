@@ -56,10 +56,10 @@ select is(
   'with both kept it calls the project''s own function'
 );
 
-select is(
-  (select headers->>'Authorization' from net.http_request_queue order by id desc limit 1),
-  'Bearer a-key',
-  'and it carries the scheduled job secret, which belongs to no company'
+select ok(
+  (select public.is_signed_by_a_scheduled_job('announce-event-reminder', headers->>'webhook-id', headers->>'webhook-timestamp', headers->>'webhook-signature', convert_from(body, 'utf8'))
+    from net.http_request_queue order by id desc limit 1),
+  'and it is signed for the job it calls'
 );
 
 select * from finish();

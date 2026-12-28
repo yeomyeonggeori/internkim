@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
-import { SQL } from 'bun';
 import { isHttpError } from '@sveltejs/kit';
-import { localDatabaseURL } from '../../../supabase/scripts/local-database-url';
 import { controlPlane } from '../../src/lib/server/control-plane';
 import { unbilledSeatMonthsInvoicedAtOnce } from '../../src/lib/server/stripe-seats';
+import { requestOfAScheduledJob } from '../support/a-scheduled-job';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 mock.module('$env/dynamic/private', () => ({
@@ -24,13 +23,9 @@ const service = controlPlane({ projectURL, serviceRoleKey });
 const unsubscribedCompany = '56800000-0000-0000-0000-000000000000';
 const subscribedCompany = '56800000-0000-0000-0000-000000000001';
 const seatAmount = 1900;
-let jobSecret = '';
+const seatsAddress = 'https://intern.example.test/api/stripe/seats';
 
 beforeAll(async () => {
-	const database = new SQL(localDatabaseURL);
-	const [row] = await database`select decrypted_secret from vault.decrypted_secrets where name = 'scheduled_job_secret'`;
-	await database.close();
-	jobSecret = row.decrypted_secret;
 	const inserted = await service.from('company').insert({
 		id: unsubscribedCompany,
 		name: 'Seatless Sample',
@@ -101,7 +96,7 @@ async function seatsAskedOfStripe(unbilledAmount: number): Promise<SeatsAskedOfS
 		});
 	}) as typeof fetch;
 	try {
-		const answer = await answerOfSeats(configured, `Bearer ${jobSecret}`, { company_id: subscribedCompany });
+		const answer = await answerOfSeats(configured, await seatsOf(subscribedCompany));
 		expect(answer).toEqual({ status: 200, outcome: 'added' });
 	} finally {
 		globalThis.fetch = reachTheNetwork;
@@ -109,16 +104,11 @@ async function seatsAskedOfStripe(unbilledAmount: number): Promise<SeatsAskedOfS
 	return asked;
 }
 
-async function answerOfSeats(
-	environment: Record<string, string>,
-	authorization: string,
-	body: unknown
-): Promise<{ status: number; outcome?: string }> {
-	const request = new Request('https://intern.example.test/api/stripe/seats', {
-		method: 'POST',
-		headers: { authorization, 'content-type': 'application/json' },
-		body: JSON.stringify(body)
-	});
+async function seatsOf(company: string): Promise<Request> {
+	return await requestOfAScheduledJob(seatsAddress, { company_id: company });
+}
+
+async function answerOfSeats(environment: Record<string, string>, request: Request): Promise<{ status: number; outcome?: string }> {
 	try {
 		const response = await followSeats({
 			request,
@@ -135,20 +125,21 @@ async function answerOfSeats(
 
 describe('the seats a subscription follows', () => {
 	test('answer 503 while Stripe billing is not configured', async () => {
-		expect((await answerOfSeats(plane, `Bearer ${jobSecret}`, { company_id: unsubscribedCompany })).status).toBe(503);
+		expect((await answerOfSeats(plane, await seatsOf(unsubscribedCompany))).status).toBe(503);
 	});
 
-	test('are asked for only by the scheduled job secret', async () => {
-		expect((await answerOfSeats(configured, '', { company_id: unsubscribedCompany })).status).toBe(401);
-		expect((await answerOfSeats(configured, 'Bearer not-the-secret', { company_id: unsubscribedCompany })).status).toBe(403);
+	test('are asked for only by a job of the record', async () => {
+		const ask = { company_id: unsubscribedCompany };
+		expect((await answerOfSeats(configured, new Request(seatsAddress, { method: 'POST', body: JSON.stringify(ask) }))).status).toBe(401);
+		expect((await answerOfSeats(configured, await requestOfAScheduledJob(seatsAddress, ask, 'top-up'))).status).toBe(403);
 	});
 
 	test('refuse an ask that names no company', async () => {
-		expect((await answerOfSeats(configured, `Bearer ${jobSecret}`, { company_id: 'nobody' })).status).toBe(400);
+		expect((await answerOfSeats(configured, await seatsOf('nobody'))).status).toBe(400);
 	});
 
 	test('leave a company without a subscription alone, before reaching Stripe', async () => {
-		expect(await answerOfSeats(configured, `Bearer ${jobSecret}`, { company_id: unsubscribedCompany })).toEqual({
+		expect(await answerOfSeats(configured, await seatsOf(unsubscribedCompany))).toEqual({
 			status: 200,
 			outcome: 'unsubscribed'
 		});

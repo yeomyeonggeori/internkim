@@ -126,6 +126,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `is_messenger_accounts` | `accounts jsonb` | `boolean` | invoker | anon, authenticated, service_role |
 | `is_money` | `money jsonb` | `boolean` | invoker | anon, authenticated, service_role |
 | `is_public_identity_credential` | `kind text` | `boolean` | definer | authenticated, service_role |
+| `is_signed_by_a_scheduled_job` | `job text, message_id text, sent_at text, signature text, body text` | `boolean` | definer | service_role |
 | `is_work_hours` | `schedule jsonb` | `boolean` | invoker | anon, authenticated, service_role |
 | `keep_claimed_box` | `claiming_company uuid, box_key text, box_encryption_key text, box_host_name text, is_replacing boolean` | `void` | definer | service_role |
 | `keep_model_key_report` | `reporting_company uuid, reporting_box text, holds boolean` | `boolean` | definer | service_role |

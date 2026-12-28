@@ -3,6 +3,7 @@ import { SQL } from 'bun';
 import { isHttpError } from '@sveltejs/kit';
 import { localDatabaseURL } from '../../../supabase/scripts/local-database-url';
 import { addMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
+import { requestOfAScheduledJob } from '../support/a-scheduled-job';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 mock.module('$env/dynamic/private', () => ({
@@ -27,7 +28,6 @@ const slug = `top-up-route-${Date.now()}`;
 let companyID = '';
 let adminToken = '';
 let colleagueToken = '';
-let jobSecret = '';
 
 type RouteAnswer = { status: number; body: unknown };
 type Handler = (event: never) => Response | Promise<Response>;
@@ -45,11 +45,6 @@ async function signedInAs(memberID: string): Promise<string> {
 }
 
 beforeAll(async () => {
-	const database = new SQL(localDatabaseURL);
-	const [row] = await database`select decrypted_secret from vault.decrypted_secrets where name = 'scheduled_job_secret'`;
-	await database.close();
-	jobSecret = row.decrypted_secret;
-
 	const provisioned = await provisionCompany(
 		client,
 		{ name: 'Top-up Route Sample', slug, country: 'KR', locale: 'ko', timezone: 'Asia/Seoul' },
@@ -87,6 +82,10 @@ function asking(path: string, method: string, authorization: string, body?: unkn
 	});
 }
 
+async function charging(topUpID: string | undefined, job?: string): Promise<Request> {
+	return await requestOfAScheduledJob('https://intern.example.test/api/stripe/top-up', { top_up_id: topUpID }, job);
+}
+
 async function pendingTopUpOfTheCompany(): Promise<string> {
 	const database = new SQL(localDatabaseURL);
 	const [row] = await database`insert into public.company_credit_top_up (company_id) values (${companyID}) returning id`;
@@ -121,19 +120,19 @@ describe('the credit top-up setting', () => {
 
 describe('the credit top-up charge', () => {
 	test('answers 503 while Stripe billing is not configured', async () => {
-		expect((await answerOf(chargeTopUp, asking('top-up', 'POST', `Bearer ${jobSecret}`, { top_up_id: crypto.randomUUID() }), plane)).status).toBe(503);
-		expect((await answerOf(chargeTopUp, asking('top-up', 'POST', `Bearer ${jobSecret}`, { top_up_id: crypto.randomUUID() }), billing)).status).toBe(503);
+		expect((await answerOf(chargeTopUp, await charging(crypto.randomUUID()), plane)).status).toBe(503);
+		expect((await answerOf(chargeTopUp, await charging(crypto.randomUUID()), billing)).status).toBe(503);
 	});
 
-	test('is asked for only by the scheduled job secret, naming a top-up', async () => {
+	test('is asked for only by a job of the record, naming a top-up', async () => {
 		expect((await answerOf(chargeTopUp, asking('top-up', 'POST', '', { top_up_id: crypto.randomUUID() }))).status).toBe(401);
-		expect((await answerOf(chargeTopUp, asking('top-up', 'POST', 'Bearer not-the-secret', { top_up_id: crypto.randomUUID() }))).status).toBe(403);
-		expect((await answerOf(chargeTopUp, asking('top-up', 'POST', `Bearer ${jobSecret}`, { top_up_id: 'nothing' }))).status).toBe(400);
+		expect((await answerOf(chargeTopUp, await charging(crypto.randomUUID(), 'seats'))).status).toBe(403);
+		expect((await answerOf(chargeTopUp, await charging('nothing'))).status).toBe(400);
 	});
 
 	test('fails a company without a subscription before reaching Stripe, and turns top-ups off', async () => {
 		const topUpID = await pendingTopUpOfTheCompany();
-		expect(await answerOf(chargeTopUp, asking('top-up', 'POST', `Bearer ${jobSecret}`, { top_up_id: topUpID }))).toEqual({
+		expect(await answerOf(chargeTopUp, await charging(topUpID))).toEqual({
 			status: 200,
 			body: { outcome: 'failed' }
 		});
@@ -146,7 +145,7 @@ describe('the credit top-up charge', () => {
 
 	test('leaves a settled top-up alone', async () => {
 		const { data } = await client.from('company_credit_top_up').select('id').eq('company_id', companyID).single<{ id: string }>();
-		expect(await answerOf(chargeTopUp, asking('top-up', 'POST', `Bearer ${jobSecret}`, { top_up_id: data?.id }))).toEqual({
+		expect(await answerOf(chargeTopUp, await charging(data?.id))).toEqual({
 			status: 200,
 			body: { outcome: 'settled' }
 		});
