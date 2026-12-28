@@ -128,10 +128,14 @@ failed run diagnosable after the fact.
 
 A Cloud Kim in a Worker has no disk, so its agent keeps the same tables in the
 record's database, in the schema `agent_store`, which the API does not serve.
-Every row there names its company. The Worker signs in as one database role,
-`agent_store_writer`, which has no other table of the record, and a row level
-security policy shows a connection only the rows of the company it named when it
-connected. A connection that names none reads and writes nothing.
+Every row there names its company. The Worker connects as one database role,
+`agent_store_writer`, which has no other table of the record and sees no row by
+itself. The Worker first calls `open_agent_store()` with the session its computer
+signs in to the record with. The API verifies that session, and the database
+keeps its digest until it ends. Every query then names the session, and a row
+level security policy shows it the rows of the company whose computer opened the
+store with it. A query with any other session fails, and so does one from a
+computer that no longer holds the company.
 
 What people say is sealed before it is stored: messages, prompts, answers, tool
 input and results, and model exchanges are written under AES-256-GCM with a key
