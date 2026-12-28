@@ -15469,7 +15469,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent sends a direct message to a person under the agent's name, only when the requester says it should come from the agent; being asked to send a message is not that, so omit sender.",
             "enum": [
               "requester",
               "agent"
@@ -15539,7 +15539,7 @@
             "type": "string"
           },
           "sender": {
-            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.",
+            "description": "Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent sends a direct message to a person under the agent's name, only when the requester says it should come from the agent; being asked to send a message is not that, so omit sender.",
             "enum": [
               "requester",
               "agent"

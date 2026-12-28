@@ -8,7 +8,7 @@ import { carriesServiceToken } from '../../../.dependency/blueclaw/chatd/src/ser
 import type { CredentialRequirement, KeptMedia } from '../../../.dependency/blueclaw/chatd/src/personal/gateway';
 import { messengerIdentityCredentialKind } from '../../src/lib/server/public-api/catalog/credential';
 import {
-	parseDirectMessagePostRequest,
+	parseDirectMessageOpenRequest,
 	parseDirectMessageSendRequest,
 	parseMessagePostRequest,
 	parseReplySendRequest
@@ -36,7 +36,7 @@ async function bodyOf(request: Request): Promise<unknown> {
 }
 
 const chatdRequestParsers: Partial<Record<string, (body: unknown) => unknown>> = {
-	'dm.post': parseDirectMessagePostRequest,
+	'dm.open': parseDirectMessageOpenRequest,
 	'dm.send': parseDirectMessageSendRequest,
 	'message.post': parseMessagePostRequest,
 	'reply.send': parseReplySendRequest
@@ -110,6 +110,9 @@ export function aConnectorNobodyRuns(serviceToken: string): ARecordingMessenger 
 			}
 			if (capability === 'person.media.upload' || capability === 'agent.media.upload') {
 				return keepUploadedMedia(capability, body, `http://127.0.0.1:${server.port}`, media);
+			}
+			if (capability === 'dm.open') {
+				return Response.json({ conversationID: 'buzz:direct-nobody-runs', replyTargetID: 'buzz:direct-nobody-runs' });
 			}
 			return Response.json({ channelID: 'channel-nobody-runs', messageID: `message-${calls.length}`, dispatchID: `message-${calls.length}` });
 		}

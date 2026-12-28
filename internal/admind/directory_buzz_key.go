@@ -7,7 +7,8 @@ import (
 )
 
 type directoryBuzzKeyRequest struct {
-	Email string `json:"email"`
+	Email       string `json:"email"`
+	WritingFrom string `json:"writingFrom"`
 }
 
 type directoryBuzzKeyResponse struct {
@@ -41,6 +42,11 @@ func (service *Service) handleDirectoryBuzzKey(responseWriter http.ResponseWrite
 	}
 	if !isKnown || !member.IsWorking {
 		http.Error(responseWriter, "no active member has this address", http.StatusNotFound)
+		return
+	}
+	writingFrom := strings.ToLower(strings.TrimSpace(payload.WritingFrom))
+	if writingFrom != "" && service.directMessageIsBlocked(request.Context(), writingFrom, normalizedEmail) {
+		writeBlockedDirectMessageRefusal(responseWriter)
 		return
 	}
 	secretHex, errorValue := service.personBuzzSecret(request.Context(), normalizedEmail)

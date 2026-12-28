@@ -389,11 +389,16 @@ func TestChatdMessageSendDeliversADirectMessageToAMember(testContext *testing.T)
 	}))
 	defer admindServer.Close()
 	var receivedPath string
-	var receivedPost struct {
-		CounterpartPubkeyHex string `json:"counterpartPubkeyHex"`
-		Message              string `json:"message"`
+	var openedFor struct {
+		ExternalUserID string `json:"externalUserID"`
 	}
+	var receivedPost chatdMessagePostRequest
 	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if strings.HasSuffix(request.URL.Path, "/dm.open") {
+			json.NewDecoder(request.Body).Decode(&openedFor)
+			answerWithAnOpenedDirectMessage(writer, request)
+			return
+		}
 		receivedPath = request.URL.Path
 		json.NewDecoder(request.Body).Decode(&receivedPost)
 		json.NewEncoder(writer).Encode(map[string]string{"channelID": "dm-uuid", "messageID": "event-9"})
@@ -415,11 +420,11 @@ func TestChatdMessageSendDeliversADirectMessageToAMember(testContext *testing.T)
 	if buzzKeyEmail != "sample@example.com" {
 		testContext.Fatalf("buzz key was asked for %q", buzzKeyEmail)
 	}
-	if receivedPath != "/v1/platform/buzz/dm.post" {
+	if receivedPath != "/v1/platform/buzz/message.post" {
 		testContext.Fatalf("chatd received %q", receivedPath)
 	}
-	if receivedPost.CounterpartPubkeyHex != memberPubkey || receivedPost.Message != "안내" {
-		testContext.Fatalf("chatd received %+v", receivedPost)
+	if openedFor.ExternalUserID != memberPubkey || receivedPost.ThreadID != openedDirectMessage || receivedPost.Message != "안내" {
+		testContext.Fatalf("chatd opened %+v and received %+v", openedFor, receivedPost)
 	}
 	var result platformMessageSendResult
 	if errorValue := json.Unmarshal(response.Result, &result); errorValue != nil {
@@ -664,6 +669,9 @@ func TestADirectMessageWithNoConversationStillReachesTheCompanyMessenger(testCon
 	defer admindServer.Close()
 	var receivedPath string
 	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if answerWithAnOpenedDirectMessage(writer, request) {
+			return
+		}
 		receivedPath = request.URL.Path
 		json.NewEncoder(writer).Encode(map[string]string{"channelID": "dm-uuid", "messageID": "event-10"})
 	}))
@@ -681,7 +689,7 @@ func TestADirectMessageWithNoConversationStillReachesTheCompanyMessenger(testCon
 	if response.Outcome == capabilities.ToolOutcomeFailed {
 		testContext.Fatalf("send answered failure: %s", response.Content)
 	}
-	if receivedPath != "/v1/platform/buzz/dm.post" {
+	if receivedPath != "/v1/platform/buzz/message.post" {
 		testContext.Fatalf("chatd received %q, so the message left on a messenger nobody here reads", receivedPath)
 	}
 }
@@ -779,6 +787,9 @@ func TestATellingKeepsTheAgentsOwnName(testContext *testing.T) {
 	defer admindServer.Close()
 	var receivedPath string
 	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if answerWithAnOpenedDirectMessage(writer, request) {
+			return
+		}
 		receivedPath = request.URL.Path
 		json.NewEncoder(writer).Encode(map[string]string{"channelID": "dm-uuid", "messageID": "event-12"})
 	}))
@@ -800,7 +811,7 @@ func TestATellingKeepsTheAgentsOwnName(testContext *testing.T) {
 	if response.Outcome == capabilities.ToolOutcomeFailed {
 		testContext.Fatalf("send answered failure: %s", response.Content)
 	}
-	if receivedPath != "/v1/platform/buzz/dm.post" {
+	if receivedPath != "/v1/platform/buzz/message.post" {
 		testContext.Fatalf("chatd received %q", receivedPath)
 	}
 }

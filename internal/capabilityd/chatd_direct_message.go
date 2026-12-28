@@ -37,7 +37,7 @@ func (service Service) invokeChatdDirectMessageSend(ctx context.Context, request
 	if isTheRequestersOwnConversation(request.Context, []directoryPerson{person}) {
 		return service.postChatdMessage(ctx, request, input.toTheRequestersOwnConversation())
 	}
-	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input)
 	if hasFileFailure {
 		return platformToolErrorResponse(request.ToolName, fileFailure), nil
 	}
@@ -55,7 +55,7 @@ func (service Service) invokeChatdMessageToTheAgent(ctx context.Context, request
 	if refusal, isRefused := service.refusalToAnswerInTheAgentsConversation(ctx, request, input.Thread); isRefused {
 		return refusal, nil
 	}
-	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input)
 	if hasFileFailure {
 		return platformToolErrorResponse(request.ToolName, fileFailure), nil
 	}
@@ -83,7 +83,7 @@ func (service Service) invokeChatdDirectMessageBroadcast(ctx context.Context, re
 	if isTheRequestersOwnConversation(request.Context, people) {
 		return service.postChatdMessage(ctx, request, input.toTheRequestersOwnConversation())
 	}
-	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input.Attachments)
+	attachments, fileFailure, hasFileFailure := service.directMessageAttachments(ctx, request, input)
 	if hasFileFailure {
 		return platformToolErrorResponse(request.ToolName, fileFailure), nil
 	}
@@ -117,11 +117,8 @@ func everyDeliveryFailedResponse(toolName string, failures []platformMessageFail
 	return response
 }
 
-// The runtime speaks for itself when it tells somebody about a decision the
-// company made; a person asking for a message to be passed on is somebody
-// else's words, and they go out under that person's name.
 func (service Service) postChatdDirectMessage(ctx context.Context, request capabilities.ToolInvokeRequest, recipient directoryPerson, input platformMessageSendInput, attachments []keptMessengerAttachment) (string, platformDMFailure, bool) {
-	if speaksAsTheRequester(request.Context) {
+	if isDirectMessageFromTheRequester(request.Context, input) {
 		return service.sendChatdDirectMessageAsRequester(ctx, directoryDirectMessageRequest{
 			SenderEmail:    strings.TrimSpace(request.Context.RequesterEmail),
 			RecipientEmail: recipient.Email,
@@ -130,29 +127,17 @@ func (service Service) postChatdDirectMessage(ctx context.Context, request capab
 			Thread:         input.Thread,
 		})
 	}
-	pubkeyHex, errorValue := service.directoryBuzzKey(ctx, recipient.Email)
-	if errorValue != nil {
-		return "", platformDMUnavailableFailure(errorValue), true
-	}
-	var response chatdDirectMessagePostResponse
-	postRequest := map[string]any{"counterpartPubkeyHex": pubkeyHex, "message": strings.TrimSpace(input.Message)}
-	if errorValue := service.chatdRequest(ctx, "dm.post", postRequest, &response); errorValue != nil {
-		return "", platformDMFailureForError("message_send", "operation_failed", errorValue, false), true
-	}
-	if strings.TrimSpace(response.MessageID) == "" {
-		return "", platformDMStaticFailure("post_create_failed", "message_send", "chatd did not return a message ID"), true
-	}
-	return response.MessageID, platformDMFailure{}, false
-}
-
-func speaksAsTheRequester(toolContext capabilities.ToolInvokeContext) bool {
-	return strings.TrimSpace(toolContext.RequesterEmail) != "" && toolContext.OrderedBy != capabilities.OrderedByCompany
+	return service.postChatdDirectMessageAsTheAgent(ctx, request, recipient, input, attachments)
 }
 
 // The company derives Buzz identity from a member's address, and only the host
 // that holds the seed may do it. This asks for the public half alone.
 func (service Service) directoryBuzzKey(ctx context.Context, email string) (string, error) {
-	requestBody, errorValue := json.Marshal(map[string]string{"email": strings.ToLower(strings.TrimSpace(email))})
+	return service.askDirectoryForBuzzKey(ctx, directoryBuzzKeyRequest{Email: strings.ToLower(strings.TrimSpace(email))})
+}
+
+func (service Service) askDirectoryForBuzzKey(ctx context.Context, asked directoryBuzzKeyRequest) (string, error) {
+	requestBody, errorValue := json.Marshal(asked)
 	if errorValue != nil {
 		return "", errorValue
 	}
@@ -169,6 +154,9 @@ func (service Service) directoryBuzzKey(ctx context.Context, email string) (stri
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+		if isBlockedDirectMessageRefusal(response.StatusCode, body) {
+			return "", errDirectMessageBlocked
+		}
 		return "", fmt.Errorf("buzz key lookup answered %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var document struct {
@@ -225,12 +213,20 @@ const blockedDirectMessageReason = "blocked"
 // blocked each other is a fact about those two people, kept apart from a
 // sender the company could not sign for, so the model can tell them apart.
 func directMessageRefusalFailure(status int, body []byte, senderEmail string, recipientEmail string) platformDMFailure {
-	if status == http.StatusForbidden && directMessageRefusalReason(body) == blockedDirectMessageReason {
-		return platformDMStaticFailure("recipient_blocked", "message_send",
-			senderEmail+" and "+recipientEmail+" have blocked 1:1 messages between them, so this message was not sent")
+	if isBlockedDirectMessageRefusal(status, body) {
+		return blockedDirectMessageFailure(senderEmail, recipientEmail)
 	}
 	return platformDMStaticFailure("sender_not_addressable", "message_send",
 		"this message was to go out as "+senderEmail+" and could not: "+strings.TrimSpace(string(body)))
+}
+
+func isBlockedDirectMessageRefusal(status int, body []byte) bool {
+	return status == http.StatusForbidden && directMessageRefusalReason(body) == blockedDirectMessageReason
+}
+
+func blockedDirectMessageFailure(senderEmail string, recipientEmail string) platformDMFailure {
+	return platformDMStaticFailure("recipient_blocked", "message_send",
+		senderEmail+" and "+recipientEmail+" have blocked 1:1 messages between them, so this message was not sent")
 }
 
 func directMessageRefusalReason(body []byte) string {

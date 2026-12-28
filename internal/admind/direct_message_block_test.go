@@ -32,6 +32,14 @@ type directMessageUnderBlock struct {
 
 func directMessageWhileTheRecordAnswers(t *testing.T, blocks memberBlocksAnswer) directMessageUnderBlock {
 	t.Helper()
+	return askedWhileTheRecordAnswers(t, blocks, func(service *Service, recorder *httptest.ResponseRecorder) {
+		body, _ := json.Marshal(map[string]string{"senderEmail": blockingSenderEmail, "recipientEmail": blockedRecipientEmail, "message": "안녕하세요"})
+		service.handleDirectoryDirectMessage(recorder, httptest.NewRequest(http.MethodPost, "/admin/api/directory/direct-message", bytes.NewReader(body)))
+	})
+}
+
+func askedWhileTheRecordAnswers(t *testing.T, blocks memberBlocksAnswer, ask func(*Service, *httptest.ResponseRecorder)) directMessageUnderBlock {
+	t.Helper()
 	outcome := directMessageUnderBlock{}
 	chatd := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		outcome.chatdAsked = append(outcome.chatdAsked, path.Base(request.URL.Path))
@@ -67,9 +75,8 @@ func directMessageWhileTheRecordAnswers(t *testing.T, blocks memberBlocksAnswer)
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	defer slog.SetDefault(previous)
 
-	body, _ := json.Marshal(map[string]string{"senderEmail": blockingSenderEmail, "recipientEmail": blockedRecipientEmail, "message": "안녕하세요"})
 	outcome.recorder = httptest.NewRecorder()
-	service.handleDirectoryDirectMessage(outcome.recorder, httptest.NewRequest(http.MethodPost, "/admin/api/directory/direct-message", bytes.NewReader(body)))
+	ask(service, outcome.recorder)
 	outcome.warnings = logged.String()
 	return outcome
 }
@@ -92,6 +99,20 @@ func TestADirectMessageBetweenABlockedPairIsRefusedAndNotSent(t *testing.T) {
 	}
 	if len(outcome.blocksAskedOf) != 1 || outcome.blocksAskedOf[0] != memberIDForTest(blockingSenderEmail) {
 		t.Fatalf("the record has to be asked for the sender's blocks, it was asked for %v", outcome.blocksAskedOf)
+	}
+}
+
+func TestABlockedPairsKeyIsRefusedOnlyToAMessageBetweenThem(t *testing.T) {
+	blocks := memberBlocksAnswer{status: http.StatusOK, body: `{"memberIDs":["` + memberIDForTest(blockedRecipientEmail) + `"]}`}
+	for writingFrom, expectedStatus := range map[string]int{blockingSenderEmail: http.StatusForbidden, blockedRecipientEmail: http.StatusOK, "": http.StatusOK} {
+		outcome := askedWhileTheRecordAnswers(t, blocks, func(service *Service, recorder *httptest.ResponseRecorder) {
+			body, _ := json.Marshal(directoryBuzzKeyRequest{Email: blockedRecipientEmail, WritingFrom: writingFrom})
+			service.handleDirectoryBuzzKey(recorder, httptest.NewRequest(http.MethodPost, "/admin/api/directory/buzz-key", bytes.NewReader(body)))
+		})
+
+		if outcome.recorder.Code != expectedStatus {
+			t.Fatalf("a key asked for by %q answered %d, want %d: %s", writingFrom, outcome.recorder.Code, expectedStatus, outcome.recorder.Body.String())
+		}
 	}
 }
 

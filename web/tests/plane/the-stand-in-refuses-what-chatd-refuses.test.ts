@@ -26,26 +26,8 @@ test('the stand-in refuses a post from anything that does not hold the service t
 test('the stand-in refuses a direct message with no recipient', async () => {
 	const connector = aConnectorNobodyRuns(serviceToken);
 	try {
-		expect(await ask(connector.url, 'dm.post', { message: '안녕하세요' })).toBe(400);
-	} finally {
-		connector.stop();
-	}
-});
-
-test('the stand-in refuses a recipient key that is not 64 hex characters', async () => {
-	const connector = aConnectorNobodyRuns(serviceToken);
-	try {
-		expect(await ask(connector.url, 'dm.post', { counterpartPubkeyHex: 'nope', message: '안녕하세요' })).toBe(400);
-		expect(await ask(connector.url, 'dm.post', { counterpartPubkeyHex: '2'.repeat(64), message: '안녕하세요' })).toBe(200);
-	} finally {
-		connector.stop();
-	}
-});
-
-test('the stand-in refuses a direct message with nothing written in it', async () => {
-	const connector = aConnectorNobodyRuns(serviceToken);
-	try {
-		expect(await ask(connector.url, 'dm.post', { counterpartPubkeyHex: '2'.repeat(64), message: '  ' })).toBe(400);
+		expect(await ask(connector.url, 'dm.open', {})).toBe(400);
+		expect(await ask(connector.url, 'dm.open', { externalUserID: '2'.repeat(64) })).toBe(200);
 	} finally {
 		connector.stop();
 	}

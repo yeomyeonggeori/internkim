@@ -14,6 +14,8 @@ type directMessageStandIn struct {
 	sentThroughTheDirectory []directoryDirectMessageRequest
 	filesAsked              []fileAskedOfTheRelay
 	chatdAsked              []string
+	postedByTheAgent        []chatdMessagePostRequest
+	blockedRecipientEmail   string
 }
 
 func directMessageStandInService(t *testing.T, standIn *directMessageStandIn) Service {
@@ -26,6 +28,13 @@ func directMessageStandInService(t *testing.T, standIn *directMessageStandIn) Se
 				{"memberID": "m-2", "email": "example@example.com", "name": "박예시"},
 			}})
 		case "/admin/api/directory/buzz-key":
+			var asked directoryBuzzKeyRequest
+			json.NewDecoder(request.Body).Decode(&asked)
+			if asked.WritingFrom != "" && asked.Email == standIn.blockedRecipientEmail {
+				writer.WriteHeader(http.StatusForbidden)
+				json.NewEncoder(writer).Encode(map[string]string{"error": "blocked", "reason": blockedDirectMessageReason})
+				return
+			}
 			json.NewEncoder(writer).Encode(map[string]string{"pubkeyHex": "4444444444444444444444444444444444444444444444444444444444444444"})
 		case "/admin/api/directory/direct-message":
 			var sent directoryDirectMessageRequest
@@ -37,11 +46,7 @@ func directMessageStandInService(t *testing.T, standIn *directMessageStandIn) Se
 		}
 	}))
 	t.Cleanup(admind.Close)
-	chatd := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		standIn.chatdAsked = append(standIn.chatdAsked, request.URL.Path)
-		json.NewEncoder(writer).Encode(map[string]string{"channelID": "dm-uuid", "messageID": "event-as-agent"})
-	}))
-	t.Cleanup(chatd.Close)
+	chatd := chatdRecordingAgentPosts(t, standIn)
 	return Service{Configuration: Configuration{
 		ChatdEndpoint: chatd.URL,
 		ChatdPlatform: "buzz",
@@ -144,18 +149,17 @@ func TestADirectMessageWhoseFileCannotBeReadSendsNothing(t *testing.T) {
 	}
 }
 
-func TestATellingThatNamesFilesIsRefusedRatherThanSentWithoutThem(t *testing.T) {
+func TestATellingCarriesItsFilesUnderTheAgentsName(t *testing.T) {
 	standIn := &directMessageStandIn{}
 	service := directMessageStandInService(t, standIn)
 
-	response := sendDirectMessage(t, service, `{"targetType":"directMessage","personHint":"이샘플","message":"결재 문서입니다","attachments":["/workspace/approval.png"]}`,
-		capabilities.ToolInvokeContext{RequesterEmail: "sample@example.com", OrderedBy: capabilities.OrderedByCompany})
+	response := sendDirectMessage(t, service, `{"targetType":"directMessage","personHint":"이샘플","message":"결재 문서입니다","attachments":["/workspace/approval.png"]}`, toldByTheCompany)
 
-	if response.ErrorCode != "attachments_unsupported" {
-		t.Fatalf("expected the telling with files refused, got %+v", response)
+	if response.Status != "sent" || len(standIn.sentThroughTheDirectory) != 0 || len(standIn.postedByTheAgent) != 1 {
+		t.Fatalf("expected the telling under the agent's name, got %+v agent %+v", response, standIn.postedByTheAgent)
 	}
-	if len(standIn.filesAsked) != 0 || len(standIn.chatdAsked) != 0 || len(standIn.sentThroughTheDirectory) != 0 {
-		t.Fatalf("nothing is read or sent for a refused telling: files %+v chatd %v directory %+v", standIn.filesAsked, standIn.chatdAsked, standIn.sentThroughTheDirectory)
+	if posted := standIn.postedByTheAgent[0]; len(posted.Attachments) != 1 || posted.Attachments[0].Filename != "approval.png" {
+		t.Fatalf("the telling went out without its file: %+v", posted)
 	}
 }
 

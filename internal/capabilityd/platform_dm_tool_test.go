@@ -91,7 +91,8 @@ func platformDMChatdTestService(t *testing.T, people []directoryPerson, recorder
 			_ = json.NewEncoder(responseWriter).Encode(map[string]any{"people": people})
 		case request.URL.Path == "/admin/api/directory/buzz-key":
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"pubkeyHex": strings.Repeat("2", 64)})
-		case request.URL.Path == "/v1/platform/buzz/dm.post":
+		case answerWithAnOpenedDirectMessage(responseWriter, request):
+		case request.URL.Path == "/v1/platform/buzz/message.post":
 			var posted struct {
 				Message string `json:"message"`
 			}

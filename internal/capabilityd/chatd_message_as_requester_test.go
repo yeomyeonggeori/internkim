@@ -100,17 +100,6 @@ func TestAChannelMessageWithoutASenderStillGoesOutAsTheAgent(t *testing.T) {
 	}
 }
 
-func TestTheAgentNeverWritesToAPersonInItsOwnName(t *testing.T) {
-	standIn := &senderStandIn{}
-	service := senderStandInService(t, standIn)
-
-	response := sendMessageAs(t, service, `{"targetType":"directMessage","personHint":"이샘플","message":"안녕하세요","sender":"agent"}`)
-
-	if response.ErrorCode != "sender_not_allowed" || len(standIn.capabilitiesAsked) != 0 {
-		t.Fatalf("expected the refusal before anything is asked, got %+v %v", response, standIn.capabilitiesAsked)
-	}
-}
-
 func TestAThreadReplyIsNotPostedAsTheRequester(t *testing.T) {
 	standIn := &senderStandIn{}
 	service := senderStandInService(t, standIn)

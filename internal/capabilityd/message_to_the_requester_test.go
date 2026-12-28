@@ -37,9 +37,8 @@ func requesterConversationService(t *testing.T, recorder *requesterConversationR
 			answerAsTheRelay(t, responseWriter, request.URL.Path, named["path"])
 		case request.URL.Path == heldCallRedemptionPath:
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"holdID": "held-requester-only"})
-		case request.URL.Path == "/v1/platform/buzz/dm.post":
+		case answerWithAnOpenedDirectMessage(responseWriter, request):
 			recorder.directPosted++
-			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"channelID": "dm-1", "messageID": "post-1"})
 		default:
 			t.Fatalf("unexpected request %s %s", request.Method, request.URL.Path)
 		}
