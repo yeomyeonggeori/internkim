@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { isStaleOpenClockIn } from '../../../supabase/functions/_shared/announce-attendance.ts';
 import { liveActivityPayload } from '../../../supabase/functions/_shared/apns-live-activity.ts';
 import { activityChangesFor, activityEndsWithNothingOnRecord } from '../../../supabase/functions/_shared/attendance-live-activity.ts';
 import {
@@ -67,6 +68,31 @@ describe('the Live Activity a clock leaves on its own phones', () => {
 			activityChangesFor({ kind: 'clock_out', location: null, occurred_at: '2026-09-17T09:00:00Z' }, [starter], alert, 0)
 		).toEqual([]);
 	});
+
+	test('a silent refresh updates only an already running Live Activity and never starts one with an alert', () => {
+		const changes = activityChangesFor(
+			{ kind: 'clock_in', location: '재택', occurred_at: '2026-09-17T04:00:00Z' },
+			[starter, running],
+			alert,
+			60,
+			false
+		);
+		expect(changes).toEqual([
+			{
+				device: running,
+				change: { event: 'update', state: { startedAt: 1789617600, earlierMinutes: 60, location: '재택' } }
+			}
+		]);
+		expect(
+			activityChangesFor(
+				{ kind: 'clock_in', location: '재택', occurred_at: '2026-09-17T04:00:00Z' },
+				[starter],
+				alert,
+				60,
+				false
+			)
+		).toEqual([]);
+	});
 });
 
 describe('the Live Activity once the only clock was taken back', () => {
@@ -78,6 +104,13 @@ describe('the Live Activity once the only clock was taken back', () => {
 
 	test('asks nothing of a phone with none running', () => {
 		expect(activityEndsWithNothingOnRecord([starter], 1789603330)).toEqual([]);
+	});
+
+	test('treats a clock-in older than 24 hours as stale rather than an active shift', () => {
+		const now = Math.floor(Date.parse('2026-09-18T01:00:00Z') / 1000);
+		expect(isStaleOpenClockIn({ id: 'old', kind: 'clock_in', location: '사무실', occurred_at: '2026-09-17T00:00:00Z' }, now)).toBe(true);
+		expect(isStaleOpenClockIn({ id: 'recent', kind: 'clock_in', location: '사무실', occurred_at: '2026-09-17T02:00:00Z' }, now)).toBe(false);
+		expect(isStaleOpenClockIn({ id: 'out', kind: 'clock_out', location: null, occurred_at: '2026-09-17T00:00:00Z' }, now)).toBe(false);
 	});
 });
 
@@ -94,6 +127,12 @@ describe('the Live Activity payload', () => {
 				attributes: {},
 				alert
 			}
+		});
+	});
+
+	test('an update carries only the content state with no alert', () => {
+		expect(liveActivityPayload({ event: 'update', state }, 1789603330)).toEqual({
+			aps: { timestamp: 1789603330, event: 'update', 'content-state': state }
 		});
 	});
 

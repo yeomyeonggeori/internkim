@@ -278,7 +278,7 @@ describe('clocking attendance', () => {
 				body: JSON.stringify({ input: { kind: 'clock_in' } })
 			}, (work) => backgroundWork.push(work));
 			expect(answered.status).toBe(200);
-			expect(backgroundWork).toHaveLength(1);
+			expect(backgroundWork).toHaveLength(2);
 			expect(answered.body).not.toHaveProperty('notified');
 			const event = savedAttendanceEventSchema.parse(
 				Reflect.get(Reflect.get(Object(answered.body), 'result'), 'event')
@@ -353,6 +353,67 @@ describe('clocking attendance', () => {
 			expect(answered.body).toMatchObject({ result: { status: 'removed' } });
 			await Promise.all(backgroundWork);
 			expect(announcements).toEqual([{ what: 'clock', colleagues: false }]);
+		} finally {
+			await Promise.all(backgroundWork);
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	test('updating or deleting an attendance record refreshes the owner widget silently', async () => {
+		const originalFetch = globalThis.fetch;
+		const backgroundWork: Promise<unknown>[] = [];
+		const announcements: unknown[] = [];
+		globalThis.fetch = createMockFetch(async (input, options) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			if (url.pathname === '/functions/v1/announce-attendance') {
+				announcements.push(
+					input instanceof Request ? await input.clone().json() : JSON.parse(String(options?.body))
+				);
+				return Response.json({ told: 0, reached: 0 });
+			}
+			return originalFetch(input, options);
+		});
+		try {
+			await moveAttendanceEarlier(client, memberID, 2);
+			const added = await reach('/tools/attendance_add/invoke', sessionToken, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ input: { kind: 'clock_out' } })
+			}, (work) => backgroundWork.push(work));
+			expect(added.status).toBe(200);
+			const event = savedAttendanceEventSchema.parse(
+				Reflect.get(Reflect.get(Object(added.body), 'result'), 'event')
+			);
+			const earlier = new Date(Date.parse(event.occurredAt) - 60_000);
+			const earlierTime = new Intl.DateTimeFormat('en-GB', {
+				timeZone: 'Asia/Seoul',
+				hour: '2-digit',
+				minute: '2-digit',
+				hourCycle: 'h23'
+			}).format(earlier);
+			await Promise.all(backgroundWork);
+			backgroundWork.length = 0;
+			announcements.length = 0;
+
+			const updated = await reach('/tools/attendance_update/invoke', sessionToken, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ input: { corrections: [{ eventHint: event.id, time: earlierTime }], reason: '시간 수정' } })
+			}, (work) => backgroundWork.push(work));
+			expect(updated.status).toBe(200);
+			await Promise.all(backgroundWork);
+			backgroundWork.length = 0;
+			expect(announcements).toEqual([{ what: 'clock', colleagues: false, refreshOnly: true }]);
+			announcements.length = 0;
+
+			const deleted = await reach('/tools/attendance_delete/invoke', sessionToken, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ input: { eventHint: event.id, reason: '오입력 삭제' } })
+			}, (work) => backgroundWork.push(work));
+			expect(deleted.status).toBe(200);
+			await Promise.all(backgroundWork);
+			expect(announcements).toEqual([{ what: 'clock', colleagues: false, refreshOnly: true }]);
 		} finally {
 			await Promise.all(backgroundWork);
 			globalThis.fetch = originalFetch;

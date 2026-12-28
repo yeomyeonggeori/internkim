@@ -3,7 +3,7 @@ import { askedObject, json, refuse, serveRefusals } from '../_shared/http.ts';
 import { callingMember } from '../_shared/member-caller.ts';
 import { pushKeysFromVault, reachesSomeDevice } from '../_shared/push-keys.ts';
 
-type AnnounceRequest = { what?: unknown; colleagues?: unknown };
+type AnnounceRequest = { what?: unknown; colleagues?: unknown; targetMemberID?: unknown; refreshOnly?: unknown };
 
 Deno.serve(
 	serveRefusals(async (request) => {
@@ -15,7 +15,21 @@ Deno.serve(
 
 		const asked = (await askedObject(request)) as AnnounceRequest;
 		if (asked.what === 'clock') {
-			return json(await announceClock(caller, record, memberID, pushKeys, nowInSeconds, asked.colleagues !== false));
+			const targetMemberID = typeof asked.targetMemberID === 'string' && asked.targetMemberID.trim() !== ''
+				? asked.targetMemberID.trim()
+				: undefined;
+			return json(
+				await announceClock(
+					caller,
+					record,
+					memberID,
+					pushKeys,
+					nowInSeconds,
+					asked.colleagues !== false,
+					targetMemberID,
+					asked.refreshOnly === true
+				)
+			);
 		}
 		if (asked.what === 'leave') {
 			return json(await announceLeaveRequest(caller, record, memberID, pushKeys, nowInSeconds));
