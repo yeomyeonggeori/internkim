@@ -108,7 +108,9 @@ self-hosted install that is not set up yet stays quiet.
 A request carries a signature made with the secret, in the three headers
 [Standard Webhooks](https://www.standardwebhooks.com) names. The receiving side
 passes them to `is_signed_by_a_scheduled_job()`, which only the service role may call. A
-signature covers one body and one job, and is refused after five minutes.
+signature covers one body and one job, and is refused after five minutes. The
+requests wait in `net.http_request_queue`, which Supabase opens to every
+database role, so the secret itself stays in the vault.
 
 It is not rotated on a schedule. If it may have leaked, replace it in the SQL
 editor:
