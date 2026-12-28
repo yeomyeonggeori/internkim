@@ -41,9 +41,6 @@ func (service Service) chatdServesTheMessenger() bool {
 }
 
 func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
-	if isTheAgentWritingToAPerson(input) {
-		return agentDirectMessageRefusedResponse(request.ToolName), nil
-	}
 	input, failure, hasFailure := service.withThreadResolved(ctx, request, input)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
@@ -54,7 +51,7 @@ func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, reque
 	if input.DeliveryTarget.Type == "directMessage" && !addressesOnlyTheRequester(input.DeliveryTarget) {
 		return service.invokeChatdDirectMessageSend(ctx, request, input)
 	}
-	if input.DeliveryTarget.Type == "directMessage" && !hasArrivedOnAConversation(request.Context) && speaksAsTheRequester(request.Context) {
+	if input.DeliveryTarget.Type == "directMessage" && !hasArrivedOnAConversation(request.Context) && isDirectMessageFromTheRequester(request.Context, input) {
 		return service.invokeChatdMessageToTheAgent(ctx, request, input)
 	}
 	return service.postChatdMessage(ctx, request, input)

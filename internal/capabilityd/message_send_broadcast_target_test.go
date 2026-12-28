@@ -117,6 +117,7 @@ func TestExecutionSendsABroadcastToExactlyTheResolvedIdentities(t *testing.T) {
 			_ = json.NewDecoder(request.Body).Decode(&asked)
 			askedKeysFor = append(askedKeysFor, asked.Email)
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"pubkeyHex": strings.Repeat("2", 64)})
+		case answerWithAnOpenedDirectMessage(responseWriter, request):
 		default:
 			postCount++
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"channelID": "dm-1", "messageID": "post-1"})

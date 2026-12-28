@@ -55,7 +55,8 @@ agent, which takes it up as it would a message typed there.
 `message_search` with `scope` `directMessage` reads that conversation, and with
 a `personHint` it reads your direct conversation with that colleague. A message
 to a channel goes out under the agent's name unless the call sets `sender` to
-`requester`, which posts it under yours.
+`requester`, which posts it under yours. A direct message to a colleague goes out
+under your name unless `sender` is `agent`.
 
 The agent answers in the thread under your message. Give `replyToMessageID` one
 of the messages there to go on with the same work, or to answer a question the

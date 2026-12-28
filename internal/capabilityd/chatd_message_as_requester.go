@@ -20,17 +20,10 @@ func isPostedAsTheRequester(input platformMessageSendInput) bool {
 	return input.Sender == messageSenderRequester && input.DeliveryTarget.Type != "directMessage"
 }
 
-// The requester cannot see a direct message the agent sends somebody else, so
-// nothing they approve could show them it arrived as they meant it.
-func isTheAgentWritingToAPerson(input platformMessageSendInput) bool {
-	return input.Sender == messageSenderAgent &&
-		input.DeliveryTarget.Type == "directMessage" &&
-		!addressesOnlyTheRequester(input.DeliveryTarget)
-}
-
-func agentDirectMessageRefusedResponse(toolName string) capabilities.ToolInvokeResponse {
-	return platformToolErrorResponse(toolName, platformToolStaticFailure("sender_not_allowed", "input_decode",
-		"a direct message to a person goes out only under the requester's name; omit sender"))
+func isDirectMessageFromTheRequester(toolContext capabilities.ToolInvokeContext, input platformMessageSendInput) bool {
+	return input.Sender != messageSenderAgent &&
+		strings.TrimSpace(toolContext.RequesterEmail) != "" &&
+		toolContext.OrderedBy != capabilities.OrderedByCompany
 }
 
 func (service Service) postChatdMessageAsRequester(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {

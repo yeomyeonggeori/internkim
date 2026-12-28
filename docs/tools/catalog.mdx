@@ -195,8 +195,10 @@ with several people or with someone who left are not listed.
 `sender` says whose name a message goes out under. Left out, a channel message
 or a reply in the current conversation goes out under the agent's name, and a
 direct message to a person under the requester's. `requester` posts to a channel
-under the requester's own name. `agent` is refused for a direct message to a
-person, because the requester cannot see it arrive.
+under the requester's own name. `agent` sends a direct message to a person under
+the agent's name, in the agent's own conversation with them, which the requester
+cannot open. A person who blocked the requester, or whom the requester blocked,
+gets neither.
 
 ## Channels [#channel]
 
