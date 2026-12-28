@@ -100,7 +100,7 @@ func tellDirectMessageActorContext(actor userActor) capabilities.ActorContext {
 		Email:       strings.ToLower(strings.TrimSpace(actor.Email)),
 		DisplayName: strings.TrimSpace(actor.Name),
 		Source:      tellingActorSource,
-		Scopes:      normalizePublicAPIPermissions([]string{publicAPIPermissionWrite}),
+		Scopes:      normalizePublicAPIPermissions([]string{capabilities.PublicPermissionWrite}),
 		IsAdmin:     actor.isAdmin(),
 	}
 }

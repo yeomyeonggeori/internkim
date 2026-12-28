@@ -47,7 +47,10 @@ type platformMessageSendInput struct {
 	Reason      string   `json:"reason"`
 	Sender      string   `json:"sender"`
 
+	ReplyToMessageID string `json:"replyToMessageID"`
+
 	DeliveryTarget platformMessageDeliveryTarget `json:"-"`
+	Thread         messageThread                 `json:"-"`
 }
 
 type platformMessageUpdateInput struct {
@@ -264,6 +267,7 @@ func decodePlatformMessageSendInput(document json.RawMessage) (platformMessageSe
 	input.Message = strings.TrimSpace(input.Message)
 	input.Reason = strings.TrimSpace(input.Reason)
 	input.Sender = strings.TrimSpace(input.Sender)
+	input.ReplyToMessageID = strings.TrimSpace(input.ReplyToMessageID)
 	input.Attachments = uniqueTrimmedPlatformMessageHints(input.Attachments)
 	input.DeliveryTarget = normalizePlatformMessageDeliveryTarget(platformMessageDeliveryTarget{
 		Type:        input.TargetType,
@@ -280,6 +284,9 @@ func decodePlatformMessageSendInput(document json.RawMessage) (platformMessageSe
 	}
 	if errorValue := validatePlatformMessageDeliveryTarget(input.DeliveryTarget); errorValue != nil {
 		return platformMessageSendInput{}, errorValue
+	}
+	if input.ReplyToMessageID != "" && !namesOneConversation(input.DeliveryTarget) {
+		return platformMessageSendInput{}, fmt.Errorf("replyToMessageID goes with targetType channel, or directMessage to one person or the agent; currentThread already answers in its own thread")
 	}
 	return input, nil
 }
@@ -409,6 +416,10 @@ func validatePlatformMessageDeliveryTarget(target platformMessageDeliveryTarget)
 		return fmt.Errorf("targetType must be directMessage, currentThread, currentChannel, or channel")
 	}
 	return nil
+}
+
+func namesOneConversation(target platformMessageDeliveryTarget) bool {
+	return target.Type == "channel" || (target.Type == "directMessage" && len(target.PersonHints) == 0)
 }
 
 func isValidPlatformMessageScope(scope string) bool {

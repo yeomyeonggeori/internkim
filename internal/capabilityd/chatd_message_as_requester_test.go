@@ -32,12 +32,14 @@ func senderStandInService(t *testing.T, standIn *senderStandIn) Service {
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"id": "posted-as-requester"})
 		case "/v1/platform/buzz/message.post":
 			_ = json.NewEncoder(responseWriter).Encode(map[string]string{"messageID": "posted-as-agent"})
+		case capabilities.AwaitedCallPath:
+			_ = json.NewEncoder(responseWriter).Encode(capabilities.AwaitedCall{})
 		default:
 			t.Fatalf("unexpected request %s %s", request.Method, request.URL.Path)
 		}
 	}))
 	t.Cleanup(server.Close)
-	return Service{Configuration: Configuration{ChatdEndpoint: server.URL, ChatdPlatform: "buzz"}}
+	return Service{Configuration: Configuration{ChatdEndpoint: server.URL, ChatdPlatform: "buzz", BlueclawBaseURL: server.URL}}
 }
 
 func sendMessageAs(t *testing.T, service Service, input string) capabilities.ToolInvokeResponse {

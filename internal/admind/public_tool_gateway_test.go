@@ -247,7 +247,7 @@ func TestPublicAPIRunsAsTheRequesterTheSocketAsserts(t *testing.T) {
 	})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/tools/task_delete/invoke", strings.NewReader(`{"input":{"taskID":"task-1"}}`))
 	request.Header.Set(requesterEmailHeader, "member@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionDelete)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionDelete)
 	response := httptest.NewRecorder()
 
 	service.handlePublicAPI(response, arrivingOnTheRequesterSocket(request))
@@ -262,7 +262,7 @@ func TestPublicAPIHoldsAnAssertedRequesterToItsPermission(t *testing.T) {
 	service.Configuration.CapabilitySocketPath = startPublicToolGatewayCapabilityServer(t, denyPermissionCapabilityHandler(t))
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/tools/task_delete/invoke", strings.NewReader(`{"input":{"taskID":"task-1"}}`))
 	request.Header.Set(requesterEmailHeader, "member@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionWrite)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionWrite)
 	response := httptest.NewRecorder()
 
 	service.handlePublicAPI(response, arrivingOnTheRequesterSocket(request))
@@ -278,7 +278,7 @@ func TestPublicAPIIgnoresAnAssertedRequesterOnTheTCPListener(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/tools/task_delete/invoke", strings.NewReader(`{"input":{"taskID":"task-1"}}`))
 	request.RemoteAddr = "127.0.0.1:12345"
 	request.Header.Set(requesterEmailHeader, "member@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionDelete)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionDelete)
 	response := httptest.NewRecorder()
 
 	service.handlePublicAPI(response, request)
@@ -288,51 +288,10 @@ func TestPublicAPIIgnoresAnAssertedRequesterOnTheTCPListener(t *testing.T) {
 	}
 }
 
-func TestPublicAPIPermissionsAreALadder(t *testing.T) {
-	cases := map[string]int{
-		"":                        1,
-		publicAPIPermissionRead:   1,
-		publicAPIPermissionWrite:  2,
-		publicAPIPermissionDelete: 3,
-		"destructive":             1,
-		"admin":                   1,
-	}
-	for permission, expectedRank := range cases {
-		if rank := publicAPIPermissionRank(permission); rank != expectedRank {
-			t.Fatalf("%q ranks %d, want %d", permission, rank, expectedRank)
-		}
-	}
-}
-
 func denyPermissionCapabilityHandler(t *testing.T) func(capabilities.ToolInvokeRequest) capabilities.ToolInvokeResponse {
 	return func(request capabilities.ToolInvokeRequest) capabilities.ToolInvokeResponse {
 		t.Fatalf("permission-denied request must not reach capability invoke: %s", request.ToolName)
 		return capabilities.ToolInvokeResponse{}
-	}
-}
-
-func TestPublicToolPermissionForDescriptorClosedByDefault(t *testing.T) {
-	cases := map[string]string{
-		"read":             "",
-		"computation":      "",
-		"workspace_write":  publicAPIPermissionWrite,
-		"external_write":   publicAPIPermissionWrite,
-		"external_send":    publicAPIPermissionWrite,
-		"external_publish": publicAPIPermissionWrite,
-		"connect":          publicAPIPermissionWrite,
-		"approval":         publicAPIPermissionWrite,
-		"local_file":       publicAPIPermissionWrite,
-		"platform_reply":   publicAPIPermissionWrite,
-		"destructive":      publicAPIPermissionDelete,
-		"mystery_class":    publicAPIPermissionDelete,
-		"workspace_task":   publicAPIPermissionDelete,
-		"browser_write":    publicAPIPermissionDelete,
-	}
-	for sideEffectClass, expectedPermission := range cases {
-		permission := publicToolPermissionForDescriptor(capabilities.Descriptor{SideEffectClass: sideEffectClass})
-		if permission != expectedPermission {
-			t.Fatalf("%s: permission = %q, want %q", sideEffectClass, permission, expectedPermission)
-		}
 	}
 }
 
@@ -385,7 +344,7 @@ func TestPublicAPICarriesNoConversationAtAll(t *testing.T) {
 	})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/tools/message_send/invoke", strings.NewReader(`{"input":{"targetType":"directMessage","personHint":"이샘플","message":"확인 부탁드립니다"}}`))
 	request.Header.Set(requesterEmailHeader, "member@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionWrite)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionWrite)
 	response := httptest.NewRecorder()
 
 	service.handlePublicAPI(response, arrivingOnTheRequesterSocket(request))
@@ -406,8 +365,8 @@ func TestThePublicAPICallIsTheAdministratorsConfirmationOfAHostUpdate(t *testing
 		toolName   string
 		permission string
 	}{
-		{"host_update", publicAPIPermissionDelete},
-		{"host_version_get", publicAPIPermissionRead},
+		{"host_update", capabilities.PublicPermissionDelete},
+		{"host_version_get", capabilities.PublicPermissionRead},
 	} {
 		t.Run(testCase.toolName, func(t *testing.T) {
 			service := newTaskAuthorizationTestService(t)
@@ -441,7 +400,7 @@ func TestAHostUpdateNeedsADeletingPermissionAtThePublicAPI(t *testing.T) {
 	service.Configuration.CapabilitySocketPath = startPublicToolGatewayCapabilityServer(t, denyPermissionCapabilityHandler(t))
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/tools/host_update/invoke", strings.NewReader(`{"input":{}}`))
 	request.Header.Set(requesterEmailHeader, "admin@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionWrite)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionWrite)
 	response := httptest.NewRecorder()
 
 	service.handlePublicAPI(response, arrivingOnTheRequesterSocket(request))

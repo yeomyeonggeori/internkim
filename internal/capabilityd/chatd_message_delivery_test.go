@@ -758,6 +758,7 @@ func TestAPersonWritingFromOutsideAConversationAndNamingNobodyWritesToTheAgent(t
 	response, errorValue := service.invokePlatformMessageSend(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_send",
 		Input:    json.RawMessage(`{"targetType":"directMessage","message":"이번 주 회의록을 정리해 주세요"}`),
+		Actor:    capabilities.ActorContext{Scopes: []string{capabilities.PublicPermissionDelete}},
 		Context:  capabilities.ToolInvokeContext{RequesterEmail: "asker@example.com", OrderedBy: capabilities.OrderedByRequester},
 	})
 

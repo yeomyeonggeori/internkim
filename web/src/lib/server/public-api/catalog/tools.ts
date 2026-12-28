@@ -784,6 +784,7 @@ const messageSendObjectSchema = z.strictObject({
   channelID: resourceIDSchema.describe('Exact channel ID from message_context or a prior result.').optional(),
   personHint: z.string().describe(`${describePersonHint('The one direct-message recipient')} Omit for the requester's own direct conversation with the agent.`).optional(),
   personHints: z.array(z.string().min(1)).max(50).describe(describePersonHints('Direct-message recipients for one fan-out send')).optional(),
+  replyToMessageID: resourceIDSchema.describe('Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.').optional(),
   attachments: z.array(z.string().min(1)).describe('Workspace file paths to upload with the message, copied exactly from the attachment catalog or a file tool result. Use this to deliver an original file, such as an inbound image, to the target.').optional(),
   reason: z.string().describe('Reason shown to the approver.').optional(),
   sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent is refused for a direct message to a person, because the requester cannot see it arrive.").optional(),

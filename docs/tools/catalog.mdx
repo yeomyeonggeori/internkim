@@ -181,7 +181,11 @@ capabilities as the messenger screen. A search reads a page at a time and says
 `hasMore` while older matches remain. `message_send` targets a direct message, a named
 channel, or the current conversation; only the current-conversation targets
 skip approval. Its `attachments` are workspace files, which go out under the name
-the message does, and a message may be files alone.
+the message does, and a message may be files alone. `replyToMessageID` puts it in
+the thread of a message in the direct message or channel the call names. A call
+that would write as the requester where a question waits for them is refused
+unless the requester made it directly with a token that may run what the
+question asks about (`internal/capabilityd/message_awaited_call.go`).
 
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the

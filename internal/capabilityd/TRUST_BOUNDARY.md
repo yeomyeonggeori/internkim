@@ -34,6 +34,13 @@ and input the call carries; admind keeps the record only while it holds the
 request open. The redemption answers who ordered the call (`requester` or
 `company`), which is what the tools that speak or read as someone go by.
 
+A message that would go out as the requester can itself be an approval, so
+`message_send` first asks Blueclaw at `POST /admin/api/held-call/awaiting` what a
+reply in that place would answer. It is sent only when nothing waits there, or
+when the requester ordered it directly with a token whose permission reaches the
+waiting call. The agent's own runs never answer a question for the requester.
+admind asks the same before it hands a public API message to the agent.
+
 A call that needs approval runs only on one of the two. Every other reason a
 call may proceed is decided once, by Blueclaw's gate, which writes it as a
 hold.

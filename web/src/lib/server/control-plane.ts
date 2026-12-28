@@ -1,10 +1,8 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
-	connectedAppPermissionOf,
 	fullPublicAPIPermission,
 	publicAPIPermissionOf,
 	unchosenConnectedAppPermission,
-	type ConnectedAppPermission,
 	type PublicAPIPermission,
 } from '$lib/public-api-permission';
 import { memberOfCompanyByEmail, membersOfCompanyByExternalID } from './member-credential';
@@ -735,7 +733,7 @@ export async function keepConnectedAppPermission(
 	client: SupabaseClient,
 	memberID: string,
 	clientID: string,
-	permission: ConnectedAppPermission,
+	permission: PublicAPIPermission,
 ): Promise<void> {
 	const { error } = await client
 		.from('credential')
@@ -764,7 +762,7 @@ export async function connectedAppPermissionFor(
 	client: SupabaseClient,
 	accountID: string,
 	clientID: string,
-): Promise<ConnectedAppPermission> {
+): Promise<PublicAPIPermission> {
 	const { data, error } = await client
 		.from('credential')
 		.select('permission, member!inner(user_id)')
@@ -773,7 +771,22 @@ export async function connectedAppPermissionFor(
 		.eq('member.user_id', accountID)
 		.maybeSingle<{ permission: unknown }>();
 	if (error) throw new Error(`connected app ${clientID}: ${error.message}`);
-	return connectedAppPermissionOf(data?.permission) ?? unchosenConnectedAppPermission;
+	return publicAPIPermissionOf(data?.permission) ?? unchosenConnectedAppPermission;
+}
+
+export async function connectedAppPermissionsOf(
+	client: SupabaseClient,
+	memberID: string,
+): Promise<Record<string, PublicAPIPermission>> {
+	const { data, error } = await client
+		.from('credential')
+		.select('name, permission')
+		.eq('member_id', memberID)
+		.eq('kind', connectedAppCredentialKind);
+	if (error) throw new Error(`connected apps of ${memberID}: ${error.message}`);
+	return Object.fromEntries(
+		(data ?? []).map((row) => [String(row.name), publicAPIPermissionOf(row.permission) ?? unchosenConnectedAppPermission])
+	);
 }
 
 const lastSeenFreshForMilliseconds = 60_000;

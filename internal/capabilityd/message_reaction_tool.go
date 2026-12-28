@@ -50,7 +50,7 @@ func (service Service) invokeMessageReactionTool(ctx context.Context, request ca
 	if isRefused {
 		return response, nil
 	}
-	channelID, failure, hasFailure := service.channelHoldingMessage(ctx, request, requesterPubkeyHex, messageID)
+	message, failure, hasFailure := service.messageNamed(ctx, request.Context, messageID)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
@@ -58,26 +58,11 @@ func (service Service) invokeMessageReactionTool(ctx context.Context, request ca
 	if request.ToolName == messageReactionDeleteToolName {
 		capability = "requester.reaction.remove"
 	}
-	fields := map[string]any{"conversationID": channelID, "messageID": messageID, "emoji": strings.TrimSpace(input.Emoji)}
+	fields := map[string]any{"conversationID": strings.TrimSpace(message.ChannelID), "messageID": messageID, "emoji": strings.TrimSpace(input.Emoji)}
 	if errorValue := service.askChatdAsTheRequester(ctx, capability, requesterPubkeyHex, fields, nil); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("message_reaction", "message_reaction_refused", errorValue)), nil
 	}
 	return platformToolSuccessResponse(request.ToolName, "updated", messageReactionResult{MessageID: messageID, Emoji: strings.TrimSpace(input.Emoji)})
-}
-
-func (service Service) channelHoldingMessage(ctx context.Context, request capabilities.ToolInvokeRequest, requesterPubkeyHex string, messageID string) (string, platformToolFailure, bool) {
-	searchRequest := chatdMessageSearchRequest{MessageIDs: []string{messageID}, RequesterPubkeyHex: requesterPubkeyHex, Queries: []string{}}
-	response, errorValue := service.readMessages(ctx, request.Context, searchRequest)
-	if errorValue != nil {
-		return "", platformToolFailureForError("message_lookup", "platform_unavailable", errorValue), true
-	}
-	for _, candidate := range response.Candidates {
-		if strings.TrimSpace(candidate.MessageID) == messageID && strings.TrimSpace(candidate.ChannelID) != "" {
-			return strings.TrimSpace(candidate.ChannelID), platformToolFailure{}, false
-		}
-	}
-	return "", platformToolStaticFailure("not_found", "message_lookup",
-		"message "+messageID+" does not exist on this platform or was deleted"), true
 }
 
 func (service Service) invokeConversationVisibilityTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -111,6 +96,8 @@ func (service Service) invokeConversationVisibilityTool(ctx context.Context, req
 	return platformToolSuccessResponse(request.ToolName, "updated", conversationVisibilityResult{ConversationID: conversationID, IsHidden: isHidden})
 }
 
+const conversationNotFoundCode = "conversation_not_found"
+
 func (service Service) directConversationWith(ctx context.Context, requesterPubkeyHex string, counterpart messengerPerson) (string, platformToolFailure, bool) {
 	var answered struct {
 		Conversations []requesterConversation `json:"conversations"`
@@ -123,7 +110,7 @@ func (service Service) directConversationWith(ctx context.Context, requesterPubk
 			return conversation.ID, platformToolFailure{}, false
 		}
 	}
-	return "", platformToolStaticFailure("conversation_not_found", "conversation_resolve",
+	return "", platformToolStaticFailure(conversationNotFoundCode, "conversation_resolve",
 		"the requester has no direct conversation with "+counterpart.Name), true
 }
 

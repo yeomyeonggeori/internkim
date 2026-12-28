@@ -89,7 +89,11 @@ curl https://api.intern.kim/v1/agent/messages \
 
 An approving answer carries out the call that was asked about. After a refusing
 one the agent does not try that call again: it finds another way, or ends saying
-what was not done. This differs
+what was not done.
+
+The token has to reach the call it approves. When a deletion waits for an
+answer, a `write` token's message to that conversation answers `403` and is not
+delivered. This differs
 from [direct tool invocation](/api/tools#invoking), where the token's
 permission stands in for approval and nothing pauses.
 

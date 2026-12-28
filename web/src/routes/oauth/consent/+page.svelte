@@ -11,9 +11,9 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { allowConnection, answerConsent, consentRequestOf, type ConsentRequest } from '$lib/connected-apps';
 	import {
-		connectedAppPermissions,
+		publicAPIPermissions,
 		unchosenConnectedAppPermission,
-		type ConnectedAppPermission
+		type PublicAPIPermission
 	} from '$lib/public-api-permission';
 	import { hostOf, returnsToThisComputer } from '$lib/consent-return';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -27,7 +27,7 @@
 	let request = $state<ConsentRequest | null>(null);
 	let isAnswering = $state(false);
 	let failure = $state('');
-	let permission = $state<ConnectedAppPermission>(unchosenConnectedAppPermission);
+	let permission = $state<PublicAPIPermission>(unchosenConnectedAppPermission);
 
 	const details = $derived(request?.kind === 'asking' ? request.details : null);
 	const isReading = $derived(request === null && authorizationID !== '');
@@ -36,9 +36,10 @@
 	const clientName = $derived(details ? details.client.name || hostOf(details.redirect_uri) : '');
 	const signedInEmail = $derived(details?.user.email ?? data.session?.email ?? '');
 
-	const permissionLabels = $derived<Record<ConnectedAppPermission, string>>({
+	const permissionLabels = $derived<Record<PublicAPIPermission, string>>({
 		read: text.reads,
-		write: text.writes
+		write: text.writes,
+		delete: text.deletes
 	});
 
 	$effect(() => {
@@ -100,11 +101,12 @@
 							<Select.Root type="single" bind:value={permission} disabled={isDisabled}>
 								<Select.Trigger id="connected-app-permission">{permissionLabels[permission]}</Select.Trigger>
 								<Select.Content><Select.Group>
-									{#each connectedAppPermissions as choice (choice)}
+									{#each publicAPIPermissions as choice (choice)}
 										<Select.Item value={choice} label={permissionLabels[choice]}>{permissionLabels[choice]}</Select.Item>
 									{/each}
 								</Select.Group></Select.Content>
 							</Select.Root>
+							{#if permission === 'delete'}<Field.Description>{text.deletesWithoutAsking}</Field.Description>{/if}
 						</Field.Field>
 						{#if !details}
 							<div aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3.5 w-52" /></div>

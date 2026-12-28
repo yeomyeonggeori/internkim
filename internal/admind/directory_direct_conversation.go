@@ -2,14 +2,13 @@ package admind
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 )
 
 const messengerSecretCredentialKind = "buzz-secret"
 
-func (service *Service) sendDirectMessageWithKeptFiles(ctx context.Context, senderSecretHex string, recipientPubkeyHex string, message string, attachments []json.RawMessage) (directoryDirectMessageResponse, error) {
+func (service *Service) sendIntoDirectConversation(ctx context.Context, senderSecretHex string, recipientPubkeyHex string, payload directoryDirectMessageRequest) (directoryDirectMessageResponse, error) {
 	ensureRequest := map[string]any{"userSecretHex": senderSecretHex}
 	if recipientPubkeyHex != "" {
 		ensureRequest["counterpartPubkeyHex"] = recipientPubkeyHex
@@ -19,13 +18,21 @@ func (service *Service) sendDirectMessageWithKeptFiles(ctx context.Context, send
 		return directoryDirectMessageResponse{}, errorValue
 	}
 	if strings.TrimSpace(conversation.ChannelID) == "" {
-		return directoryDirectMessageResponse{}, errors.New("chatd dm.ensure named no conversation to send the files into")
+		return directoryDirectMessageResponse{}, errors.New("chatd dm.ensure named no conversation to send the message into")
+	}
+	if payload.Thread.RootMessageID != "" && payload.Thread.ChannelID != conversation.ChannelID {
+		return directoryDirectMessageResponse{}, errThreadElsewhere
 	}
 	sendRequest := map[string]any{
 		"actor":          map[string]string{"kind": messengerSecretCredentialKind, "secret": senderSecretHex},
 		"conversationID": conversation.ChannelID,
-		"body":           message,
-		"attachments":    attachments,
+		"body":           strings.TrimSpace(payload.Message),
+	}
+	if len(payload.Attachments) > 0 {
+		sendRequest["attachments"] = payload.Attachments
+	}
+	if payload.Thread.RootMessageID != "" {
+		sendRequest["parentID"] = payload.Thread.RootMessageID
 	}
 	var sent struct {
 		ID string `json:"id"`
