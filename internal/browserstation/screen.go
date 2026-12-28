@@ -12,6 +12,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/headersocket"
 )
 
 const (
@@ -113,7 +114,7 @@ func (pool Pool) showScreen(ctx context.Context, request Request) (Answer, error
 }
 
 func dialScreen(ctx context.Context, address string, header http.Header) (*websocket.Conn, error) {
-	socket, _, errorValue := websocket.Dial(ctx, address, &websocket.DialOptions{HTTPHeader: header})
+	socket, errorValue := headersocket.Dial(ctx, address, header)
 	if errorValue != nil {
 		return nil, errorValue
 	}

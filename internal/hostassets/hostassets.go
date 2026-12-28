@@ -17,8 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/yeomyeonggeori/internkim/internal/durablefile"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
@@ -521,12 +519,4 @@ func (keeper Keeper) freeBytes(path string) (uint64, error) {
 		return freeBytesAt(path)
 	}
 	return keeper.FreeBytes(path)
-}
-
-func freeBytesAt(path string) (uint64, error) {
-	filesystem := unix.Statfs_t{}
-	if errorValue := unix.Statfs(path, &filesystem); errorValue != nil {
-		return 0, fmt.Errorf("read how much space %s has free: %w", path, errorValue)
-	}
-	return filesystem.Bavail * uint64(filesystem.Bsize), nil
 }

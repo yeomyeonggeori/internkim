@@ -4,7 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
+
+	"github.com/yeomyeonggeori/internkim/internal/filelock"
 )
 
 const installLockFileName = "install.lock"
@@ -16,7 +17,7 @@ func holdingTheInstallLock(stateDirectoryPath string, install func() error) erro
 		return fmt.Errorf("opening the install lock at %s: %w", lockPath, errorValue)
 	}
 	defer lock.Close()
-	if errorValue := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); errorValue != nil {
+	if errorValue := filelock.Wait(lock); errorValue != nil {
 		return fmt.Errorf("waiting for the install lock at %s: %w", lockPath, errorValue)
 	}
 	return install()

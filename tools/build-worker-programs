@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -gt 1 ]; then
+  echo "usage: build-worker-programs [output directory]" >&2
+  exit 64
+fi
+
+repositoryRoot="$(cd "$(dirname "$0")/.." && pwd)"
+outputDirectory="${1:-}"
+
+if [ -z "$outputDirectory" ]; then
+  outputDirectory="$(mktemp -d)"
+  trap 'rm -rf "$outputDirectory"' EXIT
+fi
+mkdir -p "$outputDirectory"
+outputDirectory="$(cd "$outputDirectory" && pwd)"
+
+build() {
+  (cd "$1" && GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o "$outputDirectory/$2.wasm" "$3")
+}
+
+build "$repositoryRoot/.dependency/blueclaw" blueclaw ./cmd/blueclaw
+build "$repositoryRoot" capabilityd ./cmd/internkim-capabilityd
+
+{
+  echo 'export function goRuntimeFor(globalThis) {'
+  cat "$(go env GOROOT)/lib/wasm/wasm_exec.js"
+  echo 'return globalThis.Go;'
+  echo '}'
+} > "$outputDirectory/go-runtime.js"
