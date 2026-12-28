@@ -24,10 +24,10 @@ let serverSummary: AttendanceSummary = {
 };
 let reads = 0;
 let read: () => Promise<AttendanceSummary> = async () => structuredClone(serverSummary);
-let toggle: () => Promise<AttendanceWriteResult | void> = async () => ({ outcome: 'saved', removed: true });
+let toggle: (kind?: string, locationID?: string, confirmedEarlyReturn?: boolean) => Promise<AttendanceWriteResult | void> = async () => ({ outcome: 'saved', removed: true });
 mock.module('../../../src/lib/attendance/supabase-current-attendance', () => ({ supabaseCurrentAttendance: () => { reads += 1; return read(); } }));
 mock.module('../../../src/routes/attendance/attendance-api', () => ({
-	toggleAttendanceOnServer: () => toggle(),
+	toggleAttendanceOnServer: (kind: string, locationID?: string, confirmedEarlyReturn?: boolean) => toggle(kind, locationID, confirmedEarlyReturn),
 	addAttendanceEvent: async () => {
 		serverSummary = { ...serverSummary, events: [{ ...oldEvent, id: 'closed', kind: 'clock_out' }] };
 		return { outcome: 'saved' };
@@ -82,4 +82,32 @@ await myAttendanceToday.clock('clock_out', 'Office');
 const mutationClearsReadBusy = pendingFlag && !myAttendanceToday.isLoading;
 releaseRead(); await overlappingRead;
 const oldReadKeepsBusyCleared = !myAttendanceToday.isLoading;
-console.log(JSON.stringify({ freshShared, forceRefreshes, undoRefreshes, lateReadIgnored, lateWriteIgnored, clockInAsksForMissedClockOut, cancelForgetsPendingClockIn, partialFailure, partialCloseRefreshed, mutationClearsReadBusy, oldReadKeepsBusyCleared }));
+
+let stateNotifications = 0;
+const stopSubscribing = myAttendanceToday.subscribeState(() => { stateNotifications += 1; });
+serverSummary = {
+	...serverSummary,
+	events: [],
+	activeLeave: {
+		requestID: 'leave-1', occurrenceID: 'leave-1', leaveTypeID: 'annual', leaveTypeName: '연차',
+		startTime: '09:00', endTime: '18:00', deductionMilliDays: 1000, startAt: now, endAt: now
+	}
+};
+read = async () => structuredClone(serverSummary);
+await myAttendanceToday.load(true);
+let confirmedEarly = false;
+toggle = async (_kind, _locationID, confirmed) => {
+	confirmedEarly = Boolean(confirmed);
+	serverSummary = { ...serverSummary, activeLeave: undefined };
+	return { outcome: 'saved' };
+};
+await myAttendanceToday.clock('clock_in', 'Office');
+const clockInAsksForEarlyReturn = !confirmedEarly && myAttendanceToday.pendingEarlyReturn?.locationID === 'Office';
+myAttendanceToday.cancelPendingEarlyReturn();
+const cancelForgetsPendingEarlyReturn = myAttendanceToday.pendingEarlyReturn === undefined;
+await myAttendanceToday.clock('clock_in', 'Office');
+await myAttendanceToday.confirmEarlyReturn();
+const confirmEarlyReturnCallsServer = confirmedEarly && myAttendanceToday.pendingEarlyReturn === undefined;
+stopSubscribing();
+const notifiedSubscribers = stateNotifications >= 2;
+console.log(JSON.stringify({ freshShared, forceRefreshes, undoRefreshes, lateReadIgnored, lateWriteIgnored, clockInAsksForMissedClockOut, cancelForgetsPendingClockIn, partialFailure, partialCloseRefreshed, mutationClearsReadBusy, oldReadKeepsBusyCleared, clockInAsksForEarlyReturn, cancelForgetsPendingEarlyReturn, confirmEarlyReturnCallsServer, notifiedSubscribers }));

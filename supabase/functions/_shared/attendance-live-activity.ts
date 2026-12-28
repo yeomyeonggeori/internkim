@@ -19,7 +19,8 @@ export function activityChangesFor(
 	clocked: ClockedForActivity,
 	devices: ActivityDevice[],
 	alert: { title: string; body: string },
-	earlierMinutes: number
+	earlierMinutes: number,
+	startsNew = true
 ): { device: ActivityDevice; change: AttendanceActivityChange }[] {
 	const running = devices.filter((device) => device.kind === activityKind);
 	const starters = devices.filter((device) => device.kind === activityStartKind);
@@ -32,6 +33,9 @@ export function activityChangesFor(
 	const ends = running.map((device) => ({ device, change: { event: 'end', state } as AttendanceActivityChange }));
 	if (clocked.kind === 'clock_out') return ends;
 	if (clocked.kind !== 'clock_in') return [];
+	if (!startsNew) {
+		return running.map((device) => ({ device, change: { event: 'update', state } as AttendanceActivityChange }));
+	}
 	return [
 		...ends,
 		...starters.map((device) => ({ device, change: { event: 'start', state, alert } as AttendanceActivityChange }))
@@ -55,7 +59,8 @@ export async function showClockOnOwnPhones(
 	alert: { title: string; body: string },
 	pushKeys: PushKeys,
 	nowInSeconds: number,
-	companyTimeZone: string
+	companyTimeZone: string,
+	startsNew = true
 ): Promise<number> {
 	if (!pushKeys.apns) return 0;
 	const listening = await activityDevicesOf(record, memberID);
@@ -63,7 +68,12 @@ export async function showClockOnOwnPhones(
 
 	const earlierMinutes =
 		clocked.kind === 'clock_in' ? await minutesWorkedBefore(record, memberID, clocked, companyTimeZone) : 0;
-	return sendActivityChanges(record, activityChangesFor(clocked, listening, alert, earlierMinutes), pushKeys.apns, nowInSeconds);
+	return sendActivityChanges(
+		record,
+		activityChangesFor(clocked, listening, alert, earlierMinutes, startsNew),
+		pushKeys.apns,
+		nowInSeconds
+	);
 }
 
 export async function endActivityOnOwnPhones(

@@ -4,14 +4,12 @@
  import * as ButtonGroup from '$lib/components/ui/button-group';
  import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
  import ColorMarker from '$lib/components/color-marker.svelte';
- import * as AlertDialog from '$lib/components/ui/alert-dialog';
  import * as Select from '$lib/components/ui/select';
  import LoaderIcon from '@lucide/svelte/icons/loader-circle';
  import { ClockInIcon, ClockOutIcon, MoveWorkLocationIcon } from '$lib/attendance/clock-icons';
  import { createPageText } from '$lib/i18n/page-text.svelte';
  import { attendanceText } from '../text';
  const text = createPageText(attendanceText);
- let earlyOpen = $state(false);
  let selectedLocation = $state('');
  const selectedLocationEntry = $derived(myAttendanceToday.locations.find(location=>location.id===selectedLocation));
  const otherLocations = $derived(myAttendanceToday.locations.filter(location=>location.id!==myAttendanceToday.currentLocationID));
@@ -22,18 +20,14 @@
   if (locations.some(location=>location.id===selectedLocation)) return;
   selectedLocation = locations.find(location=>location.isDefault)?.id ?? (locations.length===1?locations[0].id:'');
  });
- async function clock(confirmed = false) {
-  try {await myAttendanceToday.clock(myAttendanceToday.nextKind, selectedLocation, confirmed);} catch {}
- }
- function continueClockIn() {
-  if (myAttendanceToday.activeLeave) earlyOpen = true;
-  else void clock();
+ async function clock() {
+  try {await myAttendanceToday.clock(myAttendanceToday.nextKind, selectedLocation);} catch {}
  }
  function beginClock() {
   if (myAttendanceToday.isSubmitting) return;
   if (myAttendanceToday.nextKind === 'clock_out') {void clock();return;}
   if (!validLocation) return;
-  continueClockIn();
+  void clock();
  }
  async function moveTo(locationID: string) {
   try {await myAttendanceToday.clock('clock_in', locationID);} catch {}
@@ -66,5 +60,3 @@
  </ButtonGroup.Root>
  {#if myAttendanceToday.clockFailure}<p role="alert" class="max-w-sm text-xs text-destructive">{myAttendanceToday.clockFailure}</p>{/if}
 </div>
-
-<AlertDialog.Root bind:open={earlyOpen}><AlertDialog.Content><AlertDialog.Header><AlertDialog.Title>{text.earlyReturnConfirmTitle}</AlertDialog.Title><AlertDialog.Description>{text.earlyReturnConfirmDescriptionTemplate.replace('{endTime}',myAttendanceToday.activeLeave?.endTime ?? '')}</AlertDialog.Description></AlertDialog.Header><AlertDialog.Footer><AlertDialog.Cancel>{text.cancel}</AlertDialog.Cancel><AlertDialog.Action onclick={()=>void clock(true)} disabled={myAttendanceToday.isSubmitting}>{text.earlyReturnConfirmAction}</AlertDialog.Action></AlertDialog.Footer></AlertDialog.Content></AlertDialog.Root>

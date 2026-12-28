@@ -4,6 +4,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
+	import { subscribeAttendanceWrites } from '$lib/attendance/attendance-live-refresh';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
 	import AppRail from '$lib/components/app-rail.svelte';
 	import AppAskAgent from '$lib/components/app-ask-agent.svelte';
@@ -80,6 +81,7 @@
 	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
 	const appUpdateReadyDialog = createLazyComponent(() => import('$lib/native-shell/app-update-ready-dialog.svelte'));
 	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
+	const earlyReturnDialog = createLazyComponent(() => import('$lib/attendance/early-return-dialog.svelte'));
 	const firstRunOnboarding = createLazyComponent(() => import('$lib/onboarding/first-run-onboarding.svelte'));
 
 
@@ -142,6 +144,12 @@
 	$effect(() => {
 		if (!data.session?.authenticated) return;
 		return memberPresence.keepMineShared();
+	});
+	$effect(() => {
+		if (!data.session?.authenticated) return;
+		return subscribeAttendanceWrites(() => {
+			if (myAttendanceToday.summary && !myAttendanceToday.isSubmitting) void myAttendanceToday.refresh();
+		});
 	});
 	function isNativeShell(): boolean {
 		return typeof window !== 'undefined' && Boolean((window as { isTauri?: boolean }).isTauri);
@@ -363,6 +371,11 @@
 {#if myAttendanceToday.clockInNobodyClosed}
 	<EffectErrorBoundary region="missed clock-out">
 		<LazyComponentView loader={missedClockOutDialog} props={{}} />
+	</EffectErrorBoundary>
+{/if}
+{#if myAttendanceToday.activeLeave}
+	<EffectErrorBoundary region="early return">
+		<LazyComponentView loader={earlyReturnDialog} props={{}} />
 	</EffectErrorBoundary>
 {/if}
 {#if appUpdateReady.isAnnounced}

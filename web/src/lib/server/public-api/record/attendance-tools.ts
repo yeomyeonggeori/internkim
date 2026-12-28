@@ -171,8 +171,9 @@ export async function attendanceAdd(
 	input: AttendanceAddInput,
 	announceAttendance?: AttendanceAnnouncer
 ) {
+	const target = targetMember(context, input.personHint);
 	const { data, error } = await context.caller.rpc('attendance_add', {
-		target_member: targetMember(context, input.personHint),
+		target_member: target,
 		kind: input.kind,
 		local_date: input.date?.trim() || null,
 		local_time: input.time?.trim() || null,
@@ -181,7 +182,11 @@ export async function attendanceAdd(
 	});
 	if (error) throw refusalOfPostgresError(error);
 	const added = attendanceAddResultSchema.parse(data);
-	if (clocksTheRequesterNow(input)) await announceAttendance?.({ what: 'clock', colleagues: added.status === 'added' });
+	if (clocksTheRequesterNow(input)) {
+		await announceAttendance?.({ what: 'clock', colleagues: added.status === 'added' });
+	} else if (added.status !== 'asked') {
+		await announceClockSilently(context.requesterID, target, announceAttendance);
+	}
 	return added;
 }
 
@@ -191,14 +196,20 @@ function clocksTheRequesterNow(input: AttendanceAddInput): boolean {
 
 export type AttendanceUpdateInput = z.infer<typeof attendanceUpdateInputSchema>;
 
-export async function attendanceUpdate(context: RecordContext, input: AttendanceUpdateInput) {
- if (input.undoOnly) {
-  if (input.corrections?.length !== 1) throw new InputRefused('Undo needs one exact event ID');
-  return undoAttendanceChange(context, input.corrections[0].eventHint ?? '');
- }
+export async function attendanceUpdate(
+	context: RecordContext,
+	input: AttendanceUpdateInput,
+	announceAttendance?: AttendanceAnnouncer
+) {
+	if (input.undoOnly) {
+		if (input.corrections?.length !== 1) throw new InputRefused('Undo needs one exact event ID');
+		return undoAttendanceChange(context, input.corrections[0].eventHint ?? '', announceAttendance);
+	}
 	const corrections = [];
+	const affectedMembers = new Set<string>();
 	for (const correction of input.corrections ?? []) {
 		const row = await attendanceOfHint(context, correction.eventHint ?? '');
+		affectedMembers.add(row.member_id);
 		const held = answeredAttendance(context, row);
 		corrections.push({
 			event_id: row.id,
@@ -213,13 +224,23 @@ export async function attendanceUpdate(context: RecordContext, input: Attendance
 		reason: input.reasonCode ? attendanceChangeReasonText(input.reasonCode) : input.reason?.trim() || null
 	});
 	if (error) throw refusalOfPostgresError(error);
-	return { ...answeredWrite(data), eventID: corrections[0].event_id };
+	const answered = { ...answeredWrite(data), eventID: corrections[0].event_id };
+	if (answered.status !== 'asked') {
+		for (const memberID of affectedMembers) {
+			await announceClockSilently(context.requesterID, memberID, announceAttendance);
+		}
+	}
+	return answered;
 }
 
 export type AttendanceDeleteInput = z.infer<typeof attendanceDeleteInputSchema>;
 
-export async function attendanceDelete(context: RecordContext, input: AttendanceDeleteInput) {
- if (input.undoOnly) return undoAttendanceChange(context, input.eventHint ?? '');
+export async function attendanceDelete(
+	context: RecordContext,
+	input: AttendanceDeleteInput,
+	announceAttendance?: AttendanceAnnouncer
+) {
+	if (input.undoOnly) return undoAttendanceChange(context, input.eventHint ?? '', announceAttendance);
 	const row = await attendanceOfHint(context, input.eventHint ?? '');
 
 	const { data, error } = await context.caller.rpc('attendance_remove', {
@@ -227,13 +248,40 @@ export async function attendanceDelete(context: RecordContext, input: Attendance
 		reason: input.reasonCode ? attendanceChangeReasonText(input.reasonCode) : input.reason?.trim() || null
 	});
 	if (error) throw refusalOfPostgresError(error);
-	return answeredWrite(data);
+	const answered = answeredWrite(data);
+	if (answered.status !== 'asked') {
+		await announceClockSilently(context.requesterID, row.member_id, announceAttendance);
+	}
+	return answered;
 }
 
-async function undoAttendanceChange(context: RecordContext, eventID: string) {
- const {data,error} = await context.caller.rpc('attendance_change_undo', {event_id:eventID});
- if(error) throw refusalOfPostgresError(error);
- return answeredWrite(data);
+async function undoAttendanceChange(
+	context: RecordContext,
+	eventID: string,
+	announceAttendance?: AttendanceAnnouncer
+) {
+	const existing = await attendanceByID(context.caller, eventID).catch(() => null);
+	const { data, error } = await context.caller.rpc('attendance_change_undo', { event_id: eventID });
+	if (error) throw refusalOfPostgresError(error);
+	const answered = answeredWrite(data);
+	if (answered.status !== 'asked') {
+		await announceClockSilently(context.requesterID, existing?.member_id ?? context.requesterID, announceAttendance);
+	}
+	return answered;
+}
+
+async function announceClockSilently(
+	requesterID: string,
+	targetMemberID: string,
+	announceAttendance?: AttendanceAnnouncer
+): Promise<void> {
+	if (!announceAttendance) return;
+	await announceAttendance({
+		what: 'clock',
+		colleagues: false,
+		refreshOnly: true,
+		...(targetMemberID !== requesterID ? { targetMemberID } : {})
+	});
 }
 
 function reachableFrom(context: RecordContext): string {

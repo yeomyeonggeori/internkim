@@ -6,13 +6,18 @@ import { refreshOwnWidgets, widgetClockOf } from './attendance-widget-refresh.ts
 import { pictureURLOfMember } from './member-directory.ts';
 import { notifyMember, type Notification } from './notify-member.ts';
 import { whoAnswersFor } from './who-answers.ts';
+import { refuse } from './http.ts';
 import type { PushKeys } from './push-keys.ts';
+
+const secondsAShiftMayLast = 24 * 60 * 60;
 
 export type Member = {
 	id: string;
 	name: string | null;
 	company_id: string;
 	timezone: string | null;
+	is_admin?: boolean | null;
+	can_read_the_company?: boolean | null;
 	company: { timezone: string } | null;
 };
 export type ClockRow = { id: string; kind: string; location: string | null; occurred_at: string };
@@ -26,33 +31,69 @@ export async function announceClock(
 	memberID: string,
 	pushKeys: PushKeys,
 	nowInSeconds: number,
-	tellsColleagues: boolean
+	tellsColleagues: boolean,
+	requestedTargetMemberID?: string,
+	refreshOnly = false
 ): Promise<Announced> {
-	const clocked = await newestClock(caller, memberID);
-	if (!clocked) {
-		await endActivityOnOwnPhones(record, memberID, pushKeys, nowInSeconds);
-		await refreshOwnWidgets(record, memberID, widgetClockOf(null), pushKeys, nowInSeconds);
+	const subjectMemberID = await authorizedClockSubject(record, memberID, requestedTargetMemberID);
+	const notifiesColleagues = tellsColleagues && !refreshOnly && subjectMemberID === memberID;
+	const clocked = await newestClock(subjectMemberID === memberID ? caller : record, subjectMemberID);
+	if (!clocked || isStaleOpenClockIn(clocked, nowInSeconds)) {
+		await endActivityOnOwnPhones(record, subjectMemberID, pushKeys, nowInSeconds);
+		await refreshOwnWidgets(record, subjectMemberID, widgetClockOf(null), pushKeys, nowInSeconds);
 		return { told: 0, reached: 0 };
 	}
 
 	const [announcer, announcerPicture] = await Promise.all([
-		memberOf(record, memberID),
-		pictureURLOfMember(record, memberID)
+		memberOf(record, subjectMemberID),
+		pictureURLOfMember(record, subjectMemberID)
 	]);
 	const notification: Notification = {
 		title: `${nameOf(announcer)} ${clocked.kind === 'clock_in' ? '출근' : '퇴근'}`,
 		body: clockBody(clocked, zoneOf(announcer)),
 		openPath: '/attendance/',
 		tag: `attendance-${clocked.id}`,
-		senderID: memberID,
+		senderID: subjectMemberID,
 		senderName: nameOf(announcer),
 		icon: announcerPicture
 	};
 	const ownAlert = { title: clocked.kind === 'clock_in' ? '출근' : '퇴근', body: notification.body };
-	await showClockOnOwnPhones(record, memberID, clocked, ownAlert, pushKeys, nowInSeconds, companyZoneOf(announcer));
-	await refreshOwnWidgets(record, memberID, widgetClockOf(clocked), pushKeys, nowInSeconds);
-	if (!tellsColleagues) return { told: 0, reached: 0 };
-	return tellEachExcept(record, announcer.company_id, memberID, 'attendance', notification, pushKeys, nowInSeconds);
+	await showClockOnOwnPhones(
+		record,
+		subjectMemberID,
+		clocked,
+		ownAlert,
+		pushKeys,
+		nowInSeconds,
+		companyZoneOf(announcer),
+		!refreshOnly
+	);
+	await refreshOwnWidgets(record, subjectMemberID, widgetClockOf(clocked), pushKeys, nowInSeconds);
+	if (!notifiesColleagues) return { told: 0, reached: 0 };
+	return tellEachExcept(record, announcer.company_id, subjectMemberID, 'attendance', notification, pushKeys, nowInSeconds);
+}
+
+export function isStaleOpenClockIn(clocked: ClockRow, nowInSeconds: number): boolean {
+	if (clocked.kind !== 'clock_in') return false;
+	const occurredSeconds = Math.floor(Date.parse(clocked.occurred_at) / 1000);
+	if (!Number.isFinite(occurredSeconds)) return false;
+	return nowInSeconds - occurredSeconds > secondsAShiftMayLast;
+}
+
+async function authorizedClockSubject(
+	record: SupabaseClient,
+	callerMemberID: string,
+	requestedTargetMemberID?: string
+): Promise<string> {
+	if (!requestedTargetMemberID || requestedTargetMemberID === callerMemberID) return callerMemberID;
+	const [actor, target] = await Promise.all([
+		optionalMemberOf(record, callerMemberID),
+		optionalMemberOf(record, requestedTargetMemberID)
+	]);
+	if (!actor || !target || !actor.is_admin || !actor.can_read_the_company || actor.company_id !== target.company_id) {
+		refuse(403, 'refused');
+	}
+	return target.id;
 }
 
 export async function announceLeaveRequest(
@@ -81,11 +122,12 @@ export async function announceLeaveRequest(
 	return tellWhoAnswers(record, announcer.company_id, memberID, notification, pushKeys, nowInSeconds);
 }
 
-async function newestClock(caller: SupabaseClient, memberID: string): Promise<ClockRow | null> {
-	const { data, error } = await caller
+async function newestClock(client: SupabaseClient, memberID: string): Promise<ClockRow | null> {
+	const { data, error } = await client
 		.from('attendance')
 		.select('id, kind, location, occurred_at')
 		.eq('member_id', memberID)
+		.is('deleted_at', null)
 		.order('occurred_at', { ascending: false })
 		.limit(1)
 		.maybeSingle<ClockRow>();
@@ -106,14 +148,20 @@ async function newestLeaveRequest(caller: SupabaseClient, memberID: string): Pro
 	return data;
 }
 
-async function memberOf(record: SupabaseClient, memberID: string): Promise<Member> {
+async function optionalMemberOf(record: SupabaseClient, memberID: string): Promise<Member | null> {
 	const { data, error } = await record
 		.from('member')
-		.select('id, name, company_id, timezone, company (timezone)')
+		.select('id, name, company_id, timezone, is_admin, can_read_the_company, company (timezone)')
 		.eq('id', memberID)
-		.single<Member>();
+		.maybeSingle<Member>();
 	if (error) throw new Error(error.message);
 	return data;
+}
+
+async function memberOf(record: SupabaseClient, memberID: string): Promise<Member> {
+	const found = await optionalMemberOf(record, memberID);
+	if (!found) throw new Error(`member ${memberID} not found`);
+	return found;
 }
 
 export function companyZoneOf(member: Member): string {

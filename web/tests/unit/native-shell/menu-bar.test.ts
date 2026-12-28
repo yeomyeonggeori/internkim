@@ -3,6 +3,7 @@ import {
 	answerMenuBar,
 	menuBarAttendanceOf,
 	menuBarClockEvent,
+	menuBarClockFailedEvent,
 	menuBarStateEvent,
 	menuBarStateRequestedEvent,
 	type MenuBarClock,
@@ -121,6 +122,48 @@ describe('the page answering the Mac menu bar', () => {
 		expect(clocked).toEqual([]);
 	});
 
+	test('pushes the current state whenever attendance changes in the app', async () => {
+		const shell = fakeShell();
+		let notifyChange = () => {};
+		let readCount = 0;
+		const stop = await answerMenuBar(shell.events, pageWith({
+			readState: async () => {
+				readCount += 1;
+				return knownState;
+			},
+			currentState: () => knownState,
+			onStateChange: (notify) => {
+				notifyChange = notify;
+				return () => {
+					notifyChange = () => {};
+				};
+			}
+		}));
+		notifyChange();
+		await settle();
+		expect(readCount).toBe(0);
+		expect(shell.emitted).toEqual([{ event: menuBarStateEvent, state: knownState }]);
+		stop();
+		notifyChange();
+		await settle();
+		expect(shell.emitted).toHaveLength(1);
+	});
+
+	test('tells the menu bar when a requested clock fails and re-sends state', async () => {
+		const shell = fakeShell();
+		await answerMenuBar(shell.events, pageWith({
+			clock: async () => {
+				throw new Error('server refused');
+			}
+		}));
+		shell.send(menuBarClockEvent, { kind: 'clock_out', locationID: '' });
+		await settle();
+		expect(shell.emitted).toEqual([
+			{ event: menuBarClockFailedEvent, state: { message: 'server refused' } },
+			{ event: menuBarStateEvent, state: knownState }
+		]);
+	});
+
 	test('stops listening when the page stops', async () => {
 		const shell = fakeShell();
 		const stop = await answerMenuBar(shell.events, pageWith({}));
@@ -151,10 +194,13 @@ describe('the attendance the menu bar shows', () => {
 		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', day }), now)?.workedSeconds).toBe(3600);
 	});
 
-	test('asks first only for a clock-in that must close an earlier day', () => {
+	test('asks first for a clock-in that must close an earlier day or return early from leave', () => {
 		const stillOpen = { localDate: '2026-12-15' };
+		const activeLeave = { requestID: 'leave-1', endTime: '18:00' };
 		expect(menuBarAttendanceOf(today({ clockInNobodyClosed: stillOpen }), now)?.asksFirst).toBe(true);
+		expect(menuBarAttendanceOf(today({ activeLeave }), now)?.asksFirst).toBe(true);
 		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', clockInNobodyClosed: stillOpen }), now)?.asksFirst).toBe(false);
+		expect(menuBarAttendanceOf(today({ nextKind: 'clock_out', activeLeave }), now)?.asksFirst).toBe(false);
 		expect(menuBarAttendanceOf(today({}), now)?.asksFirst).toBe(false);
 	});
 

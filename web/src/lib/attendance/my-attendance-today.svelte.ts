@@ -41,6 +41,10 @@ export type PendingClockIn = {
 	confirmedEarlyReturn: boolean;
 };
 
+export type PendingEarlyReturn = {
+	locationID: string;
+};
+
 class MyAttendanceToday {
 	summary = $state<AttendanceSummary | null>(null);
 	loadFailure = $state<string>('');
@@ -50,9 +54,11 @@ class MyAttendanceToday {
 	isLoading = $state(false);
 	isShowingStored = $state(false);
 	pendingClockIn = $state<PendingClockIn | undefined>();
+	pendingEarlyReturn = $state<PendingEarlyReturn | undefined>();
 	private storageScope = '';
 	private clockEventHandler: ((event: AttendanceWriteEvent) => void) | undefined;
 	private clockMutationHandler: (() => void) | undefined;
+	private stateListeners = new Set<() => void>();
 	private clockMutationSequence = 0;
 	private authorityGeneration = 0;
 	private loadPromise: Promise<AttendanceSummary | null> | undefined;
@@ -95,6 +101,17 @@ class MyAttendanceToday {
 		this.clockMutationHandler = handler;
 	};
 
+	subscribeState = (listener: () => void): (() => void) => {
+		this.stateListeners.add(listener);
+		return () => {
+			this.stateListeners.delete(listener);
+		};
+	};
+
+	private notifyStateListeners = (): void => {
+		for (const listener of this.stateListeners) listener();
+	};
+
 	clear = (): void => {
 		this.authorityGeneration += 1;
 		this.invalidateRead();
@@ -105,8 +122,10 @@ class MyAttendanceToday {
 		this.isLoading = false;
 		this.isShowingStored = false;
 		this.pendingClockIn = undefined;
+		this.pendingEarlyReturn = undefined;
 		this.storageScope = '';
 		this.loadedAt = Number.NEGATIVE_INFINITY;
+		this.notifyStateListeners();
 	};
 
 	showStored = (scope: string): void => {
@@ -171,12 +190,14 @@ class MyAttendanceToday {
 			this.isShowingStored = false;
 			this.loadFailure = '';
 			storeAttendanceToday(this.storageScope, summary);
+			this.notifyStateListeners();
 		} catch (failure) {
 			if (loadSequence !== this.clockMutationSequence) return this.summary;
 			if (failure instanceof ToolRefused && [401, 403].includes(failure.status)) {
 				this.summary = null;
 				this.isShowingStored = false;
 				forgetStoredAttendanceToday();
+				this.notifyStateListeners();
 			}
 			this.hasFreshRead = false;
 			this.loadFailure = userFacingFailure('own attendance failed to load', failure, { failed: text.loadFailed });
@@ -188,6 +209,10 @@ class MyAttendanceToday {
 
 	clock = async (kind: AttendanceKind, locationID: string, confirmedEarlyReturn = false) => {
 		if (this.isSubmitting || this.isShowingStored) return;
+		if (kind === 'clock_in' && this.activeLeave && !confirmedEarlyReturn) {
+			this.pendingEarlyReturn = { locationID };
+			return;
+		}
 		if (kind === 'clock_in' && this.clockInNobodyClosed) {
 			this.pendingClockIn = { locationID, confirmedEarlyReturn };
 			return;
@@ -245,7 +270,19 @@ class MyAttendanceToday {
 		if (attendanceEvent.localDate === todayDateInTimeZone(summary.timeZone)) {
 			summary.todayStatus = event.kind === 'clock_in' ? 'working' : 'done';
 		}
+		this.notifyStateListeners();
 		return true;
+	};
+
+	cancelPendingEarlyReturn = () => {
+		this.pendingEarlyReturn = undefined;
+	};
+
+	confirmEarlyReturn = async () => {
+		const pending = this.pendingEarlyReturn;
+		if (!pending || this.isSubmitting || this.isShowingStored) return;
+		this.pendingEarlyReturn = undefined;
+		await this.clock('clock_in', pending.locationID, true);
 	};
 
 	// Closing the older day and clocking in are one act to the person doing it,
