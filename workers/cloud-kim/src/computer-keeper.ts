@@ -1,10 +1,7 @@
-import { freshBoxIdentity, identityDocumentOf, type BoxIdentity, type BoxPublicKeys } from './box-identity';
+import { identityDocumentOf, keptBoxIdentity, type BoxIdentity, type BoxPublicKeys, type IdentityStorage } from './box-identity';
 import { nextStep, startsStillRecent } from './upkeep';
 
-export type KeptStorage = Pick<DurableObjectStorage, 'setAlarm' | 'deleteAlarm' | 'deleteAll'> & {
-	get<Value>(key: string): Promise<Value | undefined>;
-	put<Value>(key: string, value: Value): Promise<void>;
-};
+export type KeptStorage = Pick<DurableObjectStorage, 'setAlarm' | 'deleteAlarm' | 'deleteAll'> & IdentityStorage;
 
 export type ComputerContainer = Pick<
 	Container,
@@ -123,12 +120,8 @@ export class ComputerKeeper {
 		return image;
 	}
 
-	private async identity(): Promise<BoxIdentity> {
-		const kept = await this.storage.get<BoxIdentity>('identity');
-		if (kept) return kept;
-		const drawn = await freshBoxIdentity();
-		await this.storage.put('identity', drawn);
-		return drawn;
+	private identity(): Promise<BoxIdentity> {
+		return keptBoxIdentity(this.storage);
 	}
 
 	private async isKept(): Promise<boolean> {

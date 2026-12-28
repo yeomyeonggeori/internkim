@@ -1,11 +1,14 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import type { BoxPublicKeys } from './box-identity';
+import type { AgentEnvironment, AgentHealth, CompanyAgent } from './company-agent';
 import { isBoxClaimed } from './claim-check';
 import { ComputerKeeper, type ComputerState } from './computer-keeper';
 
-export type WorkerEnvironment = {
-	APP_URL: string;
+export { CompanyAgent } from './company-agent';
+
+export type WorkerEnvironment = AgentEnvironment & {
 	COMPANY_COMPUTERS: DurableObjectNamespace<CompanyComputer>;
+	COMPANY_AGENTS: DurableObjectNamespace<CompanyAgent>;
 };
 
 export class CompanyComputer extends DurableObject<WorkerEnvironment> {
@@ -51,6 +54,8 @@ export class CompanyComputer extends DurableObject<WorkerEnvironment> {
 	}
 }
 
+const besideTheRecord = 'oc';
+
 export class CloudKim extends WorkerEntrypoint<WorkerEnvironment> {
 	publicKeysOf(companyID: string): Promise<BoxPublicKeys> {
 		return this.computerOf(companyID).publicKeys();
@@ -66,6 +71,23 @@ export class CloudKim extends WorkerEntrypoint<WorkerEnvironment> {
 
 	removeComputerOf(companyID: string): Promise<void> {
 		return this.computerOf(companyID).remove();
+	}
+
+	agentKeysOf(companyID: string): Promise<BoxPublicKeys> {
+		return this.agentOf(companyID).publicKeys();
+	}
+
+	agentHealthOf(companyID: string): Promise<AgentHealth> {
+		return this.agentOf(companyID).health();
+	}
+
+	removeAgentOf(companyID: string): Promise<void> {
+		return this.agentOf(companyID).remove();
+	}
+
+	private agentOf(companyID: string) {
+		const agents = this.env.COMPANY_AGENTS;
+		return agents.get(agents.idFromName(companyID), { locationHint: besideTheRecord });
 	}
 
 	private computerOf(companyID: string) {

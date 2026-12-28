@@ -11,10 +11,12 @@
 	],
 	"durable_objects": {
 		"bindings": [
-			{ "name": "COMPANY_COMPUTERS", "class_name": "CompanyComputer" }
+			{ "name": "COMPANY_COMPUTERS", "class_name": "CompanyComputer" },
+			{ "name": "COMPANY_AGENTS", "class_name": "CompanyAgent" }
 		]
 	},
 	"migrations": [
-		{ "tag": "v1", "new_sqlite_classes": ["CompanyComputer"] }
+		{ "tag": "v1", "new_sqlite_classes": ["CompanyComputer"] },
+		{ "tag": "v2", "new_sqlite_classes": ["CompanyAgent"] }
 	]
 }

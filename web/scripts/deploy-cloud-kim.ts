@@ -55,6 +55,7 @@ async function copyHostImage(): Promise<string> {
 	}
 }
 
+run([fileURLToPath(new URL('../../tools/build-worker-programs', import.meta.url)), `${workerDirectory}src/programs`]);
 const image = await copyHostImage();
 const configuration: unknown = Bun.JSONC.parse(await Bun.file(`${workerDirectory}wrangler.jsonc`).text());
 await Bun.write(`${workerDirectory}${deployedConfigurationName}`, JSON.stringify(configurationWithHostImage(configuration, image), null, '\t'));

@@ -25,6 +25,9 @@ dist/
 host/relay/node_modules/
 workers/*/node_modules/
 workers/cloud-kim/wrangler.deployed.jsonc
+workers/cloud-kim/src/programs/*.wasm
+workers/cloud-kim/src/programs/*.js
+workers/cloud-kim/src/programs/*.json
 .env
 .dev.vars
 secrets/
