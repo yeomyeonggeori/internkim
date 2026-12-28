@@ -1,4 +1,4 @@
-import type { ChannelChoiceOption, ChannelInteraction } from './channel-api';
+import type { ChannelChoiceOption, ChannelInteraction, ChannelMessage } from './channel-api';
 
 export type ChoiceCardOption = ChannelChoiceOption & { position: number; isDeclining: boolean };
 
@@ -20,10 +20,10 @@ export const pressedChoiceLifetimeMilliseconds = 120_000;
 export function choiceFooterOf(
 	interaction: ChannelInteraction,
 	readerID: string,
-	pressed: PressedChoice | undefined,
+	isAnswered: boolean,
 	approvalLabels: ApprovalOptionLabels
 ): ChoiceFooter | undefined {
-	if (interaction.resolution || pressed || interaction.targetID === '') return undefined;
+	if (interaction.resolution || isAnswered || interaction.targetID === '') return undefined;
 	if (!isAskingReader(interaction, readerID)) return { kind: 'askedOf', askedName: interaction.targetName };
 	const options = drawnOptions(interaction, approvalLabels);
 	const layout = interaction.kind === 'approval' && options.length === 2 ? 'pair' : 'list';
@@ -52,6 +52,23 @@ function approvalLabelOf(key: string, approvalLabels: ApprovalOptionLabels): str
 
 export function isAskingReader(interaction: ChannelInteraction, readerID: string): boolean {
 	return interaction.targetID !== '' && interaction.targetID === readerID;
+}
+
+export function hasReplyFromWhomItAsks(question: ChannelMessage, messages: readonly ChannelMessage[], isGroup: boolean): boolean {
+	const askedID = question.interaction?.targetID;
+	if (!askedID) return false;
+	return messages.some(
+		(message) =>
+			message.sender.id === askedID &&
+			Date.parse(message.sentAt) > Date.parse(question.sentAt) &&
+			isWhereAnAnswerGoes(message, question, isGroup)
+	);
+}
+
+function isWhereAnAnswerGoes(message: ChannelMessage, question: ChannelMessage, isGroup: boolean): boolean {
+	if (question.threadRootId) return message.threadRootId === question.threadRootId;
+	if (message.threadRootId) return message.threadRootId === question.id;
+	return !isGroup;
 }
 
 export function pressedChoicesStillAwaited(

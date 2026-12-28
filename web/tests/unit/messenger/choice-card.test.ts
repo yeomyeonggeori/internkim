@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	choiceFooterOf,
+	hasReplyFromWhomItAsks,
 	pressedChoiceLifetimeMilliseconds,
 	pressedChoicesStillAwaited,
 	textWithoutOptionLines,
 	type ChoiceCard,
 	type ChoiceFooter
 } from '../../../src/lib/components/channel/choice-card';
-import type { ChannelInteraction } from '../../../src/lib/components/channel/channel-api';
+import type { ChannelInteraction, ChannelMessage } from '../../../src/lib/components/channel/channel-api';
 
 const reader = 'member:reader';
 const approvalLabels = { approve: '승인', reject: '거절' };
-const pressedNow = (key: string) => ({ key, pressedAt: 0 });
 
 function question(fields: Partial<ChannelInteraction> = {}): ChannelInteraction {
 	return {
@@ -35,8 +35,8 @@ const approval = question({
 	]
 });
 
-function footerFor(interaction: ChannelInteraction, readerID = reader, pressed?: { key: string; pressedAt: number }) {
-	return choiceFooterOf(interaction, readerID, pressed, approvalLabels);
+function footerFor(interaction: ChannelInteraction, readerID = reader, isAnswered = false) {
+	return choiceFooterOf(interaction, readerID, isAnswered, approvalLabels);
 }
 
 function openCard(footer: ChoiceFooter | undefined): ChoiceCard {
@@ -105,8 +105,8 @@ describe('a choice card', () => {
 		expect(footerFor(question({ targetID: '', targetName: '' }))).toBeUndefined();
 	});
 
-	test('is gone once pressed, since the pressed option is already the reply below it', () => {
-		expect(footerFor(question(), reader, pressedNow('afternoon'))).toBeUndefined();
+	test('is gone once answered here, since the answer is already the reply below it', () => {
+		expect(footerFor(question(), reader, true)).toBeUndefined();
 	});
 
 	test('is gone for everyone once the record says the question ended, since the answer is a reply of its own', () => {
@@ -134,6 +134,37 @@ describe('a choice card', () => {
 			{ key: 'morning', position: 1 },
 			{ key: 'afternoon', position: 2 }
 		]);
+	});
+});
+
+describe('a question the person asked has replied to', () => {
+	const messageAt = (minute: number, fields: Partial<ChannelMessage> = {}): ChannelMessage => ({
+		id: `message-${minute}`,
+		sender: { id: reader, name: '이샘플' },
+		text: '조금 더 부드럽게 써줘',
+		sentAt: `2026-10-06T01:${minute}:00.000Z`,
+		...fields
+	});
+	const agent = { id: 'member:agent', name: '김인턴' };
+	const askedInThread = messageAt(20, { sender: agent, threadRootId: 'root', interaction: approval });
+	const askedOutsideThreads = messageAt(20, { sender: agent, interaction: approval });
+	const isReplied = (asked: ChannelMessage, reply: ChannelMessage, isGroup = true) => hasReplyFromWhomItAsks(asked, [asked, reply], isGroup);
+
+	test('is answered by whatever they write after it in its thread', () => {
+		expect(isReplied(askedInThread, messageAt(21, { threadRootId: 'root' }))).toBe(true);
+		expect(isReplied(askedOutsideThreads, messageAt(21, { threadRootId: askedOutsideThreads.id }))).toBe(true);
+	});
+
+	test('is not answered by an earlier message, another thread or another person', () => {
+		expect(isReplied(askedInThread, messageAt(19, { threadRootId: 'root' }))).toBe(false);
+		expect(isReplied(askedInThread, messageAt(21, { threadRootId: 'another-root' }))).toBe(false);
+		expect(isReplied(askedInThread, messageAt(21))).toBe(false);
+		expect(isReplied(askedInThread, messageAt(21, { threadRootId: 'root', sender: { id: 'member:park', name: '박예시' } }))).toBe(false);
+	});
+
+	test('is answered beside it in a direct conversation, where a channel may be talking of something else', () => {
+		expect(isReplied(askedOutsideThreads, messageAt(21), false)).toBe(true);
+		expect(isReplied(askedOutsideThreads, messageAt(21), true)).toBe(false);
 	});
 });
 

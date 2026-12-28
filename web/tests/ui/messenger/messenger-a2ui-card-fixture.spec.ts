@@ -168,7 +168,12 @@ class CardFixture extends WorkspaceLoadingFixture {
 			agentMessage('expense', 5, {
 				body: '이샘플님, 박예시님의 택시비를 승인할까요?\n\n1. 승인\n2. 반려',
 				ask: expenseQuestion('interaction-expense', 'pk-reader')
-			})
+			}),
+			agentMessage('replied', 6, {
+				body: '이샘플님, 식비를 승인할까요?\n\n1. 승인\n2. 반려',
+				ask: expenseQuestion('interaction-replied', 'pk-reader')
+			}),
+			{ ...agentMessage('reply-in-words', 7, { body: '영수증부터 보여줘', parentID: 'replied' }), authorExternalID: 'pk-reader' }
 		];
 	}
 
@@ -218,6 +223,7 @@ for (const width of everyScreen) {
 		await expect(messageOf(page, 'asks-park').getByText('박예시님에게 묻는 질문이에요')).toBeVisible();
 		await expect(messageOf(page, 'asks-park').getByRole('listitem').filter({ hasText: '반려' })).toBeVisible();
 		await expect(cardOf(page, 'answered').getByRole('button', { name: '승인' })).toBeDisabled();
+		await expect(cardOf(page, 'replied').getByRole('button', { name: '승인' })).toBeDisabled();
 
 		await expect(cardOf(page, 'unknown-component')).toHaveCount(0);
 		await expect(messageOf(page, 'unknown-component').locator('[data-slot="choice-card"]').getByRole('button', { name: /승인/ })).toBeEnabled();

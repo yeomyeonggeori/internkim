@@ -24,6 +24,7 @@
 	import { cardSurfaceOf, type PressedButton } from './a2ui-card';
 	import {
 		choiceFooterOf,
+		hasReplyFromWhomItAsks,
 		isAskingReader,
 		pressedChoicesStillAwaited,
 		textWithoutOptionLines,
@@ -379,6 +380,7 @@
 	}
 
 	const shownMessages = $derived([...messages, ...heldMessages.messagesIn(channelId), ...outgoing.messagesIn(channelId)]);
+	const sentOrSendingMessages = $derived(shownMessages.filter((message) => !outgoing.hasFailed(message.id)));
 
 	$effect(() => {
 		for (const failure of heldMessages.failuresIn(channelId)) untrack(() => outgoing.adoptFailed(failure));
@@ -1164,7 +1166,7 @@
 		? choiceFooterOf(
 				message.interaction,
 				currentUserID,
-				pressedChoices.get(message.interaction.interactionID),
+				pressedChoices.has(message.interaction.interactionID) || hasReplyFromWhomItAsks(message, sentOrSendingMessages, isGroup),
 				{ approve: text.approvalApprove, reject: text.approvalReject }
 			)
 		: undefined}
