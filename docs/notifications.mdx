@@ -100,16 +100,18 @@ reminds nobody. The hourly question about shifts nobody closed runs the same
 way.
 
 Both read an address and a secret from the vault. The migration that creates
-the jobs also creates their secret, `scheduled_job_secret`, and the receiving
-side checks it with `is_a_scheduled_job()`, which only the service role may
-call. The secret belongs to the plane and to no company. The addresses are
-stored by the founding call. With no address stored, the schedule sends
-nothing and raises nothing, so a self-hosted install that is not set up yet
-stays quiet.
+the jobs also creates their secret, `scheduled_job_secret`. The secret belongs
+to the plane and to no company. The addresses are stored by the founding call.
+With no address stored, the schedule sends nothing and raises nothing, so a
+self-hosted install that is not set up yet stays quiet.
 
-The secret opens those two jobs and nothing else, and it never leaves the
-database except in their requests, so it is not rotated on a schedule. If it
-may have leaked, replace it in the SQL editor:
+A request carries a signature made with the secret, in the three headers
+[Standard Webhooks](https://www.standardwebhooks.com) names. The receiving side
+passes them to `is_signed_by_a_scheduled_job()`, which only the service role may call. A
+signature covers one body and one job, and is refused after five minutes.
+
+It is not rotated on a schedule. If it may have leaked, replace it in the SQL
+editor:
 
 ```sql
 select vault.update_secret(
@@ -120,7 +122,7 @@ select vault.update_secret(
 
 Both sides read the vault on every call, so the next call carries the new
 value and nothing needs redeploying. A request already queued when it changes
-arrives with the old one and is refused, which can drop that minute's
+arrives signed with the old one and is refused, which can drop that minute's
 reminders. Run it just after the minute turns.
 
 ## What the platforms do differently [#platforms]

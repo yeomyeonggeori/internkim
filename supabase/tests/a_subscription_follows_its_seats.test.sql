@@ -20,7 +20,8 @@ select public.company_subscription_invoice_paid('56700000-0000-0000-0000-0000000
 reset role;
 
 create temporary view seat_asks as
-  select convert_from(body, 'utf8')::jsonb->>'company_id' as company_id, url, headers->>'Authorization' as bearer
+  select convert_from(body, 'utf8')::jsonb->>'company_id' as company_id, url,
+    public.is_signed_by_a_scheduled_job('seats', headers->>'webhook-id', headers->>'webhook-timestamp', headers->>'webhook-signature', convert_from(body, 'utf8')) as is_signed
   from net.http_request_queue;
 
 insert into public.member (id, company_id, email, status, is_admin, name) values
@@ -31,9 +32,9 @@ select is((select count(*)::int from seat_asks), 0, 'an invitation nobody accept
 
 update public.member set status = 'active' where id = '56700000-0000-0000-0000-000000000011';
 select is((select count(*)::int from seat_asks), 1, 'a member who joins a subscribed company asks for its seats once');
-select is((select url || ' ' || bearer || ' ' || company_id from seat_asks),
-  'https://ours.example.test/api/stripe/seats Bearer the-job-secret 56700000-0000-0000-0000-000000000000',
-  'the ask goes to the app with the scheduled job secret and names the company');
+select is((select concat_ws(' ', url, is_signed, company_id) from seat_asks),
+  'https://ours.example.test/api/stripe/seats t 56700000-0000-0000-0000-000000000000',
+  'the ask goes to the app signed by the job and names the company');
 
 update public.member set name = '박예시 수정' where id = '56700000-0000-0000-0000-000000000011';
 select is((select count(*)::int from seat_asks), 1, 'a change that keeps the seat asks nothing');

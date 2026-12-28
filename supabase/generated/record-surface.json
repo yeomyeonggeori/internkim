@@ -1147,6 +1147,15 @@
       ]
     },
     {
+      "name": "is_signed_by_a_scheduled_job",
+      "arguments": "job text, message_id text, sent_at text, signature text, body text",
+      "returns": "boolean",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
       "name": "is_work_hours",
       "arguments": "schedule jsonb",
       "returns": "boolean",
