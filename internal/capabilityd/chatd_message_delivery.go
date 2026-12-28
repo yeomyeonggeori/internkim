@@ -44,6 +44,10 @@ func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, reque
 	if isTheAgentWritingToAPerson(input) {
 		return agentDirectMessageRefusedResponse(request.ToolName), nil
 	}
+	input, failure, hasFailure := service.withThreadResolved(ctx, request, input)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	if isPostedAsTheRequester(input) {
 		return service.postChatdMessageAsRequester(ctx, request, input)
 	}
@@ -57,9 +61,9 @@ func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, reque
 }
 
 func (service Service) postChatdMessage(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
-	postRequest, failure, hasFailure := chatdMessagePostTarget(request.Context, input.DeliveryTarget)
-	if hasFailure {
-		return platformToolErrorResponse(request.ToolName, failure), nil
+	postRequest, refusal, isRefused := service.agentPostTarget(ctx, request, input)
+	if isRefused {
+		return refusal, nil
 	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheAgent)
 	if hasFailure {
@@ -78,6 +82,17 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 		MessageIDs:     []string{response.MessageID},
 		DeliveryStatus: "sent",
 	})
+}
+
+func (service Service) agentPostTarget(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (chatdMessagePostRequest, capabilities.ToolInvokeResponse, bool) {
+	postRequest, failure, hasFailure := chatdMessagePostTarget(request.Context, input.DeliveryTarget)
+	if hasFailure {
+		return chatdMessagePostRequest{}, platformToolErrorResponse(request.ToolName, failure), true
+	}
+	if input.Thread.isNamed() {
+		return service.chatdThreadPostTarget(ctx, request, input)
+	}
+	return postRequest, capabilities.ToolInvokeResponse{}, false
 }
 
 func chatdMessagePostTarget(toolContext capabilities.ToolInvokeContext, target platformMessageDeliveryTarget) (chatdMessagePostRequest, platformToolFailure, bool) {
@@ -290,16 +305,6 @@ func (service Service) messageChangeAskedBy(ctx context.Context, request capabil
 // ID search crosses channels and applies later edits, so a post found in one
 // channel stays editable from the conversation the request came from.
 func (service Service) chatdCurrentMessageText(ctx context.Context, toolContext capabilities.ToolInvokeContext, messageID string) (string, platformToolFailure, bool) {
-	searchRequest := chatdMessageSearchRequest{MessageIDs: []string{messageID}, Queries: []string{}}
-	response, errorValue := service.readMessages(ctx, toolContext, searchRequest)
-	if errorValue != nil {
-		return "", platformToolFailureForError("message_lookup", "platform_unavailable", errorValue), true
-	}
-	for _, candidate := range response.Candidates {
-		if strings.TrimSpace(candidate.MessageID) == messageID {
-			return candidate.Text, platformToolFailure{}, false
-		}
-	}
-	return "", platformToolStaticFailure("not_found", "message_lookup",
-		"message "+messageID+" does not exist on this platform or was deleted"), true
+	message, failure, hasFailure := service.messageNamed(ctx, toolContext, messageID)
+	return message.Text, failure, hasFailure
 }

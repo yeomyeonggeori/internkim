@@ -19,7 +19,10 @@ const serverInstructions =
 	'These are the tools of one company on internkim, answered as the person whose token asked. ' +
 	'A tool call carries the same input the public API takes and answers the same body. ' +
 	'A message_send with targetType directMessage and no personHint is that person writing to the agent, ' +
-	'which is how work is handed to it; message_search with scope directMessage reads the answer.';
+	'which is how work is handed to it; message_search with scope directMessage reads the answer. ' +
+	'A follow-up, or the answer to a question the agent asked, names that message in replyToMessageID. ' +
+	'The tools that delete are listed only when the person let this app delete, which they choose for it under ' +
+	'connected apps in their settings; from here they run at once, with no second question.';
 
 export function toolsOfferedTo(member: CallingMember): Tool[] {
 	return toolsAModelReachesWith(member.permission).map(mcpToolOf);

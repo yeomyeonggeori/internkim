@@ -1,11 +1,16 @@
 package admind
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
+
+const agentAPIPlatform = "api"
 
 type agentMessageRequest struct {
 	ConversationID string `json:"conversationID"`
@@ -22,7 +27,7 @@ type agentInboundEvent struct {
 }
 
 func (service *Service) handleAgentMessage(responseWriter http.ResponseWriter, request *http.Request, actor publicToolGatewayActor) {
-	if actorPermissionRank(actor) < publicAPIPermissionRank(publicAPIPermissionWrite) {
+	if !capabilities.ReachesPublicPermission(actor.Actor.Scopes, capabilities.PublicPermissionWrite) {
 		http.Error(responseWriter, "write permission required", http.StatusForbidden)
 		return
 	}
@@ -47,8 +52,17 @@ func (service *Service) handleAgentMessage(responseWriter http.ResponseWriter, r
 		ReplyTargetID:  conversationID,
 		Prompt:         payload.Message,
 	}
+	awaited, errorValue := service.callAwaitingAgentMessage(request.Context(), actor, event)
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+		return
+	}
+	if !awaited.MayBeAnsweredWith(actor.Actor.Scopes) {
+		http.Error(responseWriter, awaited.RefusalToAnswer(), http.StatusForbidden)
+		return
+	}
 	var result json.RawMessage
-	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodPost, "/connectors/api/events", event, &result); errorValue != nil {
+	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodPost, "/connectors/"+agentAPIPlatform+"/events", event, &result); errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return
 	}
@@ -59,8 +73,19 @@ func (service *Service) handleAgentMessage(responseWriter http.ResponseWriter, r
 	})
 }
 
+func (service *Service) callAwaitingAgentMessage(ctx context.Context, actor publicToolGatewayActor, event agentInboundEvent) (capabilities.AwaitedCall, error) {
+	place := capabilities.ReplyPlace{
+		RequesterPersonID: actor.Actor.PersonID,
+		Platform:          agentAPIPlatform,
+		ConversationID:    event.ConversationID,
+		ReplyTargetID:     event.ReplyTargetID,
+	}
+	var awaited capabilities.AwaitedCall
+	return awaited, service.blueclawJSONRequest(ctx, http.MethodPost, capabilities.AwaitedCallPath, place, &awaited)
+}
+
 func (service *Service) handleAgentReplies(responseWriter http.ResponseWriter, request *http.Request, actor publicToolGatewayActor) {
-	if actorPermissionRank(actor) < publicAPIPermissionRank(publicAPIPermissionWrite) {
+	if !capabilities.ReachesPublicPermission(actor.Actor.Scopes, capabilities.PublicPermissionWrite) {
 		http.Error(responseWriter, "write permission required", http.StatusForbidden)
 		return
 	}

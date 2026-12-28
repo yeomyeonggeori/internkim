@@ -42,6 +42,13 @@ func (service Service) postChatdMessageAsRequester(ctx context.Context, request 
 	if isRefused {
 		return refusal, nil
 	}
+	if !input.Thread.isIn(channelID) {
+		return platformToolErrorResponse(request.ToolName, threadElsewhereFailure(input.ReplyToMessageID)), nil
+	}
+	place := messageThread{ChannelID: channelID, RootMessageID: input.Thread.RootMessageID}
+	if refusal, isRefused := service.refusalToAnswerForTheRequester(ctx, request, place); isRefused {
+		return refusal, nil
+	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheRequester)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
@@ -50,6 +57,9 @@ func (service Service) postChatdMessageAsRequester(ctx context.Context, request 
 	fields := map[string]any{"conversationID": channelID, "body": input.Message}
 	if len(attachments) > 0 {
 		fields["attachments"] = attachments
+	}
+	if place.isNamed() {
+		fields["parentID"] = place.RootMessageID
 	}
 	if errorValue := service.askChatdAsTheRequester(ctx, "requester.message.send", requesterPubkeyHex, fields, &sent); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("post_create", "platform_unavailable", errorValue)), nil

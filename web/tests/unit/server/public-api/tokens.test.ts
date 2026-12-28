@@ -20,7 +20,7 @@ describe('the rungs of the ladder', () => {
 });
 
 describe('making a token', () => {
-	const caller = { permission: 'write' as const, tokenName: 'laptop' };
+	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedApp: false };
 
 	test('is allowed at or below the rung the caller holds', () => {
 		expect(issueRefusal(caller, 'phone', 'write')).toBeNull();
@@ -40,7 +40,13 @@ describe('making a token', () => {
 	});
 
 	test('lets a session, which holds no token name, use any name', () => {
-		expect(issueRefusal({ permission: 'delete', tokenName: '' }, '', 'delete')).toBeNull();
+		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedApp: false }, '', 'delete')).toBeNull();
+	});
+
+	test('is refused to a connected app when the token would delete after the connection ends', () => {
+		const app = { permission: 'delete' as const, tokenName: '', isConnectedApp: true };
+		expect(issueRefusal(app, 'phone', 'delete')?.status).toBe(403);
+		expect(issueRefusal(app, 'phone', 'write')).toBeNull();
 	});
 });
 

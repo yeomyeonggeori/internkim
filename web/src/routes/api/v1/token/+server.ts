@@ -1,5 +1,5 @@
 import { environmentOf } from '$lib/server/agent-request';
-import { callingMember } from '$lib/server/member-request';
+import { callingMember, isConnectedAppToken } from '$lib/server/member-request';
 import {
 	forgetPersonalAccessToken,
 	issuePersonalAccessToken,
@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	const lifetimeDays = tokenLifetimeDaysOf(asked.expiresInDays);
 	if (!lifetimeDays) error(400, `a token lives a whole number of days, from 1 to ${longestTokenLifetimeDays}`);
 
-	const refused = issueRefusal(member, name, permission);
+	const refused = issueRefusal({ ...member, isConnectedApp: isConnectedAppToken(member.accessToken) }, name, permission);
 	if (refused) error(refused.status, refused.message);
 
 	const now = new Date();

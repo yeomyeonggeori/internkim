@@ -57,7 +57,7 @@ func TestPublicDiagnosticsReuseTheWebPageReaderAndTrustedAdminIdentity(t *testin
 	})
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/diagnostics/run?taskRunID=sample-run&viewerEmail=other@example.com&viewerIsAdmin=false", nil)
 	request.Header.Set(requesterEmailHeader, "admin@example.com")
-	request.Header.Set(requesterPermissionHeader, publicAPIPermissionRead)
+	request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionRead)
 	publicResponse := httptest.NewRecorder()
 	service.handlePublicAPI(publicResponse, arrivingOnTheRequesterSocket(request))
 	webResponse := httptest.NewRecorder()
@@ -85,7 +85,7 @@ func TestPublicDiagnosticsRejectMembersAndUntrustedRequesterHeaders(t *testing.T
 			}
 			request := httptest.NewRequest(http.MethodGet, "/api/v1/diagnostics/service_logs?service=admind", nil)
 			request.Header.Set(requesterEmailHeader, testCase.email)
-			request.Header.Set(requesterPermissionHeader, publicAPIPermissionRead)
+			request.Header.Set(requesterPermissionHeader, capabilities.PublicPermissionRead)
 			if testCase.isTrusted {
 				request = arrivingOnTheRequesterSocket(request)
 			}

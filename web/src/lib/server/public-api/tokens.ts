@@ -14,7 +14,7 @@ export function nextUnusedName(held: { name: string }[]): string {
 export type TokenRefusal = { status: number; message: string };
 
 export function issueRefusal(
-	caller: { permission: PublicAPIPermission; tokenName: string },
+	caller: { permission: PublicAPIPermission; tokenName: string; isConnectedApp: boolean },
 	name: string,
 	permission: PublicAPIPermission
 ): TokenRefusal | null {
@@ -24,6 +24,9 @@ export function issueRefusal(
 	}
 	if (!reachesPermission(caller.permission, permission)) {
 		return { status: 403, message: `this token may not make one that ${permission}s` };
+	}
+	if (caller.isConnectedApp && permission === 'delete') {
+		return { status: 403, message: 'a connected app may not make a token that deletes, which would outlive the connection; make it in the settings' };
 	}
 	return null;
 }

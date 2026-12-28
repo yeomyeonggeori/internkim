@@ -20,29 +20,14 @@ import (
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/durablefile"
-	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
 
 const publicAPITokenStoreFilename = "api-tokens.json"
 
 const (
-	publicAPIPermissionRead   = "read"
-	publicAPIPermissionWrite  = "write"
-	publicAPIPermissionDelete = "delete"
-)
-
-const (
 	publicAPIActorSourceToken             = "public_api_token"
 	publicAPIActorSourceAssertedRequester = "public_api_requester"
 )
-
-func knownPublicAPIPermissions() []string {
-	return []string{
-		publicAPIPermissionRead,
-		publicAPIPermissionWrite,
-		publicAPIPermissionDelete,
-	}
-}
 
 type publicAPITokenRecord struct {
 	ID        string    `json:"id"`
@@ -554,42 +539,7 @@ func findCapabilityDescriptor(descriptors []capabilities.Descriptor, toolName st
 }
 
 func publicToolAllowedForActor(descriptor capabilities.Descriptor, actor publicToolGatewayActor) bool {
-	requiredPermission := publicToolPermissionForDescriptor(descriptor)
-	return actorPermissionRank(actor) >= publicAPIPermissionRank(requiredPermission)
-}
-
-func actorPermissionRank(actor publicToolGatewayActor) int {
-	highestRank := 0
-	for _, permission := range actor.Actor.Scopes {
-		if rank := publicAPIPermissionRank(permission); rank > highestRank {
-			highestRank = rank
-		}
-	}
-	return highestRank
-}
-
-func publicAPIPermissionRank(permission string) int {
-	switch permission {
-	case publicAPIPermissionDelete:
-		return 3
-	case publicAPIPermissionWrite:
-		return 2
-	default:
-		return 1
-	}
-}
-
-func publicToolPermissionForDescriptor(descriptor capabilities.Descriptor) string {
-	switch descriptor.SideEffectClass {
-	case capabilityprotocol.SideEffectRead, capabilityprotocol.SideEffectComputation:
-		return ""
-	case capabilityprotocol.SideEffectDestructive:
-		return publicAPIPermissionDelete
-	}
-	if capabilityprotocol.IsSideEffectClass(descriptor.SideEffectClass) {
-		return publicAPIPermissionWrite
-	}
-	return publicAPIPermissionDelete
+	return capabilities.ReachesPublicPermission(actor.Actor.Scopes, capabilities.PublicPermissionFor(descriptor.SideEffectClass))
 }
 
 func publicAPIActorContext(record publicAPITokenRecord, isAdmin bool, source string) capabilities.ActorContext {
@@ -604,10 +554,10 @@ func publicAPIActorContext(record publicAPITokenRecord, isAdmin bool, source str
 }
 
 func normalizePublicAPIPermissions(permissions []string) []string {
-	known := knownPublicAPIPermissions()
+	known := capabilities.PublicPermissions()
 	seen := map[string]bool{}
 	normalizedPermissions := make([]string, 0, len(permissions)+1)
-	for _, permission := range append([]string{publicAPIPermissionRead}, permissions...) {
+	for _, permission := range append([]string{capabilities.PublicPermissionRead}, permissions...) {
 		normalizedPermission := strings.ToLower(strings.TrimSpace(permission))
 		if normalizedPermission == "" || seen[normalizedPermission] || !slices.Contains(known, normalizedPermission) {
 			continue

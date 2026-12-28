@@ -284,12 +284,18 @@ describe('an MCP client with no credential', () => {
 
 		const browser = await theMemberInTheirBrowser();
 		const { data: memberSession } = await browser.auth.getSession();
-		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'delete')).toBe(400);
+		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'administer')).toBe(400);
 		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'write')).toBe(200);
 		const writingTools = await toolNamesOf(provider, address);
 		if (address === readOnlyServer) expect(writingTools).toEqual(readingTools);
 		else expect(writingTools).toContain('task_add');
 		expect(writingTools).not.toContain('task_delete');
+
+		expect(await choosePermissionWith(appToken, clientID, 'delete')).toBe(403);
+		expect(await choosePermissionWith(memberSession.session?.access_token ?? '', clientID, 'delete')).toBe(200);
+		const deletingTools = await toolNamesOf(provider, address);
+		if (address === readOnlyServer) expect(deletingTools).toEqual(readingTools);
+		else expect(deletingTools).toContain('message_delete');
 
 		const disconnected = await browser.auth.oauth.revokeGrant({ clientId: provider.clientInformation()?.client_id ?? '' });
 		expect(disconnected.error).toBeNull();

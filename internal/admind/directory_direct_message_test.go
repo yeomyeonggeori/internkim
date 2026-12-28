@@ -135,6 +135,19 @@ func TestAMemberSendingFilesOpensTheConversationAndSendsIntoItUnderTheirOwnKey(t
 	}
 }
 
+func TestAReplyIsSentIntoTheThreadOfTheirConversation(t *testing.T) {
+	asked, _ := directMessageThroughChatd(t, map[string]any{
+		"senderEmail": "sample@example.com", "message": "승인", "thread": map[string]string{"channelID": "dm-with-files", "rootMessageID": "root-1"},
+	})
+
+	if len(asked) != 2 || asked[1].capability != "person.message.send" || asked[1].body["parentID"] != "root-1" || asked[1].body["body"] != "승인" {
+		t.Fatalf("the reply was not sent into the thread: %+v", asked)
+	}
+	if _, carriesFiles := asked[1].body["attachments"]; carriesFiles {
+		t.Fatalf("a reply with no file named an attachment list: %+v", asked[1].body)
+	}
+}
+
 func TestAMemberSendingOnlyTextStillUsesDirectMessageSend(t *testing.T) {
 	asked, _ := directMessageThroughChatd(t, map[string]any{"senderEmail": "sample@example.com", "message": "안녕하세요"})
 

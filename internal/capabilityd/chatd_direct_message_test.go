@@ -29,7 +29,7 @@ func directMessageSentWhileAdmindAnswers(t *testing.T, status int, body string) 
 	service := Service{Configuration: Configuration{AdmindBaseURL: admindServer.URL}}
 
 	_, failure, hasFailure := service.sendChatdDirectMessageAsRequester(context.Background(),
-		directMessageSenderForTest, directMessageRecipientForTest, "안녕하세요", nil)
+		directoryDirectMessageRequest{SenderEmail: directMessageSenderForTest, RecipientEmail: directMessageRecipientForTest, Message: "안녕하세요"})
 	if !hasFailure {
 		t.Fatalf("a refused message was reported as sent")
 	}

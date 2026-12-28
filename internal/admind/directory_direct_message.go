@@ -11,13 +11,20 @@ import (
 var (
 	errDirectoryUnavailable = errors.New("this host has no company directory configured")
 	errNoActiveMember       = errors.New("no active member has this address, so nothing can be sent as them")
+	errThreadElsewhere      = errors.New("the message to reply to is not in the direct conversation between these two people")
 )
 
 type directoryDirectMessageRequest struct {
-	SenderEmail    string            `json:"senderEmail"`
-	RecipientEmail string            `json:"recipientEmail"`
-	Message        string            `json:"message"`
-	Attachments    []json.RawMessage `json:"attachments"`
+	SenderEmail    string              `json:"senderEmail"`
+	RecipientEmail string              `json:"recipientEmail"`
+	Message        string              `json:"message"`
+	Attachments    []json.RawMessage   `json:"attachments"`
+	Thread         directMessageThread `json:"thread"`
+}
+
+type directMessageThread struct {
+	ChannelID     string `json:"channelID"`
+	RootMessageID string `json:"rootMessageID"`
 }
 
 type directoryDirectMessageResponse struct {
@@ -68,10 +75,14 @@ func (service *Service) handleDirectoryDirectMessage(responseWriter http.Respons
 	}
 
 	var sent directoryDirectMessageResponse
-	if len(payload.Attachments) > 0 {
-		sent, errorValue = service.sendDirectMessageWithKeptFiles(request.Context(), senderSecretHex, recipientPubkeyHex, message, payload.Attachments)
+	if len(payload.Attachments) > 0 || payload.Thread.RootMessageID != "" {
+		sent, errorValue = service.sendIntoDirectConversation(request.Context(), senderSecretHex, recipientPubkeyHex, payload)
 	} else {
 		errorValue = service.sendDirectMessageText(request.Context(), senderSecretHex, recipientPubkeyHex, message, &sent)
+	}
+	if errors.Is(errorValue, errThreadElsewhere) {
+		http.Error(responseWriter, errorValue.Error(), http.StatusConflict)
+		return
 	}
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)

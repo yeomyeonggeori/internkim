@@ -111,10 +111,12 @@ A call without a token answers `401` with
 That document names the plane's Supabase Auth as the authorization server. The
 client registers itself there, opens `intern.kim/oauth/consent` for the person
 to sign in and allow it, and keeps the token it is given. The token acts as
-that person, at the rung they chose on the consent screen: read, or read and
-write. An app nobody chose a rung for reads, and none administers the company.
-The app is listed under connected apps in settings, and disconnecting it
-refuses its next call.
+that person, at the rung they chose on the consent screen: read, read and
+write, or read, write and delete. An app nobody chose a rung for reads. What an
+app with the delete rung removes is gone without a second question. Connected
+apps in settings lists each app with its rung, where the person changes it or
+disconnects the app, and the next call is held to that. An app cannot change its
+own rung, or make a token that deletes, which would outlive the connection.
 
 Anyone can register a client under any name, so the consent screen also shows
 where the access goes. A client on your own computer returns to `localhost` or
@@ -140,9 +142,9 @@ rung refuse both an app's token and an `ik_` token: only the person's own
 session reaches them. The tools for the same acts are held to the token's rung
 instead. `person_invite` takes a write token. `person_withdraw`,
 `person_password_reset` and `person_message_delete` are destructive, so they
-take an `ik_` token with the delete rung, which no app's token reaches. What the
-connection file is for is in the [Quickstart](/quickstart),
-and the install runs on that computer, so nothing here performs it.
+take the delete rung, and an administrator. What the connection file is for is
+in the [Quickstart](/quickstart), and the install runs on that computer, so
+nothing here performs it.
 
 Until the account belongs to a company, every tool call answers `403` naming
 that as what is missing, and the same client succeeds once it does.
@@ -168,7 +170,7 @@ The writing set is every class the descriptor schema names except the reading
 ones and `destructive` (`web/src/lib/server/public-api/catalog.ts`), and a
 descriptor carrying a class the schema does not name needs `delete`, in the app
 that lists the tools and again on the machine that runs one
-(`publicToolPermissionForDescriptor` in `internal/admind/public_tool_gateway.go`).
+(`PublicPermissionFor` in `internal/capabilities/public_permission.go`).
 
 The tools answered beside the agent are out of every token's reach: the browser,
 the desktop, `secret_request` and `connection_request`. The base catalog leaves
