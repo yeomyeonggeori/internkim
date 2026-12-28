@@ -67,7 +67,7 @@
 		]
 	};
 	const footerFor = (interaction: ChannelInteraction, readerID = reader) =>
-		choiceFooterOf(interaction, readerID, undefined, approvalLabels);
+		choiceFooterOf(interaction, readerID, false, approvalLabels);
 	const sendNothing = async () => {};
 
 	const megabyte = 1024 * 1024;

@@ -48,6 +48,7 @@ function approvalFor(interactionID: string, targetExternalID: string, resolution
 
 class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	readonly sent: Record<string, unknown>[] = [];
+	readonly replies: Record<string, unknown>[] = [];
 	readerResolution: { key?: string } | undefined;
 	isRefusingToSend = false;
 
@@ -161,7 +162,8 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 					options: timeOptions,
 					resolution: this.readerResolution
 				}
-			})
+			}),
+			...this.replies
 		];
 	}
 
@@ -177,7 +179,9 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	send(body: Record<string, unknown>): { status: number; body: unknown } {
 		if (this.isRefusingToSend) return { status: 503, body: { error: 'Fixture send refused' } };
 		this.sent.push(body);
-		return { status: 200, body: { ...agentMessage('reply', 15, { body: body.body }), authorExternalID: 'pk-reader' } };
+		const reply = { ...agentMessage('reply', 15, { body: body.body, parentID: body.parentID }), authorExternalID: 'pk-reader' };
+		if (body.parentID) this.replies.push(reply);
+		return { status: 200, body: reply };
 	}
 }
 
@@ -334,6 +338,33 @@ test('an approval is answered with the label the reader saw and the key the agen
 	await expect.poll(() => fixture.sent).toHaveLength(1);
 	expect(fixture.sent[0]).toMatchObject({ body: '승인', answer: { interactionID: 'interaction-approval-reader', key: 'approve' } });
 	await expect(cardOf(page, 'approval-reader')).toHaveCount(0);
+});
+
+test('a reply in words takes the options away, and a reply that was not sent gives them back', async ({ page }) => {
+	const fixture = await openChannel(page, everyScreen[0]);
+	fixture.isRefusingToSend = true;
+	await messageOf(page, 'approval-reader').getByText('내일 회의를 10시로 옮겨요').click({ button: 'right' });
+	await page.getByRole('menuitem', { name: '답글', exact: true }).click();
+	const thread = page.getByRole('dialog', { name: '글타래' });
+	const card = thread.locator('[data-message-id="approval-reader"] [data-slot="choice-card"]');
+	const composer = thread.getByRole('combobox', { name: '답글 보내기' });
+	await expect(card.getByRole('button')).toHaveCount(2);
+
+	await composer.fill('조금 더 부드럽게 써줘');
+	await composer.press('Enter');
+	await expect(thread.getByRole('group', { name: '보내지 못했습니다' })).toBeVisible();
+	await expect(card.getByRole('button')).toHaveCount(2);
+
+	fixture.isRefusingToSend = false;
+	await thread.getByRole('button', { name: '다시 전송' }).click();
+
+	await expect(card).toHaveCount(0);
+	await expect.poll(() => fixture.replies).toHaveLength(1);
+	expect(fixture.sent[0].answer).toBeUndefined();
+	await page.reload();
+	await expect(messageOf(page, 'approval-reader').first()).toBeVisible();
+	await expect(cardOf(page, 'approval-reader')).toHaveCount(0);
+	await expect(cardOf(page, 'asks-reader')).toHaveCount(1);
 });
 
 test('an answer that was not sent says so and can be pressed again', async ({ page }) => {
