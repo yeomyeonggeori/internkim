@@ -95,6 +95,8 @@ iPhone과 Android 앱으로 가는 `message` 푸시는 답장이 갈 곳도 담�
 [Standard Webhooks](https://www.standardwebhooks.com)가 정한 세 헤더에 실립니다.
 받는 쪽은 서비스 역할만 부를 수 있는 `is_signed_by_a_scheduled_job()`에 이 헤더를 넘겨
 확인합니다. 서명은 본문 하나와 일정 하나에만 맞고 5분이 지나면 거절됩니다.
+요청은 `net.http_request_queue`에서 차례를 기다리는데, Supabase가 이 표를 모든
+데이터베이스 역할에 열어 두므로 비밀 자체는 볼트 밖으로 내보내지 않습니다.
 
 주기적으로 바꾸지는 않습니다. 유출됐을 수 있다면 SQL 편집기에서 바꿉니다.
 

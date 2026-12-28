@@ -1084,15 +1084,6 @@
       ]
     },
     {
-      "name": "is_a_scheduled_job",
-      "arguments": "presented text",
-      "returns": "boolean",
-      "security": "definer",
-      "callableBy": [
-        "service_role"
-      ]
-    },
-    {
       "name": "is_company_admin",
       "arguments": "",
       "returns": "boolean",

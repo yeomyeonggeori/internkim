@@ -81,10 +81,9 @@ select ok(
   'and the ask is signed over the body that is sent'
 );
 
-select is(
-  (select headers->>'Authorization' from net.http_request_queue order by id desc limit 1),
-  'Bearer the-job-secret',
-  'and still carries the secret, for a web app deployed before it read signatures'
+select is_empty(
+  $$select 1 from net.http_request_queue where headers::text like '%the-job-secret%' or convert_from(body, 'utf8') like '%the-job-secret%'$$,
+  'the secret itself never enters the queue every database role can read'
 );
 
 select * from finish();

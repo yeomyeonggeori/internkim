@@ -120,7 +120,6 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `followers_digest_of` | `followed_company uuid` | `text` | definer | service_role |
 | `forget_a_request_of_oneself` | `target_task_id uuid` | `void` | definer | 없음 |
 | `forget_resolved_message_reports` | — | `void` | definer | service_role |
-| `is_a_scheduled_job` | `presented text` | `boolean` | definer | service_role |
 | `is_company_admin` | — | `boolean` | definer | anon, authenticated, service_role |
 | `is_company_profile` | `profile jsonb` | `boolean` | invoker | anon, authenticated, service_role |
 | `is_messenger_accounts` | `accounts jsonb` | `boolean` | invoker | anon, authenticated, service_role |
