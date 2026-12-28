@@ -1628,6 +1628,16 @@
       ]
     },
     {
+      "name": "open_agent_store",
+      "arguments": "",
+      "returns": "timestamp with time zone",
+      "security": "definer",
+      "callableBy": [
+        "authenticated",
+        "service_role"
+      ]
+    },
+    {
       "name": "people_on_task",
       "arguments": "subject uuid",
       "returns": "uuid[]",
@@ -1703,6 +1713,15 @@
       "name": "read_member_secret",
       "arguments": "target_member uuid, target_kind text",
       "returns": "text",
+      "security": "definer",
+      "callableBy": [
+        "service_role"
+      ]
+    },
+    {
+      "name": "release_the_company",
+      "arguments": "box_key text, released_epoch bigint",
+      "returns": "boolean",
       "security": "definer",
       "callableBy": [
         "service_role"

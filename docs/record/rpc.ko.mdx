@@ -173,6 +173,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `note_box_share` | `box_key text, reported_digest text, reported_kept_through timestamp with time zone, reported_share_pieces integer, reported_held_pieces integer, reported_log_pieces integer` | `boolean` | definer | service_role |
 | `note_lease_seen_by_holder` | `box_key text, acknowledged bigint` | `TABLE(epoch bigint, transition bigint, is_bounded boolean, quiet_milliseconds bigint)` | definer | service_role |
 | `notification_settings_set` | `chosen jsonb` | `void` | definer | anon, authenticated, service_role |
+| `open_agent_store` | — | `timestamp with time zone` | definer | authenticated, service_role |
 | `people_on_task` | `subject uuid` | `uuid[]` | invoker | anon, authenticated, service_role |
 | `person_set` | `target_member uuid, account_changes jsonb, organization_changes jsonb` | `void` | definer | authenticated, service_role |
 | `push_device_address` | `device_kind text, device_address text` | `text` | invoker | anon, authenticated, service_role |
@@ -181,6 +182,7 @@ description: "PostgREST가 /rest/v1/rpc로 노출하는 함수 전부와, 누가
 | `push_keys_read` | — | `jsonb` | definer | service_role |
 | `read_company_secret` | `secret_id uuid` | `text` | definer | service_role |
 | `read_member_secret` | `target_member uuid, target_kind text` | `text` | definer | service_role |
+| `release_the_company` | `box_key text, released_epoch bigint` | `boolean` | definer | service_role |
 | `reopen_parent_for_an_unfinished_child` | `parent_id uuid` | `void` | definer | service_role |
 | `reserve_document_number` | `target_company uuid, requested_prefix text` | `text` | definer | authenticated, service_role |
 | `share_placement_of` | `placed_company uuid` | `TABLE(public_key text, kept_through timestamp with time zone)` | definer | service_role |

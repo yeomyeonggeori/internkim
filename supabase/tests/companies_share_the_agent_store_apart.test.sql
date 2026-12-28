@@ -1,11 +1,42 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(19);
 
 insert into public.company (id, name, slug, country, locale, timezone)
 values
   ('a9e00000-0000-4000-8000-000000000001', 'First', 'agent-store-first', 'KR', 'ko', 'Asia/Seoul'),
   ('a9e00000-0000-4000-8000-000000000002', 'Second', 'agent-store-second', 'KR', 'ko', 'Asia/Seoul');
+
+insert into public.box (public_key, company_id, encryption_key, site)
+values
+  ('first-box', 'a9e00000-0000-4000-8000-000000000001', rpad('first-box-encryption', 43, 'A'), 'office'),
+  ('first-follower', 'a9e00000-0000-4000-8000-000000000001', rpad('first-follower-encryption', 43, 'A'), 'office'),
+  ('second-box', 'a9e00000-0000-4000-8000-000000000002', rpad('second-box-encryption', 43, 'A'), 'office');
+insert into public.company_lease (company_id, holder_key)
+values
+  ('a9e00000-0000-4000-8000-000000000001', 'first-box'),
+  ('a9e00000-0000-4000-8000-000000000002', 'second-box')
+on conflict (company_id) do update set holder_key = excluded.holder_key;
+
+create function pg_temp.arrives_with(token text, company text, box text) returns void language sql as $$
+  select
+    set_config('request.headers', jsonb_build_object('authorization', 'Bearer ' || token)::text, true),
+    set_config('request.jwt.claims', jsonb_build_object(
+      'role', 'authenticated',
+      'exp', extract(epoch from now() + interval '1 hour')::bigint,
+      'app_metadata', jsonb_build_object('company_id', company, 'fleet_id', box)
+    )::text, true);
+$$;
+
+select pg_temp.arrives_with('first-token', 'a9e00000-0000-4000-8000-000000000001', 'first-box');
+select ok(public.open_agent_store() > now(), 'the computer that holds a company opens its agent store');
+select pg_temp.arrives_with('second-token', 'a9e00000-0000-4000-8000-000000000002', 'second-box');
+select ok(public.open_agent_store() > now(), 'and so does the computer of another company');
+
+select pg_temp.arrives_with('follower-token', 'a9e00000-0000-4000-8000-000000000001', 'first-follower');
+select throws_ok('select public.open_agent_store()', '42501', null, 'a computer that follows the holder is refused');
+select pg_temp.arrives_with('member-token', 'a9e00000-0000-4000-8000-000000000001', null);
+select throws_ok('select public.open_agent_store()', '42501', null, 'a session that names no computer is refused');
 
 select is_empty(
   $$select class.relname from pg_class class
@@ -47,12 +78,12 @@ select ok(
 
 set local role agent_store_writer;
 
-set local agent_store.company = 'a9e00000-0000-4000-8000-000000000001';
+set local agent_store.login = 'first-token';
 insert into agent_store.person (person_id, display_name, created_at, updated_at) values ('first-member', '이샘플', now(), now());
 insert into agent_store.person_email (person_email_id, person_id, email, is_primary, created_at)
 values ('first-email', 'first-member', 'moved@example.com', true, now());
 
-set local agent_store.company = 'a9e00000-0000-4000-8000-000000000002';
+set local agent_store.login = 'second-token';
 select is_empty('select * from agent_store.person', 'a company does not see the people of another');
 
 insert into agent_store.person (person_id, display_name, created_at, updated_at) values ('second-member', '박예시', now(), now());
@@ -73,17 +104,20 @@ select throws_ok(
 update agent_store.person set display_name = 'changed' where person_id = 'first-member';
 delete from agent_store.person where person_id = 'first-member';
 
-set local agent_store.company = '';
-select is_empty('select * from agent_store.person', 'a connection that names no company sees nothing');
+set local agent_store.login = '';
+select throws_ok('select * from agent_store.person', '28000', null, 'a query that names no login is told so');
 
 select throws_ok(
   $$insert into agent_store.person (person_id, display_name, created_at, updated_at) values ('nobodys-member', '최견본', now(), now())$$,
+  '28000',
   null,
-  null,
-  'a connection that names no company writes nothing'
+  'and writes nothing'
 );
 
-set local agent_store.company = 'a9e00000-0000-4000-8000-000000000001';
+set local agent_store.login = 'follower-token';
+select throws_ok('select * from agent_store.person', '28000', null, 'a login the database did not accept reaches nothing');
+
+set local agent_store.login = 'first-token';
 select results_eq(
   'select display_name from agent_store.person',
   $$values ('이샘플')$$,
@@ -91,6 +125,17 @@ select results_eq(
 );
 
 reset role;
+
+update public.company_lease set holder_key = 'first-follower' where company_id = 'a9e00000-0000-4000-8000-000000000001';
+set local role agent_store_writer;
+select throws_ok('select * from agent_store.person', '28000', null, 'a computer another has taken over from reaches the store no more');
+reset role;
+
+delete from public.box where public_key = 'second-box';
+select is_empty(
+  $$select 1 from internal.agent_store_login where box_key = 'second-box'$$,
+  'letting a computer go ends its logins'
+);
 
 delete from public.company where id = 'a9e00000-0000-4000-8000-000000000001';
 select is_empty(
