@@ -22,7 +22,7 @@ export async function startConnectionGateway(processes: LocalProcesses): Promise
 			'bunx', 'wrangler', 'dev', '--local', '--port', String(port), '--inspector-port', '0',
 			'--persist-to', join(processes.directory, 'gateway-state'), '--config', configurationPath
 		],
-		{ cwd: join(repositoryRoot, 'web') }
+		{ cwd: join(repositoryRoot, 'web'), env: { WRANGLER_CI_DISABLE_CONFIG_WATCHING: 'true' } }
 	);
 	await processes.untilAnswered('gateway', async () => (await fetch(`http://127.0.0.1:${port}/missing`)).status === 404, gateway);
 	return port;
