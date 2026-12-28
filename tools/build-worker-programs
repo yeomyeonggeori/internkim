@@ -23,6 +23,13 @@ build() {
 build "$repositoryRoot/.dependency/blueclaw" blueclaw ./cmd/blueclaw
 build "$repositoryRoot" capabilityd ./cmd/internkim-capabilityd
 
+python3 - "$repositoryRoot/.dependency/blueclaw/migrations" "$outputDirectory/blueclaw-migrations.json" <<'PYTHON'
+import json, pathlib, sys
+
+migrations = {path.name: path.read_text() for path in sorted(pathlib.Path(sys.argv[1]).glob("*.sql"))}
+pathlib.Path(sys.argv[2]).write_text(json.dumps(migrations))
+PYTHON
+
 {
   echo 'export function goRuntimeFor(globalThis) {'
   cat "$(go env GOROOT)/lib/wasm/wasm_exec.js"

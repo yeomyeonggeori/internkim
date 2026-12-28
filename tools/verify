@@ -695,7 +695,7 @@ GROUPS = [
     Group(
         "cloud-kim",
         ["workers/cloud-kim/*"],
-        [BUN_INSTALL, ["bun", "run", "check"], ["bun", "test"]],
+        [["../../tools/build-worker-programs", "src/programs"], BUN_INSTALL, ["bun", "run", "check"], ["bun", "test"]],
         working_directory="workers/cloud-kim",
     ),
     Group(

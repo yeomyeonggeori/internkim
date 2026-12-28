@@ -9,6 +9,11 @@ export type BoxPublicKeys = {
 	encryptionKey: string;
 };
 
+export type IdentityStorage = {
+	get<Value>(key: string): Promise<Value | undefined>;
+	put<Value>(key: string, value: Value): Promise<void>;
+};
+
 type KeyPair = { privateKey: string; publicKey: string };
 
 export async function freshBoxIdentity(): Promise<BoxIdentity> {
@@ -32,4 +37,12 @@ async function encodedKeyPair(generated: CryptoKey | CryptoKeyPair): Promise<Key
 	const exported = await crypto.subtle.exportKey('jwk', generated.privateKey);
 	if (!('d' in exported) || !exported.d || !exported.x) throw new Error('a box key exported without its two halves');
 	return { privateKey: exported.d, publicKey: exported.x };
+}
+
+export async function keptBoxIdentity(storage: IdentityStorage): Promise<BoxIdentity> {
+	const kept = await storage.get<BoxIdentity>('identity');
+	if (kept) return kept;
+	const drawn = await freshBoxIdentity();
+	await storage.put('identity', drawn);
+	return drawn;
 }
