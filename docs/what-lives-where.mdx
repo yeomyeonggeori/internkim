@@ -126,6 +126,23 @@ said, what it did, and what it is allowed to touch.
 its full input, and every routing decision land there, which is what makes a
 failed run diagnosable after the fact.
 
+A Cloud Kim in a Worker has no disk, so its agent keeps the same tables in the
+record's database, in the schema `agent_store`, which the API does not serve.
+Every row there names its company. The Worker signs in as one database role,
+`agent_store_writer`, which has no other table of the record, and a row level
+security policy shows a connection only the rows of the company it named when it
+connected. A connection that names none reads and writes nothing.
+
+What people say is sealed before it is stored: messages, prompts, answers, tool
+input and results, and model exchanges are written under AES-256-GCM with a key
+made from the company key, which the database never holds. Names, addresses,
+times and states stay readable. Yeomyeonggeori runs both the database and the
+Worker that holds the key, so sealing protects a company from a leaked database
+and from another company, and not from the operator.
+
+`supabase/migrations` carries blueclaw's own migration files, copied by
+`tools/render-agent-store-migration`, and a test fails when one is missing.
+
 ## The relay's state
 
 `RELAY_STATE_DIR`, which the package sets to `/var/lib/internkim-relay`, holds

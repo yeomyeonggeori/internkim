@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Write the record migration that carries blueclaw's own migrations to the agent store.
+
+blueclaw keeps its tables in its own repository, and a Cloud Kim keeps the same
+tables in the record's database under the schema agent_store. This copies every
+blueclaw migration the record does not carry yet into one new migration, and
+--check fails when one is missing or its text differs from the one carried.
+"""
+
+import argparse
+import pathlib
+import sys
+
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parent.parent
+SOURCE = REPOSITORY_ROOT / ".dependency" / "blueclaw" / "migrations"
+RECORD = REPOSITORY_ROOT / "supabase" / "migrations"
+BEGIN = "-- blueclaw/migrations/"
+END = "-- end of blueclaw/migrations/"
+OPENING = "set search_path = agent_store, extensions;\n"
+CLOSING = "reset search_path;\n\nselect internal.keep_companies_apart_in_the_agent_store();\n"
+
+
+def blueclaw_migrations(directory):
+    return {path.name: path.read_text().strip() for path in sorted(directory.glob("*.sql"))}
+
+
+def carried_migrations(directory):
+    carried = {}
+    for path in sorted(directory.glob("*.sql")):
+        name = None
+        for line in path.read_text().splitlines():
+            if line.startswith(BEGIN):
+                name = line.removeprefix(BEGIN)
+                carried[name] = []
+            elif line.startswith(END):
+                name = None
+            elif name is not None:
+                carried[name].append(line)
+    return {name: "\n".join(lines).strip() for name, lines in carried.items()}
+
+
+def section(name, text):
+    recorded = f"insert into schema_migration (file_name) values ('{name}');"
+    return f"{BEGIN}{name}\n{text}\n{END}{name}\n{recorded}\n"
+
+
+def rendered(missing):
+    return "\n".join([OPENING, *(section(name, text) for name, text in missing.items()), CLOSING])
+
+
+def differences(source, carried):
+    missing = [f"{name} is not in the agent store" for name in source if name not in carried]
+    changed = [f"{name} differs from the text the record applied" for name in source if name in carried and carried[name] != source[name]]
+    return missing + changed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--output", type=pathlib.Path)
+    arguments = parser.parse_args()
+    source, carried = blueclaw_migrations(SOURCE), carried_migrations(RECORD)
+    if arguments.check:
+        found = differences(source, carried)
+        for difference in found:
+            print(f"render-agent-store-migration: {difference}", file=sys.stderr)
+        return 1 if found else 0
+    missing = {name: text for name, text in source.items() if name not in carried}
+    if arguments.output is None or not missing:
+        print("nothing to carry" if not missing else "name the new migration with --output", file=sys.stderr)
+        return 1 if missing else 0
+    arguments.output.write_text(rendered(missing))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

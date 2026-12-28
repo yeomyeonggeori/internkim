@@ -467,10 +467,14 @@ GROUPS = [
             "supabase/migrations/*",
             "tools/verify-migration-versions",
             "tools/tests/test_verify_migration_versions.py",
+            "tools/render-agent-store-migration",
+            "tools/tests/test_render_agent_store_migration.py",
+            ".dependency/blueclaw*",
         ],
         [
             ["tools/verify-migration-versions"],
             ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_verify_migration_versions.py"],
+            ["python3", "-m", "unittest", "discover", "-s", "tools/tests", "-p", "test_render_agent_store_migration.py"],
         ],
     ),
     Group(
