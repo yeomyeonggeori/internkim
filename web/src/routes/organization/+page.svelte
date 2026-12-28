@@ -1,6 +1,7 @@
 <script lang="ts">
 	import SideSheet from '$lib/components/side-sheet.svelte';
 	import * as Empty from '$lib/components/ui/empty';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import FilterCombobox from '$lib/components/filter-combobox.svelte';
@@ -62,6 +63,15 @@
 	let isDetailSheetOpen = $state(false);
 	let isOrganizationSheetOpen = $state(false);
 	let isInviteOpen = $state(false);
+
+	$effect(() => {
+		if (!controller.canManage) return;
+		if (page.url.searchParams.get('invite') !== '1') return;
+		isInviteOpen = true;
+		const nextURL = new URL(page.url);
+		nextURL.searchParams.delete('invite');
+		void goto(nextURL.pathname + nextURL.search + nextURL.hash, { replaceState: true, noScroll: true, keepFocus: true });
+	});
 
 	$effect(() => {
 		isDetailSheetOpen = Boolean(controller.selectedRecord) && !controller.isConfirmingDiscard;

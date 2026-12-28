@@ -182,6 +182,8 @@
 		sessionRootID = $bindable(null),
 		composerPlaceholder,
 		greetingName = '',
+		greetingTitle,
+		greetingActions = [],
 		isComposerOutsideOnPhone = false,
 		isSessionView = false,
 		showsDates = true,
@@ -205,6 +207,8 @@
 		sessionRootID?: string | null;
 		composerPlaceholder?: string;
 		greetingName?: string;
+		greetingTitle?: string;
+		greetingActions?: Array<{ label: string; href: string }>;
 		isComposerOutsideOnPhone?: boolean;
 		isSessionView?: boolean;
 		showsDates?: boolean;
@@ -1445,9 +1449,16 @@
 			<PersonAvatar name={agentName()} image={agentPicture} class="size-14" />
 			<div class="mt-4 grid gap-1">
 				{#if greetingName}<p class="text-muted-foreground text-lg leading-snug">{greeting.replace('{name}', greetingName)}</p>{/if}
-				<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{text.description}</Empty.Title>
+				<Empty.Title class="text-2xl leading-snug font-semibold tracking-tight">{greetingTitle || text.description}</Empty.Title>
 			</div>
 		</Empty.Header>
+		{#if greetingActions.length > 0}
+			<div class="mt-4 flex flex-wrap justify-center gap-2">
+				{#each greetingActions as action (action.href)}
+					<Button variant="outline" size="sm" class="rounded-full" href={action.href}>{action.label}</Button>
+				{/each}
+			</div>
+		{/if}
 	</Empty.Root>
 {/snippet}
 
