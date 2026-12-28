@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
+	import { subscribeAttendanceWrites } from '$lib/attendance/attendance-live-refresh';
 	import { attendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -160,6 +161,10 @@
 			await Promise.all([myAttendanceToday.load(true), refreshLoadedSummary(), teamState.refresh(), employeeLeave.load(), refreshSelectedAdminView()]);
 		});
 		const stopRefreshingOnReturn = revalidateOnReturn(window, document, () => void refreshOnReturn());
+		const stopFollowingAttendanceWrites = subscribeAttendanceWrites(() => {
+			void teamState.refresh(true);
+			void refreshLoadedSummary();
+		});
 		return () => {
 			isDisposed = true;
 			attendance.dispose();
@@ -167,6 +172,7 @@
 			teamState.dispose();
 			myAttendanceToday.setClockEventHandler(undefined);
 			myAttendanceToday.setClockMutationHandler(undefined);
+			stopFollowingAttendanceWrites();
 			stopRefreshingOnReturn();
 			releaseRefresh();
 		};

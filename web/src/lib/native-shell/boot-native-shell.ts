@@ -1,4 +1,5 @@
 import { catchTheLockScreenUp } from '$lib/attendance/lock-screen-catch-up';
+import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 import { tellWhenTheWidgetCannotFollow } from '$lib/attendance/background-refresh-notice';
 import { keepBackGestureOffOnMainPages } from '$lib/components/main-page-back-gesture.svelte';
 import type { Locale } from '$lib/i18n/locale';
@@ -40,7 +41,10 @@ export function bootNativeShellOnMount(onOpenedPath: (path: string) => void, app
 	);
 
 	let stopFollowingWidgetTaps = () => {};
-	goWhereWidgetTapsPoint(onOpenedPath).then(
+	goWhereWidgetTapsPoint((path) => {
+		void myAttendanceToday.refresh();
+		onOpenedPath(path);
+	}).then(
 		(stop) => {
 			if (stopped) stop();
 			else stopFollowingWidgetTaps = stop;

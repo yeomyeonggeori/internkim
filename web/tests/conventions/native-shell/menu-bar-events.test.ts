@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { menuBarClockEvent, menuBarStateEvent, menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
+import { menuBarClockEvent, menuBarClockFailedEvent, menuBarStateEvent, menuBarStateRequestedEvent } from '$lib/native-shell/menu-bar';
 import { menuBarIconEvent, menuBarOpenEvent, menuBarSectionsEvent, menuBarStopEvent } from '$lib/native-shell/menu-bar-lists';
 import { menuBarUpdateCheckEvent, menuBarUpdateCheckRequestedEvent } from '$lib/native-shell/menu-bar-update-check';
 
@@ -27,6 +27,10 @@ describe('the Mac menu bar and the page name their events alike', () => {
 
 	test('the menu asking for a clock', () => {
 		expect(rustStringConstant(source, 'CLOCK_EVENT')).toBe(menuBarClockEvent);
+	});
+
+	test('the page telling the menu bar a clock failed', () => {
+		expect(rustStringConstant(source, 'CLOCK_FAILED_EVENT')).toBe(menuBarClockFailedEvent);
 	});
 });
 

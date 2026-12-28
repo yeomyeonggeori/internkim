@@ -14,6 +14,7 @@
 	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import { goto } from '$app/navigation';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
+	import { revalidateOnReturn } from '$lib/revalidate-on-return';
 	import { onMount } from 'svelte';
 	import OwnAttendanceCard from '../attendance/team/own-attendance-card.svelte';
 
@@ -23,7 +24,10 @@
 	const gridItems = $derived(appNavigation.mobileMoreItems.filter((item) => item.href !== settingsHref));
 	const settingsItem = $derived(appNavigation.mobileMoreItems.find((item) => item.href === settingsHref));
 
-	onMount(() => void myAttendanceToday.load());
+	onMount(() => {
+		void myAttendanceToday.load();
+		return revalidateOnReturn(window, document, () => void myAttendanceToday.refresh());
+	});
 	const languages = localeOptions.map((option) => ({ code: option.value, label: option.label }));
 
 	function selectLocale(code: string) {

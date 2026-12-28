@@ -12,6 +12,8 @@ import {
 } from './menu-bar';
 import { shellPlatform } from './shell';
 
+let lastHostVersion: string | null = null;
+
 export async function answerMenuBarFromThisPage(): Promise<() => void> {
 	if (shellPlatform() !== appUpdatePlatform) return () => {};
 	return answerMenuBar(
@@ -19,8 +21,20 @@ export async function answerMenuBarFromThisPage(): Promise<() => void> {
 			listen: (event, handler) => listen<unknown>(event, (message) => handler(message.payload)),
 			emit
 		},
-		{ readState: readMenuBarState, clock: clockFromMenuBar }
+		{
+			readState: readMenuBarState,
+			currentState: currentMenuBarState,
+			onStateChange: (notify) => myAttendanceToday.subscribeState(notify),
+			clock: clockFromMenuBar
+		}
 	);
+}
+
+function currentMenuBarState(): MenuBarState {
+	return {
+		hostVersion: lastHostVersion,
+		attendance: menuBarAttendanceOf(myAttendanceToday, new Date())
+	};
 }
 
 async function readMenuBarState(): Promise<MenuBarState> {
@@ -39,11 +53,12 @@ function settledOrNull<Value>(result: PromiseSettledResult<Value | null>, what: 
 
 async function readInstalledHostVersion(): Promise<string | null> {
 	const reading = await readHostWhileItMayBeAway();
-	return reading.isAnswered ? versionOfTag(reading.version.installedVersion) : null;
+	lastHostVersion = reading.isAnswered ? versionOfTag(reading.version.installedVersion) : null;
+	return lastHostVersion;
 }
 
 async function readAttendance(): Promise<MenuBarAttendance | null> {
-	await myAttendanceToday.load();
+	await myAttendanceToday.load(true);
 	return menuBarAttendanceOf(myAttendanceToday, new Date());
 }
 

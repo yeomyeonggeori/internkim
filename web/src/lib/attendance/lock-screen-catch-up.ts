@@ -13,16 +13,16 @@ export function catchTheLockScreenUp(): void {
 	if (!watching) {
 		watching = true;
 		document.addEventListener('visibilitychange', () => {
-			if (document.visibilityState === 'visible') void catchUp();
+			if (document.visibilityState === 'visible') void catchUp(true);
 		});
 	}
-	void catchUp();
+	void catchUp(false);
 }
 
-async function catchUp(): Promise<void> {
+async function catchUp(force: boolean): Promise<void> {
 	const shell = await attendanceActivityShell();
 	if (!shell) return;
-	if (!(await myAttendanceToday.load())) return;
+	if (!(await myAttendanceToday.load(force))) return;
 	if (myAttendanceToday.status !== 'working') {
 		await shell.activity.closeCards();
 		return;
