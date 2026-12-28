@@ -111,7 +111,7 @@
 	</div>
 {:else if buzzEnabled}
 	<div class="flex min-h-0 flex-1 items-center justify-center p-6">
-		<Card.Root class="mx-auto w-full max-w-sm">
+		<Card.Root class="mx-auto w-full max-w-sm bg-transparent ring-0 shadow-none sm:bg-card sm:ring-1 sm:ring-foreground/10">
 			<Card.Header>
 				<Card.Title class="text-2xl">{text.signInTitle}</Card.Title>
 				<Card.Description>{text.signInDescription}</Card.Description>
@@ -167,7 +167,7 @@
 	</div>
 {:else}
 	<div class="flex min-h-0 flex-1 items-center justify-center p-6">
-		<Card.Root class="mx-auto w-full max-w-sm">
+		<Card.Root class="mx-auto w-full max-w-sm bg-transparent ring-0 shadow-none sm:bg-card sm:ring-1 sm:ring-foreground/10">
 			<Card.Header>
 				<Card.Title class="text-2xl">{text.signInTitle}</Card.Title>
 				<Card.Description>{text.signInDescription}</Card.Description>

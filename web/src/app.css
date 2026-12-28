@@ -988,3 +988,17 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     }
   }
 }
+
+.internkim-onboarding-sky-bg {
+  background:
+    radial-gradient(circle at 18% 6%, #2f76cd 0, transparent 50%),
+    radial-gradient(circle at 92% 96%, #083b80 0, transparent 52%),
+    #0e59b3;
+}
+
+.dark .internkim-onboarding-sky-bg {
+  background:
+    radial-gradient(circle at 18% 6%, #1c5299 0, transparent 50%),
+    radial-gradient(circle at 92% 96%, #04204a 0, transparent 52%),
+    #0a3b7a;
+}

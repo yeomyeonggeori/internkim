@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { dataRoomText } from '$lib/data-room/text';
@@ -18,15 +20,26 @@
 	import MemberRemovalDialog from './member-removal-dialog.svelte';
 	import SettingsBlock from './settings-block.svelte';
 	import SettingsNote from './settings-note.svelte';
+	import { settingsRole } from './settings-role.svelte';
 	import { companySettingsText } from './text';
 
 	let { title, description }: { title?: string; description?: string } = $props();
 
 	const text = createPageText(companySettingsText);
 	const people = new CompanyPeopleState(text);
+	const role = settingsRole();
 	const circles = servesCompanies() ? new CompanyCirclesState(createPageText(dataRoomText)) : undefined;
 
 	let isInviteOpen = $state(false);
+
+	$effect(() => {
+		if (role.isLoading || !role.isAdmin) return;
+		if (page.url.searchParams.get('invite') !== '1') return;
+		isInviteOpen = true;
+		const nextURL = new URL(page.url);
+		nextURL.searchParams.delete('invite');
+		void goto(nextURL.pathname + nextURL.search + nextURL.hash, { replaceState: true, noScroll: true, keepFocus: true });
+	});
 	let asked = $state.raw<{ member: CompanyMember; dialog: MemberDialog }>();
 	let isAsking = $state(false);
 
