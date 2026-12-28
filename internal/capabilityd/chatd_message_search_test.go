@@ -303,19 +303,9 @@ func TestMessageContextOutsideAConversationIsRefusedRatherThanAnsweredEmpty(test
 }
 
 func TestMessageDeleteApprovalPreviewQuotesTheTargets(testContext *testing.T) {
-	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/v1/platform/buzz/message.search" {
-			http.NotFound(writer, request)
-			return
-		}
-		json.NewEncoder(writer).Encode(chatdMessageSearchResponse{Candidates: []chatdMessageSearchCandidate{
-			{MessageID: "m1", Text: "2026년에 SaaS를 만든다고? 제가 드리는 최고의 조언", AuthoredByAssistant: true},
-		}})
-	}))
-	defer chatdServer.Close()
+	chatd := chatdHolding(chatdMessageSearchCandidate{MessageID: "m1", Text: "2026년에 SaaS를 만든다고? 제가 드리는 최고의 조언", AuthoredByAssistant: true})
 
-	service := Service{Configuration: Configuration{ChatdEndpoint: chatdServer.URL, ChatdPlatform: "buzz"}}
-	response, errorValue := service.resolveMessageDeleteTarget(context.Background(), capabilities.ToolInvokeRequest{
+	response, errorValue := channelService(testContext, chatd).resolveMessageDeleteTarget(context.Background(), capabilities.ToolInvokeRequest{
 		ToolName: "message_delete",
 		Input:    json.RawMessage(`{"messageIDs":["m1"]}`),
 		Context:  capabilities.ToolInvokeContext{Platform: "buzz", RequesterPlatformUserID: "requester-pubkey"},
@@ -396,7 +386,7 @@ func TestAMessageIsChangedWithTheEyesOfWhoeverAsked(t *testing.T) {
 	callers := map[bool]func(string, string) capabilities.ToolInvokeRequest{false: throughTheAgent, true: askedThroughTheAPI}
 	for toolName, input := range changes {
 		for isTheRequestersOwnCall, calling := range callers {
-			chatd := answering(`{}`)
+			chatd := chatdHolding(chatdMessageSearchCandidate{MessageID: "said-in-private"})
 
 			answered, errorValue := channelService(t, chatd).invokePlatformMessageTool(context.Background(), calling(toolName, input))
 

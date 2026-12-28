@@ -1662,7 +1662,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'platform_message',
     policyResource: 'tool:message_delete',
-    description: 'Permanently delete exact message IDs from message_search. You may delete yours, the assistant\'s, or anyone\'s if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list.',
+    description: 'Permanently delete exact message IDs from message_search. You may delete yours, the assistant\'s, or anyone\'s if you hold the channel admin role. List only the exact messages the user asked to remove; when several search matches quote or mention the same text, pick the one message that is the target itself, never the whole match list. Deleting a message that starts a thread also deletes every reply under it. A call that does not list those replies deletes nothing and names them, so the user can say whether they go too.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageDeleteInputSchema,

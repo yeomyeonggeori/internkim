@@ -260,13 +260,7 @@ func TestEveryTargetRouteIsCoveredByAFixture(t *testing.T) {
 }
 
 func TestTheMessageDeleteTargetRouteAnswersOnItsOwnPath(t *testing.T) {
-	chatdServer := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		json.NewEncoder(writer).Encode(chatdMessageSearchResponse{Candidates: []chatdMessageSearchCandidate{
-			{MessageID: "m1", Text: "중복으로 올라간 공지", AuthoredByAssistant: true},
-		}})
-	}))
-	defer chatdServer.Close()
-	service := Service{Configuration: Configuration{ChatdEndpoint: chatdServer.URL, ChatdPlatform: "buzz"}}
+	service := channelService(t, chatdHolding(chatdMessageSearchCandidate{MessageID: "m1", Text: "중복으로 올라간 공지", AuthoredByAssistant: true}))
 	requestBody := `{"input":{"messageIDs":["m1"]},"context":{"requesterEmail":"member@example.com","requesterPlatformUserID":"requester-pubkey","platform":"buzz"}}`
 	request := httptest.NewRequest(http.MethodPost, "/v1/tools/message_delete/target.resolve", strings.NewReader(requestBody))
 	responseRecorder := httptest.NewRecorder()
