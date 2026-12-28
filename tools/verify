@@ -455,10 +455,11 @@ GROUPS = [
             "tools/prepare-buzz-relay",
             "tools/render-company-runtime",
             "tools/test-native-install",
+            "tools/build-worker-programs",
             "supabase/functions/_shared/*",
             ".dependency/*",
         ],
-        [["go", "build", "./..."], ["go", "vet", "./..."], ["go", "test", "./..."]],
+        [["go", "build", "./..."], ["tools/build-worker-programs"], ["go", "vet", "./..."], ["go", "test", "./..."]],
         fills_the_machine=True,
     ),
     Group(

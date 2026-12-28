@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/coder/websocket"
+	"github.com/yeomyeonggeori/internkim/internal/headersocket"
 )
 
 const devtoolsMessageLimit = 64 << 20
@@ -55,7 +56,7 @@ func dialDevtools(ctx context.Context, browser DeviceBrowser) (*devtoolsConnecti
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	socket, _, errorValue := websocket.Dial(ctx, socketURL, &websocket.DialOptions{HTTPHeader: browser.DevtoolsHeader()})
+	socket, errorValue := headersocket.Dial(ctx, socketURL, browser.DevtoolsHeader())
 	if errorValue != nil {
 		return nil, fmt.Errorf("the device browser's DevTools socket could not be opened: %w", errorValue)
 	}

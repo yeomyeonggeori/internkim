@@ -10,7 +10,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"syscall"
 )
 
 type Ownership struct {
@@ -175,7 +174,7 @@ func (extracting *extraction) extractFile(destination string, header *tar.Header
 	if errorValue := removeExisting(destination); errorValue != nil {
 		return errorValue
 	}
-	file, errorValue := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+	file, errorValue := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errorValue != nil {
 		return errorValue
 	}

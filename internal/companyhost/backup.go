@@ -10,9 +10,9 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
+	"github.com/yeomyeonggeori/internkim/internal/filelock"
 	"github.com/yeomyeonggeori/internkim/internal/hostbackup"
 	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
@@ -275,7 +275,7 @@ func holdTheBackupLock(directoryPath string) (func(), error) {
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	if errorValue := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); errorValue != nil {
+	if errorValue := filelock.Try(lock); errorValue != nil {
 		lock.Close()
 		return nil, fmt.Errorf("another backup or restore is running on this computer; it holds %s", lock.Name())
 	}
