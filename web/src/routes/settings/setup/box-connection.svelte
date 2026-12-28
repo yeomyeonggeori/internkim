@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PageNotice from '$lib/components/page-notice.svelte';
+	import { Badge } from '$lib/components/ui/badge';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -9,7 +10,6 @@
 	import BoxCompanyKey from './box-company-key.svelte';
 	import type { BoxList } from './box-list-state.svelte';
 	import { exactMoment } from './box-moment';
-	import BoxPairing from './box-pairing.svelte';
 	import CloudKimOffer from './cloud-kim-offer.svelte';
 	import ConnectedBox from './connected-box.svelte';
 	import { followHandedCodes } from './follow-handed-codes';
@@ -44,7 +44,10 @@
 		{#if list.hasSeveralBoxes}
 			<SettingsNote>{newestBackupAt ? text.newestBackup.replace('{when}', exactMoment(newestBackupAt)) : text.noBackupYet}</SettingsNote>
 		{/if}
+	{:else}
+		<SettingsRow icon={MonitorIcon} title={text.foundBox} description={text.connectToStart}>
+			{#snippet tags()}<Badge variant="secondary">{text.notConnectedBadge}</Badge>{/snippet}
+		</SettingsRow>
 	{/if}
-	<BoxPairing {list} />
 	{#if list.boxes.offersCloudKim}<CloudKimOffer {list} />{/if}
 {/if}
