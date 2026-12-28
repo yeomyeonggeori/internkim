@@ -67,6 +67,11 @@
 	import { keepDeviceTimeZoneSaved } from '$lib/time-zone/device-time-zone-sync';
 	import { createLazyComponent, createLazyModule, LazyComponentView } from '$lib/lazy';
 	import NavigationProgressBar from '$lib/ux/navigation-progress-bar.svelte';
+	import {
+		isOnboardingCompleted,
+		isPreviewRequested,
+		shouldShowFirstRunOnboarding
+	} from '$lib/onboarding/first-run-state';
 	import { memberPresence } from '$lib/messenger/member-presence.svelte';
 	import { workspaceIdentityKey } from '$lib/workspace-identity';
 
@@ -75,6 +80,7 @@
 	const buzzIdentityGate = createLazyComponent(() => import('$lib/components/buzz/buzz-identity-gate.svelte'));
 	const appUpdateReadyDialog = createLazyComponent(() => import('$lib/native-shell/app-update-ready-dialog.svelte'));
 	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
+	const firstRunOnboarding = createLazyComponent(() => import('$lib/onboarding/first-run-onboarding.svelte'));
 
 
 	let { children, data } = $props();
@@ -89,6 +95,9 @@
 	const isMorePage = $derived(!isKnownSignedOut && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
 
 	onNavigate((navigation) => {
+		if (navigation.to && isPreviewRequested(navigation.to.url.search)) {
+			isOnboardingPreviewDismissed = false;
+		}
 		const direction = moreNavigationDirection(navigation.from?.url.pathname ?? '', navigation.to?.url.pathname ?? '', moreItemHrefs);
 		if (!direction || !document.startViewTransition || !matchMedia('(max-width: 639px)').matches) return;
 		const root = document.documentElement;
@@ -101,7 +110,24 @@
 			void transition.finished.finally(() => delete root.dataset.navigationDirection);
 		});
 	});
+	const isNativeOnInit = browser && isNativeShell();
 	let needsLegacyIdentity = $state(false);
+	let isOnboardingReady = $state(isNativeOnInit);
+	let isOnboardingDismissed = $state(isNativeOnInit ? isOnboardingCompleted() : false);
+	let isOnboardingPreviewDismissed = $state(false);
+	const isPreviewRequestedNow = $derived(!isOnboardingPreviewDismissed && isPreviewRequested(page.url.search));
+	const showFirstRunOnboarding = $derived(
+		shouldShowFirstRunOnboarding({
+			isBrowser: isOnboardingReady,
+			isNativeApp: isNativeShell(),
+			isEmbedded: isEmbeddedFrame(),
+			isSignedIn,
+			usesAuthGate: usesWebAuthGate(page.url.pathname),
+			isCompleted: isOnboardingDismissed,
+			forcePreview: isPreviewRequestedNow
+		})
+	);
+	const showOnboardingCover = $derived(showFirstRunOnboarding || (!isEmbeddedFrame() && isPreviewRequestedNow));
 	let attendanceSessionKey = '';
 	let widgetSuppliedEmail = '';
 	$effect(() => setPersonNameCompanyLocale(data.companyLocale ?? ''));
@@ -200,6 +226,8 @@
 	onMount(watchCentralBuzzIdentity);
 	onMount(() => {
 		needsLegacyIdentity = !isSupabaseConfigured();
+		isOnboardingDismissed = isOnboardingCompleted();
+		isOnboardingReady = true;
 		initializeLocale();
 		let cancelDeferredPicture = () => {};
 		if (data.session?.authenticated) {
@@ -298,6 +326,15 @@
 	function currentReturnPath() {
 		return page.url.pathname + page.url.search;
 	}
+
+	function handleOnboardingComplete() {
+		isOnboardingDismissed = true;
+		isOnboardingPreviewDismissed = true;
+		if (!browser || !isPreviewRequested(page.url.search)) return;
+		const next = new URL(page.url);
+		next.searchParams.delete('onboarding');
+		void goto(next.pathname + next.search + next.hash, { replaceState: true, noScroll: true, keepFocus: true });
+	}
 </script>
 
 {#snippet contained()}
@@ -337,6 +374,25 @@
 	<EffectErrorBoundary region="identity enrollment">
 		<LazyComponentView loader={buzzIdentityGate} props={{}} />
 	</EffectErrorBoundary>
+{/if}
+{#if showFirstRunOnboarding}
+	<EffectErrorBoundary region="first-run onboarding">
+		<LazyComponentView loader={firstRunOnboarding} props={{ onComplete: handleOnboardingComplete }}>
+			{#snippet fallback()}
+				<div
+					aria-hidden="true"
+					class="internkim-onboarding-sky-bg fixed inset-0"
+					style="z-index: var(--layer-panel);"
+				></div>
+			{/snippet}
+		</LazyComponentView>
+	</EffectErrorBoundary>
+{:else if showOnboardingCover}
+	<div
+		aria-hidden="true"
+		class="internkim-onboarding-sky-bg fixed inset-0"
+		style="z-index: var(--layer-panel);"
+	></div>
 {/if}
 
 <Tooltip.Provider>
