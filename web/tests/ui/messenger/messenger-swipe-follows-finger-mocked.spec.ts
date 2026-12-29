@@ -81,11 +81,12 @@ async function tapWithNewFinger(target: Locator) {
 	await touch(target, 'pointerup', 40, 12);
 }
 
-async function openChannelListByButton(page: Page): Promise<Locator> {
-	await page.getByRole('button', { name: '채널 목록 열기' }).click();
-	const channelList = page.getByRole('dialog', { name: '채널' });
-	await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
-	return channelList;
+function fullScreenChannelList(page: Page): Locator {
+	return page.locator('[data-messenger-channel-list]');
+}
+
+function conversationPaneOf(page: Page): Locator {
+	return page.locator('header', { has: page.getByRole('button', { name: '대화 검색' }) }).locator('xpath=..');
 }
 
 async function leftEdgeOf(locator: Locator): Promise<number> {
@@ -95,22 +96,23 @@ async function leftEdgeOf(locator: Locator): Promise<number> {
 }
 
 test.describe('a swipe on a phone follows the finger', () => {
-	test('the channel list slides in as far as the finger has moved and opens on release', async ({ page }) => {
+	test('the conversation slides off to reveal the full-screen channel list and opens it on release', async ({ page }) => {
 		await openChannelOnPhone(page);
 		const start = page.getByText(laterText, { exact: true });
+		const channelList = fullScreenChannelList(page);
+		const conversationPane = conversationPaneOf(page);
+		await expect(channelList).toBeHidden();
 
 		await dragTo(start, 4, 124);
-		const channelList = page.getByRole('dialog', { name: '채널' });
 		await expect(channelList).toBeVisible();
-		const width = (await channelList.boundingBox())?.width ?? 0;
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(-width + 120, 0);
-		const overlay = page.locator('[data-slot="sheet-overlay"]');
-		await expect.poll(async () => Number(await overlay.evaluate((element) => getComputedStyle(element).opacity))).toBeCloseTo(120 / width, 1);
+		await expect.poll(() => leftEdgeOf(conversationPane)).toBeCloseTo(120, 0);
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/channel-list-mid-swipe.png` });
 
-		await touch(start, 'pointerup', 124 + width / 2);
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+		await touch(start, 'pointerup', 124 + screenWidth / 2);
+		await expect(channelList).toBeVisible();
+		await expect(conversationPane).toBeHidden();
+		await expect(page).toHaveURL(/\/messenger\/?$/);
 	});
 
 	test('the channel list goes back when the finger lets go early', async ({ page }) => {
@@ -120,38 +122,41 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await dragTo(start, 4, 64);
 		await touch(start, 'pointerup', 64);
 
-		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
+		await expect(fullScreenChannelList(page)).toBeHidden();
 	});
 
 	test('a channel list swipe whose finger never lifted settles open once the next touch lands past half', async ({ page }) => {
 		await openChannelOnPhone(page);
 		const start = page.getByText(laterText, { exact: true });
+		const channelList = fullScreenChannelList(page);
+		const conversationPane = conversationPaneOf(page);
 
 		await dragTo(start, 4, 220);
-		const channelList = page.getByRole('dialog', { name: '채널' });
 		await expect(channelList).toBeVisible();
-		await tapWithNewFinger(channelList);
+		await tapWithNewFinger(conversationPane);
 
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+		await expect(channelList).toBeVisible();
+		await expect(conversationPane).toBeHidden();
 	});
 
 	test('a channel list swipe whose finger never lifted settles closed short of half, and the next swipe opens it fully', async ({ page }) => {
 		await openChannelOnPhone(page);
 		const start = page.getByText(laterText, { exact: true });
-		const channelList = page.getByRole('dialog', { name: '채널' });
+		const channelList = fullScreenChannelList(page);
+		const conversationPane = conversationPaneOf(page);
 
 		await dragTo(start, 4, 64);
 		await expect(channelList).toBeVisible();
-		await tapWithNewFinger(channelList);
-		await expect(channelList).toHaveCount(0);
+		await tapWithNewFinger(conversationPane);
+		await expect(channelList).toBeHidden();
 
 		await dragTo(start, 4, 124, 16, 13);
-		const width = (await channelList.boundingBox())?.width ?? 0;
-		await touch(start, 'pointerup', 124 + width / 2, 13);
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
+		await touch(start, 'pointerup', 124 + screenWidth / 2, 13);
+		await expect(channelList).toBeVisible();
+		await expect(conversationPane).toBeHidden();
 	});
 
-	test('closing the channel list opened by a swipe leaves the composer without focus', async ({ page }) => {
+	test('returning to the channel list by swipe or button leaves the composer without focus', async ({ page }) => {
 		await openChannelOnPhone(page);
 		const composer = page.getByRole('combobox').first();
 		await composer.focus();
@@ -160,72 +165,17 @@ test.describe('a swipe on a phone follows the finger', () => {
 
 		await dragTo(start, 4, 220);
 		await touch(start, 'pointerup', 220);
-		const channelList = page.getByRole('dialog', { name: '채널' });
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
-		await page.keyboard.press('Escape');
-
-		await expect(channelList).toHaveCount(0);
+		await expect(fullScreenChannelList(page)).toBeVisible();
 		await expect(composer).not.toBeFocused();
-	});
 
-	test('closing the channel list opened by its button leaves the composer without focus, and a focused button gets focus back', async ({ page }) => {
-		await openChannelOnPhone(page);
-		const composer = page.getByRole('combobox').first();
-		const trigger = page.getByRole('button', { name: '채널 목록 열기' });
-		const channelList = page.getByRole('dialog', { name: '채널' });
+		await fullScreenChannelList(page).getByRole('button', { name: '스와이프 채널', exact: true }).click();
+		await expect(fullScreenChannelList(page)).toBeHidden();
 		await composer.focus();
 		await expect(composer).toBeFocused();
 
-		await trigger.dispatchEvent('click');
-		await expect(channelList).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(channelList).toHaveCount(0);
+		await page.getByRole('button', { name: '채널 목록 열기' }).click();
+		await expect(fullScreenChannelList(page)).toBeVisible();
 		await expect(composer).not.toBeFocused();
-
-		await trigger.focus();
-		await trigger.dispatchEvent('click');
-		await expect(channelList).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(channelList).toHaveCount(0);
-		await expect(trigger).toBeFocused();
-	});
-
-	test('the channel list stays open after a short slow swipe toward its edge', async ({ page }) => {
-		await openChannelOnPhone(page);
-		const channelList = await openChannelListByButton(page);
-		const width = (await channelList.boundingBox())?.width ?? 0;
-
-		await slideSheet(channelList, -width * 0.4, 0, 50);
-
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
-	});
-
-	test('the channel list closes after a slow swipe past half its width', async ({ page }) => {
-		await openChannelOnPhone(page);
-		const channelList = await openChannelListByButton(page);
-		const width = (await channelList.boundingBox())?.width ?? 0;
-
-		await slideSheet(channelList, -width * 0.6, 0, 50);
-
-		await expect(channelList).toHaveCount(0);
-	});
-
-	test('the channel list closes after a quick short flick toward its edge', async ({ page }) => {
-		await openChannelOnPhone(page);
-		const channelList = await openChannelListByButton(page);
-
-		await slideSheet(channelList, -80, 0, 8);
-
-		await expect(channelList).toHaveCount(0);
-	});
-
-	test('the channel list stays open while a finger scrolls it up and down', async ({ page }) => {
-		await openChannelOnPhone(page);
-		const channelList = await openChannelListByButton(page);
-
-		await slideSheet(channelList, -60, 180, 16);
-
-		await expect.poll(() => leftEdgeOf(channelList)).toBeCloseTo(0, 0);
 	});
 
 	test('the thread slides off over the channel still drawn beneath it', async ({ page }) => {

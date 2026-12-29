@@ -155,6 +155,16 @@ function inboxPanel(page: Page) {
 	return page.getByRole('complementary', { name: '수신함' });
 }
 
+function fullScreenChannelList(page: Page) {
+	return page.locator('[data-messenger-channel-list]');
+}
+
+async function openPhoneInbox(page: Page) {
+	await expect(fullScreenChannelList(page)).toBeVisible();
+	await fullScreenChannelList(page).getByRole('button', { name: '수신함', exact: true }).click();
+	await expect(inboxPanel(page)).toBeVisible();
+}
+
 test('the inbox opens first on desktop with the newest item already shown instead of an empty picker', async ({ page }) => {
 	const fixture = await openMessenger(page, 1280);
 
@@ -241,6 +251,7 @@ for (const width of everyScreen) {
 	test(`an inbox that did not load says so, waits beside nothing, and comes back on retry at ${width}px`, async ({ page }) => {
 		const fixture = new FailingInboxFixture();
 		await openMessenger(page, width, fixture);
+		if (width < 640) await openPhoneInbox(page);
 
 		const panel = inboxPanel(page);
 		await expect(panel.getByRole('alert')).toHaveText('수신함을 불러오지 못했습니다');
@@ -449,6 +460,7 @@ test('a tapped message notification leaves the open inbox for its conversation',
 
 test('a tapped notification for a thread reply opens that thread at the reply', async ({ page }) => {
 	await openMessenger(page, 390);
+	await openPhoneInbox(page);
 	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(3);
 
 	await page.evaluate(async () => {
@@ -490,27 +502,36 @@ test('a notification for a channel message opens the channel without a thread', 
 	await expect(page.getByRole('region', { name: '글타래' })).toHaveCount(0);
 });
 
-test('on a phone the inbox fills the screen until an entry is chosen', async ({ page }) => {
+test('on a phone messenger opens to the full-screen channel list and can open the inbox or a channel', async ({ page }) => {
 	await openMessenger(page, 390);
-	const panel = inboxPanel(page);
-	await expect(panel).toBeVisible();
+	await expect(fullScreenChannelList(page)).toBeVisible();
+	await expect(inboxPanel(page)).toBeHidden();
 
+	await openPhoneInbox(page);
+	const panel = inboxPanel(page);
 	await panel.locator('[data-inbox-entry="direct-1"]').click();
 
 	await expect(panel).toBeHidden();
 	await expect(page.getByText('감사합니다').first()).toBeVisible();
+
+	await page.getByRole('button', { name: '채널 목록 열기' }).click();
+	await expect(fullScreenChannelList(page)).toBeVisible();
+	await expect(page).toHaveURL(/\/messenger\/?$/);
 });
 
-test('on a phone a swipe to the right across the inbox opens the channel list', async ({ page }) => {
+test('on a phone a swipe to the right across the inbox returns to the full-screen channel list', async ({ page }) => {
 	await openMessenger(page, 390);
+	await openPhoneInbox(page);
 
-	await swipeSideways(inboxPanel(page).locator('[data-inbox-entry="direct-1"]'), 2, 160);
+	await swipeSideways(inboxPanel(page).locator('[data-inbox-entry="direct-1"]'), 2, 220);
 
-	await expect(page.getByRole('dialog', { name: '채널' })).toBeVisible();
+	await expect(fullScreenChannelList(page)).toBeVisible();
+	await expect(inboxPanel(page)).toBeHidden();
 });
 
 test('on a phone a mention in a channel opens in the channel among its neighbours', async ({ page }) => {
 	await openMessenger(page, 390);
+	await openPhoneInbox(page);
 
 	await inboxPanel(page).locator('[data-inbox-entry="mention-1"]').click();
 
@@ -521,6 +542,7 @@ test('on a phone a mention in a channel opens in the channel among its neighbour
 
 test('on a phone a thread reply still opens its thread', async ({ page }) => {
 	await openMessenger(page, 390);
+	await openPhoneInbox(page);
 
 	await inboxPanel(page).locator('[data-inbox-entry="reply-1"]').click();
 
@@ -536,6 +558,7 @@ class ConversationSearchFixture extends MessengerInboxFixture {
 
 test('on a phone a chosen search result closes the search and shows its message', async ({ page }) => {
 	await openMessenger(page, 390, new ConversationSearchFixture());
+	await openPhoneInbox(page);
 	await inboxPanel(page).locator('[data-inbox-entry="mention-1"]').click();
 	await page.getByRole('button', { name: '대화 검색' }).click();
 	const search = page.getByRole('complementary', { name: '대화 검색' });
@@ -548,6 +571,7 @@ test('on a phone a chosen search result closes the search and shows its message'
 
 test('on a phone dragging the search results puts the keyboard away', async ({ page }) => {
 	await openMessenger(page, 390, new ConversationSearchFixture());
+	await openPhoneInbox(page);
 	await inboxPanel(page).locator('[data-inbox-entry="mention-1"]').click();
 	await page.getByRole('button', { name: '대화 검색' }).click();
 	const search = page.getByRole('complementary', { name: '대화 검색' });
@@ -583,16 +607,45 @@ for (const width of everyScreen) {
 	});
 }
 
-test('on a phone the conversation behind the inbox is not marked read', async ({ page }) => {
+test('on a phone the conversation behind the channel list or inbox is not marked read', async ({ page }) => {
 	const fixture = await openMessenger(page, 390);
-	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(3);
-	await expect.poll(() => fixture.requested.has('person.messages.list')).toBe(true);
-	await page.waitForTimeout(1000);
+	await expect(fullScreenChannelList(page)).toBeVisible();
+	await page.waitForTimeout(500);
+	expect(fixture.marks).toEqual([]);
 
+	await openPhoneInbox(page);
+	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(3);
+	await page.waitForTimeout(500);
 	expect(fixture.marks).toEqual([]);
 
 	await inboxPanel(page).locator('[data-inbox-entry="mention-1"]').click();
 	await expect.poll(() => fixture.marks.map((mark) => mark.conversationID)).toContain('channel-1');
+});
+
+test('switching away to another app tab and returning to messenger restores the last channel', async ({ page }) => {
+	await openMessenger(page, 390);
+	await fullScreenChannelList(page).getByRole('button', { name: '광장', exact: true }).click();
+	await expect(page.getByText('배포 일정 공유드려요').first()).toBeVisible();
+
+	await page.getByRole('navigation').getByRole('link', { name: '업무' }).click();
+	await expect(page).toHaveURL(/\/task/);
+
+	await page.getByRole('navigation').getByRole('link', { name: '메신저' }).click();
+	await expect(page.getByText('배포 일정 공유드려요').first()).toBeVisible();
+	await expect(fullScreenChannelList(page)).toBeHidden();
+});
+
+test('on desktop returning to messenger restores the chosen inbox entry', async ({ page }) => {
+	await openMessenger(page, 1280);
+	await inboxPanel(page).locator('[data-inbox-entry="direct-1"]').click();
+	await expect(page.getByText('감사합니다').last()).toBeVisible();
+
+	await page.getByRole('link', { name: '업무' }).click();
+	await expect(page).toHaveURL(/\/task/);
+
+	await page.getByRole('link', { name: '메신저' }).click();
+	await expect(inboxPanel(page)).toBeVisible();
+	await expect(page.getByText('감사합니다').last()).toBeVisible();
 });
 
 test('a thread opened in its channel is read through its latest reply, apart from the channel', async ({ page }) => {
@@ -635,6 +688,7 @@ for (const width of everyScreen) {
 		const fixture = new MessengerInboxFixture();
 		fixture.hold('person.inbox.list');
 		await openMessenger(page, width, fixture);
+		if (width < 640) await openPhoneInbox(page);
 		await expect.poll(() => fixture.requested.has('person.inbox.list')).toBe(true);
 		await expect(inboxPanel(page).getByRole('status')).toBeVisible();
 		await captureInbox(page, `inbox-${width}-pending`);

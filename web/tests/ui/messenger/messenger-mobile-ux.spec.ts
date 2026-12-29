@@ -24,12 +24,12 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 568, height: 320 }
 			const box = await front.boundingBox();
 			expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
 			await page.getByRole('button', { name: '채널 목록 열기' }).dispatchEvent('click');
-			await expect(page.getByRole('dialog', { name: '채널' })).toBeVisible();
+			await expect(page.locator('[data-messenger-channel-list]')).toBeVisible();
 			expect(await front.evaluate(element => { const rect = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)); })).toBe(true);
 			const output = process.env.MOBILE_UX_SCREENSHOTS;
 			if (output) await page.screenshot({ path: `${output}/toast-${viewport.width}.png` });
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('dialog', { name: '채널' })).toBeHidden();
+			await page.locator('[data-messenger-channel-list]').getByRole('button', { name: '모바일 화면에서 긴 채널 이름도 안전하게 표시하는 대화', exact: true }).click();
+			await expect(page.locator('[data-messenger-channel-list]')).toBeHidden();
 			if (viewport.width === narrowestWidth) {
 				await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 				await page.evaluate(() => {
@@ -533,22 +533,23 @@ async function dragConversation(page: Page, clientYs: number[]) {
 test.describe('swiping the conversation on a phone', () => {
 	test('a swipe to the right from the screen edge opens the channel list', async ({ page }) => {
 		await openConversation(page, 390);
-		await swipeSideways(page.getByText(conversationMessage, { exact: true }), 2, 160);
-		await expect(page.getByRole('dialog', { name: '채널' })).toBeVisible();
+		await swipeSideways(page.getByText(conversationMessage, { exact: true }), 2, 220);
+		await expect(page.locator('[data-messenger-channel-list]')).toBeVisible();
+		await expect(page.getByText(conversationMessage, { exact: true })).toBeHidden();
 	});
 
 	test('a swipe to the left leaves the channel list closed', async ({ page }) => {
 		await openConversation(page, 390);
 		await swipeSideways(page.getByText(conversationMessage, { exact: true }), 300, 140);
 		await page.waitForTimeout(300);
-		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
+		await expect(page.locator('[data-messenger-channel-list]')).toBeHidden();
 	});
 
 	test('a short swipe to the right leaves the channel list closed', async ({ page }) => {
 		await openConversation(page, 390);
 		await swipeSideways(page.getByText(conversationMessage, { exact: true }), 100, 130);
 		await page.waitForTimeout(300);
-		await expect(page.getByRole('dialog', { name: '채널' })).toHaveCount(0);
+		await expect(page.locator('[data-messenger-channel-list]')).toBeHidden();
 	});
 });
 
