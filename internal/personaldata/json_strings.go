@@ -23,7 +23,7 @@ func (substitutions *Substitutions) UnmaskJSON(document []byte) []byte {
 }
 
 func (masker Masker) mightHoldAValue(literal []byte) bool {
-	return len(masker.companyRuleKinds) > 0 || containsKeyMarker(literal) || hasEnoughDigitsForAValue(literal)
+	return len(masker.companyRuleKinds) > 0 || bytes.Contains(literal, []byte(`\u`)) || containsKeyMarker(literal) || hasEnoughDigitsForAValue(literal)
 }
 
 func hasEnoughDigitsForAValue(literal []byte) bool {
