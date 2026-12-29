@@ -1,1 +1,5 @@
-export type ReturnPlace = { isInboxOpen: boolean; chosenInboxEntryID: string | undefined };
+export type ReturnPlace = {
+	isInboxOpen: boolean;
+	chosenInboxEntryID: string | undefined;
+	isShowingChannelListOnPhone: boolean;
+};

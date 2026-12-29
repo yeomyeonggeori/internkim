@@ -1,64 +1,67 @@
 import {
 	swipeSettleMilliseconds,
-	swipeSettleFade,
 	swipeSettleTransition,
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
+import { blurTypingElement } from '$lib/components/channel/keyboard-dismissal';
 
-type SheetPlacement = { hiddenFraction: number; isSettling: boolean };
+type ListSwipePlacement = { progress: number; isSettling: boolean };
 
 export type ChannelListSwipeActions = {
-	open: () => void;
-	close: () => void;
+	leave: () => void;
 	disabled: boolean;
 };
 
+const listParallaxPercent = 30;
+
 export class ChannelListSwipe {
-	sheetElement = $state<HTMLElement | null>(null);
-	#placement = $state<SheetPlacement | undefined>(undefined);
+	containerElement = $state<HTMLElement | null>(null);
+	#placement = $state<ListSwipePlacement | undefined>(undefined);
 	#settleTimer: ReturnType<typeof setTimeout> | undefined;
 
-	readonly sheetStyle = $derived.by((): string | undefined => {
+	readonly isRevealingList = $derived(this.#placement !== undefined);
+
+	readonly foregroundStyle = $derived.by((): string | undefined => {
 		const placement = this.#placement;
 		if (!placement) return undefined;
 		const transition = placement.isSettling ? swipeSettleTransition : 'none';
-		return `transform: translateX(${-placement.hiddenFraction * 100}%); transition: ${transition}; animation-duration: 0s;`;
+		return `transform: translateX(${placement.progress * 100}%); transition: ${transition}; box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);`;
 	});
 
-	readonly overlayStyle = $derived.by((): string | undefined => {
+	readonly listStyle = $derived.by((): string | undefined => {
 		const placement = this.#placement;
 		if (!placement) return undefined;
-		const transition = placement.isSettling ? swipeSettleFade : 'none';
-		return `opacity: ${1 - placement.hiddenFraction}; transition: ${transition}; animation-duration: 0s;`;
+		const transition = placement.isSettling ? swipeSettleTransition : 'none';
+		const offsetPercent = -(1 - placement.progress) * listParallaxPercent;
+		return `transform: translateX(${offsetPercent}%); transition: ${transition};`;
 	});
 
 	swipeOptions(actions: ChannelListSwipeActions): FollowFingerSwipeOptions {
+		const travelPixels = () => this.containerElement?.offsetWidth || window.innerWidth;
 		return {
 			disabled: actions.disabled,
-			travelPixels: () => this.sheetElement?.offsetWidth || window.innerWidth,
+			travelPixels,
 			onStart: () => {
 				clearTimeout(this.#settleTimer);
-				this.#placement = { hiddenFraction: 1, isSettling: false };
-				actions.open();
+				blurTypingElement();
+				this.#placement = { progress: 0, isSettling: false };
 			},
 			onMove: (progress) => {
-				this.#placement = { hiddenFraction: 1 - progress, isSettling: false };
+				this.#placement = { progress, isSettling: false };
 			},
-			onEnd: (shouldOpen) => {
-				this.#placement = {
-					hiddenFraction: shouldOpen ? 0 : 1,
-					isSettling: true
-				};
+			onEnd: (shouldLeave) => {
+				this.#placement = { progress: shouldLeave ? 1 : 0, isSettling: true };
 				this.#settleTimer = setTimeout(() => {
-					if (shouldOpen) {
-						this.#placement = undefined;
-						return;
-					}
-					actions.close();
-					this.#settleTimer = setTimeout(() => (this.#placement = undefined), swipeSettleMilliseconds);
+					if (shouldLeave) actions.leave();
+					this.#placement = undefined;
 				}, swipeSettleMilliseconds);
 			}
 		};
+	}
+
+	reset(): void {
+		clearTimeout(this.#settleTimer);
+		this.#placement = undefined;
 	}
 
 	destroy(): void {

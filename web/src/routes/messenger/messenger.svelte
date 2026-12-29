@@ -9,6 +9,12 @@
 	import { inboxPlaceOf, inboxThreadRootOf } from './messenger-inbox-place';
 	import { linkedMessageIDOf, withoutLinkedMessage } from './messenger-linked-message';
 	import { initialChannelOf } from './messenger-initial-channel';
+	import {
+		forgetRememberedMessengerPlace,
+		initialMessengerPlaceOf,
+		readRememberedMessengerPlace,
+		rememberMessengerPlace
+	} from './messenger-session-place';
 	import type { ReturnPlace } from './messenger-return-place';
 	import MessengerInboxPlaceLink from './messenger-inbox-place-link.svelte';
 	import MessengerOfflineBanner from './messenger-offline-banner.svelte';
@@ -52,6 +58,7 @@
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import { channelText } from '$lib/i18n/channel-text';
@@ -181,9 +188,24 @@
 		if (isDestroyed || expectedGeneration !== cacheGeneration) return;
 		await inbox[mode]();
 	}
+	const isMobile = new IsMobile();
+	const singlePaneContainerWidth = 640;
+	const threePaneContainerWidth = 960;
+	let messengerWidth = $state(0);
+	const isWidthUnknown = $derived(messengerWidth === 0);
+	const isSinglePane = $derived(messengerWidth > 0 ? messengerWidth < singlePaneContainerWidth : isMobile.current);
+
 	const isInboxRememberedEmpty = remembersEmptyInbox();
-	let isInboxOpen = $state(servesCompanies() && !page.url.searchParams.has('channel') && !isInboxRememberedEmpty);
-	let chosenInboxEntryID = $state<string | undefined>(undefined);
+	const initialPlace = initialMessengerPlaceOf({
+		hasRequestedChannel: page.url.searchParams.has('channel'),
+		isSinglePane: isMobile.current,
+		canUseInbox: servesCompanies() && !isInboxRememberedEmpty,
+		remembered: readRememberedMessengerPlace()
+	});
+	let isInboxOpen = $state(initialPlace.isInboxOpen);
+	let isShowingChannelListOnPhone = $state(initialPlace.isShowingChannelListOnPhone);
+	let chosenInboxEntryID = $state<string | undefined>(initialPlace.rememberedInboxEntryID);
+	let revealedInboxEntryID = $state<string | undefined>(undefined);
 
 	let pendingEmptyInboxToast = false;
 	let revealsUnderway = $state(0);
@@ -202,9 +224,12 @@
 			return;
 		}
 		isChannelSheetOpen = false;
+		isShowingChannelListOnPhone = false;
+		channelListSwipe.reset();
 		pendingEmptyInboxToast = !inbox.hasLoaded;
 		if (!isInboxOpen) inbox.forgetReadInView();
 		isInboxOpen = true;
+		rememberMessengerPlace({ kind: 'inbox', entryID: chosenInboxEntryID });
 		if (!isSinglePane && hasLoadedConversations && inbox.visibleEntries.length > 0) {
 			const current = chosenInboxEntryID ? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID) : undefined;
 			const next = current ?? previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
@@ -213,20 +238,40 @@
 		void reloadInbox('refresh');
 	}
 
+	function showChannelListOnPhone() {
+		blurTypingElement();
+		isInboxOpen = false;
+		isShowingChannelListOnPhone = true;
+		chosenInboxEntryID = undefined;
+		revealedInboxEntryID = undefined;
+		pendingEmptyInboxToast = false;
+		channelListSwipe.reset();
+		rememberMessengerPlace({ kind: 'channel-list' });
+		const url = withoutLinkedMessage(new URL(location.href));
+		url.searchParams.delete('channel');
+		replaceState(url, {});
+	}
+
 	export function returnPlace(): ReturnPlace {
-		return { isInboxOpen, chosenInboxEntryID };
+		return { isInboxOpen, chosenInboxEntryID, isShowingChannelListOnPhone };
 	}
 
 	export function returnTo(place: ReturnPlace) {
 		isInboxOpen = place.isInboxOpen;
 		chosenInboxEntryID = place.chosenInboxEntryID;
+		revealedInboxEntryID = undefined;
+		isShowingChannelListOnPhone = place.isShowingChannelListOnPhone;
 	}
 
 	function chooseChannel(channelID: string) {
 		isInboxOpen = false;
+		isShowingChannelListOnPhone = false;
 		chosenInboxEntryID = undefined;
+		revealedInboxEntryID = undefined;
 		pendingEmptyInboxToast = false;
+		channelListSwipe.reset();
 		selectChannel(channelID);
+		if (!isAgentDirectMessageID(channelID)) rememberMessengerPlace({ kind: 'channel', channelID });
 	}
 
 	let inboxRevealSequence = 0;
@@ -234,7 +279,14 @@
 	async function chooseInboxEntry(entry: InboxEntry) {
 		const sequence = ++inboxRevealSequence;
 		chosenInboxEntryID = entry.id;
-		if (isSinglePane) isInboxOpen = false;
+		revealedInboxEntryID = entry.id;
+		if (isSinglePane) {
+			isInboxOpen = false;
+			isShowingChannelListOnPhone = false;
+			rememberMessengerPlace({ kind: 'channel', channelID: entry.conversationID });
+		} else {
+			rememberMessengerPlace({ kind: 'inbox', entryID: entry.id });
+		}
 		const wasUnreadRoot = entry.isUnread && !entry.threadRootId;
 		const writing = inbox.markRead(entry);
 		if (
@@ -269,7 +321,10 @@
 		const entry = chosenInboxEntry;
 		if (!entry) return;
 		isInboxOpen = false;
+		isShowingChannelListOnPhone = false;
 		chosenInboxEntryID = undefined;
+		revealedInboxEntryID = undefined;
+		rememberMessengerPlace({ kind: 'channel', channelID: entry.conversationID });
 		await tick();
 		await channelView?.revealMessage(entry.id, inboxThreadRootOf(entry, conversationOf(entry.conversationID), true));
 	}
@@ -349,14 +404,8 @@
 		message: messagePerson
 	});
 
-	const isMobile = new IsMobile();
-	const singlePaneContainerWidth = 640;
-	const threePaneContainerWidth = 960;
-	let messengerWidth = $state(0);
-	const isWidthUnknown = $derived(messengerWidth === 0);
-	const isSinglePane = $derived(messengerWidth > 0 ? messengerWidth < singlePaneContainerWidth : isMobile.current);
-	const isChannelSidebarCollapsed = $derived(
-		isSinglePane || (isInboxOpen && messengerWidth > 0 && messengerWidth < threePaneContainerWidth)
+	const isMediumSheetCollapsed = $derived(
+		!isSinglePane && isInboxOpen && messengerWidth > 0 && messengerWidth < threePaneContainerWidth
 	);
 	const hiddenWhenCollapsedClass = $derived(
 		isInboxOpen
@@ -371,10 +420,21 @@
 	let isThreadOpen = $state(false);
 	const isThreadOpenOnPhone = $derived(isSinglePane && isThreadOpen);
 	const isChannelCoveredByInbox = $derived(isInboxOpen && (isSinglePane || chosenInboxEntryID === undefined));
+	const isChannelCovered = $derived(isChannelCoveredByInbox || (isSinglePane && isShowingChannelListOnPhone));
+	const isFullScreenListVisibleOnPhone = $derived(
+		isSinglePane && (isShowingChannelListOnPhone || channelListSwipe.isRevealingList)
+	);
 
 	$effect(() => {
-		if (isChannelSidebarCollapsed) return;
+		if (isMediumSheetCollapsed) return;
 		isChannelSheetOpen = false;
+	});
+
+	$effect(() => {
+		if (!isSinglePane && isShowingChannelListOnPhone) {
+			isShowingChannelListOnPhone = false;
+			if (activeID === undefined && hasLoadedConversations) selectInitialChannel(isConversationListSettled);
+		}
 	});
 
 	$effect(() => {
@@ -382,6 +442,11 @@
 		if (inbox.visibleEntries.length === 0) {
 			isInboxOpen = false;
 			chosenInboxEntryID = undefined;
+			revealedInboxEntryID = undefined;
+			if (isSinglePane) {
+				isShowingChannelListOnPhone = true;
+				rememberMessengerPlace({ kind: 'channel-list' });
+			}
 			if (pendingEmptyInboxToast) {
 				pendingEmptyInboxToast = false;
 				toast.info(inboxText.emptyToast);
@@ -390,9 +455,16 @@
 		}
 		pendingEmptyInboxToast = false;
 		if (isSinglePane || !hasLoadedConversations) return;
-		if (chosenInboxEntryID !== undefined && inbox.visibleEntries.some((entry) => entry.id === chosenInboxEntryID)) return;
-		const newest = previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
-		if (newest) void chooseInboxEntry(newest);
+		if (
+			chosenInboxEntryID !== undefined &&
+			revealedInboxEntryID === chosenInboxEntryID &&
+			inbox.visibleEntries.some((entry) => entry.id === chosenInboxEntryID)
+		) return;
+		const preferred = chosenInboxEntryID
+			? inbox.visibleEntries.find((entry) => entry.id === chosenInboxEntryID)
+			: undefined;
+		const next = preferred ?? previewableEntryOf(inbox.shown) ?? previewableEntryOf(inbox.visibleEntries);
+		if (next) void chooseInboxEntry(next);
 	});
 
 	function selectChannelFromSheet(channelID: string) {
@@ -455,28 +527,37 @@
 		conversationList.change(channelID, leftConversation);
 		if (activeID !== channelID) return;
 		const next = groupChannels[0] ?? conversations[0];
-		if (next) selectChannel(next.id);
+		if (next) chooseChannel(next.id);
+		else if (isSinglePane) showChannelListOnPhone();
 	}
 
 	async function showChannel(channelID: string) {
 		await conversationList.readChanged([channelID]);
-		selectChannel(channelID);
+		chooseChannel(channelID);
 	}
 
 	function selectInitialChannel(isListSettled = true) {
 		if (isDestroyed) return;
+		const hasRequestedChannel = page.url.searchParams.has('channel');
+		if (isSinglePane && isShowingChannelListOnPhone && !hasRequestedChannel) return;
 		const initial = initialChannelOf({
 			url: page.url,
 			conversations,
-			lastChannelID: loadLastChannelID(),
+			lastChannelID: initialPlace.rememberedChannelID ?? loadLastChannelID(),
 			firstChannel: groupChannels[0],
 			isListSettled
 		});
 		if (initial.kind === 'awaited' || !initial.conversation) return;
 		selectChannel(initial.conversation.id);
-		if (initial.kind !== 'requested') return;
-		if (initial.conversation.isHidden === true) bringBackHiddenConversation(initial.conversation.id);
-		void revealLinkedMessage(initial.linkedMessageID);
+		if (initial.kind === 'requested') {
+			isInboxOpen = false;
+			isShowingChannelListOnPhone = false;
+			if (!isAgentDirectMessageID(initial.conversation.id)) {
+				rememberMessengerPlace({ kind: 'channel', channelID: initial.conversation.id });
+			}
+			if (initial.conversation.isHidden === true) bringBackHiddenConversation(initial.conversation.id);
+			void revealLinkedMessage(initial.linkedMessageID);
+		}
 	}
 
 	afterNavigate((navigation) => {
@@ -484,8 +565,11 @@
 		const requestedID = requested?.searchParams.get('channel');
 		if (!requested || !requestedID) return;
 		isInboxOpen = false;
+		isShowingChannelListOnPhone = false;
 		chosenInboxEntryID = undefined;
-		if (activeID === undefined) return;
+		revealedInboxEntryID = undefined;
+		if (!isAgentDirectMessageID(requestedID)) rememberMessengerPlace({ kind: 'channel', channelID: requestedID });
+		if (!hasLoadedConversations) return;
 		void openRequestedChannel(requestedID, linkedMessageIDOf(requested));
 	});
 
@@ -587,7 +671,8 @@
 		toast.success(text.conversationHidden);
 		if (activeID !== conversation.id) return;
 		const next = groupChannels[0] ?? directMessages[0];
-		if (next) selectChannel(next.id);
+		if (next) chooseChannel(next.id);
+		else if (isSinglePane) showChannelListOnPhone();
 	}
 
 	const activeConversation = $derived(
@@ -609,7 +694,7 @@
 	});
 
 	$effect(() => {
-		breadcrumbMeta.value = isInboxOpen ? inboxText.inbox : (activeConversation?.name ?? '');
+		breadcrumbMeta.value = isSinglePane && isShowingChannelListOnPhone ? '' : isInboxOpen ? inboxText.inbox : (activeConversation?.name ?? '');
 		return () => {
 			breadcrumbMeta.value = '';
 		};
@@ -671,7 +756,7 @@
 	);
 
 	$effect(() => {
-		holdBackNotificationsFor(activeID).catch((failure: unknown) =>
+		holdBackNotificationsFor(isChannelCovered ? undefined : activeID).catch((failure: unknown) =>
 			console.warn('the shell is not holding back this conversation', failure)
 		);
 	});
@@ -709,7 +794,11 @@
 			isBrowseChannelsOpen = false;
 			isNewChannelOpen = false;
 			inbox.reset();
+			forgetRememberedMessengerPlace();
 			chosenInboxEntryID = undefined;
+			revealedInboxEntryID = undefined;
+			isShowingChannelListOnPhone = isSinglePane;
+			isInboxOpen = !isSinglePane && servesCompanies() && !remembersEmptyInbox();
 			mutedReady = loadMutedFor(cacheGeneration);
 			void reloadInbox('load', cacheGeneration);
 			void channelOrder.load();
@@ -741,7 +830,11 @@
 
 
 {#snippet channelListTrigger()}
-	{#if isChannelSidebarCollapsed || isWidthUnknown}
+	{#if isSinglePane}
+		<Button variant="ghost" size="icon-sm" class="shrink-0" aria-label={text.openChannelList} onclick={showChannelListOnPhone}>
+			<ChevronLeftIcon />
+		</Button>
+	{:else if isMediumSheetCollapsed || isWidthUnknown}
 		<Sheet.Trigger>
 			{#snippet child({ props })}
 				<Button {...props} variant="ghost" size="icon-sm" class={cn('shrink-0', isWidthUnknown && hiddenBesideChannelListClass)} aria-label={text.openChannelList}>
@@ -753,7 +846,7 @@
 {/snippet}
 
 <Sheet.Root bind:open={() => isChannelSheetOpen, setChannelSheetOpen}>
-	<SideSheet bind:ref={channelListSwipe.sheetElement} title={text.channelListTitle} description={text.channelListDescription} style={channelListSwipe.sheetStyle} overlayProps={{ style: channelListSwipe.overlayStyle, class: 'bg-black/40 backdrop-blur-none' }}>
+	<SideSheet title={text.channelListTitle} description={text.channelListDescription} overlayProps={{ class: 'bg-black/40 backdrop-blur-none' }}>
 		<MessengerChannelList
 			isLoading={isLoadingConversations && !hasLoadedConversations}
 			{activeID}
@@ -787,34 +880,57 @@
 				{reconnect}
 			/>
 		{/if}
-		<div class="flex min-h-0 w-full flex-1 flex-row overflow-hidden">
-			<MessengerChannelList
-				class={cn(isChannelSidebarCollapsed ? 'hidden' : 'border-r', isWidthUnknown && hiddenWhenCollapsedClass)}
-				isLoading={isLoadingConversations && !hasLoadedConversations}
-				{activeID}
-				inbox={inboxEntry}
-				{directMessages}
-				{groupChannels}
-				{muted}
-				{switchMuted}
-				{exportConversation}
-				{leaveChannel}
-				{archiveChannel}
-				{renameChannel}
-				hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
-				reportPartner={(conversation) => partnerReport.open(partnerReportTargetOf(conversation))}
-				blockPartner={(conversation) => blockConfirmation.ask(blockablePartnerOf(conversation))}
-				{openNewDirectMessage}
-				openNewChannel={canManageChannels ? openNewChannel : undefined}
-				openBrowseChannels={canManageChannels ? openBrowseChannels : undefined}
-				{openOnPlatform}
-				{channelOrder}
-				selectChannel={chooseChannel}
-			/>
+		<div bind:this={channelListSwipe.containerElement} class="relative flex min-h-0 w-full flex-1 flex-row overflow-hidden">
+			<div
+				data-messenger-channel-list
+				class={cn(
+					'flex min-h-0 flex-col',
+					isSinglePane
+						? isFullScreenListVisibleOnPhone
+							? channelListSwipe.isRevealingList
+								? 'absolute inset-0 z-0 w-full'
+								: 'w-full'
+							: 'hidden'
+						: isMediumSheetCollapsed
+							? 'hidden'
+							: 'shrink-0 border-r',
+					!isSinglePane && isWidthUnknown && hiddenWhenCollapsedClass
+				)}
+				style={isSinglePane ? channelListSwipe.listStyle : undefined}
+			>
+				<MessengerChannelList
+					class={isSinglePane ? 'w-full' : undefined}
+					isLoading={isLoadingConversations && !hasLoadedConversations}
+					activeID={isSinglePane ? undefined : activeID}
+					inbox={inboxEntry}
+					{directMessages}
+					{groupChannels}
+					{muted}
+					{switchMuted}
+					{exportConversation}
+					{leaveChannel}
+					{archiveChannel}
+					{renameChannel}
+					hideDirectMessage={canManageChannels ? hideDirectMessage : undefined}
+					reportPartner={(conversation) => partnerReport.open(partnerReportTargetOf(conversation))}
+					blockPartner={(conversation) => blockConfirmation.ask(blockablePartnerOf(conversation))}
+					{openNewDirectMessage}
+					openNewChannel={canManageChannels ? openNewChannel : undefined}
+					openBrowseChannels={canManageChannels ? openBrowseChannels : undefined}
+					{openOnPlatform}
+					{channelOrder}
+					selectChannel={chooseChannel}
+					sidebarWidth={isSinglePane ? '100%' : '16rem'}
+				/>
+			</div>
 			{#if isInboxOpen}
 				<div
-					class="remembered-empty-inbox:hidden flex min-h-0 w-full shrink-0 flex-col @[640px]/messenger:w-72 @[640px]/messenger:border-r @[720px]/messenger:w-80"
-					use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isChannelSidebarCollapsed })}
+					class={[
+						'remembered-empty-inbox:hidden flex min-h-0 w-full shrink-0 flex-col @[640px]/messenger:w-72 @[640px]/messenger:border-r @[720px]/messenger:w-80',
+						isSinglePane && channelListSwipe.isRevealingList && 'relative z-10 bg-background'
+					]}
+					style={isSinglePane ? channelListSwipe.foregroundStyle : undefined}
+					use:followFingerSwipe={channelListSwipe.swipeOptions({ leave: showChannelListOnPhone, disabled: !isSinglePane })}
 				>
 					<MessengerInbox
 						class="min-h-0 flex-1"
@@ -836,9 +952,15 @@
 				</div>
 			{/if}
 			<div
-				data-page-composer={isChannelCoveredByInbox ? 'covered' : 'open'}
-				class={['remembered-empty-inbox:flex flex min-h-0 min-w-0 flex-1 flex-col', isChannelCoveredByInbox && 'hidden']}
-				use:followFingerSwipe={channelListSwipe.swipeOptions({ open: () => setChannelSheetOpen(true), close: () => (isChannelSheetOpen = false), disabled: !isSinglePane || isThreadOpen })}
+				data-page-composer={isChannelCovered ? 'covered' : 'open'}
+				class={[
+					'flex min-h-0 min-w-0 flex-1 flex-col',
+					!isSinglePane && 'remembered-empty-inbox:flex',
+					isSinglePane && channelListSwipe.isRevealingList && 'relative z-10 bg-background',
+					isChannelCovered && 'hidden'
+				]}
+				style={isSinglePane && !isInboxOpen ? channelListSwipe.foregroundStyle : undefined}
+				use:followFingerSwipe={channelListSwipe.swipeOptions({ leave: showChannelListOnPhone, disabled: !isSinglePane || isThreadOpen })}
 			>
 				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">
 					{#if chosenInboxPlace}
@@ -908,7 +1030,7 @@
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
 						composerReplacement={blockedMembers.has(blockablePartnerOf(activeConversation)?.memberID) ? blockedBanner : undefined}
 						threadLayout={isInboxOpen || isMobile.current ? 'focus' : 'sheet'}
-						onReadThrough={isChannelCoveredByInbox || revealsUnderway > 0
+						onReadThrough={isChannelCovered || revealsUnderway > 0
 							? undefined
 							: (messageID, threadRootID, readChannelID) => {
 									if (readChannelID !== undefined && readChannelID !== activeID) return;
