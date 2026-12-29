@@ -5,6 +5,11 @@ export function agentRunPathOf(slug: string, taskRunID: string): string {
 	return companyPathOf(slug, `/runs/${encodeURIComponent(taskRunID)}`);
 }
 
+export function assistantSessionPathOf(slug: string, sessionRootID: string | null = null): string {
+	const assistant = companyPathOf(slug, '/assistant');
+	return sessionRootID ? `${assistant}?session=${encodeURIComponent(sessionRootID)}` : assistant;
+}
+
 export function conversationPathOf(slug: string, conversationID: string, messageID: string | null = null): string {
 	const channel = `${companyPathOf(slug, '/messenger')}?channel=${encodeURIComponent(bareIDOf(conversationID))}`;
 	return messageID ? `${channel}&message=${encodeURIComponent(messageID)}` : channel;

@@ -1,6 +1,10 @@
 import { goto } from '$app/navigation';
 import { companyTimeZone } from '$lib/company/company-settings';
+import { ensureAgentConversation } from '$lib/components/channel/channel-api';
 import { createPageText } from '$lib/i18n/page-text.svelte';
+import { isAgentDirectMessage } from '$lib/messenger/agent-direct-message';
+import { bareIDOf } from '$lib/messenger/agent-work';
+import { conversationList } from '$lib/messenger/conversation-list.svelte';
 import { messengerUnread } from '$lib/messenger/unread-total.svelte';
 import {
 	emptyMenuBarLists,
@@ -34,6 +38,12 @@ export type MenuBarListsPlace = { workspaceScope: string; companySlug: string };
 const clockTickMilliseconds = 30_000;
 
 const readRunEvents = (taskRunID: string): Promise<TaskEvent[]> => fetchTaskDetail(taskRunID).then((detail) => detail.taskEvents);
+
+const readAgentConversationID = (): Promise<string | null> => {
+	const listed = conversationList.conversations.find(isAgentDirectMessage)?.id;
+	if (listed) return Promise.resolve(bareIDOf(listed));
+	return ensureAgentConversation().then((id) => (id ? bareIDOf(id) : null));
+};
 
 export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBarListsPlace): () => void {
 	const text = createPageText(menuBarText);
@@ -102,7 +112,7 @@ export function keepMenuBarListsInStep(events: MenuBarListEvents, place: MenuBar
 		const opening = menuBarOpeningOf(request, lists.listed, place.companySlug);
 		latestOpenRequest += 1;
 		const openRequest = latestOpenRequest;
-		menuBarLandingPathOf(opening, place.companySlug, readRunEvents)
+		menuBarLandingPathOf(opening, place.companySlug, readRunEvents, readAgentConversationID)
 			.then((path) => {
 				if (isStopped || openRequest !== latestOpenRequest) return;
 				return goto(path);
