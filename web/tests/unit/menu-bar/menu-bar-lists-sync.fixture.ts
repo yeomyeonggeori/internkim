@@ -27,9 +27,13 @@ const now = Date.now();
 const minutesAgo = (minutes: number): string => new Date(now - minutes * 60_000).toISOString();
 
 const workingRun: TaskRunSummary = { taskRunID: 'run-working', status: 'running', requesterPersonID: 'person-1', prompt: '시장 조사', createdAt: minutesAgo(3), updatedAt: minutesAgo(1), originConversationID: 'conversation-3' };
+const agentConversationID = 'agent-dm-1';
 const stoppedRunIDs: string[] = [];
 let listedRuns: TaskRunSummary[] = [
 	...(scenario === 'stop-working' ? [workingRun] : []),
+	...(scenario === 'open-assistant-session'
+		? [{ taskRunID: 'run-assistant', status: 'completed', requesterPersonID: 'person-1', prompt: '일정 요약', updatedAt: minutesAgo(4), originConversationID: `buzz:${agentConversationID}`, originReplyTargetID: `buzz:${agentConversationID}:session-root-1` }]
+		: []),
 	{ taskRunID: 'run-done', status: 'completed', requesterPersonID: 'person-1', prompt: '주간 보고서 정리', updatedAt: minutesAgo(5), originConversationID: 'conversation-1', originReplyTargetID: scenario === 'open-detail-refused' ? 'buzz:conversation-1:request-1' : undefined },
 	{ taskRunID: 'run-asking', status: 'waiting_user_input', requesterPersonID: 'person-1', prompt: '회의록 확인', updatedAt: minutesAgo(2), originConversationID: 'conversation-2' }
 ];
@@ -52,6 +56,12 @@ mock.module('$app/navigation', () => ({
 	}
 }));
 mock.module('$lib/company/company-settings', () => ({ companyTimeZone: async () => 'Asia/Seoul' }));
+mock.module('$lib/components/channel/channel-api', () => ({ ensureAgentConversation: async () => agentConversationID }));
+mock.module('$lib/messenger/conversation-list.svelte', () => ({
+	conversationList: {
+		conversations: [{ id: agentConversationID, kind: 'dm', isWithTheAgent: true }]
+	}
+}));
 mock.module('$lib/messenger/unread-total.svelte', () => ({ messengerUnread: { total: 0, follow: () => {} } }));
 mock.module('$lib/host-bridge', () => ({
 	onCompanyEvent: () => () => {}
@@ -147,6 +157,14 @@ if (scenario === 'open-then-stop') {
 	tellPage('menu-bar://open', { section: 'runs', rowID: slowRunID });
 	stop();
 	await slowReadFinished();
+	console.log(JSON.stringify({ openedPaths }));
+}
+
+if (scenario === 'open-assistant-session') {
+	keepMenuBarListsInStep(events, { workspaceScope: 'sample-scope', companySlug: 'samplecompany' });
+	await settled();
+	tellPage('menu-bar://open', { section: 'runs', rowID: 'run-assistant' });
+	await settled();
 	console.log(JSON.stringify({ openedPaths }));
 }
 

@@ -28,6 +28,12 @@ describe('a finished run opened from the Mac menu bar', () => {
 			openedPaths: ['/samplecompany/messenger?channel=conversation-1&message=request-1']
 		});
 	}, ownProcessTimeoutMilliseconds);
+
+	test('lands on the assistant session for a run in the agent direct message', async () => {
+		expect(await outcome('open-assistant-session')).toEqual({
+			openedPaths: ['/samplecompany/assistant?session=session-root-1']
+		});
+	}, ownProcessTimeoutMilliseconds);
 });
 
 describe('runs clicked in the Mac menu bar while an earlier one is still reading', () => {

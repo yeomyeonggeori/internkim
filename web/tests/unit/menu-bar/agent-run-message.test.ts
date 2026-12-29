@@ -94,8 +94,35 @@ describe('landing on a run opened from the menu bar', () => {
 
 	test('opens the conversation at the message, or the conversation alone when none is known', async () => {
 		const opening = { runInConversation: { ...run('done'), conversationID: 'channel-1' } };
-		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [replied('success', 'answer-1')])).toBe('/samplecompany/messenger?channel=channel-1&message=answer-1');
-		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [])).toBe('/samplecompany/messenger?channel=channel-1');
+		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [replied('success', 'answer-1')], async () => 'agent-dm')).toBe('/samplecompany/messenger?channel=channel-1&message=answer-1');
+		expect(await menuBarLandingPathOf(opening, 'samplecompany', async () => [], async () => 'agent-dm')).toBe('/samplecompany/messenger?channel=channel-1');
 		expect(await menuBarLandingPathOf({ path: '/samplecompany/runs', runInConversation: null }, 'samplecompany', async () => [])).toBe('/samplecompany/runs');
+	});
+
+	test('opens the assistant tab at its session root for a run in the agent direct message', async () => {
+		let readEventsCalls = 0;
+		const readEvents = async () => {
+			readEventsCalls += 1;
+			return [request, replied('success', 'answer-1')];
+		};
+
+		const threaded = { runInConversation: { ...run('done', 'buzz:channel-1:root-1'), conversationID: 'channel-1' } };
+		expect(await menuBarLandingPathOf(threaded, 'samplecompany', readEvents, async () => 'buzz:channel-1')).toBe('/samplecompany/assistant?session=root-1');
+		expect(readEventsCalls).toBe(0);
+
+		const withoutReplyTarget = { runInConversation: { ...run('done'), conversationID: 'channel-1' } };
+		expect(await menuBarLandingPathOf(withoutReplyTarget, 'samplecompany', readEvents, async () => 'channel-1')).toBe('/samplecompany/assistant?session=request-1');
+		expect(readEventsCalls).toBe(1);
+
+		const withoutAnySession = { runInConversation: { ...run('done'), conversationID: 'channel-1' } };
+		expect(await menuBarLandingPathOf(withoutAnySession, 'samplecompany', async () => [replied('success', 'answer-1')], async () => 'channel-1')).toBe('/samplecompany/assistant');
+	});
+
+	test('falls back to messenger when checking the assistant conversation fails', async () => {
+		const opening = { runInConversation: { ...run('done'), conversationID: 'channel-1' } };
+		const path = await quietly(() =>
+			menuBarLandingPathOf(opening, 'samplecompany', async () => [replied('success', 'answer-1')], async () => Promise.reject(new Error('offline')))
+		);
+		expect(path).toBe('/samplecompany/messenger?channel=channel-1&message=answer-1');
 	});
 });

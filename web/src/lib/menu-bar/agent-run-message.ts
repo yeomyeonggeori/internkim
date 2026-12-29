@@ -21,7 +21,7 @@ const launchBodySchema = z.object({ sourceReference: z.string() });
 type ReplySent = z.infer<typeof replySentBodySchema>;
 
 export function agentRunMessageIDOf(row: AgentRunMessageRow, events: TaskEvent[]): string | null {
-	const request = requestMessageIDOf(row, events);
+	const request = agentRunRequestMessageIDOf(row, events);
 	if (!isFinished(row)) return request;
 	return answerMessageIDOf(events) ?? request;
 }
@@ -49,7 +49,7 @@ function replySentOf(event: TaskEvent): ReplySent[] {
 	return [body.data];
 }
 
-function requestMessageIDOf(row: AgentRunMessageRow, events: TaskEvent[]): string | null {
+export function agentRunRequestMessageIDOf(row: AgentRunMessageRow, events: TaskEvent[]): string | null {
 	const launch = events.find((event) => launchEventNames.has(event.name));
 	if (!launch) return null;
 	const body = launchBodySchema.safeParse(parsedJSON(launch.body));

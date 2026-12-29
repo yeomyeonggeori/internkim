@@ -1,5 +1,4 @@
-import { companyPathOf } from '$lib/company-path';
-import { conversationPathOf } from '$lib/menu-bar/menu-bar-paths';
+import { assistantSessionPathOf, conversationPathOf } from '$lib/menu-bar/menu-bar-paths';
 import { bareIDOf } from '$lib/messenger/agent-work';
 
 export type HandoffConversation = { conversationID: string; threadID: string; isDirect: boolean };
@@ -14,6 +13,5 @@ export function readHandoffConversation(offered: unknown): HandoffConversation |
 export function handoffConversationPathOf(slug: string, { conversationID, threadID, isDirect }: HandoffConversation): string {
 	const rootMessageID = threadID === conversationID ? null : bareIDOf(threadID);
 	if (!isDirect) return conversationPathOf(slug, conversationID, rootMessageID);
-	const agentPage = companyPathOf(slug, '/assistant');
-	return rootMessageID ? `${agentPage}?session=${encodeURIComponent(rootMessageID)}` : agentPage;
+	return assistantSessionPathOf(slug, rootMessageID);
 }
