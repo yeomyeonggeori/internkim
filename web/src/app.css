@@ -775,7 +775,7 @@ html, body {
   }
   [data-slot='sheet-content'][data-side='bottom'] {
     bottom: var(--app-viewport-bottom, 0px);
-    max-height: calc(var(--app-viewport-height, 100dvh) - 12px);
+    max-height: calc(var(--app-viewport-height, 100dvh) - var(--app-safe-top) - 1.5rem);
   }
   [data-slot='switch']::after, [data-slot='checkbox']::after {
     top: calc(50% - 22px);
