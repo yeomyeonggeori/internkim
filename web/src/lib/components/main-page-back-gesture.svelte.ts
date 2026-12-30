@@ -2,6 +2,7 @@ import { page } from '$app/state';
 import { appNavigation } from '$lib/components/app-navigation.svelte';
 import { routePathOf } from '$lib/company-path';
 import { allowBackGesture } from '$lib/native-shell/back-gesture';
+import { moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
 import { isBackSwipeHandledByPage } from '$lib/components/page-back-swipe.svelte';
 
 function withoutTrailingSlash(path: string): string {
@@ -19,7 +20,7 @@ function isOnMainPage(): boolean {
 export function keepBackGestureOffOnMainPages(): () => void {
 	return $effect.root(() => {
 		$effect(() => {
-			const isAllowed = !isOnMainPage() && !isBackSwipeHandledByPage();
+			const isAllowed = !isOnMainPage() && !isBackSwipeHandledByPage() && !moreBackSwipeRegistry.isHandlingSwipe;
 			allowBackGesture(isAllowed).catch((failure: unknown) =>
 				console.warn('the app did not take the back gesture choice', { isAllowed }, failure)
 			);

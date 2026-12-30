@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
+	import { registerInPageBackSwipeAction } from '$lib/components/page-back-swipe.svelte';
 	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
@@ -60,6 +61,11 @@
 
 	$effect(() => {
 		isMailboxSidebarOpen = fitsWideSidebar.current;
+	});
+
+	$effect(() => {
+		if (!isStackedDetail) return;
+		return registerInPageBackSwipeAction(page.clearSelectedMessage);
 	});
 
 	$effect(() => {

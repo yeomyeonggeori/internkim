@@ -1010,7 +1010,7 @@
 	});
 
 	$effect(() => {
-		if (threadLayout !== 'focus' || openThreadRoot === null || lightbox !== null) return;
+		if (threadLayout !== 'focus' || openThreadRoot === null || lightbox !== null || isSessionView) return;
 		return handleBackSwipeInPage();
 	});
 
@@ -1671,7 +1671,7 @@
 		class="bg-background relative z-10 flex min-h-0 min-w-0 flex-1 flex-col"
 		style={threadSwipe.threadStyle}
 		aria-label={text.threadTitle}
-		use:followFingerSwipe={threadSwipe.swipeOptions({ leave: closeThread, disabled: false })}
+		use:followFingerSwipe={threadSwipe.swipeOptions({ leave: closeThread, disabled: isSessionView })}
 	>
 		{@render threadBody()}
 	</section>

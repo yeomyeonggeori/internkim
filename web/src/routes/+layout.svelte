@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/environment';
 	import '../app.css';
-	import { goto, refreshAll } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { subscribeAttendanceWrites } from '$lib/attendance/attendance-live-refresh';
@@ -15,8 +15,11 @@
 	import { FloatingActionState, setFloatingAction } from '$lib/stores/floating-action.svelte';
 	import AppMoreBackBar from '$lib/components/app-more-back-bar.svelte';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
-	import { isReachedFromMore, moreNavigationDirection } from '$lib/components/more-navigation';
-	import { onNavigate } from '$app/navigation';
+	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
+	import { MoreBackSwipe, moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
+	import { isReachedFromMore, moreNavigationDirection, moreSwipeTargetOf } from '$lib/components/more-navigation';
+	import { currentInPageBackSwipeAction, isBackSwipeHandledByPage } from '$lib/components/page-back-swipe.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
 	import AppRailModeMenu from '$lib/components/app-rail-mode-menu.svelte';
@@ -95,10 +98,59 @@
 	const isKnownSignedOut = $derived(data.session?.authenticated === false);
 	const canAskAgent = $derived(!browser || isSignedIn);
 	const isMorePage = $derived(!isKnownSignedOut && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
+	const isMobile = new IsMobile();
+	const moreBackSwipe = new MoreBackSwipe();
+	let isNavigatingFromMoreSwipe = false;
+	const moreSwipeTarget = $derived(
+		moreSwipeTargetOf({
+			isMobile: isMobile.current && isMorePage,
+			isBackSwipeHandledByPage: isBackSwipeHandledByPage(),
+			hasInPageBackAction: currentInPageBackSwipeAction() !== undefined,
+			hasPageState: Object.keys(page.state).length > 0,
+			pathname: page.url.pathname,
+			moreHref: appNavigation.morePath,
+			moreItemHrefs
+		})
+	);
+	$effect(() => {
+		moreBackSwipeRegistry.isHandlingSwipe = moreSwipeTarget.kind !== 'none';
+		return () => {
+			moreBackSwipeRegistry.isHandlingSwipe = false;
+		};
+	});
+	afterNavigate((navigation) => {
+		isNavigatingFromMoreSwipe = false;
+		moreBackSwipe.recordNavigation(
+			navigation.from?.url.pathname,
+			navigation.to?.url.pathname,
+			navigation.type,
+			moreItemHrefs
+		);
+	});
+	function goBackFromMoreSubpage(fallbackHref: string) {
+		isNavigatingFromMoreSwipe = true;
+		if (moreBackSwipe.hasSectionHistory) {
+			history.back();
+			return;
+		}
+		void goto(fallbackHref).finally(() => {
+			isNavigatingFromMoreSwipe = false;
+		});
+	}
+	function openMoreFromSwipe(href: string) {
+		isNavigatingFromMoreSwipe = true;
+		void goto(href).finally(() => {
+			isNavigatingFromMoreSwipe = false;
+		});
+	}
 
 	onNavigate((navigation) => {
 		if (navigation.to && isPreviewRequested(navigation.to.url.search)) {
 			isOnboardingPreviewDismissed = false;
+		}
+		if (isNavigatingFromMoreSwipe) {
+			isNavigatingFromMoreSwipe = false;
+			return;
 		}
 		const direction = moreNavigationDirection(navigation.from?.url.pathname ?? '', navigation.to?.url.pathname ?? '', moreItemHrefs);
 		if (!direction || !document.startViewTransition || !matchMedia('(max-width: 639px)').matches) return;
@@ -282,6 +334,7 @@
 		}
 		return () => {
 			stopped = true;
+			moreBackSwipe.destroy();
 			cancelDeferredPicture();
 			stopNativeShell();
 			stopFollowingNotifications();
@@ -485,8 +538,19 @@
 					</header>
 				{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
-				<div class="relative flex min-h-0 flex-1">
-					<div data-app-shell-scroll data-more-page={isMorePage || undefined} class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0 max-sm:pt-(--app-safe-top) max-sm:pb-(--app-content-bottom-inset) sm:pb-0">
+				<div class={['relative flex min-h-0 flex-1', moreBackSwipe.isSwiping && 'overflow-x-hidden']}>
+					<div
+						bind:this={moreBackSwipe.containerElement}
+						data-app-shell-scroll
+						data-more-page={isMorePage || undefined}
+						style={moreBackSwipe.contentStyle}
+						use:followFingerSwipe={moreBackSwipe.swipeOptions(moreSwipeTarget, {
+							openMore: openMoreFromSwipe,
+							runInPageBack: () => currentInPageBackSwipeAction()?.(),
+							goPreviousPage: goBackFromMoreSubpage
+						})}
+						class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0 max-sm:pt-(--app-safe-top) max-sm:pb-(--app-content-bottom-inset) sm:pb-0"
+					>
 						{#if usesWebAuthGate(page.url.pathname)}
 							<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
 								{@render contained()}
