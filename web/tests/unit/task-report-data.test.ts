@@ -164,7 +164,7 @@ describe('buildTaskReportSections', () => {
 		]);
 	});
 
-	test('excludes completed tasks without end dates from distance sections', () => {
+	test('excludes tasks without end dates and tasks their children count from distance sections', () => {
 		const sections = buildTaskReportSections(
 			{
 				totalTasks: 2,
@@ -206,6 +206,16 @@ describe('buildTaskReportSections', () => {
 						status: 'completed',
 						startDate: '',
 						endDate: ''
+					},
+					{
+						participantNames: ['김예시'],
+						business: '샘플거리',
+						type: '구현',
+						size: 'M',
+						status: 'completed',
+						startDate: '',
+						endDate: '2026-06-02',
+						isCountedByChildren: true
 					}
 				],
 				members: taskReportFixtureMembers,

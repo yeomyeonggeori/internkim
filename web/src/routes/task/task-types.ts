@@ -45,6 +45,7 @@ export type Task = {
 	weekCode: string;
 	canDelete?: boolean;
 	canUpdate?: boolean;
+	isCountedByChildren?: boolean;
 };
 
 export type TaskMetrics = {

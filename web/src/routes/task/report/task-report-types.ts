@@ -152,6 +152,7 @@ export type TaskReportTask = {
 	status: string;
 	startDate?: string;
 	endDate?: string;
+	isCountedByChildren?: boolean;
 };
 
 export type TaskReportDefinitions = {

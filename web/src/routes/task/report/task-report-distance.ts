@@ -2,7 +2,7 @@ import { isTaskStatusCompleted } from '../task-status';
 import type { TaskReportDefinitions, TaskReportTask } from './task-report-types';
 
 export function completedDistanceForTask(task: TaskReportTask, definitions: TaskReportDefinitions): number {
-	if (!completedTaskEndDate(task)) return 0;
+	if (task.isCountedByChildren || !completedTaskEndDate(task)) return 0;
 	return distanceForTaskSize(task.size, definitions);
 }
 

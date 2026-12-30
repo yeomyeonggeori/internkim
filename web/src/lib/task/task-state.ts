@@ -1,6 +1,7 @@
 import { projectURL } from '$lib/supabase';
 import { taskAccountScope } from './task-account-scope';
 import { taskSnapshotGeneration } from '../../routes/task/task-snapshot-storage';
+import { parentIDsOfActiveChildren } from '../../routes/task/task-relationships';
 import { supabaseMember } from '$lib/supabase-session';
 import { isRefusalCode } from '$lib/public-api-call';
 import { companyDirectory, isStillWithTheCompany, type RecordPerson } from '$lib/record/person-directory';
@@ -103,7 +104,7 @@ async function readTaskState(listedTasks: Promise<ListedTasks>, window: TaskWind
 }
 
 function stateOfListedTasks(listed: ListedTasks, people: RecordPerson[], requesterID: string, window: TaskWindow, viewer?: TaskViewer): TaskState {
-	const tasks = sortedByEnd(listed.tasks.map(taskOf));
+	const tasks = sortedByEnd(tasksOfList(listed));
 	const memberIDs = people.map((person) => person.personID);
 	const tallies = memberTaskTallies(tasks, memberIDs);
 	const standingMetrics = !windowCarriesStandingScores(window) ? {} : standingMetricsOf(memberScoreDetails(tasks, memberIDs, startOfISOWeek(new Date())), tallies);
@@ -123,6 +124,13 @@ function stateOfListedTasks(listed: ListedTasks, people: RecordPerson[], request
 		currentUserName: me?.name ?? viewer?.name ?? '',
 		isAdmin: me?.isAdmin ?? viewer?.isAdmin ?? false
 	};
+}
+
+function tasksOfList(listed: ListedTasks): Task[] {
+	const tasks = listed.tasks.map(taskOf);
+	const parentIDs = parentIDsOfActiveChildren(tasks);
+	for (const { parentTaskID } of listed.childProgress ?? []) parentIDs.add(parentTaskID);
+	return tasks.map((task) => (parentIDs.has(task.id) ? { ...task, isCountedByChildren: true } : task));
 }
 
 export function taskWeeklySummaryOf(state: TaskState, week: string): TaskWeeklySummary {

@@ -79,7 +79,7 @@ export const taskText = {
 		},
 		definitions: {
 			size: '크기',
-			sizeDescription: '거리(km)는 업무 크기 기준입니다. 완료 업무는 종료일 기준으로 거리와 점수에 반영됩니다.',
+			sizeDescription: '거리(km)는 업무 크기 기준입니다. 완료 업무는 종료일 기준으로 거리와 점수에 반영됩니다. 하위 업무가 있는 업무는 하위 업무만 반영됩니다.',
 			sizeName: '크기',
 			distance: '거리(km)',
 			maxHours: '최대 예상 시간(H)',
@@ -382,7 +382,7 @@ export const taskText = {
 		definitions: {
 			size: 'Size',
 			color: 'Color',
-			sizeDescription: 'Distance (km) is the task size baseline. Completed work is counted toward distance and score by its end date.',
+			sizeDescription: 'Distance (km) is the task size baseline. Completed work is counted toward distance and score by its end date. A task with tasks under it is counted through them.',
 			sizeName: 'Size',
 			distance: 'Distance (km)',
 			maxHours: 'Max hours',

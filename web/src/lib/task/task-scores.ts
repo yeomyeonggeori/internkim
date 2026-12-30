@@ -27,7 +27,7 @@ export function memberScoreDetails(
 	for (const task of tasks) {
 		const completedOn = completedEndDate(task);
 		if (!completedOn) continue;
-		const distance = distanceOfSize(task.size);
+		const distance = distanceOf(task);
 		if (distance <= 0) continue;
 		addDistance(weeklyDistances, weekIndex(weekStart, completedOn), task.participantIDs, distance);
 		addDistance(monthlyDistances, monthIndex(monthStart, completedOn), task.participantIDs, distance);
@@ -61,7 +61,7 @@ export function memberTaskTallies(tasks: Task[], memberIDs: string[]): Record<st
 	}
 	for (const task of tasks) {
 		const isCompleted = Boolean(completedEndDate(task));
-		const distance = isCompleted ? distanceOfSize(task.size) : 0;
+		const distance = isCompleted ? distanceOf(task) : 0;
 		for (const memberID of new Set(task.participantIDs)) {
 			const tally = tallies[memberID];
 			if (!tally) continue;
@@ -115,8 +115,9 @@ function averageOf(values: number[]): number {
 	return values.reduce((total, value) => total + value, 0) / values.length;
 }
 
-function distanceOfSize(sizeName: string): number {
-	return distanceBySizeName.get(sizeName.trim().toUpperCase()) ?? 0;
+function distanceOf(task: Task): number {
+	if (task.isCountedByChildren) return 0;
+	return distanceBySizeName.get(task.size.trim().toUpperCase()) ?? 0;
 }
 
 function completedEndDate(task: Task): Date | null {
