@@ -362,6 +362,33 @@ func TestTheModelRouteSendsAPhoneNumberAsATokenAndTheAgentReadsTheNumberBack(t *
 	}
 }
 
+func TestTheModelRouteMasksANumberInTheJSONAToolCallCarries(t *testing.T) {
+	var heardBody string
+	rig := aModelRouteRigRetrying(t, true, 20*time.Millisecond, 0, func(rig *modelRouteRig) {
+		rig.answerCompletion = func(writer http.ResponseWriter, request *http.Request) {
+			body, _ := io.ReadAll(request.Body)
+			heardBody = string(body)
+			token := regexp.MustCompile(`\{\{phoneNumber:[0-9a-f]+\}\}`).FindString(heardBody)
+			writer.Header().Set("Content-Type", "application/json")
+			writer.Write([]byte(`{"choices":[{"message":{"role":"assistant","tool_calls":[{"function":{"name":"contact_save","arguments":"{\"note\":\"이샘플\\n` + token + `\"}"}}]}}]}`))
+		}
+	})
+	rig.usesOwnModelKey.Store(true)
+	rig.untilTheModelListIsAnsweredBy(t, "openrouter")
+
+	response := rig.callWith(t, http.MethodPost, "/api/v1/chat/completions", "Bearer "+rig.serviceToken,
+		`{"model":"example/model","messages":[{"role":"assistant","tool_calls":[{"id":"call-1","type":"function","function":{"name":"contact_read","arguments":"{\"text\":\"이샘플\\n010-1234-5678\"}"}}]},{"role":"tool","tool_call_id":"call-1","content":"{\"card\":\"이샘플\\t010-1234-5678\"}"}]}`)
+	defer response.Body.Close()
+	answer, _ := io.ReadAll(response.Body)
+
+	if strings.Contains(heardBody, "1234-5678") || strings.Count(heardBody, "{{phoneNumber:") != 2 {
+		t.Fatalf("the provider must hear a token in the call and in its answer, heard %s", heardBody)
+	}
+	if !strings.Contains(string(answer), `이샘플\\n010-1234-5678\"}`) {
+		t.Fatalf("the agent must call the tool with the number, got %s", answer)
+	}
+}
+
 func TestTheModelRouteSendsWhatACompanyRegexRuleNamesAsATokenAndLeavesJudgedRulesToTheAgent(t *testing.T) {
 	var heardBody string
 	rig := aModelRouteRigRetrying(t, true, 20*time.Millisecond, 0, func(rig *modelRouteRig) {

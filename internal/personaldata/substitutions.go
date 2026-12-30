@@ -44,51 +44,33 @@ func NewSubstitutions() *Substitutions {
 }
 
 func (masker Masker) MaskText(text string, substitutions *Substitutions) string {
-	if len(masker.companyRuleKinds) > 0 {
-		text = masker.maskWith(masker.companyRuleKinds, text, substitutions)
-	}
-	if containsKeyMarker(text) {
-		text = masker.maskWith(keyKinds, text, substitutions)
-	}
-	return masker.maskNumbers(text, substitutions)
-}
-
-func (masker Masker) maskNumbers(text string, substitutions *Substitutions) string {
-	var masked []byte
-	copiedUntil := 0
-	for start := 0; start < len(text); {
-		if !isNumberCharacter(text[start]) {
-			start++
+	readings := readingsOf(text)
+	for depth := len(readings) - 1; depth >= 0; depth = min(depth, len(readings)) - 1 {
+		found := masker.valuesIn(readings[depth].text)
+		if len(found) == 0 {
 			continue
 		}
-		end := endOfNumberRun(text, start)
-		if digitCount(text[start:end]) >= fewestDigitsInAValue {
-			from, to := widenedByOneRune(text, max(start, copiedUntil), end)
-			from = max(from, copiedUntil)
-			if segment := masker.maskWith(numberKinds, text[from:to], substitutions); segment != text[from:to] {
-				masked = append(append(masked, text[copiedUntil:from]...), segment...)
-				copiedUntil = to
-			}
-		}
-		start = end
-	}
-	if masked == nil {
-		return text
-	}
-	return string(append(masked, text[copiedUntil:]...))
-}
-
-func (masker Masker) maskWith(kinds []kind, text string, substitutions *Substitutions) string {
-	for _, recognized := range kinds {
-		text = recognized.pattern.ReplaceAllStringFunc(text, func(match string) string {
-			if !recognized.isValid(match) {
-				return match
-			}
-			substitutions.maskedCountByKind[recognized.name]++
-			return masker.tokenFor(recognized, match, substitutions)
-		})
+		text = masker.withTokens(readings, depth, found, substitutions)
+		readings = readingsOf(text)
 	}
 	return text
+}
+
+func (masker Masker) withTokens(readings []*reading, depth int, found []foundValue, substitutions *Substitutions) string {
+	written, deepest := readings[0].text, readings[len(readings)-1]
+	var masked strings.Builder
+	copiedUntil := 0
+	for _, value := range found {
+		substitutions.maskedCountByKind[value.kind.name]++
+		for _, part := range deepest.partsToReplace(deepest.spanReadFrom(readings[depth].writtenSpanOf(value.span))) {
+			replaced := deepest.writtenSpanOf(part)
+			masked.WriteString(written[copiedUntil:replaced.start])
+			masked.WriteString(masker.tokenFor(value.kind, deepest.text[part.start:part.end], substitutions))
+			copiedUntil = replaced.end
+		}
+	}
+	masked.WriteString(written[copiedUntil:])
+	return masked.String()
 }
 
 func (masker Masker) tokenFor(recognized kind, value string, substitutions *Substitutions) string {
