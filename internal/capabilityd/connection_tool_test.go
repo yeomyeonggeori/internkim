@@ -189,7 +189,7 @@ func TestAPersonConnectsTheirOwnAccountByConsentAndTheGrantIsKeptAsTheirSecret(t
 		owner:        theRequestersOwn(connectingRequester),
 		name:         "calendar",
 		binding:      secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()},
-		plainFields:  map[string]string{},
+		plainFields:  map[string]string{externalplugin.ClientIDFieldLabel: externalplugintest.ScriptedClientID},
 		secretFields: map[string]string{externalplugin.RefreshTokenFieldLabel: externalplugintest.ScriptedRefreshToken},
 	}
 	if !reflect.DeepEqual(kept, expected) {

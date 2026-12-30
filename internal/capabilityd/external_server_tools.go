@@ -185,10 +185,10 @@ func (installed installedExternalServer) acceptedToolNamed(name string) (string,
 
 func refusedAccess(caller externalServerCaller, errorValue error) (any, string) {
 	switch {
+	case errors.Is(errorValue, errClientReplaced):
+		return refusedUntilConnected(caller, fmt.Sprintf("%s connected %s through an OAuth client the company has since replaced, so that connection no longer works; %s connects them again", caller.requesterEmail, caller.server, connectionRequestToolName))
 	case errors.Is(errorValue, errNotConnected):
-		refusal, code := refusedExternalCall(caller.server, "not_connected", fmt.Sprintf("%s has not connected %s; %s connects them", caller.requesterEmail, caller.server, connectionRequestToolName))
-		refusal.StructuredContent.Recovery = connectionRequestToolName
-		return refusal, code
+		return refusedUntilConnected(caller, fmt.Sprintf("%s has not connected %s; %s connects them", caller.requesterEmail, caller.server, connectionRequestToolName))
 	case errors.Is(errorValue, errSecretsUnavailable):
 		return refusedExternalCall(caller.server, "secrets_unavailable", errorValue.Error())
 	case errors.Is(errorValue, errClientMissing):
@@ -196,6 +196,12 @@ func refusedAccess(caller externalServerCaller, errorValue error) (any, string) 
 	default:
 		return refusedExternalCall(caller.server, "token_refresh_failed", errorValue.Error())
 	}
+}
+
+func refusedUntilConnected(caller externalServerCaller, message string) (externalRefusal, string) {
+	refusal, code := refusedExternalCall(caller.server, "not_connected", message)
+	refusal.StructuredContent.Recovery = connectionRequestToolName
+	return refusal, code
 }
 
 func refusedExternalCall(server string, code string, message string) (externalRefusal, string) {

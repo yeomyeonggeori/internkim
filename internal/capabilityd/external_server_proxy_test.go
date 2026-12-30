@@ -24,6 +24,7 @@ const (
 	externalTestRequester    = "member1@example.com"
 	externalTestServiceToken = "token-of-the-host-services"
 	externalTestRefreshToken = "refresh-held-for-member1"
+	externalTestClientID     = "company-client"
 	externalTestClientSecret = "company-client-secret"
 	anHourInSeconds          = 3600
 	fourMinutesInSeconds     = 240
@@ -44,14 +45,8 @@ func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript
 	keeper := &recordingSecretKeeper{}
 	keeper.Keep(t.Context(), theCompanysOwn(pluginTestRequester), "scripted oauth client",
 		secretBinding{Kind: externalplugin.ClientBindingKind, Target: provider.TokenEndpointHost()},
-		map[string]string{externalplugin.ClientIDFieldLabel: "company-client"},
+		map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID},
 		map[string]string{externalplugin.ClientSecretFieldLabel: externalTestClientSecret})
-	if isConnected {
-		keeper.Keep(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer,
-			secretBinding{Kind: externalplugin.GrantBindingKind, Target: provider.TokenEndpointHost()},
-			map[string]string{},
-			map[string]string{externalplugin.RefreshTokenFieldLabel: externalTestRefreshToken})
-	}
 	record := &recordStandIn{bodies: map[string][]string{}, answers: map[string]string{
 		pluginServerGetToolName: installedCalendarAnswer(t, provider),
 	}}
@@ -64,7 +59,29 @@ func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript
 	}
 	proxy := httptest.NewServer(service.externalServerHandler())
 	t.Cleanup(proxy.Close)
-	return &externalServerRig{provider: provider, keeper: keeper, record: record, proxy: proxy}
+	rig := &externalServerRig{provider: provider, keeper: keeper, record: record, proxy: proxy}
+	if isConnected {
+		rig.keepAGrant(t, map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID}, externalTestRefreshToken)
+	}
+	return rig
+}
+
+func (rig *externalServerRig) keepAGrant(t *testing.T, plainFields map[string]string, refreshToken string) {
+	t.Helper()
+	rig.keeper.Keep(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer, rig.grantBinding(), plainFields, map[string]string{externalplugin.RefreshTokenFieldLabel: refreshToken})
+}
+
+func (rig *externalServerRig) keptGrant(t *testing.T) openedSecret {
+	t.Helper()
+	grant, errorValue := rig.keeper.Open(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer, rig.grantBinding())
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return grant
+}
+
+func (rig *externalServerRig) grantBinding() secretBinding {
+	return secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()}
 }
 
 func installedCalendarAnswer(t *testing.T, provider *externalplugintest.Provider) string {
@@ -132,7 +149,10 @@ func (rig *externalServerRig) callCreateEvent(t *testing.T) externalCallResult {
 }
 
 type externalCallResult struct {
-	IsError           bool            `json:"isError"`
+	IsError bool `json:"isError"`
+	Content []struct {
+		Text string `json:"text"`
+	} `json:"content"`
 	StructuredContent json.RawMessage `json:"structuredContent"`
 }
 
@@ -288,8 +308,11 @@ func TestARotatedRefreshTokenIsKeptAsTheRequestersGrantAndUsedNext(t *testing.T)
 	rig.callCreateEvent(t)
 	second := rig.callCreateEvent(t)
 
-	rotated, errorValue := rig.keeper.Open(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer, secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()})
-	if errorValue != nil || rotated.withheldFields[externalplugin.RefreshTokenFieldLabel] != "scripted-refresh-2" {
+	expected := openedSecret{
+		readableFields: map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID},
+		withheldFields: map[string]string{externalplugin.RefreshTokenFieldLabel: "scripted-refresh-2"},
+	}
+	if rotated := rig.keptGrant(t); !reflect.DeepEqual(rotated, expected) {
 		t.Fatalf("the requester's grant now holds %v", rotated)
 	}
 	requests := rig.provider.TokenRequests()
@@ -313,14 +336,46 @@ func TestARequesterWhoNeverConnectedIsToldToConnect(t *testing.T) {
 
 func TestAGrantTheProviderNoLongerHonoursIsToldToConnectAgain(t *testing.T) {
 	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
-	rig.keeper.Keep(t.Context(), theRequestersOwn(externalTestRequester), externalTestServer,
-		secretBinding{Kind: externalplugin.GrantBindingKind, Target: rig.provider.TokenEndpointHost()},
-		map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: "a-revoked-refresh-token"})
+	rig.keepAGrant(t, map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID}, "a-revoked-refresh-token")
 
 	result := rig.callCreateEvent(t)
 
 	if codeOf(t, result) != "not_connected" || len(rig.provider.ToolCalls()) != 0 {
 		t.Fatalf("a revoked grant was answered %+v", result)
+	}
+}
+
+func TestAGrantMadeThroughAReplacedClientIsToldToConnectAgainWithoutAskingTheProvider(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
+	rig.keepAGrant(t, map[string]string{externalplugin.ClientIDFieldLabel: "the-client-before"}, externalTestRefreshToken)
+
+	result := rig.callCreateEvent(t)
+
+	if string(result.StructuredContent) != `{"code":"not_connected","server":"calendar","recovery":"connection_request"}` || !strings.Contains(result.Content[0].Text, "has since replaced") {
+		t.Fatalf("a grant made through a replaced client was answered %+v", result)
+	}
+	if len(rig.provider.TokenRequests()) != 0 || len(rig.provider.ToolCalls()) != 0 {
+		t.Fatal("the provider was reached with a grant another client holds")
+	}
+}
+
+func TestAGrantKeptWithoutItsClientLearnsItFromTheFirstRenewal(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: fourMinutesInSeconds}, false)
+	rig.keepAGrant(t, map[string]string{}, externalTestRefreshToken)
+
+	first := rig.callCreateEvent(t)
+	keptAfterTheFirst := len(rig.keeper.kept)
+	second := rig.callCreateEvent(t)
+
+	expected := openedSecret{
+		readableFields: map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID},
+		withheldFields: map[string]string{externalplugin.RefreshTokenFieldLabel: externalTestRefreshToken},
+	}
+	if grant := rig.keptGrant(t); first.IsError || second.IsError || !reflect.DeepEqual(grant, expected) {
+		t.Fatalf("the calls answered %+v and %+v, and the grant holds %v", first, second, grant)
+	}
+	if len(rig.keeper.kept) != keptAfterTheFirst {
+		t.Fatal("a renewal that changed nothing wrote the grant again")
 	}
 }
 

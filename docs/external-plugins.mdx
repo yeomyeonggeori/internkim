@@ -97,7 +97,7 @@ stays out until someone accepts it.
 |---|---|---|
 | the installed plugin: repository, commit, path, servers with their authorization metadata, accepted tools with their copied schemas | `company_plugin` in the record | the company's members; only administrators write |
 | the company's OAuth client for a server, when it has to be kept | a [secret](/secrets#owner) the company owns | the company's administrators, and the box that opens it |
-| a person's grant, the refresh token | a secret that person owns, named after the server and bound to its host | that person, and the box that opens it |
+| a person's grant: the refresh token, and the ID of the OAuth client it came through | a secret that person owns, named after the server and bound to its host | that person, and the box that opens it |
 | the checkout | `/var/lib/internkim-plugins/<plugin>` on the host, owned by root | everyone on the host; each box places it from the record, on install and every two minutes |
 
 A grant is an ordinary secret, so `secret_list` already shows a person what
@@ -275,8 +275,10 @@ It lists only accepted tools, each carrying its descriptor, so a tool nobody
 accepted has no name to call. On a call it checks the name, strips the prefix,
 mints an access token from the requester's sealed grant or reuses one, and
 forwards the call. Tokens live only in its memory and are refreshed five minutes
-before they expire. A rotated refresh token is sealed again, and a grant the
-provider no longer honours answers `not_connected`. Blueclaw never holds a token.
+before they expire. A rotated refresh token is sealed again. A provider renews a
+grant only for the client it was issued to, so a grant that names a client the
+company has since replaced answers `not_connected` before the provider is asked,
+as does one the provider no longer honours. Blueclaw never holds a token.
 
 Each accepted tool joins the catalog as `<server>__<tool>`, which keeps to the
 letters, digits, `_` and `-` every model provider accepts. The
