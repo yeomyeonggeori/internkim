@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { mailComposePathOf } from '$lib/app-shell';
 	import BriefcaseBusinessIcon from '@lucide/svelte/icons/briefcase-business';
@@ -20,7 +21,12 @@
 	import { channelText } from '$lib/i18n/channel-text';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import type { MentionPerson } from '$lib/messenger/mention-candidates';
-	import { personProfileRecordOf, rememberedPersonProfile, type PersonProfileRecord } from '$lib/messenger/person-profile-record';
+	import {
+		onPersonProfilesUpdated,
+		personProfileRecordOf,
+		rememberedPersonProfile,
+		type PersonProfileRecord
+	} from '$lib/messenger/person-profile-record';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { responsibleMemberIDOf } from '$lib/organization/responsible-member';
 	import type { UserRecord } from '$lib/organization/types';
@@ -49,26 +55,52 @@
 		{ icon: UserRoundIcon, label: organizationText.directSupervisor, valueWidth: 'w-32' },
 		{ icon: TimerIcon, label: organizationText.hireDate, valueWidth: 'w-20' }
 	]);
-	let profile = $state<PersonProfileRecord | undefined>(undefined);
+	let loadedProfile = $state<{ key: string; record: PersonProfileRecord | undefined } | undefined>(undefined);
 	let isLoadingProfile = $state(false);
 	let readSequence = 0;
 
+	function personKeyOf(candidate: MentionPerson | undefined): string {
+		if (!candidate) return '';
+		return `${candidate.memberID ?? ''}:${candidate.externalID}`;
+	}
+
+	onMount(() => {
+		return onPersonProfilesUpdated(() => {
+			if (!open || !person) return;
+			const updated = rememberedPersonProfile(person);
+			if (updated) loadedProfile = { key: personKeyOf(person), record: updated };
+		});
+	});
+
 	$effect(() => {
-		const wanted = open ? person : undefined;
+		if (!open || !person) {
+			readSequence += 1;
+			isLoadingProfile = false;
+			return;
+		}
+		const wanted = person;
+		const wantedKey = personKeyOf(wanted);
 		const sequence = ++readSequence;
-		const remembered = wanted && rememberedPersonProfile(wanted);
-		profile = remembered;
-		isLoadingProfile = Boolean(wanted) && !remembered;
-		if (!wanted) return;
+		const remembered = rememberedPersonProfile(wanted);
+		if (remembered) {
+			loadedProfile = { key: wantedKey, record: remembered };
+			isLoadingProfile = false;
+			return;
+		}
+		isLoadingProfile = untrack(() => loadedProfile?.key) !== wantedKey;
 		personProfileRecordOf(wanted)
 			.then((found) => {
-				if (sequence === readSequence) profile = found;
+				if (sequence === readSequence) loadedProfile = { key: wantedKey, record: found };
 			})
 			.catch((failure: unknown) => console.warn('the person profile did not load', { externalID: wanted.externalID, failure }))
 			.finally(() => {
 				if (sequence === readSequence) isLoadingProfile = false;
 			});
 	});
+
+	const profile = $derived(
+		person && loadedProfile?.key === personKeyOf(person) ? loadedProfile.record : undefined
+	);
 
 	const shownRecord = $derived.by<UserRecord | undefined>(() => {
 		if (profile) return profile.record;

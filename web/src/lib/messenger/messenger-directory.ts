@@ -23,18 +23,37 @@ type MemberRow = {
 };
 
 let loading: { key: string; generation: number; value: Promise<MessengerDirectory> } | null = null;
+let cached: MessengerDirectory | null = null;
+
+export function cachedMessengerDirectory(): MessengerDirectory | undefined {
+	return cached ?? undefined;
+}
 
 export async function fetchMessengerDirectory(): Promise<MessengerDirectory> {
+	return loadMessengerDirectory(false);
+}
+
+export async function refreshMessengerDirectory(): Promise<MessengerDirectory> {
+	return loadMessengerDirectory(true);
+}
+
+async function loadMessengerDirectory(force: boolean): Promise<MessengerDirectory> {
 	const scope = await messengerCacheScope();
-	if (loading?.key === scope.key && loading.generation === scope.generation) return loading.value;
-	const value = readMessengerDirectory().then(async (directory) => {
+	if (!force && loading?.key === scope.key && loading.generation === scope.generation) {
+		return loading.value;
+	}
+	const lookup: { key: string; generation: number; value: Promise<MessengerDirectory> } = {
+		...scope,
+		value: Promise.resolve(undefined as unknown as MessengerDirectory)
+	};
+	lookup.value = readMessengerDirectory().then(async (directory) => {
 		await requireCurrentMessengerScope(scope);
+		if (loading === lookup) cached = directory;
 		return directory;
 	});
-	const lookup = { ...scope, value };
 	loading = lookup;
 	try {
-		return await value;
+		return await lookup.value;
 	} catch (refusal) {
 		if (loading === lookup) loading = null;
 		throw refusal;
@@ -43,6 +62,7 @@ export async function fetchMessengerDirectory(): Promise<MessengerDirectory> {
 
 export function forgetMessengerDirectory(): void {
 	loading = null;
+	cached = null;
 }
 
 onMessengerCacheReset(forgetMessengerDirectory);

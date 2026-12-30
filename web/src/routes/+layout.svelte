@@ -5,6 +5,8 @@
 	import { page } from '$app/state';
 	import { myAttendanceToday } from '$lib/attendance/my-attendance-today.svelte';
 	import { subscribeAttendanceWrites } from '$lib/attendance/attendance-live-refresh';
+	import { prefetchPersonProfiles, refreshPersonProfiles } from '$lib/messenger/person-profile-record';
+	import { subscribeOrganizationWrites } from '$lib/organization/organization-live-refresh';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
 	import AppRail from '$lib/components/app-rail.svelte';
 	import AppAskAgent from '$lib/components/app-ask-agent.svelte';
@@ -149,6 +151,14 @@
 		if (!data.session?.authenticated) return;
 		return subscribeAttendanceWrites(() => {
 			if (myAttendanceToday.summary && !myAttendanceToday.isSubmitting) void myAttendanceToday.refresh();
+		});
+	});
+	$effect(() => {
+		void workspaceScope;
+		if (!data.session?.authenticated) return;
+		void prefetchPersonProfiles();
+		return subscribeOrganizationWrites(() => {
+			void refreshPersonProfiles();
 		});
 	});
 	function isNativeShell(): boolean {
