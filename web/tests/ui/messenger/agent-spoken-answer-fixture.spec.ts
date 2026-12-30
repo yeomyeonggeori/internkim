@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { wavOf } from '../../../src/lib/voice/wav';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from '../shell/workspace-loading-fixture';
 import { waitForHydration } from '../support/hydration';
+import { insideTheIPhoneApp, invocationsOf, withTheSpeechPlugin } from '../support/iphone-app';
 import { storeUploads } from './messenger-video-send';
 
 test.use({ locale: 'ko-KR' });
@@ -182,6 +183,23 @@ test('a message tells the agent it was transcribed when any of its words were sp
 	await composer.getByRole('combobox').fill('고마워');
 	await composer.getByRole('button', { name: '보내기' }).click();
 	await expect.poll(() => fixture.sentAsTranscribed).toEqual([true, true, false]);
+});
+
+test('in the iPhone app the phone hears the question', async ({ page }) => {
+	const fixture = new SpokenQuestionFixture();
+	fixture.hostSpeech = { state: 'preparing', fraction: 0.4 };
+	await insideTheIPhoneApp(page);
+	await withTheSpeechPlugin(page, '오늘 일정 알려줘');
+	await openTheAgentTab(page, fixture);
+
+	const composer = page.locator('.channel-composer:visible');
+	await composer.getByRole('button', { name: '말로 물어보기' }).click();
+	await expect(composer.getByText('오늘 일정 알려줘')).toBeVisible();
+	await composer.getByRole('button', { name: '녹음 마치기' }).click();
+
+	await expect.poll(() => fixture.messages.at(-1)?.body).toBe('오늘 일정 알려줘');
+	expect(fixture.sentAsTranscribed).toEqual([true]);
+	expect(await invocationsOf(page, 'plugin:speech-recognition|listen')).toEqual([expect.objectContaining({ language: 'ko-KR' })]);
 });
 
 test('what was asked by voice is answered aloud in its chat, and Stop ends the reading', async ({ page }) => {

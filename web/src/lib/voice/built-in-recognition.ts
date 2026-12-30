@@ -1,4 +1,5 @@
 import type { Locale } from '$lib/i18n/locale';
+import { lastWordsAreOverdue, recognizedLanguages } from './spoken-words';
 
 type Recognizer = {
 	lang: string;
@@ -18,9 +19,6 @@ declare global {
 		webkitSpeechRecognition?: new () => Recognizer;
 	}
 }
-
-const recognizedLanguages: Record<Locale, string> = { ko: 'ko-KR', en: 'en-US' };
-const longestWaitForLastWordsMilliseconds = 3000;
 
 export function hasBuiltInRecognition(): boolean {
 	return recognizerHere() !== undefined;
@@ -70,7 +68,7 @@ export class BuiltInRecognition {
 	async finish(): Promise<string> {
 		this.#isFinishing = true;
 		this.recognizer.stop();
-		await Promise.race([this.#ended, new Promise((resolve) => setTimeout(resolve, longestWaitForLastWordsMilliseconds))]);
+		await Promise.race([this.#ended, lastWordsAreOverdue()]);
 		return this.#hasFailed ? '' : this.#words;
 	}
 

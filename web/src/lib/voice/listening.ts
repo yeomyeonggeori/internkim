@@ -1,8 +1,9 @@
 import type { Locale } from '$lib/i18n/locale';
-import { startBuiltInRecognition } from './built-in-recognition';
+import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
+import { hasPhoneRecognition, listenWithThePhone } from '$lib/native-shell/speech-recognition';
+import { hasBuiltInRecognition, startBuiltInRecognition } from './built-in-recognition';
 import { startRecording } from './recording';
-
-export type Listening = { level: () => number; finish: () => Promise<string>; cancel: () => void };
+import { recognizedLanguages, type Listening } from './spoken-words';
 
 type Listener = {
 	locale: Locale;
@@ -10,7 +11,12 @@ type Listener = {
 	transcribe: (recording: Blob) => Promise<string>;
 };
 
+export function hearsWithoutTheHost(): boolean {
+	return isInsideTauriPhoneShell() ? hasPhoneRecognition() : hasBuiltInRecognition();
+}
+
 export async function startListening({ locale, hearWords, transcribe }: Listener): Promise<Listening> {
+	if (isInsideTauriPhoneShell()) return listenWithThePhone(recognizedLanguages[locale], hearWords);
 	const recording = await startRecording();
 	const recognition = startBuiltInRecognition(recording.track, locale, hearWords);
 	return {
