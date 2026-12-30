@@ -21,14 +21,17 @@ type Ownership struct {
 }
 
 type ExtractionReport struct {
-	Files      int
-	Bytes      int64
-	Unresolved []Ownership
+	Files       int
+	Bytes       int64
+	Unresolved  []Ownership
+	LogsLeftOut []string
+	LogsRemoved []string
 }
 
 type extraction struct {
 	roots    map[string]FileRoot
 	verified map[string]bool
+	written  map[string]bool
 	accounts *Accounts
 	report   ExtractionReport
 }
@@ -38,7 +41,7 @@ func ExtractFiles(input io.Reader, roots []FileRoot) (ExtractionReport, error) {
 	if errorValue != nil {
 		return ExtractionReport{}, errorValue
 	}
-	extracting := &extraction{roots: resolved, verified: map[string]bool{}, accounts: NewAccounts()}
+	extracting := &extraction{roots: resolved, verified: map[string]bool{}, written: map[string]bool{}, accounts: NewAccounts()}
 	reader := tar.NewReader(input)
 	for {
 		header, errorValue := reader.Next()
@@ -171,6 +174,10 @@ func (extracting *extraction) extractHardLink(destination string, header *tar.He
 }
 
 func (extracting *extraction) extractFile(destination string, header *tar.Header, reader io.Reader) error {
+	if databasePath, isPart := DatabaseItIsPartOf(destination); isPart && !extracting.written[databasePath] {
+		extracting.report.LogsLeftOut = append(extracting.report.LogsLeftOut, destination)
+		return nil
+	}
 	if errorValue := removeExisting(destination); errorValue != nil {
 		return errorValue
 	}
@@ -191,7 +198,29 @@ func (extracting *extraction) extractFile(destination string, header *tar.Header
 	if errorValue := extracting.own(destination, header, false); errorValue != nil {
 		return errorValue
 	}
-	return os.Chtimes(destination, header.ModTime, header.ModTime)
+	if errorValue := os.Chtimes(destination, header.ModTime, header.ModTime); errorValue != nil {
+		return errorValue
+	}
+	extracting.written[destination] = true
+	return extracting.removeTheLogsOfAReplacedDatabase(destination)
+}
+
+func (extracting *extraction) removeTheLogsOfAReplacedDatabase(destination string) error {
+	isDatabase, errorValue := isSQLiteDatabase(destination)
+	if errorValue != nil || !isDatabase {
+		return errorValue
+	}
+	for _, suffix := range sqliteCompanionSuffixes {
+		errorValue := os.Remove(destination + suffix)
+		if errors.Is(errorValue, fs.ErrNotExist) {
+			continue
+		}
+		if errorValue != nil {
+			return errorValue
+		}
+		extracting.report.LogsRemoved = append(extracting.report.LogsRemoved, destination+suffix)
+	}
+	return nil
 }
 
 func removeExisting(destination string) error {

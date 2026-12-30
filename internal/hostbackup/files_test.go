@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"database/sql"
+	"errors"
 	"io"
 	"os"
 	"os/user"
@@ -196,6 +197,39 @@ func TestALiveSQLiteDatabaseIsTakenWholeWithWhatItsLogHolds(t *testing.T) {
 	var name string
 	if errorValue := restored.QueryRow("SELECT name FROM profile").Scan(&name); errorValue != nil || name != "이샘플" {
 		t.Fatalf("the restored database lost the row its log held: %q %v", name, errorValue)
+	}
+}
+
+type refusedSnapshots struct{}
+
+func (refusedSnapshots) Snapshot(string) (string, error) {
+	return "", errors.New("SQLite refused")
+}
+
+func TestADatabaseSQLiteWillNotCopyIsTakenWithItsLogHoweverItWasNamed(t *testing.T) {
+	source := t.TempDir()
+	writeTree(t, source, map[string]string{"memory.db": "SQLite format 3\x00pages", "memory.db-wal": "frames"})
+	root := FileRoot{Role: "workspace", Path: source}
+	for name, write := range map[string]func(io.Writer) (FilesReport, error){
+		"the whole tree": func(output io.Writer) (FilesReport, error) {
+			return WriteFiles(output, []FileRoot{root}, refusedSnapshots{})
+		},
+		"the changed one": func(output io.Writer) (FilesReport, error) {
+			return WriteEntries(output, []ChangedEntry{{Root: root, Relative: "memory.db"}}, refusedSnapshots{})
+		},
+	} {
+		var archived bytes.Buffer
+		if written, errorValue := write(&archived); errorValue != nil || written.Files != 2 {
+			t.Fatalf("%s: wrote %d files (%v), want the database and its log once each", name, written.Files, errorValue)
+		}
+		destination := t.TempDir()
+		extracted, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: destination}})
+		if errorValue != nil || len(extracted.LogsLeftOut) != 0 {
+			t.Fatalf("%s: left out %v (%v)", name, extracted.LogsLeftOut, errorValue)
+		}
+		if held, _ := os.ReadFile(filepath.Join(destination, "memory.db-wal")); string(held) != "frames" {
+			t.Errorf("%s: the log came back as %q", name, held)
+		}
 	}
 }
 

@@ -58,6 +58,9 @@ func replayTheFileJournalOnto(source restoreSource, journal FileJournal, extract
 		return fmt.Errorf("replaying the company's file journal: %w", errorValue)
 	}
 	fmt.Fprintf(progress, "  replayed %d entries of the company's file journal\n", replayed)
+	if len(extracted.LogsLeftOut) > 0 {
+		fmt.Fprintf(progress, "  left out %d SQLite logs the journal kept apart from their databases, so what those logs alone held is not restored\n", len(extracted.LogsLeftOut))
+	}
 	return nil
 }
 
@@ -84,6 +87,10 @@ func ApplyingTheFileJournalOnto(roots []hostbackup.FileRoot, extracted *hostback
 		}
 		extracted.Files += report.Files
 		extracted.Bytes += report.Bytes
+		extracted.LogsLeftOut = append(extracted.LogsLeftOut, report.LogsLeftOut...)
+		for _, removedPath := range report.LogsRemoved {
+			extracted.Unresolved = ownershipsOutside(extracted.Unresolved, removedPath)
+		}
 		extracted.Unresolved = append(extracted.Unresolved, report.Unresolved...)
 		return nil
 	}

@@ -7,8 +7,8 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -40,6 +40,7 @@ type following struct {
 	lastFull        time.Time
 	entriesKept     int
 	unchanged       keptStamps
+	lastChange      string
 	fullEntry       *fullEntryInFlight
 	isFullEntryOwed bool
 	owedMarkers     []string
@@ -184,18 +185,15 @@ func (state *following) keepWhatChanged(ctx context.Context, gathered gathering)
 }
 
 func (state *following) keepChanges(ctx context.Context, gathered map[string]Change) error {
-	names := make([]string, 0, len(gathered))
-	for name := range gathered {
-		names = append(names, name)
-	}
-	slices.Sort(names)
+	gathered = withEachDatabaseWhole(gathered)
+	names := slices.Sorted(maps.Keys(gathered))
 	present := []hostbackup.ChangedEntry{}
 	removed := []string{}
 	taken := keptStamps{}
 	takenAt := time.Now()
 	for _, name := range names {
 		change := gathered[name]
-		information, errorValue := os.Lstat(filepath.Join(change.Root.Path, filepath.FromSlash(change.Relative)))
+		information, errorValue := os.Lstat(change.filePath())
 		if errors.Is(errorValue, fs.ErrNotExist) {
 			removed = append(removed, name)
 			continue
@@ -203,7 +201,7 @@ func (state *following) keepChanges(ctx context.Context, gathered map[string]Cha
 		if errorValue != nil {
 			return errorValue
 		}
-		stamp := stampOf(information)
+		stamp := stampOf(change.filePath(), information)
 		if state.unchanged.holds(name, stamp) {
 			continue
 		}
@@ -226,6 +224,15 @@ func (state *following) keepChanges(ctx context.Context, gathered map[string]Cha
 		state.unchanged.remember(name, stamp, takenAt)
 	}
 	return nil
+}
+
+func withEachDatabaseWhole(gathered map[string]Change) map[string]Change {
+	whole := make(map[string]Change, len(gathered))
+	for _, change := range gathered {
+		change = change.toTheWholeDatabase()
+		whole[change.archivedName()] = change
+	}
+	return whole
 }
 
 func (follower Follower) keepContent(uploader *offsite.Snapshot, write func(io.Writer, hostbackup.Snapshotter) error) (offsite.KeptContent, error) {
@@ -252,12 +259,16 @@ func (state *following) keepChangeEntry(ctx context.Context, removed []string, w
 	if errorValue != nil {
 		return fmt.Errorf("keeping the company's changed files: %w", errorValue)
 	}
+	if len(removed) == 0 && kept.SHA256 == state.lastChange {
+		return nil
+	}
 	entry := Entry{Version: entryVersion, Sequence: state.next, CreatedAt: time.Now().UTC(), Roles: state.roles(), Removed: removed, Chunks: kept.Chunks, Size: kept.Size, SHA256: kept.SHA256}
 	if errorValue := state.Journal.Keep(ctx, entry); errorValue != nil {
 		return errorValue
 	}
 	state.next++
 	state.entriesKept++
+	state.lastChange = kept.SHA256
 	for _, identifier := range kept.Chunks {
 		state.referenced[identifier] = true
 	}

@@ -169,8 +169,7 @@ func (writer *fileTreeWriter) writeSQLiteDatabase(filePath string, archivedName 
 	snapshotPath, errorValue := writer.snapshots.Snapshot(filePath)
 	if errorValue != nil {
 		writer.warn("%s was copied as it lay, because SQLite would not take a consistent copy of it: %v", filePath, errorValue)
-		writer.unmarkCompanions(filePath)
-		return writer.copyFile(filePath, filePath, archivedName, information)
+		return writer.copyDatabaseAsItLies(filePath, archivedName, information)
 	}
 	defer os.Remove(snapshotPath)
 	snapshot, errorValue := os.Stat(snapshotPath)
@@ -180,10 +179,23 @@ func (writer *fileTreeWriter) writeSQLiteDatabase(filePath string, archivedName 
 	return writer.copyFile(snapshotPath, filePath, archivedName, sizedAs{FileInfo: information, size: snapshot.Size()})
 }
 
-func (writer *fileTreeWriter) unmarkCompanions(filePath string) {
-	for _, suffix := range sqliteCompanionSuffixes {
-		delete(writer.companions, filePath+suffix)
+func (writer *fileTreeWriter) copyDatabaseAsItLies(filePath string, archivedName string, information fs.FileInfo) error {
+	if errorValue := writer.copyFile(filePath, filePath, archivedName, information); errorValue != nil {
+		return errorValue
 	}
+	for _, suffix := range sqliteCompanionSuffixes {
+		companion, errorValue := os.Lstat(filePath + suffix)
+		if errors.Is(errorValue, fs.ErrNotExist) {
+			continue
+		}
+		if errorValue != nil {
+			return errorValue
+		}
+		if errorValue := writer.copyFile(filePath+suffix, filePath+suffix, archivedName+suffix, companion); errorValue != nil {
+			return errorValue
+		}
+	}
+	return nil
 }
 
 func (writer *fileTreeWriter) copyFile(sourcePath string, originalPath string, archivedName string, information fs.FileInfo) error {
@@ -238,7 +250,21 @@ func (zeros) Read(buffer []byte) (int, error) {
 
 var sqliteHeader = []byte("SQLite format 3\x00")
 
-var sqliteCompanionSuffixes = []string{"-wal", "-shm", "-journal"}
+const WriteAheadLogSuffix = "-wal"
+
+var sqliteCompanionSuffixes = []string{WriteAheadLogSuffix, "-shm", "-journal"}
+
+func DatabaseItIsPartOf(filePath string) (string, bool) {
+	for _, suffix := range sqliteCompanionSuffixes {
+		databasePath, isNamedAsACompanion := strings.CutSuffix(filePath, suffix)
+		if !isNamedAsACompanion {
+			continue
+		}
+		isDatabase, errorValue := isSQLiteDatabase(databasePath)
+		return databasePath, errorValue == nil && isDatabase
+	}
+	return "", false
+}
 
 func isSQLiteDatabase(filePath string) (bool, error) {
 	file, errorValue := os.Open(filePath)
