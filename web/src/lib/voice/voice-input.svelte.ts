@@ -1,8 +1,8 @@
 import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 import { currentLocale } from '$lib/i18n/locale.svelte';
 import { readSpeechStatus, transcribed, type SpeechLanguage } from './speech';
-import { hasBuiltInRecognition } from './built-in-recognition';
-import { startListening, type Listening } from './listening';
+import { hearsWithoutTheHost, startListening } from './listening';
+import type { Listening } from './spoken-words';
 import { speechPlayback } from './speech-playback.svelte';
 
 export type VoiceState = 'unavailable' | 'preparing' | 'ready' | 'recording' | 'transcribing' | 'failed';
@@ -32,9 +32,9 @@ export class VoiceInput {
 	}
 
 	watch(): () => void {
-		if (isInsideTauriPhoneShell()) return () => {};
+		if (isInsideTauriPhoneShell() && !hearsWithoutTheHost()) return () => {};
 		this.#isWatching = true;
-		if (hasBuiltInRecognition()) this.state = 'ready';
+		if (hearsWithoutTheHost()) this.state = 'ready';
 		void this.#readStatus();
 		return () => {
 			this.#isWatching = false;
@@ -63,7 +63,7 @@ export class VoiceInput {
 		if (!this.#isWatching) return;
 		this.#hostLanguages = status?.languages ?? [];
 		if (status?.state === 'preparing') this.#poll = setTimeout(() => void this.#readStatus(), statusPollMilliseconds);
-		if (hasBuiltInRecognition() || this.isListening) return;
+		if (hearsWithoutTheHost() || this.isListening) return;
 		this.fraction = status?.fraction ?? 0;
 		this.state = !status || status.state === 'failed' ? 'unavailable' : status.state;
 	}

@@ -67,6 +67,26 @@ export async function withNativeDownloading(page: Page) {
 	});
 }
 
+export async function withTheSpeechPlugin(page: Page, heard: string) {
+	await page.addInitScript((text) => {
+		type ChannelCallback = (message: { message: unknown; index: number }) => void;
+		type ListenArgs = { onLevel: { id: number }; onWords: { id: number } };
+		Object.defineProperty(window, '__INTERNKIM_SPEECH_RECOGNITION__', { value: true });
+		const internals = Reflect.get(window, '__TAURI_INTERNALS__');
+		const callbacks: ChannelCallback[] = Reflect.get(window, 'tauriChannelCallbacks');
+		const answerEverythingElse = internals.invoke;
+		let finish = (_heard: { text: string }): void => {};
+		internals.invoke = async (command: string, args: ListenArgs, options: unknown) => {
+			const answer = await answerEverythingElse(command, args, options);
+			if (command === 'plugin:speech-recognition|finish') finish({ text });
+			if (command !== 'plugin:speech-recognition|listen') return answer;
+			callbacks[args.onLevel.id]?.({ message: { level: 0.5 }, index: 0 });
+			callbacks[args.onWords.id]?.({ message: { text }, index: 0 });
+			return new Promise((resolve) => (finish = resolve));
+		};
+	}, heard);
+}
+
 export async function reportNativeDownloadProgress(page: Page, progress: { receivedBytes: number; totalBytes: number }) {
 	await page.evaluate((reported) => Reflect.set(window, 'nativeDownloadProgress', reported), progress);
 }
