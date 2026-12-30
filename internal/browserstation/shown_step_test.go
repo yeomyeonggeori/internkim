@@ -108,12 +108,9 @@ func TestABrowserTakenInTheMiddleOfACallRunsNoneOfTheRestAndHoldsUpNoLaterCall(t
 	}
 }
 
-func TestTakingABrowserWaitsForTheCommandUnderWayButNotForever(t *testing.T) {
+func TestTakingABrowserWaitsForTheCallUnderWayButNotForever(t *testing.T) {
 	desk := newDesk()
-	endTurn, errorValue := desk.takeATurn(0)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
+	endCall := desk.beginACall()
 	impatient, giveUp := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer giveUp()
 	desk.handOver(impatient)
@@ -125,9 +122,9 @@ func TestTakingABrowserWaitsForTheCommandUnderWayButNotForever(t *testing.T) {
 	}()
 	select {
 	case <-handed:
-		t.Fatal("the browser was handed over in the middle of a command")
+		t.Fatal("the browser was handed over in the middle of a call")
 	case <-time.After(50 * time.Millisecond):
 	}
-	endTurn()
+	endCall()
 	<-handed
 }

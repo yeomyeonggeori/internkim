@@ -14,10 +14,10 @@ import (
 const Program = "agent-browser"
 
 type Station struct {
-	Runtime  browser.AgentBrowserRuntime
-	Desk     *desk
-	Files    placedFiles
-	Choosers fileChoosers
+	Runtime browser.AgentBrowserRuntime
+	Desk    *desk
+	Files   placedFiles
+	Pages   attendedPages
 
 	timesTakenBefore int
 }
@@ -41,7 +41,7 @@ func (station Station) Run(ctx context.Context, call commandline.Call) (commandl
 	if errorValue != nil {
 		return commandline.Step{Call: call, Answer: commandline.Answer{Refusal: errorValue.Error()}}, nil
 	}
-	station.coverNewPages(ctx, call)
+	station.attendNewPages(ctx)
 	entered := station.cornerOfTheFrameEnteredBy(ctx, call)
 	station.showTheStep(ctx, call, false)
 	output, errorValue := station.Runtime.RunCommandLine(ctx, placed.Arguments)

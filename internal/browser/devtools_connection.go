@@ -178,10 +178,23 @@ func (connection *devtoolsConnection) failWaitingCalls() {
 	}
 }
 
+type devtoolsCall struct {
+	method string
+	answer chan devtoolsFrame
+}
+
 func (connection *devtoolsConnection) call(ctx context.Context, sessionID string, method string, parameters any) (json.RawMessage, error) {
-	encodedParameters, errorValue := json.Marshal(parameters)
+	sent, errorValue := connection.send(ctx, sessionID, method, parameters)
 	if errorValue != nil {
 		return nil, errorValue
+	}
+	return sent.result(ctx)
+}
+
+func (connection *devtoolsConnection) send(ctx context.Context, sessionID string, method string, parameters any) (devtoolsCall, error) {
+	encodedParameters, errorValue := json.Marshal(parameters)
+	if errorValue != nil {
+		return devtoolsCall{}, errorValue
 	}
 	answer := make(chan devtoolsFrame, 1)
 	connection.mutex.Lock()
@@ -191,15 +204,19 @@ func (connection *devtoolsConnection) call(ctx context.Context, sessionID string
 	connection.mutex.Unlock()
 	document, errorValue := json.Marshal(devtoolsFrame{ID: &identifier, Method: method, Params: encodedParameters, SessionID: sessionID})
 	if errorValue != nil {
-		return nil, errorValue
+		return devtoolsCall{}, errorValue
 	}
 	if errorValue := connection.socket.Write(ctx, websocket.MessageText, document); errorValue != nil {
-		return nil, fmt.Errorf("%s could not be sent to the device browser: %w", method, errorValue)
+		return devtoolsCall{}, fmt.Errorf("%s could not be sent to the device browser: %w", method, errorValue)
 	}
+	return devtoolsCall{method: method, answer: answer}, nil
+}
+
+func (sent devtoolsCall) result(ctx context.Context) (json.RawMessage, error) {
 	select {
-	case frame := <-answer:
+	case frame := <-sent.answer:
 		if len(frame.Error) > 0 {
-			return nil, fmt.Errorf("the device browser refused %s: %s", method, devtoolsErrorMessageOf(frame.Error))
+			return nil, fmt.Errorf("the device browser refused %s: %s", sent.method, devtoolsErrorMessageOf(frame.Error))
 		}
 		return frame.Result, nil
 	case <-ctx.Done():
