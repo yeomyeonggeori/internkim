@@ -922,10 +922,12 @@
 					{openNewDirectMessage}
 					openNewChannel={canManageChannels ? openNewChannel : undefined}
 					openBrowseChannels={canManageChannels ? openBrowseChannels : undefined}
-					{openOnPlatform}
+					openOnPlatform={isSinglePane ? null : openOnPlatform}
 					{channelOrder}
 					selectChannel={chooseChannel}
 					sidebarWidth={isSinglePane ? '100%' : '16rem'}
+					isFullScreen={isSinglePane}
+					isPageScroll={isSinglePane && isShowingChannelListOnPhone}
 				/>
 			</div>
 			{#if isInboxOpen}
