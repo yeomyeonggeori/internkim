@@ -175,6 +175,12 @@ func TestThePostInstallGivesTheGPUNodeToItsGroupBetweenMakingTheGroupAndRestarti
 	}
 }
 
+func TestTheGPUNodeIsReplayedAsAddedBecauseUdevGivesGroupsToNothingElse(t *testing.T) {
+	if step := giveTheGPUNodeToItsGroup(); !strings.Contains(step, "udevadm trigger --action=add ") {
+		t.Fatalf("50-udev-default.rules skips every event but add, and the postinst runs %q", step)
+	}
+}
+
 func TestTheAdministratorGroupManagesEveryPackageUnitAndNothingElse(t *testing.T) {
 	rules := blueclaw.CompanyHostPolkitRules()
 	for _, unit := range blueclaw.CompanyPackageUnits() {

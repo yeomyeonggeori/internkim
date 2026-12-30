@@ -164,7 +164,7 @@ func reloadSystemdWhileItRuns() string {
 }
 
 func giveTheGPUNodeToItsGroup() string {
-	return `udevadm control --reload >/dev/null 2>&1 && udevadm trigger --subsystem-match=drm --sysname-match='renderD*' >/dev/null 2>&1 && udevadm settle --timeout=10 >/dev/null 2>&1 || true`
+	return `udevadm control --reload >/dev/null 2>&1 && udevadm trigger --action=add --subsystem-match=drm --sysname-match='renderD*' >/dev/null 2>&1 && udevadm settle --timeout=10 >/dev/null 2>&1 || true`
 }
 
 func scheduleTheBackupUnlessMasked() string {
