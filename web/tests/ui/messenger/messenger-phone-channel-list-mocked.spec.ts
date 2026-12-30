@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mockDeviceMessenger } from './messenger-device-mock';
 
 const screen = { width: 390, height: 844 };
+const statusBarHeight = 47;
 const reader = { id: 'person-reader', name: '이샘플', email: 'reader@example.com' };
 const channels = Array.from({ length: 30 }, (_, index) => ({
 	id: `channel-${index + 1}`,
@@ -31,6 +32,8 @@ async function capture(page: Page, name: string) {
 
 test.beforeEach(async ({ page }) => {
 	await page.setViewportSize(screen);
+	const session = await page.context().newCDPSession(page);
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: statusBarHeight, bottom: 34, left: 0, right: 0 } });
 	await mockDeviceMessenger(page, reader, channels, []);
 	await page.goto('/messenger');
 	await expect(channelListOf(page).getByRole('button', { name: '채널 1', exact: true })).toBeVisible();
@@ -41,9 +44,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
 	test.describe(`in the ${colorScheme} theme`, () => {
 		test.use({ colorScheme });
 
-		test('the channel list runs beneath the ask field to the screen edge in the color of the page', async ({ page }) => {
+		test('the channel list runs from beneath the status bar to beneath the ask field in the color of the page', async ({ page }) => {
 			await capture(page, `channel-list-${colorScheme}`);
-			expect((await edgesOf(channelListOf(page))).bottom).toBe(screen.height);
+			expect(await edgesOf(channelListOf(page).locator('[data-page-scroll]'))).toEqual({ top: 0, bottom: screen.height });
+			const firstRow = channelListOf(page).getByRole('button').first();
+			expect((await edgesOf(firstRow)).top).toBeGreaterThanOrEqual(statusBarHeight);
 
 			const colors = await channelListOf(page).evaluate((list) => {
 				const painted = [...list.querySelectorAll('*')]
@@ -66,12 +71,13 @@ test('a conversation with no messages yet centers its notice in the room above t
 	expect((await edgesOf(notice)).bottom).toBeLessThanOrEqual((await edgesOf(askFieldOf(page))).top);
 });
 
-test('a conversation opened from the list keeps its composer above the tabs', async ({ page }) => {
+test('a conversation opened from the list keeps its header below the status bar and its composer above the tabs', async ({ page }) => {
 	await channelListOf(page).getByRole('button', { name: '채널 1', exact: true }).click();
 	const composer = page.locator('.channel-composer').filter({ visible: true });
 	await expect(composer).toHaveCount(1);
 	await capture(page, 'conversation');
 
+	expect((await edgesOf(page.getByRole('button', { name: '대화 검색' }))).top).toBeGreaterThanOrEqual(statusBarHeight);
 	const tabs = await edgesOf(page.locator('.internkim-app-mobile-navigation'));
 	expect((await edgesOf(composer)).bottom).toBeLessThanOrEqual(tabs.top);
 });

@@ -1564,7 +1564,7 @@
 	<div class="@container/conversation relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
-			data-page-scroll={isComposerOutsideOnPhone || undefined}
+			data-page-scroll={isComposerOutsideOnPhone ? 'bottom' : undefined}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
@@ -1648,7 +1648,7 @@
 				{/if}
 				<div
 					bind:this={scrollContainer}
-					data-page-scroll={isComposerOutsideOnPhone || undefined}
+					data-page-scroll={isComposerOutsideOnPhone ? 'bottom' : undefined}
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
@@ -1674,7 +1674,7 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="h-full" data-page-scroll={isComposerOutsideOnPhone || undefined}>
+			<div class="h-full" data-page-scroll={isComposerOutsideOnPhone ? 'bottom' : undefined}>
 				{#if isSessionGreetingShown}
 					{@render sessionGreeting()}
 				{:else if isSessionView && isSessionLoading}

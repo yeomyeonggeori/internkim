@@ -11,7 +11,9 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import MailOpenIcon from '@lucide/svelte/icons/mail-open';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageBar from '$lib/components/page-bar.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import type { MailMessage } from './mail-types';
@@ -112,16 +114,18 @@
 {/snippet}
 
 <section class="flex min-h-0 flex-col border-r bg-background max-md:border-r-0">
-	<div class="flex shrink-0 flex-col gap-2 px-3 pt-3 pb-2 sm:px-4">
-		<div data-page-header class="flex min-h-9 items-center gap-2">
-			<Sidebar.Trigger class="-ml-1 shrink-0 sm:hidden" />
-			<h1 class="min-w-0 flex-1 truncate text-base font-semibold">{selectedMailboxLabel}</h1>
-			{@render readFilter()}
+	<PageBar>
+		<div class="flex flex-col gap-2 px-3 pt-3 pb-2 sm:px-4">
+			<div data-page-header class="flex min-h-9 items-center gap-2">
+				<Sidebar.Trigger class="-ml-1 shrink-0 sm:hidden" />
+				<h1 class="min-w-0 flex-1 truncate text-base font-semibold">{selectedMailboxLabel}</h1>
+				{@render readFilter()}
+			</div>
+			{@render searchForm('')}
 		</div>
-		{@render searchForm('')}
-	</div>
+	</PageBar>
 
-	<div data-page-scroll class="flex min-h-0 flex-1 flex-col overflow-auto">
+	<PageScroll class="flex flex-col">
 		{#if errorMessage}
 			<PageNotice icon={TriangleAlertIcon} title={text.needsAttention} detail={errorMessage} />
 		{/if}
@@ -168,5 +172,5 @@
 				</ListContinuation>
 			</div>
 		{/if}
-	</div>
+	</PageScroll>
 </section>

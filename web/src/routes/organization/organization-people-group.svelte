@@ -48,7 +48,7 @@
 		const header = headerElement;
 		const sectionBox = sectionElement;
 		if (!header || !sectionBox) return;
-		const scrollElement = header.closest('[data-organization-scroll]');
+		const scrollElement = header.closest('[data-page-scroll]');
 		if (!scrollElement) return;
 		const stickyOffset = depth * 36;
 		const isPinned = (element: HTMLElement, offset: number) => {

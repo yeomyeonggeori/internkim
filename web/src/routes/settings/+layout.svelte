@@ -52,7 +52,7 @@
 
 <div class="flex h-full min-h-0 w-full flex-1">
 	<SettingsSidebar {access} currentSectionID={sectionID} {badges} />
-	<div class="flex min-h-0 min-w-0 flex-1 flex-col max-sm:-mt-[var(--app-safe-top)]">
+	<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 		{#if showsSection}
 			{@render children()}
 		{/if}

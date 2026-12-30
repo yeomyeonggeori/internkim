@@ -2,6 +2,7 @@
 	import { addLocalDays, localDateKey, startOfLocalDay, startOfLocalWeek } from '$lib/local-day';
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import { Calendar as MiniCalendar, Day as MiniCalendarDay } from '$lib/components/ui/calendar';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import * as Empty from '$lib/components/ui/empty';
 	import { Separator } from '$lib/components/ui/separator';
 	import { defaultEventDurationMinutes } from '$lib/calendar/default-event-duration';
@@ -61,7 +62,6 @@
 	const flickTravelPixels = 8;
 	const minimumColumnTravelRatio = 0.25;
 
-	let gridElement = $state<HTMLElement | null>(null);
 	let draftStart = $state<{ day: Date; minutes: number } | null>(null);
 	let draftEnd = $state<{ day: Date; minutes: number } | null>(null);
 	let longPressTimer: number | null = null;
@@ -596,12 +596,11 @@
 					</div>
 				</div>
 			</div>
-			<div
-				bind:this={gridElement}
+			<PageScroll
 				role="grid"
-				tabindex="-1"
+				tabindex={-1}
 				aria-label={weekdayFormatter.format(days[0])}
-				class="no-scrollbar min-h-0 flex-1 select-none overflow-y-auto"
+				class="no-scrollbar select-none"
 				onwheel={handleGridWheel}
 			>
 				<div class="flex min-w-0">
@@ -628,7 +627,7 @@
 						</div>
 					</div>
 				</div>
-			</div>
+			</PageScroll>
 		</div>
 	{:else}
 		<div class="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -643,12 +642,11 @@
 					{@render allDayRow(days, daysAllDaySpans)}
 				</div>
 			</div>
-			<div
-				bind:this={gridElement}
+			<PageScroll
 				role="grid"
-				tabindex="-1"
+				tabindex={-1}
 				aria-label={weekdayFormatter.format(days[0])}
-				class="no-scrollbar min-h-0 flex-1 select-none overflow-y-auto"
+				class="no-scrollbar select-none"
 			>
 				<div class="flex" style={`height: ${24 * hourHeightPixels}px`}>
 					<div class="w-16 shrink-0">
@@ -664,7 +662,7 @@
 						{@render dayColumn(day)}
 					{/each}
 				</div>
-			</div>
+			</PageScroll>
 		</div>
 	{/if}
 

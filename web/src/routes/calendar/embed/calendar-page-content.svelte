@@ -17,6 +17,7 @@
 	import CalendarStage from './calendar-stage.svelte';
 	import CalendarToolbar from './calendar-toolbar.svelte';
 	import type { TimelineRangePreviewSegment } from './calendar-timeline-preview';
+	import PageBar from '$lib/components/page-bar.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import CalendarXIcon from '@lucide/svelte/icons/calendar-x';
 	import { Button } from '$lib/components/ui/button';
@@ -148,21 +149,23 @@
 
 <main class="calendar-page relative flex min-h-0 w-full flex-1 flex-col" aria-busy={isLoading}>
 	{#if loadErrorMessage}<PageNotice icon={CalendarXIcon} title={loadErrorMessage} />{/if}
-	<CalendarToolbar
-		{currentMonthTitle}
-		{toolbarDate}
-		{toolbarView}
-		{localeCode}
-		{changeCalendarView}
-		{goToPrevious}
-		{goToToday}
-		{goToNext}
-		{navigateToDateKey}
-		{openSettings}
-		participantOptions={participantFilterOptions}
-		{participantFilterKey}
-		{selectParticipantFilter}
-	/>
+	<PageBar>
+		<CalendarToolbar
+			{currentMonthTitle}
+			{toolbarDate}
+			{toolbarView}
+			{localeCode}
+			{changeCalendarView}
+			{goToPrevious}
+			{goToToday}
+			{goToNext}
+			{navigateToDateKey}
+			{openSettings}
+			participantOptions={participantFilterOptions}
+			{participantFilterKey}
+			{selectParticipantFilter}
+		/>
+	</PageBar>
 	{#if !isInitialLoading && !loadErrorMessage && participantFilterKey && !hasVisibleEvents}
 		<Empty.Root data-testid="calendar-filter-empty" class="flex-none flex-row justify-between gap-3 rounded-none border-b border-border/50 px-3 py-2 text-left">
 			<Empty.Header class="items-start"><Empty.Title class="text-sm">{text.noFilteredEvents}</Empty.Title></Empty.Header>

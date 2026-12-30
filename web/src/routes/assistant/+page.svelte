@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SidebarPrimaryAction from '$lib/components/sidebar-primary-action.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import SideSheet from '$lib/components/side-sheet.svelte';
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
@@ -191,11 +192,11 @@
 		overlayProps={{ style: sessionSheetSwipe.overlayStyle }}
 		class="w-72"
 	>
-		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
+		<PageScroll>{@render sessionList()}</PageScroll>
 	</SideSheet>
 </Sheet.Root>
 
-<div class="flex min-h-0 w-full flex-1 max-sm:-mt-(--app-safe-top) max-sm:[--session-top-inset:calc(var(--app-safe-top)+4rem)]">
+<div class="flex min-h-0 w-full flex-1 max-sm:[--session-top-inset:calc(var(--app-safe-top)+4rem)]">
 	<aside class="bg-sidebar text-sidebar-foreground hidden w-64 shrink-0 flex-col border-r sm:flex" aria-label={text.chatSessionsTitle}>
 		<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
