@@ -16,7 +16,10 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/companyhost"
 )
 
-const sampleCompanyID = "00000000-0000-4000-8000-000000000001"
+const (
+	sampleCompanyID            = "00000000-0000-4000-8000-000000000001"
+	sessionOfABoxWithNoCompany = `{"message":"this box belongs to no company yet","hasNoCompany":true}`
+)
 
 type fakePlane struct {
 	isClaimed        bool
@@ -36,6 +39,7 @@ type fakePlane struct {
 	ownKey           func() string
 	keepsBackups     bool
 	isAway           bool
+	isBeingReplaced  bool
 	lease            *Lease
 	acknowledgments  []int64
 	leaseOutcome     string
@@ -99,8 +103,12 @@ func (plane *fakePlane) serve(t *testing.T) *httptest.Server {
 				http.Error(writer, "the central plane is out of reach", http.StatusServiceUnavailable)
 				return
 			}
+			if plane.isBeingReplaced {
+				http.Error(writer, "<!DOCTYPE html><title>404</title>", http.StatusNotFound)
+				return
+			}
 			if !plane.isClaimed {
-				http.Error(writer, "this box belongs to no company yet", http.StatusNotFound)
+				http.Error(writer, sessionOfABoxWithNoCompany, http.StatusNotFound)
 				return
 			}
 			json.NewEncoder(writer).Encode(sessionAsTheWebSendsIt{RestartsToFollowTheModelPayer: plane.payerIsStale, Session: Session{

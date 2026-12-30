@@ -1209,6 +1209,21 @@ describe('the routes a box calls', () => {
 	});
 });
 
+test('the session route says in its body that a box has no company, which a 404 alone does not', async () => {
+	const box = await aBox();
+	const { POST: sessionRoute } = await import('../../src/routes/api/box/session/+server');
+	const request = new Request('https://intern.example.test/api/box/session', {
+		method: 'POST',
+		headers: { authorization: `Bearer ${await box.sign()}`, 'content-type': 'application/json' },
+		body: '{}'
+	});
+	const response = await sessionRoute({ request, platform: { env: environment }, url: new URL(request.url) } as never);
+
+	expect(response.status).toBe(404);
+	const answered: unknown = await response.json();
+	expect(answered).toMatchObject({ hasNoCompany: true });
+});
+
 describe('the seeded company', () => {
 	const seededCompanyID = '000000cc-0000-4000-8000-000000000001';
 

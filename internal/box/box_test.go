@@ -155,7 +155,7 @@ func TestAnUnclaimedBoxHasNoSession(t *testing.T) {
 		if !strings.HasPrefix(request.Header.Get("Authorization"), "Bearer ") {
 			t.Errorf("session asked for without an assertion")
 		}
-		http.Error(writer, "this box belongs to no company yet", http.StatusNotFound)
+		http.Error(writer, sessionOfABoxWithNoCompany, http.StatusNotFound)
 	}))
 	defer server.Close()
 	identity, errorValue := freshIdentity()

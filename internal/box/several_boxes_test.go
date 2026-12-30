@@ -272,6 +272,23 @@ func TestAServiceBoxItsCompanyLetsGoStopsItsServicesBeforeAnnouncing(t *testing.
 	}
 }
 
+func TestAServiceBoxKeepsServingThroughA404TheCompanyAppDidNotAnswer(t *testing.T) {
+	plane := &fakePlane{isClaimed: true, accessToken: "service.session.token"}
+	recorded := &installs{}
+	daemon, places := daemonFor(t, plane, recorded)
+	plane.sealedModelKey = sealTo(t, identityOf(t, places), "sk-or-v1-sample")
+	runSteps(t, daemon, 1)
+	stoodDown := 0
+	daemon.StandDown = func() error { stoodDown++; return nil }
+
+	plane.isBeingReplaced = true
+	runSteps(t, daemon, 2)
+
+	if stoodDown != 0 || installedCompanyIn(places.StateDirectoryPath) != sampleCompanyID {
+		t.Fatalf("stood down %d times; installed %q", stoodDown, installedCompanyIn(places.StateDirectoryPath))
+	}
+}
+
 func TestABoxMadeAStandbyWhileItTakesOverStopsTheTakeOver(t *testing.T) {
 	plane, daemon, _, takeOver := boxTakingOver(t)
 	standDowns := 0

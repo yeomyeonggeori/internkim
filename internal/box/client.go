@@ -143,7 +143,7 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNotFound {
-		return Session{}, false, nil
+		return Session{}, false, unlessItSaysThisBoxHasNoCompany(response)
 	}
 	if response.StatusCode != http.StatusOK {
 		return Session{}, false, refusalOf(response, "asking for this box's session")
@@ -154,6 +154,20 @@ func (client Client) Session(ctx context.Context, identity Identity, packageVers
 	}
 	session.askedAt = askedAt
 	return session, true, nil
+}
+
+func unlessItSaysThisBoxHasNoCompany(response *http.Response) error {
+	document, errorValue := io.ReadAll(io.LimitReader(response.Body, 1024))
+	if errorValue != nil {
+		return fmt.Errorf("asking for this box's session: %w", errorValue)
+	}
+	var answer struct {
+		HasNoCompany bool `json:"hasNoCompany"`
+	}
+	if json.Unmarshal(document, &answer) == nil && answer.HasNoCompany {
+		return nil
+	}
+	return fmt.Errorf("asking for this box's session: something other than the company app answered 404, so this box keeps what it holds: %s", refusalSentence(document))
 }
 
 func (client Client) TakeTheCompany(ctx context.Context, identity Identity) (LeaseClaim, error) {

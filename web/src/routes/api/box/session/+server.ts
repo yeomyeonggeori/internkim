@@ -22,6 +22,6 @@ export const POST: RequestHandler = async ({ request, platform, url }) => {
 	const reported = reportedReleaseSchema.safeParse(await request.json().catch(() => ({})));
 	const report = reported.success ? reported.data : {};
 	const session = await boxSessionFor(plane, publicKey, environment, url.origin, report.packageVersion ?? null, report.acknowledgedLeaseTransition ?? null);
-	if (!session) error(404, 'this box belongs to no company yet');
+	if (!session) return json({ message: 'this box belongs to no company yet', hasNoCompany: true }, { status: 404 });
 	return json(sessionWithWhatEarlierHostsRead(session), { headers: { 'Cache-Control': 'no-store' } });
 };
