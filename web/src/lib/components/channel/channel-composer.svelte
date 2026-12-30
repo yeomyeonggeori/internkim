@@ -215,6 +215,12 @@
 			keepTypedDraft();
 			return;
 		}
+		if (previousKey !== undefined) {
+			pendingAttachments.clear();
+			showsSelectionFormatting = false;
+			selectionAnchor = null;
+			activeFormats = [];
+		}
 		showKeptDraft();
 	}
 
