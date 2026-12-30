@@ -12,10 +12,7 @@ import (
 
 const accessTokenRenewalMargin = 5 * time.Minute
 
-var (
-	errSecretsUnavailable = errors.New("this host cannot open secrets yet, so it makes no call that needs a sign-in")
-	errClientMissing      = errors.New("the company holds no OAuth client bound to this server's token endpoint")
-)
+var errSecretsUnavailable = errors.New("this host cannot open secrets yet, so it makes no call that needs a sign-in")
 
 type externalAccessTokens struct {
 	mutex  sync.Mutex
@@ -85,42 +82,17 @@ func (service Service) mintAccessToken(ctx context.Context, requesterEmail strin
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
 	}
-	client, errorValue := service.oauthClientOf(ctx, requesterEmail, *server.Authorization)
+	client, errorValue := service.clientThatRenews(ctx, requesterEmail, *server.Authorization, grant)
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
 	}
-	if !grant.isRenewableThrough(client) {
-		return externalplugin.AccessToken{}, errClientReplaced
-	}
-	minted, errorValue := externalplugin.RefreshAccessToken(ctx, service.pluginHTTPClient(), server.Authorization.TokenEndpoint, client, grant.refreshToken, now)
+	minted, errorValue := externalplugin.RefreshAccessToken(ctx, client.httpClient, client.tokenEndpoint, client.OAuthClient, grant.refreshToken, now)
 	if errors.Is(errorValue, externalplugin.ErrGrantRefused) {
 		return externalplugin.AccessToken{}, fmt.Errorf("%w: %w", errNotConnected, errorValue)
 	}
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
 	}
-	service.keepRenewedGrant(ctx, requesterEmail, server, grant, grant.renewedThrough(client, minted))
+	service.keepRenewedGrant(ctx, requesterEmail, server, grant, grant.renewedThrough(client.OAuthClient, minted))
 	return minted, nil
-}
-
-func (service Service) oauthClientOf(ctx context.Context, requesterEmail string, authorization installedServerAuthorization) (externalplugin.OAuthClient, error) {
-	if authorization.ClientSource == clientSourceMetadataDocument {
-		return externalplugin.OAuthClient{ID: externalplugin.ClientMetadataDocumentAddress(service.Configuration.CentralPlaneAppURL)}, nil
-	}
-	bindingTarget, errorValue := externalplugin.ClientBindingTarget(authorization.TokenEndpoint)
-	if errorValue != nil {
-		return externalplugin.OAuthClient{}, errorValue
-	}
-	kept, errorValue := service.secrets.OpenBoundTo(ctx, theCompanysOwn(requesterEmail), secretBinding{Kind: externalplugin.ClientBindingKind, Target: bindingTarget})
-	if errors.Is(errorValue, errSecretNotKept) {
-		return externalplugin.OAuthClient{}, fmt.Errorf("%w: %s", errClientMissing, bindingTarget)
-	}
-	if errorValue != nil {
-		return externalplugin.OAuthClient{}, fmt.Errorf("opening the company's client for %s: %w", bindingTarget, errorValue)
-	}
-	client, errorValue := externalplugin.ClientHeldIn(kept.readableFields, kept.withheldFields)
-	if errorValue != nil {
-		return externalplugin.OAuthClient{}, fmt.Errorf("reading the company's secret bound to %s: %w", bindingTarget, errorValue)
-	}
-	return client, nil
 }

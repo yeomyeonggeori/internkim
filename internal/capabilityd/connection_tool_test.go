@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,6 +23,7 @@ type connectionRig struct {
 	record   *recordStandIn
 	keeper   *recordingSecretKeeper
 	keyring  box.Keyring
+	app      *sharingAppStandIn
 }
 
 type recordOrNetwork struct {
@@ -53,12 +55,11 @@ func newConnectionRigOf(t *testing.T, clientSource string, provider *externalplu
 	}}
 	keeper := &recordingSecretKeeper{}
 	fixture.service.HTTPClient = &http.Client{Transport: answeringDirectCallRedemption(recordOrNetwork{record: record})}
-	fixture.service.externalHTTPClient = provider.Server.Client()
 	fixture.service.secrets = keeper
 	fixture.service.companyKeyring = func() (box.Keyring, error) { return keyring, nil }
 	fixture.service.connectionHandoffs = &browserHandoffs{}
-	fixture.service.Configuration.CentralPlaneAppURL = pluginTestAppURL
-	return &connectionRig{handoffFixture: fixture, provider: provider, record: record, keeper: keeper, keyring: keyring}
+	app := putASharingAppBefore(t, &fixture.service, provider)
+	return &connectionRig{handoffFixture: fixture, provider: provider, record: record, keeper: keeper, keyring: keyring, app: app}
 }
 
 func aCompanyKeyring(t *testing.T) box.Keyring {
@@ -194,6 +195,50 @@ func TestAPersonConnectsTheirOwnAccountByConsentAndTheGrantIsKeptAsTheirSecret(t
 	}
 	if !reflect.DeepEqual(kept, expected) {
 		t.Fatalf("kept %+v, want %+v", kept, expected)
+	}
+}
+
+func (rig *connectionRig) connect(t *testing.T) externalplugintest.Consent {
+	t.Helper()
+	target := handoffTargetOf(t, rig.invoke(t, connectionRequestToolName, `{"serverHint":"calendar"}`, askedIn(connectingRequester)))
+	code, consent := rig.provider.Consent(t, rig.relay.registered(t).Redirect.AuthorizationURL)
+	rig.relay.finishWithCode(code)
+	if result := rig.resumeOnTheHold(t, target.HandoffID); result.Ended != relayHandoffDone {
+		t.Fatalf("answered %+v", result)
+	}
+	return consent
+}
+
+func TestAPersonWhoseCompanyHoldsNoClientConnectsAndDisconnectsThroughTheSharedOne(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.app.shareAClient()
+
+	consent := rig.connect(t)
+	kept := rig.keeper.kept[len(rig.keeper.kept)-1]
+	disconnected := disconnectedCalendar(t, rig)
+
+	if consent.ClientID != sharedTestClientID || kept.plainFields[externalplugin.ClientIDFieldLabel] != sharedTestClientID || kept.secretFields[externalplugin.RefreshTokenFieldLabel] != externalplugintest.ScriptedRefreshToken {
+		t.Fatalf("consented to %s and kept %+v", consent.ClientID, kept)
+	}
+	revoked := []externalplugintest.Revocation{{ClientID: sharedTestClientID, Token: externalplugintest.ScriptedRefreshToken}}
+	if disconnected.Revocation != revocationRevoked || !reflect.DeepEqual(rig.provider.Revocations(), revoked) {
+		t.Fatalf("answered %+v after the provider heard %+v", disconnected, rig.provider.Revocations())
+	}
+	asked := rig.app.askedPaths()
+	if !slices.Contains(asked, sharedClientTokenPath) || !slices.Contains(asked, sharedClientRevocationPath) {
+		t.Fatalf("the company app was asked only %v", asked)
+	}
+}
+
+func TestACompanysOwnClientComesBeforeTheSharedOne(t *testing.T) {
+	rig := newConnectionRig(t, clientSourceEntered)
+	rig.app.shareAClient()
+	rig.keepTheCompanysClient()
+
+	consent := rig.connect(t)
+
+	if consent.ClientID != externalplugintest.ScriptedClientID || len(rig.app.askedPaths()) != 0 {
+		t.Fatalf("consented to %s after asking the company app %v", consent.ClientID, rig.app.askedPaths())
 	}
 }
 

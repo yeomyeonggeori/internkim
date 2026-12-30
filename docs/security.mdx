@@ -158,6 +158,10 @@ What this leaves open:
 - The key a person's messenger account signs with is kept in the record's
   Vault, where the central side can read it, and is handed to the company's
   computer when it acts for that person.
+- When a company signs people in through a
+  [shared client](/external-plugins#shared-client), their tokens at that provider
+  pass through the `intern.kim` server's memory at sign-in and at each renewal.
+  They are neither stored nor logged there.
 - A leaked session cannot be revoked by itself. It works until it expires,
   within the hour.
 

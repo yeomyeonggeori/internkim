@@ -163,6 +163,7 @@ type pluginTestRig struct {
 	fetcher  *copiedPluginFetcher
 	keeper   *recordingSecretKeeper
 	record   *recordStandIn
+	app      *sharingAppStandIn
 }
 
 func newPluginTestRig(t *testing.T, script externalplugintest.ProviderScript, keptSecrets string) *pluginTestRig {
@@ -180,19 +181,13 @@ func newPluginTestRig(t *testing.T, script externalplugintest.ProviderScript, ke
 		pluginListToolName: `{"result":{"count":1,"plugins":[{"pluginID":"plugin-1","name":"scripted-calendar","repository":"` + pluginTestRepository + `","commit":"` + strings.Repeat("b", 40) + `","path":"kit"}]}}`,
 	}}
 	keeper := &recordingSecretKeeper{}
-	return &pluginTestRig{
-		service: Service{
-			Configuration:      Configuration{CentralPlaneAppURL: pluginTestAppURL},
-			HTTPClient:         &http.Client{Transport: answeringDirectCallRedemption(roundTripFunc(record.roundTrip))},
-			externalHTTPClient: provider.Server.Client(),
-			pluginFetcher:      fetcher,
-			secrets:            keeper,
-		},
-		provider: provider,
-		fetcher:  fetcher,
-		keeper:   keeper,
-		record:   record,
+	service := Service{
+		HTTPClient:    &http.Client{Transport: answeringDirectCallRedemption(roundTripFunc(record.roundTrip))},
+		pluginFetcher: fetcher,
+		secrets:       keeper,
 	}
+	app := putASharingAppBefore(t, &service, provider)
+	return &pluginTestRig{service: service, provider: provider, fetcher: fetcher, keeper: keeper, record: record, app: app}
 }
 
 func pluginCall(toolName string, input string) string {
@@ -391,6 +386,25 @@ func TestAClientTheCompanyKeepsIsNeitherRegisteredAgainNorAskedFor(t *testing.T)
 	json.Unmarshal(response.Result, &answer)
 	if response.IsError || len(answer.ClientMissing) != 0 || len(rig.provider.Registrations()) != 0 || len(rig.keeper.kept) != 0 {
 		t.Fatalf("response = %+v, kept = %+v", response, rig.keeper.kept)
+	}
+}
+
+func TestAServerWhoseClientIsSharedAsksNoAdministratorForOne(t *testing.T) {
+	rig := newPluginTestRig(t, externalplugintest.ProviderScript{IsProtected: true}, "[]")
+	rig.app.shareAClient()
+
+	review := rig.resolve(t, pluginAddCall("[]"))
+	response := rig.invoke(t, pluginAddCall("[]"))
+
+	if !strings.Contains(string(review.Result), signInWithTheSharedClient) {
+		t.Fatalf("the administrator was shown %s", review.Result)
+	}
+	var answer struct {
+		ClientMissing []missingClient `json:"clientMissing"`
+	}
+	json.Unmarshal(response.Result, &answer)
+	if response.IsError || len(answer.ClientMissing) != 0 {
+		t.Fatalf("response = %+v", response)
 	}
 }
 

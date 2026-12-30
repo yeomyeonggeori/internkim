@@ -115,8 +115,12 @@ func (service Service) installedPluginsRequest(ctx context.Context) (*http.Reque
 	return companyAppRequest(ctx, service.Configuration, http.MethodGet, installedPluginsPath, nil)
 }
 
+func companyAppURL(configuration Configuration) string {
+	return strings.TrimSuffix(strings.TrimSpace(configuration.CentralPlaneAppURL), "/")
+}
+
 func companyAppRequest(ctx context.Context, configuration Configuration, method string, path string, body io.Reader) (*http.Request, error) {
-	appURL := strings.TrimSuffix(strings.TrimSpace(configuration.CentralPlaneAppURL), "/")
+	appURL := companyAppURL(configuration)
 	if appURL == "" {
 		return nil, errors.New("the company app answers " + path + ", and --central-plane-app-url names none")
 	}
