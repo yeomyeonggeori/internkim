@@ -18,6 +18,7 @@ export type HeldDraft = {
 	sender: ChannelParticipant;
 	sentAt: string;
 	sendID: string;
+	isTranscribed?: boolean;
 };
 
 export type HeldMessage = HeldDraft & { id: string; scopeKey: string };

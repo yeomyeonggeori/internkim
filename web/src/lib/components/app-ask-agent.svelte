@@ -30,6 +30,7 @@
 	const voice = new VoiceInput(hear);
 	const isMobile = new IsMobile();
 	let question = $state('');
+	let holdsTranscribedWords = false;
 	let isAsking = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 	let questionInput = $state<HTMLElement | null>(null);
@@ -46,6 +47,7 @@
 	async function hear(spoken: string): Promise<void> {
 		const isWholeQuestion = !hasContent;
 		question = spokenInto(question, spoken);
+		holdsTranscribedWords = true;
 		await tick();
 		if (isWholeQuestion) void ask(true);
 		else questionInput?.focus();
@@ -68,8 +70,9 @@
 			const channelID = await ensureAgentConversation();
 			const asked = question.trim();
 			const attachments = pendingAttachments.outgoing;
-			if (asked || attachments.length > 0) agentQuestion.ask(channelID, { text: asked, attachments, mentions: { externalIDs: [], isEveryone: false }, isSpoken });
+			if (asked || attachments.length > 0) agentQuestion.ask(channelID, { text: asked, attachments, mentions: { externalIDs: [], isEveryone: false }, isSpoken, isTranscribed: holdsTranscribedWords });
 			question = '';
+			holdsTranscribedWords = false;
 			pendingAttachments.clear();
 			if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 			await goto(appNavigation.link('/assistant/'));

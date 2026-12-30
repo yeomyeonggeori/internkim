@@ -17,7 +17,8 @@ export const heldMessages = createHeldMessages({
 	deliver: async (message, attachments) => {
 		await sendChannelMessage(message.text, attachments, message.channelID, message.threadRootID, message.mentions, {
 			sendID: message.sendID,
-			sentAt: message.sentAt
+			sentAt: message.sentAt,
+			isTranscribed: message.isTranscribed
 		});
 	},
 	waitForCompanyApp,

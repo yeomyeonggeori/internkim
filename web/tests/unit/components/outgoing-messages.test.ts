@@ -111,13 +111,13 @@ const mentions = { externalIDs: ['person-2'], isEveryone: false };
 const draft = { text: 'hello', attachments: [], mentions };
 
 describe('a message refused while no company computer serves', () => {
-	test('is handed to the held messages with its conversation, thread and mentions, and leaves the outbox', async () => {
+	test('is handed to the held messages with its conversation, thread, mentions and transcribed mark, and leaves the outbox', async () => {
 		const { outbox, delivered, held } = await outboxAnswering([refusedWhileOffline]);
 
-		await outbox.send(draft, 'channel-1', 'root-1');
+		await outbox.send({ ...draft, isTranscribed: true }, 'channel-1', 'root-1');
 
 		expect(held).toEqual([
-			expect.objectContaining({ channelID: 'channel-1', threadRootID: 'root-1', text: 'hello', mentions })
+			expect.objectContaining({ channelID: 'channel-1', threadRootID: 'root-1', text: 'hello', mentions, isTranscribed: true })
 		]);
 		expect(outbox.messagesIn('channel-1')).toHaveLength(0);
 		expect(delivered).toHaveLength(0);

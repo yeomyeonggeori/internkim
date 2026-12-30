@@ -18,6 +18,7 @@ class SpokenQuestionFixture extends WorkspaceLoadingFixture {
 	readonly messages: Message[] = [];
 	nextSpoken = '';
 	hostSpeech = { state: 'ready', fraction: 1 };
+	readonly sentAsTranscribed: unknown[] = [];
 
 	tool(name: string, input: Record<string, unknown>): unknown {
 		if (name === 'speech_status_get') return this.hostSpeech;
@@ -36,6 +37,7 @@ class SpokenQuestionFixture extends WorkspaceLoadingFixture {
 		if (capability === 'person.people.list') return { status: 200, body: { people: [{ externalID: 'pk-agent', name: '김인턴' }], agentExternalID: 'pk-agent' } };
 		if (capability === 'person.messages.list') return { status: 200, body: { messages: this.messages.map(asSent), hasMoreBefore: false } };
 		if (capability === 'person.inbox.list') return { status: 200, body: { items: [] } };
+		if (capability === 'person.message.send') this.sentAsTranscribed.push(body.isTranscribed);
 		if (capability === 'person.message.send') return { status: 200, body: asSent(this.keep('pk-reader', String(body.body), parentOf(body))) };
 		return super.host(capability, body);
 	}
@@ -154,6 +156,32 @@ test('words show while they are spoken and are sent as heard, before the company
 	await composer.getByRole('button', { name: '녹음 마치기' }).click();
 
 	await expect.poll(() => fixture.messages.at(-1)?.body).toBe('오늘 일정 알려줘');
+});
+
+test('a message tells the agent it was transcribed when any of its words were spoken', async ({ page }) => {
+	const fixture = new SpokenQuestionFixture();
+	const speak = await giveThePageARecognizerThatHears(page);
+	await openTheAgentTab(page, fixture);
+	const composer = page.locator('.channel-composer:visible');
+	const say = async (words: string) => {
+		await composer.getByRole('button', { name: '말로 물어보기' }).click();
+		await expect.poll(() => loudBarsIn(composer)).toBeGreaterThan(10);
+		await speak(words);
+		await composer.getByRole('button', { name: '녹음 마치기' }).click();
+	};
+
+	await say('오늘 일정 알려줘');
+	await expect.poll(() => fixture.sentAsTranscribed).toEqual([true]);
+
+	await composer.getByRole('combobox').fill('박예시 님께');
+	await say('메일 보내 줘');
+	await expect(composer.getByRole('combobox')).toHaveText('박예시 님께 메일 보내 줘');
+	await composer.getByRole('button', { name: '보내기' }).click();
+	await expect.poll(() => fixture.sentAsTranscribed).toEqual([true, true]);
+
+	await composer.getByRole('combobox').fill('고마워');
+	await composer.getByRole('button', { name: '보내기' }).click();
+	await expect.poll(() => fixture.sentAsTranscribed).toEqual([true, true, false]);
 });
 
 test('what was asked by voice is answered aloud in its chat, and Stop ends the reading', async ({ page }) => {

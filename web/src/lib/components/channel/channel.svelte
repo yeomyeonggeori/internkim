@@ -354,7 +354,8 @@
 			const sentID = await sendOutgoingMessage(entry.draft, attachments, entry.channelID, entry.threadRootID, {
 				sendID: entry.sendID,
 				sentAt: entry.message.sentAt,
-				isTemporary: entry.draft.isTemporary
+				isTemporary: entry.draft.isTemporary,
+				isTranscribed: entry.draft.isTranscribed
 			});
 			if (entry.draft.isSpoken && sentID) spokenQuestionID = sentID;
 			if (entry.draft.isTemporary && sentID && entry.channelID) {
