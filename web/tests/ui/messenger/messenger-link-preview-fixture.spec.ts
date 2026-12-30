@@ -113,7 +113,10 @@ test('a link card whose picture loads shows it above the title', async ({ page }
 	await page.route(preview.imageURL, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="191" height="100"/>' }));
 	await page.goto(`/messenger?channel=${channel.id}`);
 	await waitForHydration(page);
-	await expect(card(page).locator('[data-loading-image]')).toHaveAttribute('data-loading-image', 'loaded');
+	const picture = card(page).locator('[data-loading-image]');
+	await expect(picture).toHaveAttribute('data-loading-image', 'loaded');
+	await expect(picture).toHaveCSS('border-bottom-left-radius', '0px');
+	await expect(picture).toHaveCSS('border-bottom-right-radius', '0px');
 	await expect(card(page)).toContainText(preview.siteName);
 });
 

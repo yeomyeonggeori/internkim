@@ -43,7 +43,7 @@
 				alt=""
 				loading="lazy"
 				fill
-				class="aspect-[1.91/1] w-full"
+				class="aspect-[1.91/1] w-full rounded-none"
 				imageClass="object-cover"
 				onFailed={() => (failedImageURL = preview.imageURL)}
 			/>
