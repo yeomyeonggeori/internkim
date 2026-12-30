@@ -559,7 +559,7 @@
 							runInPageBack: () => currentInPageBackSwipeAction()?.(),
 							goPreviousPage: goBackFromMoreSubpage
 						})}
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0 max-sm:pt-(--app-safe-top) max-sm:pb-(--app-content-bottom-inset) sm:pb-0"
+						class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0"
 					>
 						{#if usesWebAuthGate(page.url.pathname)}
 							<WebAuthGate session={data.session} returnPath={currentReturnPath()}>

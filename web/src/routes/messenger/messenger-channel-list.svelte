@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import UnreadBadge from '$lib/components/unread-badge.svelte';
 	import * as Sidebar from '$lib/components/ui/sidebar/index.js';
@@ -194,7 +195,7 @@
 
 <Sidebar.Provider class={cn('messenger-channel-list h-full min-h-0 w-auto', className)} style="--sidebar-width: {sidebarWidth};">
 	<Sidebar.Root collapsible="none" class={isFullScreen ? 'bg-background' : undefined}>
-		<Sidebar.Content data-page-scroll={isFullScreen || undefined} class="pt-2">
+		<PageScroll class="no-scrollbar flex flex-col *:first:mt-2">
 			{#if inbox}
 			<Sidebar.Group class="pb-0">
 				<Sidebar.Menu>
@@ -331,7 +332,7 @@
 					{/each}
 				</Sidebar.Menu>
 			</MessengerChannelSection>
-		</Sidebar.Content>
+		</PageScroll>
 		{#if openOnPlatform}
 			<Sidebar.Footer>
 				<Sidebar.Menu>

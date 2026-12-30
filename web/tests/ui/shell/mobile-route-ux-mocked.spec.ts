@@ -234,6 +234,51 @@ test('a page starts below the status bar and scrolls beneath it', async ({ page 
 	await expect.poll(() => topOf(firstCard)).toBeLessThan(47);
 });
 
+async function scrollersCutShortOfTheScreen(page: Page): Promise<string[]> {
+	return page.locator('[data-app-shell-scroll]').evaluate((shell) => {
+		const shellBox = shell.getBoundingClientRect();
+		const shellStyle = getComputedStyle(shell);
+		const insetTop = parseFloat(shellStyle.paddingTop);
+		const insetBottom = parseFloat(shellStyle.paddingBottom);
+		const meets = (edge: number, line: number) => Math.abs(edge - line) < 1;
+		return [...shell.querySelectorAll('*')]
+			.filter((element) => /auto|scroll/.test(getComputedStyle(element).overflowY))
+			.filter((element) => element.getBoundingClientRect().height > shellBox.height / 3)
+			.filter((element) => {
+				const box = element.getBoundingClientRect();
+				const isCutAtTop = insetTop > 0 && meets(box.top, shellBox.top + insetTop);
+				const isCutAtBottom = insetBottom > 0 && meets(box.bottom, shellBox.bottom - insetBottom);
+				return isCutAtTop || isCutAtBottom;
+			})
+			.map((element) => element.outerHTML.slice(0, 120));
+	});
+}
+
+test('every screen reached from the tabs and the more page scrolls to both edges of the screen', async ({ page }) => {
+	test.setTimeout(90_000);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockBuzzDisabled(page);
+	await routeCalendarShellAPI(page);
+	const session = await page.context().newCDPSession(page);
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+	await page.goto('/more/');
+	const screenLinks = page.locator('[data-app-shell-scroll] a[href^="/"], .internkim-app-mobile-navigation a[href^="/"]');
+	await expect(screenLinks.first()).toBeVisible();
+	const linked = await screenLinks.evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
+	const screens = [...new Set([...linked, '/settings/', '/settings/setup/'])];
+	expect(screens.length).toBeGreaterThan(10);
+
+	const cutShort: Record<string, string[]> = {};
+	for (const screen of screens) {
+		await page.goto(screen);
+		await waitForHydration(page);
+		await expect(page.locator('[data-app-shell-scroll] > *, [data-app-column] > [data-slot="notice"]').first(), screen).toBeAttached();
+		const cut = await scrollersCutShortOfTheScreen(page);
+		if (cut.length > 0) cutShort[screen] = cut;
+	}
+	expect(cutShort).toEqual({});
+});
+
 for (const [phone, userAgent] of [
 	['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'],
 	['an Android phone', 'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36']

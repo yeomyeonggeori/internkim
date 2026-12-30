@@ -19,7 +19,8 @@
 	} = $props();
 </script>
 
-<Sheet.Content bind:ref side="left" showCloseButton={false} class={cn('bg-sidebar gap-0 p-0 pt-[var(--app-safe-top)]', className)} {...restProps}>
+<Sheet.Content bind:ref side="left" showCloseButton={false} data-scrolls-under-status-bar class={cn('bg-sidebar gap-0 p-0 pt-[var(--app-safe-top)]', className)} {...restProps}>
+	<div aria-hidden="true" class="internkim-status-bar-fade absolute inset-x-0 top-0 z-10 [--status-bar-fade-color:var(--sidebar)] sm:hidden"></div>
 	<Sheet.Header class="sr-only">
 		<Sheet.Title>{title}</Sheet.Title>
 		{#if description}<Sheet.Description>{description}</Sheet.Description>{/if}

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import SideSheet from '$lib/components/side-sheet.svelte';
 	import * as Empty from '$lib/components/ui/empty';
+	import PageBar from '$lib/components/page-bar.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import Channel from '$lib/components/channel/channel.svelte';
 	import ChannelLoadFailure from '$lib/components/channel/channel-load-failure.svelte';
 	import MessengerChannelList from './messenger-channel-list.svelte';
@@ -967,57 +969,61 @@
 				style={isSinglePane && !isInboxOpen ? channelListSwipe.foregroundStyle : undefined}
 				use:followFingerSwipe={channelListSwipe.swipeOptions({ leave: showChannelListOnPhone, disabled: !isSinglePane || isThreadOpen })}
 			>
-				<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">
-					{#if chosenInboxPlace}
-						{#if isSinglePane}{@render channelListTrigger()}{/if}
-						<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />
-					{:else if isThreadOpenOnPhone && activeConversation}
-						<div class="relative flex min-w-0 flex-1 items-center self-stretch overflow-hidden">
-							{#if threadSwipe.isRevealingConversation}
-								<div class="flex min-w-0 items-center gap-2" style={threadSwipe.conversationStyle}>
-									{@render channelListTrigger()}
-									<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+				<PageBar>
+					<header class="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:h-14 sm:pl-4 sm:pr-3">
+						{#if chosenInboxPlace}
+							{#if isSinglePane}{@render channelListTrigger()}{/if}
+							<MessengerInboxPlaceLink place={chosenInboxPlace} go={leaveInboxForChosenPlace} />
+						{:else if isThreadOpenOnPhone && activeConversation}
+							<div class="relative flex min-w-0 flex-1 items-center self-stretch overflow-hidden">
+								{#if threadSwipe.isRevealingConversation}
+									<div class="flex min-w-0 items-center gap-2" style={threadSwipe.conversationStyle}>
+										{@render channelListTrigger()}
+										<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+									</div>
+								{/if}
+								<div
+									class={['flex min-w-0 items-center gap-2', threadSwipe.isRevealingConversation && 'bg-background absolute inset-0']}
+									style={threadSwipe.crumbsStyle}
+								>
+									<MessengerThreadCrumbs conversationName={activeConversation.name} isGroup={activeConversation.kind !== 'dm'} back={leaveOpenedThreadThroughHistory} />
 								</div>
-							{/if}
-							<div
-								class={['flex min-w-0 items-center gap-2', threadSwipe.isRevealingConversation && 'bg-background absolute inset-0']}
-								style={threadSwipe.crumbsStyle}
-							>
-								<MessengerThreadCrumbs conversationName={activeConversation.name} isGroup={activeConversation.kind !== 'dm'} back={leaveOpenedThreadThroughHistory} />
 							</div>
-						</div>
-					{:else}
-						{@render channelListTrigger()}
-						{#if isConversationAwaited}
-							<Skeleton aria-hidden="true" class="h-4 w-28" />
 						{:else}
-							<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+							{@render channelListTrigger()}
+							{#if isConversationAwaited}
+								<Skeleton aria-hidden="true" class="h-4 w-28" />
+							{:else}
+								<MessengerConversationTitle conversation={activeConversation} {showPersonProfile} />
+							{/if}
 						{/if}
-					{/if}
-					{#if activeConversation}
-						<Button
-							variant={isSearchOpen ? 'secondary' : 'ghost'}
-							size="icon-sm"
-							class="ml-auto shrink-0"
-							aria-label={text.conversationSearch}
-							aria-pressed={isSearchOpen}
-							onclick={() => (isSearchOpen = !isSearchOpen)}
-						>
-							<SearchIcon />
-						</Button>
-					{/if}
-					{#if activeConversation?.kind === 'group' && activeConversation.members}
-						<MessengerChannelHeaderActions
-							memberCount={activeConversation.members.length}
-							openMembers={openChannelMembers}
-							openDetails={openChannelDetails}
-						/>
-					{/if}
-				</header>
+						{#if activeConversation}
+							<Button
+								variant={isSearchOpen ? 'secondary' : 'ghost'}
+								size="icon-sm"
+								class="ml-auto shrink-0"
+								aria-label={text.conversationSearch}
+								aria-pressed={isSearchOpen}
+								onclick={() => (isSearchOpen = !isSearchOpen)}
+							>
+								<SearchIcon />
+							</Button>
+						{/if}
+						{#if activeConversation?.kind === 'group' && activeConversation.members}
+							<MessengerChannelHeaderActions
+								memberCount={activeConversation.members.length}
+								openMembers={openChannelMembers}
+								openDetails={openChannelDetails}
+							/>
+						{/if}
+					</header>
+				</PageBar>
 				{#if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
 				{:else if !hasLoadedConversations && hasConversationFailure}
-					<ChannelLoadFailure class="max-sm:pb-(--app-content-bottom-inset)" title={text.loadConversationsFailed} retry={readWholeConversationList} />
+					<PageScroll class="flex flex-col">
+						<ChannelLoadFailure title={text.loadConversationsFailed} retry={readWholeConversationList} />
+					</PageScroll>
 				{:else}
 				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel

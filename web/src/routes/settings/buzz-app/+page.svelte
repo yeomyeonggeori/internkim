@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import SettingsPage from '../settings-page.svelte';
 	import BuzzAppConnection from './buzz-app-connection.svelte';
 
 	const text = createPageText({
@@ -16,12 +17,6 @@
 
 <svelte:head><title>{text.title}</title></svelte:head>
 
-<main data-page-scroll class="h-full min-h-0 w-full flex-1 overflow-y-auto bg-background text-foreground">
-	<div class="mx-auto grid max-w-3xl gap-6 px-4 py-6 max-sm:pt-[calc(var(--app-safe-top)+1.5rem)] sm:px-6">
-		<header class="grid gap-2">
-			<h1 data-page-header class="text-2xl font-semibold">{text.title}</h1>
-			<p class="text-muted-foreground">{text.description}</p>
-		</header>
-		<BuzzAppConnection />
-	</div>
-</main>
+<SettingsPage title={text.title} description={text.description}>
+	<BuzzAppConnection />
+</SettingsPage>

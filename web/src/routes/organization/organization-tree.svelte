@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CountBadge from '$lib/components/count-badge.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { Button } from '$lib/components/ui/button';
 	import { MediaQuery } from 'svelte/reactivity';
@@ -55,7 +56,7 @@
 		onDelete: (groupID: string) => void;
 	} = $props();
 
-	let treeElement: HTMLDivElement;
+	let treeElement = $state<HTMLElement | null>(null);
 	const isMobile = new MediaQuery('(max-width: 639px)');
 	let expandedGroupIDs = $state<Record<string, boolean>>({});
 	let draggedGroupID = $state('');
@@ -145,7 +146,7 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col border-r" data-testid="organization-sidebar">
-	<div class="min-h-0 flex-1 overflow-y-auto px-2 pt-3 pb-4" bind:this={treeElement} data-testid="organization-tree">
+	<PageScroll bind:ref={treeElement} class="px-2 *:first:mt-3 *:last:mb-4" data-testid="organization-tree">
 		<div class="hover:bg-accent/50 flex min-h-11 items-center gap-1 rounded-md pr-1 pl-2 sm:min-h-9">
 			<button
 				type="button"
@@ -285,7 +286,7 @@
 				<span class="absolute right-0 -top-1 rounded-md bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground">{previewLabel()}</span>
 			</div>
 		{/if}
-	</div>
+	</PageScroll>
 </div>
 
 {#if draggedNode}

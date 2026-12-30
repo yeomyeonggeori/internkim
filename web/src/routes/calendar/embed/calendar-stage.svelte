@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { localDateKey } from '$lib/local-day';
 	import { setContext } from 'svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import * as ContextMenu from '$lib/components/ui/context-menu';
 	import { Spinner } from '$lib/components/ui/spinner';
 	import CalendarPlusIcon from '@lucide/svelte/icons/calendar-plus';
@@ -265,7 +266,7 @@
 					{#if showsGridFrame}
 						<CalendarGridFrame {localeCode} />
 					{:else if toolbarView === ViewType.MONTH && isPhone.current}
-						<div data-page-scroll class="absolute inset-0 overflow-y-auto overscroll-contain">
+						<PageScroll class="absolute inset-0 overscroll-contain">
 							<CalendarMonthAgenda
 								visibleDate={toolbarDate}
 								events={gridEvents}
@@ -280,7 +281,7 @@
 								openEvent={openGridEvent}
 								visibleRangeChanged={(range) => { monthViewport = range; }}
 							/>
-						</div>
+						</PageScroll>
 					{:else if toolbarView === ViewType.MONTH}
 						<div class="absolute inset-0 flex min-h-0 flex-col">
 						<CalendarMonthView

@@ -4,6 +4,7 @@
 	import { subscribeAttendanceWrites } from '$lib/attendance/attendance-live-refresh';
 	import { attendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { revalidateOnReturn } from '$lib/revalidate-on-return';
 	import { onMount, untrack } from 'svelte';
@@ -228,7 +229,7 @@
 		const timer = setTimeout(prepare, 150);
 		return () => clearTimeout(timer);
 	});
-let contentPane = $state<HTMLDivElement>();
+let contentPane = $state<HTMLElement | null>(null);
  let previousView = attendanceView.selected;
  $effect(() => {
   const selected = attendanceView.selected;
@@ -236,8 +237,8 @@ let contentPane = $state<HTMLDivElement>();
  });
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1">
-	<div bind:this={contentPane} data-page-scroll class="min-w-0 flex-1 overflow-y-auto p-3 max-sm:-mt-[var(--app-safe-top)] max-sm:pt-[calc(var(--app-safe-top)+0.75rem)] md:p-6">
+<PageScroll bind:ref={contentPane}>
+	<div class="p-3 md:p-6">
 		{@render children()}
 	</div>
-</div>
+</PageScroll>

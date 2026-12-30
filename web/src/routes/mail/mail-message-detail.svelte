@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PageBar from '$lib/components/page-bar.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
@@ -108,58 +110,60 @@
 {/snippet}
 
 <section class="flex min-h-0 flex-1 flex-col bg-background">
-	<header class="flex h-[52px] shrink-0 items-center gap-1 border-b px-2 sm:px-3">
-		{#if goBack}
-			<TooltipIconButton label={text.backToList} variant="ghost" size="icon-sm" onclick={goBack}>
-				<ArrowLeftIcon />
-			</TooltipIconButton>
-		{/if}
-		{#if selectedMessage}
-			<div class="flex items-center gap-1 max-sm:ml-auto">
-				{#each moveTargets as target (target)}
-					{@const Icon = MAIL_MOVE_TARGET_ICONS[target]}
-					<TooltipIconButton label={text.moveTargets[target]} variant="ghost" size="icon-sm" onclick={() => moveSelectedMessage(target)}>
-						<Icon />
-					</TooltipIconButton>
-				{/each}
-				<Separator orientation="vertical" class="mx-1 hidden !h-5 sm:block" />
-				<TooltipIconButton class="hidden sm:inline-flex" label={text.markUnread} variant="ghost" size="icon-sm" disabled={!selectedMessage.isRead} onclick={markSelectedMessageUnread}>
-					<MailIcon />
+	<PageBar>
+		<header class="flex h-[52px] shrink-0 items-center gap-1 border-b px-2 sm:px-3">
+			{#if goBack}
+				<TooltipIconButton label={text.backToList} variant="ghost" size="icon-sm" onclick={goBack}>
+					<ArrowLeftIcon />
 				</TooltipIconButton>
-			</div>
-			<div class="ml-auto hidden items-center gap-1 sm:flex">
-				<Button variant="outline" size="sm" onclick={openReply}><ReplyIcon />{text.reply}</Button>
-				<Button variant="ghost" size="sm" onclick={openForward}><ForwardIcon />{text.forward}</Button>
-			</div>
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger>
-					{#snippet child({ props })}
-						<TooltipIconButton label={text.moreActions} variant="ghost" size="icon-sm" {...props}>
-							<MoreVerticalIcon />
+			{/if}
+			{#if selectedMessage}
+				<div class="flex items-center gap-1 max-sm:ml-auto">
+					{#each moveTargets as target (target)}
+						{@const Icon = MAIL_MOVE_TARGET_ICONS[target]}
+						<TooltipIconButton label={text.moveTargets[target]} variant="ghost" size="icon-sm" onclick={() => moveSelectedMessage(target)}>
+							<Icon />
 						</TooltipIconButton>
-					{/snippet}
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="end" class="w-48">
-					{#if isMobile.current}
+					{/each}
+					<Separator orientation="vertical" class="mx-1 hidden !h-5 sm:block" />
+					<TooltipIconButton class="hidden sm:inline-flex" label={text.markUnread} variant="ghost" size="icon-sm" disabled={!selectedMessage.isRead} onclick={markSelectedMessageUnread}>
+						<MailIcon />
+					</TooltipIconButton>
+				</div>
+				<div class="ml-auto hidden items-center gap-1 sm:flex">
+					<Button variant="outline" size="sm" onclick={openReply}><ReplyIcon />{text.reply}</Button>
+					<Button variant="ghost" size="sm" onclick={openForward}><ForwardIcon />{text.forward}</Button>
+				</div>
+				<DropdownMenu.Root>
+					<DropdownMenu.Trigger>
+						{#snippet child({ props })}
+							<TooltipIconButton label={text.moreActions} variant="ghost" size="icon-sm" {...props}>
+								<MoreVerticalIcon />
+							</TooltipIconButton>
+						{/snippet}
+					</DropdownMenu.Trigger>
+					<DropdownMenu.Content align="end" class="w-48">
+						{#if isMobile.current}
+							<DropdownMenu.Group>
+								<DropdownMenu.Item onSelect={openReply}><ReplyIcon />{text.reply}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={openForward}><ForwardIcon />{text.forward}</DropdownMenu.Item>
+							</DropdownMenu.Group>
+							<DropdownMenu.Separator />
+						{/if}
 						<DropdownMenu.Group>
-							<DropdownMenu.Item onSelect={openReply}><ReplyIcon />{text.reply}</DropdownMenu.Item>
-							<DropdownMenu.Item onSelect={openForward}><ForwardIcon />{text.forward}</DropdownMenu.Item>
+							<DropdownMenu.Item disabled={!selectedMessage.isRead} onSelect={markSelectedMessageUnread}>
+								<MailIcon />
+								{text.markUnread}
+							</DropdownMenu.Item>
 						</DropdownMenu.Group>
-						<DropdownMenu.Separator />
-					{/if}
-					<DropdownMenu.Group>
-						<DropdownMenu.Item disabled={!selectedMessage.isRead} onSelect={markSelectedMessageUnread}>
-							<MailIcon />
-							{text.markUnread}
-						</DropdownMenu.Item>
-					</DropdownMenu.Group>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
-		{/if}
-	</header>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			{/if}
+		</header>
+	</PageBar>
 
 	{#if selectedMessage}
-		<div class="min-h-0 flex-1 overflow-auto bg-muted/40">
+		<PageScroll class="bg-muted/40">
 			<article class="mx-auto flex w-full max-w-4xl flex-col gap-4 px-3 pt-5 pb-10 sm:px-7">
 				<header class="flex items-start gap-3 px-1">
 					{#if selectedMessage.senderLogoURL && failedLogoURL !== selectedMessage.senderLogoURL}
@@ -211,7 +215,7 @@
 					<p class="rounded-xl bg-background px-6 py-5 text-[15px] leading-7 break-words whitespace-pre-wrap">{messageBody}</p>
 				{/if}
 			</article>
-		</div>
+		</PageScroll>
 	{:else if hasVisibleMessages}
 		<div class="p-8 text-center text-sm text-muted-foreground">{text.chooseMessage}</div>
 	{/if}

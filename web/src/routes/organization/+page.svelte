@@ -11,7 +11,9 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
+	import PageBar from '$lib/components/page-bar.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
+	import PageScroll from '$lib/components/page-scroll.svelte';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import NetworkIcon from '@lucide/svelte/icons/network';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
@@ -131,61 +133,63 @@
 
 				<div class="grid min-h-0 min-w-0 grid-cols-1">
 					<div class="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-						<div data-page-header="inset" class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
-							{#if controller.canManage}
-								<Button type="button" size="icon" variant="outline" aria-label={text.inviteMember} onclick={() => (isInviteOpen = true)}>
-									<UserPlusIcon />
+						<PageBar>
+							<div data-page-header="inset" class="flex min-w-0 items-center gap-2 px-4 py-3 sm:px-6">
+								{#if controller.canManage}
+									<Button type="button" size="icon" variant="outline" aria-label={text.inviteMember} onclick={() => (isInviteOpen = true)}>
+										<UserPlusIcon />
+									</Button>
+								{/if}
+								<Button type="button" size="icon" variant="outline" class="@[960px]/org:hidden" aria-label={text.openOrganizations} onclick={() => (isOrganizationSheetOpen = true)}>
+									<NetworkIcon />
 								</Button>
-							{/if}
-							<Button type="button" size="icon" variant="outline" class="@[960px]/org:hidden" aria-label={text.openOrganizations} onclick={() => (isOrganizationSheetOpen = true)}>
-								<NetworkIcon />
-							</Button>
-							<FilterCombobox
-								value={controller.groupID || ''}
-								onSelect={(groupID) => controller.selectGroup(groupID)}
-								options={organizationOptions}
-								label={text.selectOrganization}
-								searchPlaceholder={text.organization}
-								disabled={!controller.hasTeams}
-								class="min-w-0 flex-1 @max-[639px]/org:hidden @[640px]/org:ml-auto @[640px]/org:w-52 @[640px]/org:flex-none"
-							>
-							</FilterCombobox>
-							<FilterCombobox
-								bind:value={controller.query}
-								options={personOptions}
-								label={text.selectEmployee}
-								searchPlaceholder={text.searchPlaceholder}
-								disabled={controller.isLoading}
-								class="order-first w-full min-w-0 @max-[639px]/org:w-auto @max-[639px]/org:flex-1 @[640px]/org:order-none @[640px]/org:w-72 @[640px]/org:flex-none"
-							>
-								{#snippet selectedContent(option)}
-									<PersonAvatar
-										name={option.label}
-										email={option.email}
-										seed={option.seed}
-										class="size-5 shrink-0"
-									/>
-									<span class="truncate">{option.label}</span>
-								{/snippet}
-								{#snippet optionContent(option)}
-									{#if option.value}
+								<FilterCombobox
+									value={controller.groupID || ''}
+									onSelect={(groupID) => controller.selectGroup(groupID)}
+									options={organizationOptions}
+									label={text.selectOrganization}
+									searchPlaceholder={text.organization}
+									disabled={!controller.hasTeams}
+									class="min-w-0 flex-1 @max-[639px]/org:hidden @[640px]/org:ml-auto @[640px]/org:w-52 @[640px]/org:flex-none"
+								>
+								</FilterCombobox>
+								<FilterCombobox
+									bind:value={controller.query}
+									options={personOptions}
+									label={text.selectEmployee}
+									searchPlaceholder={text.searchPlaceholder}
+									disabled={controller.isLoading}
+									class="order-first w-full min-w-0 @max-[639px]/org:w-auto @max-[639px]/org:flex-1 @[640px]/org:order-none @[640px]/org:w-72 @[640px]/org:flex-none"
+								>
+									{#snippet selectedContent(option)}
 										<PersonAvatar
 											name={option.label}
 											email={option.email}
 											seed={option.seed}
-											class="size-6"
+											class="size-5 shrink-0"
 										/>
-									{/if}
-									<span class="grid min-w-0">
 										<span class="truncate">{option.label}</span>
-										{#if option.jobTitle}
-											<span class="text-muted-foreground truncate text-xs">{option.jobTitle}</span>
+									{/snippet}
+									{#snippet optionContent(option)}
+										{#if option.value}
+											<PersonAvatar
+												name={option.label}
+												email={option.email}
+												seed={option.seed}
+												class="size-6"
+											/>
 										{/if}
-									</span>
-								{/snippet}
-							</FilterCombobox>
-						</div>
-						<div class="min-h-0 overflow-y-auto px-4 sm:px-6" data-page-scroll data-organization-scroll data-testid="organization-list-scroll">
+										<span class="grid min-w-0">
+											<span class="truncate">{option.label}</span>
+											{#if option.jobTitle}
+												<span class="text-muted-foreground truncate text-xs">{option.jobTitle}</span>
+											{/if}
+										</span>
+									{/snippet}
+								</FilterCombobox>
+							</div>
+						</PageBar>
+						<PageScroll class="px-4 sm:px-6" data-testid="organization-list-scroll">
 							{#if controller.loadErrorMessage}
 								<PageNotice icon={TriangleAlertIcon} title={controller.loadErrorMessage} action={{ run: () => controller.loadDirectory() }} />
 							{/if}
@@ -211,7 +215,7 @@
 									selectRecord={controller.hasTeams ? (record) => controller.selectRecord(record) : undefined}
 								/>
 							{/if}
-						</div>
+						</PageScroll>
 					</div>
 
 				</div>
@@ -220,7 +224,7 @@
 	</div>
 
 	<Sheet.Root bind:open={isOrganizationSheetOpen}>
-		<SideSheet title={text.openOrganizations} description={text.allOrganizations} class="w-[min(20rem,90vw)] pt-[calc(var(--app-safe-top)+3rem)] [--sheet-top-offset:3rem] lg:hidden">
+		<SideSheet title={text.openOrganizations} description={text.allOrganizations} class="w-[min(20rem,90vw)] lg:hidden">
 			<OrganizationOrganizationTree
 				tree={controller.organizationTree}
 				canManage={controller.canManageTeams}
