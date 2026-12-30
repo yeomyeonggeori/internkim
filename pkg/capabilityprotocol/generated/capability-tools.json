@@ -1122,7 +1122,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one; otherwise write one rather than reusing their sentence. People belong in the person fields, not the title.",
+            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
             "type": "string"
           },
           "type": {
@@ -1206,7 +1206,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one; otherwise write one rather than reusing their sentence. People belong in the person fields, not the title.",
+            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
             "type": "string"
           },
           "type": {
@@ -4152,7 +4152,7 @@
             "type": "string"
           },
           "title": {
-            "description": "New task title.",
+            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
             "type": "string"
           },
           "type": {
@@ -4248,7 +4248,7 @@
             "type": "string"
           },
           "title": {
-            "description": "New task title.",
+            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
             "type": "string"
           },
           "type": {
@@ -5275,7 +5275,7 @@
                   "type": "string"
                 },
                 "title": {
-                  "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one; otherwise write one rather than reusing their sentence. People belong in the person fields, not the title.",
+                  "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
                   "type": "string"
                 },
                 "type": {
@@ -5377,7 +5377,7 @@
                     "type": "string"
                   },
                   "title": {
-                    "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one; otherwise write one rather than reusing their sentence. People belong in the person fields, not the title.",
+                    "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
                     "type": "string"
                   },
                   "type": {

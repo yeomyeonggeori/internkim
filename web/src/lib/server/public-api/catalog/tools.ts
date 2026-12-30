@@ -459,10 +459,11 @@ const taskNoteDescription =
 const parentTaskHintDescription =
   'The task this one belongs under: its exact task ID or its exact CURRENT title as it appears in a task_list result. Never a new or intended title. Omit for work that stands on its own.';
 
+const taskTitleDescription =
+  "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.";
+
 export const taskAddInputSchema = z.strictObject({
-  title: z.string().describe(
-    "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one; otherwise write one rather than reusing their sentence. People belong in the person fields, not the title.",
-  ),
+  title: z.string().describe(taskTitleDescription),
   note: z.string().describe(`${taskNoteDescription} Omit when they gave none.`).optional(),
   size: workspaceTaskSizeSchema
     .describe(`Only a size the user names. ${labelsTheRecordDecides}`)
@@ -529,7 +530,7 @@ const taskHintSchema = z.string().min(1).max(256).describe(
 
 const taskUpdateObjectSchema = z.strictObject({
   taskHint: taskHintSchema,
-  title: z.string().describe('New task title.').optional(),
+  title: z.string().describe(`${taskTitleDescription} Omit to keep the current title.`).optional(),
   note: z.string().describe(`${taskNoteDescription} Replaces the whole current note. Omit to keep it; an empty string clears it.`).optional(),
   status: workspaceTaskStatusSchema.describe('New task status.').optional(),
   size: workspaceTaskSizeSchema.describe(taskSizeDescription).optional(),
