@@ -15,6 +15,7 @@ insert into public.member (id, company_id, email, user_id, status) values
 	('49000000-0000-0000-0000-000000000011', '49000000-0000-0000-0000-000000000000',
 	 'stale-shift@example.test', '49000000-0000-0000-0000-000000000001', 'active');
 
+select set_config('record.changed', '', true);
 select set_config('response.headers', '[{"Cache-Control": "no-store"}]', true);
 
 insert into public.attendance (id, member_id, kind, location, occurred_at) values

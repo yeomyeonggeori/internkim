@@ -31,4 +31,10 @@ describe('companyEventOf', () => {
 		expect(companyEventOf('message.arrived')).toBeNull();
 		expect(companyEventOf(null)).toBeNull();
 	});
+
+	test('reads record.changed subjects including organization', () => {
+		expect(
+			companyEventOf({ kind: 'record.changed', subjects: ['task', 'organization', 'unknown'] })
+		).toEqual({ kind: 'record.changed', subjects: ['task', 'organization'] });
+	});
 });
