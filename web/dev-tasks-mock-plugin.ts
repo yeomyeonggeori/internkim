@@ -9,16 +9,20 @@ import {
 	type DevMockRequest,
 	type DevMockResponse
 } from './dev-admin-mock';
-import type { DailyCostScope, DailyCostSummary, TaskDetail, TaskEvent, TaskRunSummary } from './src/routes/runs/runs-api';
+import type { ContentReader, DailyCostScope, DailyCostSummary, TaskDetail, TaskEvent, TaskRunSummary } from './src/routes/runs/runs-api';
 
 type DevTasksMockPluginOptions = {
 	isEnabled: boolean;
 	userEmail: string;
 };
 
-type DevTasksMockState = DevAdminMockState & {
+export type DevTasksMockState = DevAdminMockState & {
 	taskRuns: TaskRunSummary[];
+	contentReadersByRunID: Map<string, ContentReader[]>;
 };
+
+const devViewer = { personID: 'dev-person-admin', displayName: '샘플 이' };
+const devColleague = { personID: 'dev-person-colleague', displayName: '예시 박' };
 
 const taskRunStatuses = ['completed', 'completed', 'completed', 'failed', 'running', 'waiting_approval', 'blocked'] as const;
 const defaultDailyCostTaskRunLimit = 500;
@@ -61,7 +65,8 @@ export function devTasksMockPlugin(options: DevTasksMockPluginOptions): Plugin {
 export function createDevTasksMockState(userEmail: string): DevTasksMockState {
 	return {
 		...createDevAdminMockState(userEmail),
-		taskRuns: createDevTaskRuns()
+		taskRuns: createDevTaskRuns(),
+		contentReadersByRunID: new Map([['dev-task-run-003', [{ ...devColleague, state: 'requested' }]]])
 	};
 }
 
@@ -70,28 +75,13 @@ export function createDevTasksMockResponse(
 	request: DevMockRequest
 ): DevMockResponse | undefined {
 	if (request.method === 'GET' && request.pathname === '/runs/api') {
-		return { status: 200, body: paginatedTaskRuns(state.taskRuns, request.searchParams) };
+		return { status: 200, body: paginatedTaskRuns(state.taskRuns.map((taskRun) => asTheViewerSeesIt(state, taskRun)), request.searchParams) };
 	}
 	if (request.method === 'GET' && request.pathname === '/runs/api/detail') {
 		return taskDetailResponse(state, request.searchParams);
 	}
-	if (request.method === 'GET' && request.pathname === '/runs/api/llm-call') {
-		return { status: 200, body: devLLMCallExchange(request.searchParams.get('id') ?? '') };
-	}
-	if (request.method === 'GET' && request.pathname === '/runs/api/inbound') {
-		return { status: 200, body: devInboundMessages(state.taskRuns) };
-	}
-	if (request.method === 'GET' && request.pathname === '/runs/api/turn-input') {
-		return { status: 200, body: devTurnInput() };
-	}
 	if (request.method === 'DELETE' && request.pathname.startsWith('/runs/api/')) {
 		return deleteTaskRunResponse(state, request.pathname);
-	}
-	if (request.method === 'GET' && request.pathname === '/admin/api/diagnostics/tasks') {
-		return { status: 200, body: paginatedTaskRuns(state.taskRuns, request.searchParams) };
-	}
-	if (request.method === 'GET' && request.pathname === '/admin/api/diagnostics/service-logs') {
-		return serviceLogsResponse(request.searchParams);
 	}
 	return createDevAdminMockResponse(state, request);
 }
@@ -99,12 +89,7 @@ export function createDevTasksMockResponse(
 function shouldHandleDevTasksMockRequest(method: string, pathname: string): boolean {
 	if (method === 'GET' && pathname === '/runs/api') return true;
 	if (method === 'GET' && pathname === '/runs/api/detail') return true;
-	if (method === 'GET' && pathname === '/runs/api/llm-call') return true;
-	if (method === 'GET' && pathname === '/runs/api/inbound') return true;
-	if (method === 'GET' && pathname === '/runs/api/turn-input') return true;
 	if (method === 'DELETE' && pathname.startsWith('/runs/api/')) return true;
-	if (method === 'GET' && pathname === '/admin/api/diagnostics/tasks') return true;
-	if (method === 'GET' && pathname === '/admin/api/diagnostics/service-logs') return true;
 	return shouldHandleDevAdminMockRequest(method, pathname);
 }
 
@@ -112,10 +97,12 @@ function createDevTaskRuns(): TaskRunSummary[] {
 	return Array.from({ length: 60 }, (_, index) => {
 		const taskNumber = index + 1;
 		const status = taskRunStatuses[index % taskRunStatuses.length];
+		const requester = index % taskRunStatuses.length === 1 ? devColleague : devViewer;
 		const updatedAt = new Date(Date.UTC(2026, 5, 17, 1, 0, 0) - index * 12 * 60 * 1000).toISOString();
 		return {
 			taskRunID: `dev-task-run-${String(taskNumber).padStart(3, '0')}`,
-			requesterPersonID: 'dev-person-admin',
+			requesterPersonID: requester.personID,
+			requesterDisplayName: requester.displayName,
 			status,
 			prompt: `개발 확인용 작업 기록 ${taskNumber}`,
 			failureReason: status === 'failed' ? 'mock failure reason for pagination check' : undefined,
@@ -131,7 +118,28 @@ function taskDetailResponse(state: DevTasksMockState, searchParams: URLSearchPar
 	const taskRunID = searchParams.get('taskRunID') ?? '';
 	const taskRun = state.taskRuns.find((candidate) => candidate.taskRunID === taskRunID);
 	if (!taskRun) return { status: 404, body: { error: 'task_run_not_found' } };
-	return { status: 200, body: createDevTaskDetail(taskRun) };
+	return { status: 200, body: createDevTaskDetail(state, taskRun) };
+}
+
+export function answerDevRunContent(state: DevTasksMockState, taskRunID: string, reader: ContentReader): { taskRunID: string; state: ContentReader['state']; isChanged: boolean } {
+	const others = (state.contentReadersByRunID.get(taskRunID) ?? []).filter((known) => known.personID !== reader.personID);
+	state.contentReadersByRunID.set(taskRunID, [...others, reader]);
+	return { taskRunID, state: reader.state, isChanged: true };
+}
+
+export function askForDevRunContent(state: DevTasksMockState, taskRunID: string) {
+	return answerDevRunContent(state, taskRunID, { ...devViewer, state: 'requested' });
+}
+
+export function decideOnDevRunContent(state: DevTasksMockState, taskRunID: string, readerPersonID: string, isShared: boolean) {
+	const reader = state.contentReadersByRunID.get(taskRunID)?.find((known) => known.personID === readerPersonID);
+	return answerDevRunContent(state, taskRunID, { ...reader, personID: readerPersonID, state: isShared ? 'shared' : 'declined' });
+}
+
+function asTheViewerSeesIt(state: DevTasksMockState, taskRun: TaskRunSummary): TaskRunSummary {
+	const isSharedWithViewer = state.contentReadersByRunID.get(taskRun.taskRunID)?.some((reader) => reader.personID === devViewer.personID && reader.state === 'shared');
+	if (taskRun.requesterPersonID === devViewer.personID || isSharedWithViewer) return taskRun;
+	return { ...taskRun, prompt: undefined, result: undefined, failureReason: undefined, isContentWithheld: true };
 }
 
 function deleteTaskRunResponse(state: DevTasksMockState, pathname: string): DevMockResponse {
@@ -145,16 +153,22 @@ function deleteTaskRunResponse(state: DevTasksMockState, pathname: string): DevM
 	return { status: 200, body: { status: 'deleted', taskRunID } };
 }
 
-function createDevTaskDetail(taskRun: TaskRunSummary): Omit<TaskDetail, 'taskEvents'> & { taskEvents: WireTaskEvent[] } {
+function createDevTaskDetail(state: DevTasksMockState, taskRun: TaskRunSummary): Omit<TaskDetail, 'taskEvents'> & { taskEvents: WireTaskEvent[] } {
+	const contentReaders = state.contentReadersByRunID.get(taskRun.taskRunID) ?? [];
+	const isViewersOwn = taskRun.requesterPersonID === devViewer.personID;
+	const isSettled = contentReaders.some((reader) => reader.personID === devViewer.personID && reader.state !== 'declined');
 	return {
-		taskRun: {
+		contentReaders,
+		isViewersOwn,
+		canAskForContent: !isViewersOwn && !isSettled,
+		taskRun: asTheViewerSeesIt(state, {
 			...taskRun,
 			updatedAt: secondsAfter(taskRun.createdAt, 11.2),
 			result:
 				taskRun.status === 'completed'
 					? '요청한 작업을 완료했고 결과 파일 경로와 주요 변경 사항을 사용자에게 전달했습니다.'
 					: taskRun.result
-		},
+		}),
 		taskEvents: createDevTaskEvents(taskRun)
 	};
 }
@@ -243,23 +257,6 @@ function taskEvent(name: string, body: unknown, createdAt?: string, taskEventID?
 	};
 }
 
-function serviceLogsResponse(searchParams: URLSearchParams): DevMockResponse {
-	const taskRunID = searchParams.get('taskRunID') ?? undefined;
-	return {
-		status: 200,
-		body: {
-			service: searchParams.get('service') ?? 'blueclaw',
-			taskRunID,
-			count: 3,
-			lines: [
-				`2026-06-25T07:29:04Z task=${taskRunID ?? 'unknown'} tool.image_generate started`,
-				`2026-06-25T07:29:05Z task=${taskRunID ?? 'unknown'} saved /workspace/shared/tangerine.png`,
-				`2026-06-25T07:29:06Z task=${taskRunID ?? 'unknown'} task completed`
-			]
-		}
-	};
-}
-
 function paginatedTaskRuns(
 	taskRuns: TaskRunSummary[],
 	searchParams: URLSearchParams
@@ -289,6 +286,7 @@ function taskRunWithoutCost(taskRun: TaskRunSummary): TaskRunSummary {
 		taskRunID: taskRun.taskRunID,
 		requesterPersonID: taskRun.requesterPersonID,
 		requesterDisplayName: taskRun.requesterDisplayName,
+		isContentWithheld: taskRun.isContentWithheld,
 		status: taskRun.status,
 		prompt: taskRun.prompt,
 		result: taskRun.result,
@@ -364,59 +362,3 @@ function devDecisionRecord(decidedMessageIDs: string[]) {
 	};
 }
 
-function devLLMCallExchange(llmCallID: string) {
-	if (llmCallID.endsWith('-decision')) {
-		return {
-			request: JSON.stringify({
-				model: 'z-ai/glm-5.3-flash',
-				state: { messages: [{ messageID: 'dev-message-001', senderName: '박예시', prompt: '다음 주 출시 확정됐어요!' }], conversationType: 'channel' },
-				questions: { 'm1.target': {}, 'm1.shouldRespond': {}, 'm1.reaction': {}, 'm1.reactionEmoji': {}, 'm1.duty': {} }
-			}),
-			response: JSON.stringify({ model: 'z-ai/glm-5.3-flash', provider: 'Example', answers: {} }),
-			input: JSON.stringify({ conversationType: 'channel', messages: [{ id: 'dev-message-001', senderName: '박예시', text: '다음 주 출시 확정됐어요!' }] })
-		};
-	}
-	return {
-		request: JSON.stringify({
-			model: 'google/gemini-3.1-flash-lite',
-			messages: [
-				{ role: 'system', content: '당신은 회사의 에이전트 김인턴입니다. 요청을 끝까지 처리하고, 한 일을 증거로 남깁니다.' },
-				{ role: 'user', content: [{ type: 'text', text: '귤 소개 이미지 만들어줘' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo' } }] }
-			],
-			tools: ['image_generate', 'file_read', 'file_write', 'message_send'].map((name) => ({ type: 'function', function: { name, parameters: {} } })),
-			response_format: { type: 'json_schema', json_schema: { name: 'bluecollar_agent_turn_action', schema: { type: 'object' } } },
-			seed: 1234567
-		}),
-		response: JSON.stringify({
-			provider: 'Google',
-			choices: [{
-				finish_reason: 'tool_calls',
-				message: {
-					role: 'assistant',
-					reasoning: '이미지 생성 요청이므로 image_generate를 호출한다.',
-					tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'image_generate', arguments: '{"prompt":"맛있는 귤이 가득 쌓여 있는 소개 이미지","path":"/workspace/shared/tangerine.png"}' } }]
-				}
-			}]
-		})
-	};
-}
-
-function devTurnInput() {
-	return {
-		RequesterName: '이샘플',
-		ConversationType: 'dm',
-		Prompt: '귤 소개 이미지 만들어줘',
-		ToolSet: { toolNames: ['file_read', 'file_write', 'message_send', 'image_generate'] },
-		TurnStartedAt: '2026-06-17T01:00:00Z'
-	};
-}
-
-function devInboundMessages(taskRuns: TaskRunSummary[]) {
-	const receivedAt = (minutesAgo: number) => new Date(Date.UTC(2026, 5, 17, 1, 0, 0) - minutesAgo * 60 * 1000).toISOString();
-	return [
-		{ externalMessageID: 'dev-message-001', conversationID: 'channel-general', senderName: '박예시', promptPreview: '다음 주 출시 확정됐어요!', connectorStatus: 'succeeded', ingestedAt: receivedAt(2), result: { handled: true, ignored: true, reason: 'addressing_room dutyMatch=false' }, decision: devDecisionRecord(['dev-message-001']) },
-		{ externalMessageID: 'dev-message-002', conversationID: 'channel-general', senderName: '이샘플', promptPreview: '@김인턴 회의록 정리해줘', connectorStatus: 'succeeded', ingestedAt: receivedAt(5), result: { handled: true, taskRunID: taskRuns[0]?.taskRunID } },
-		{ externalMessageID: 'dev-message-003', conversationID: 'channel-general', senderName: '최견본', promptPreview: '다들 고생 많았어요, 오늘 회식 있습니다', connectorStatus: 'succeeded', ingestedAt: receivedAt(9), result: { handled: true, ignored: true, reason: 'addressing_react_only' }, decision: { ...devDecisionRecord(['dev-message-003']), decisionDraws: { 'm1.reaction': 0.12 } } },
-		{ externalMessageID: 'dev-message-004', conversationID: 'channel-general', senderName: '박예시', promptPreview: '점심 뭐 먹지', connectorStatus: 'pending', ingestedAt: receivedAt(12), result: {} }
-	];
-}

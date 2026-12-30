@@ -17,7 +17,9 @@ function relayAnswerForARunWaitingOnApproval(): TaskDetail {
 				name: confirmationRequestedEventName,
 				body: JSON.stringify({ userFacingMessage: 'Book the room for 30 people?' })
 			}
-		]
+		],
+		contentReaders: [],
+		canAskForContent: false
 	};
 }
 
@@ -44,6 +46,13 @@ describe('a run waiting on approval, read out of a relay answer', () => {
 		detail.taskRun.status = 'running';
 
 		expect(pendingApprovalOf(detail)).toBeUndefined();
+	});
+
+	test("somebody else's run is not theirs to decide on", () => {
+		const waiting = relayAnswerForARunWaitingOnApproval();
+
+		expect(pendingApprovalOf({ ...waiting, isViewersOwn: false })).toBeUndefined();
+		expect(pendingApprovalOf({ ...waiting, isViewersOwn: true })).toBeDefined();
 	});
 
 	test('an unparseable event body leaves the question empty rather than throwing', () => {

@@ -79,6 +79,7 @@ test.describe('task history retry', () => {
 		await page.screenshot({ path: test.info().outputPath('mobile-list.png') });
 		await retry.click();
 		await expect(page).toHaveURL(new RegExp(`${childTaskRunID}$`));
+		await expect(page.getByRole('heading', { name: 'Rebuild the report', level: 1 })).toBeVisible();
 		await expect(page.getByText('Completed', { exact: true })).toBeVisible();
 	});
 });

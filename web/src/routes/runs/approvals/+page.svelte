@@ -13,7 +13,6 @@
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import { page } from '$app/state';
 	import { taskListPathOf, taskRunDetailPathOf } from '$lib/app-shell';
-	import { displayPersonName } from '$lib/person-name.svelte';
 	import { onMount } from 'svelte';
 	import ApprovalDecision from '../approval-decision.svelte';
 	import {
@@ -141,11 +140,6 @@
 								<HourglassIcon />
 								{text.statusWaitingApproval}
 							</Badge>
-							{#if approval.taskRun.requesterDisplayName || approval.taskRun.requesterPersonID}
-								<span class="text-xs text-muted-foreground">
-								{text.requesterLabel}: {displayPersonName(approval.taskRun.requesterDisplayName || approval.taskRun.requesterPersonID)}
-								</span>
-							{/if}
 							<span class="text-xs text-muted-foreground">{formatTaskTimestamp(approval.taskRun.updatedAt)}</span>
 						</div>
 						<Card.Title class="text-base">{approval.taskRun.prompt || '—'}</Card.Title>

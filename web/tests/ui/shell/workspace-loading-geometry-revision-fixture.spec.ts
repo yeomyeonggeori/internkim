@@ -62,7 +62,6 @@ for (const width of everyScreen) {
 	test(`runs reserve daily summary and card layout at ${width}px`, async ({ page }) => {
 		const fixture = await begin(page, width, '/runs', 'person.runs.list');
 		const skeleton = page.getByTestId('run-list-loading-skeleton');
-		await expect(page.getByRole('tab', { name: '작업', exact: true })).toBeVisible();
 		const pendingCard = await bounds(skeleton);
 		const pendingRow = await bounds(skeleton.locator(width < mediumBreakpointWidth ? '.divide-y > div' : 'tbody > tr').first());
 		fixture.release('person.runs.list');
@@ -74,25 +73,15 @@ for (const width of everyScreen) {
 		await recordGeometry('runs', width, { pendingCard, pendingRow, readyCard, readyRow });
 	});
 
-	test(`run detail keeps its tabs and first steps in place at ${width}px`, async ({ page }) => {
+	test(`run detail keeps the tools it used in place at ${width}px`, async ({ page }) => {
 		const fixture = await begin(page, width, '/runs/dev-task-run-001', 'person.runs.detail');
-		const tabList = page.locator('main [data-slot="underline-tabs-list"]');
-		const pendingTabs = await bounds(tabList);
-		await expect(tabList.locator('[data-slot="underline-tabs-trigger"]')).toHaveText(['진행', '전체 기록', '로그']);
-		const pendingSteps = page.getByTestId('run-detail-loading-skeleton').locator('.divide-y > div');
-		const pendingStep = await bounds(pendingSteps.first());
-		const pendingSecondStep = await bounds(pendingSteps.nth(1));
+		const pendingRows = page.getByTestId('run-detail-loading-skeleton').locator('.divide-y > div');
+		const pendingRow = await bounds(pendingRows.first());
 		fixture.release('person.runs.detail');
-		const readySteps = page.locator('main [data-slot="accordion-item"]');
-		const readyStep = await bounds(readySteps.first());
-		const readySecondStep = await bounds(readySteps.nth(1));
-		const readyTabs = await bounds(tabList);
-		expectAligned(pendingTabs.y, readyTabs.y);
-		expectAligned(pendingTabs.height, readyTabs.height);
-		expectAligned(pendingStep.y, readyStep.y);
-		expectAligned(pendingStep.height, readyStep.height);
-		expectAligned(pendingSecondStep.y, readySecondStep.y);
-		await recordGeometry('run-detail', width, { pendingTabs, pendingStep, pendingSecondStep, readyTabs, readyStep, readySecondStep });
+		const readyRow = await bounds(page.locator('main ul > li').first());
+		expectAligned(pendingRow.y, readyRow.y);
+		expectAligned(pendingRow.height, readyRow.height);
+		await recordGeometry('run-detail', width, { pendingRow, readyRow });
 	});
 
 	test(`an approval waits where its card will be at ${width}px`, async ({ page }) => {

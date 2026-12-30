@@ -1,6 +1,4 @@
 import { createScopedCache } from '$lib/cache/scoped-cache';
-import { CachedRead } from '$lib/cached-read.svelte';
-import { fetchInboundMessages } from './llm-calls';
 import type { DailyCostScope, DailyCostSummary, PendingApproval, TaskDetail, TaskRunSummary } from './runs-api';
 
 export type RunsSnapshot = {
@@ -10,14 +8,10 @@ export type RunsSnapshot = {
 	dailyCostScope: DailyCostScope | undefined;
 };
 
-const inboundMessageLimit = 50;
-
 const snapshotsByScope = createScopedCache<RunsSnapshot>({ maxEntries: 4 });
 const approvalsByScope = createScopedCache<PendingApproval[]>({ maxEntries: 4 });
 const openedRuns = createScopedCache<TaskRunSummary>({ maxEntries: 16 });
 const runDetails = createScopedCache<TaskDetail>({ maxEntries: 8 });
-
-export const inboundMessagesRead = new CachedRead(() => fetchInboundMessages(inboundMessageLimit));
 
 function runKey(scope: string, taskRunID: string): string {
 	return scope ? `${scope}\0${taskRunID}` : '';
