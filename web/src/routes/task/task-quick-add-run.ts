@@ -4,7 +4,7 @@ import { ToolRefused } from '$lib/tool-answer';
 export type TaskToolInvoker = (name: string, input: Record<string, unknown>) => Promise<unknown>;
 
 export type QuickAddOutcome =
-	| { kind: 'added'; title: string; ownerName: string; endDate: string; leftOut: string[] }
+	| { kind: 'added'; title: string; childTitles: string[]; ownerName: string; endDate: string; leftOut: string[] }
 	| { kind: 'refused'; title: string; reason: string };
 
 const draftedTaskSchema = z.looseObject({ title: z.string() });
@@ -16,7 +16,8 @@ const draftedTasksSchema = z.object({ tasks: z.array(draftedTaskSchema) });
 const addedTaskSchema = z.looseObject({
 	content: z.string().optional(),
 	ownerName: z.string().optional(),
-	endDate: z.string().optional()
+	endDate: z.string().optional(),
+	children: z.array(z.looseObject({ content: z.string() })).default([])
 });
 
 export async function addTasksFromNote(note: string, invoke: TaskToolInvoker): Promise<QuickAddOutcome[]> {
@@ -32,7 +33,14 @@ async function addDraftedTask(draft: DraftedTask, invoke: TaskToolInvoker): Prom
 	for (;;) {
 		try {
 			const added = addedTaskSchema.parse(await invoke('task_add', attempt));
-			return { kind: 'added', title: added.content ?? draft.title, ownerName: added.ownerName ?? '', endDate: added.endDate ?? '', leftOut };
+			return {
+				kind: 'added',
+				title: added.content ?? draft.title,
+				childTitles: added.children.map((child) => child.content),
+				ownerName: added.ownerName ?? '',
+				endDate: added.endDate ?? '',
+				leftOut
+			};
 		} catch (refusal) {
 			if (!(refusal instanceof ToolRefused)) throw refusal;
 			const unresolved = refusal.hint;

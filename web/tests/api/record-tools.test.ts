@@ -1211,6 +1211,66 @@ describe('a parent follows its children', () => {
 	});
 });
 
+describe('a task added with its parts', () => {
+	const childrenOf = (task: Record<string, unknown>) => task.children as Record<string, unknown>[];
+
+	test('puts each part under it in order, with what they share', async () => {
+		const added = resultOf(await run('task_add', {
+			title: '박람회 준비',
+			childTitles: ['부스 신청', '안내문 인쇄', '숙소 예약'],
+			status: 'completed',
+			business: '영업',
+			type: '문서',
+			size: 'L',
+			endsAt: companyDay
+		}));
+
+		expect(childrenOf(added).map((child) => child.content)).toEqual(['부스 신청', '안내문 인쇄', '숙소 예약']);
+		for (const child of childrenOf(added)) {
+			expect(child).toMatchObject({ parentTaskID: added.taskID, status: 'completed', business: '영업', type: '문서', endDate: companyDay });
+		}
+		const relationship = resultOf(await run('task_relationship_get', { taskHint: added.taskID as string }));
+		expect(childrenOf(relationship).map((child) => child.content)).toEqual(['부스 신청', '안내문 인쇄', '숙소 예약']);
+	});
+
+	test('has the size of each part decided by its own title', async () => {
+		const drafts: TaskLabelDraft[] = [];
+		const added = resultOf(await runDecidingLabels(
+			'task_add',
+			{ title: '위키 정리', childTitles: ['목차 새로 쓰기'], business: '개발', type: '문서', size: 'L' },
+			{ business: '영업', type: '', size: 'S' },
+			drafts
+		));
+
+		expect(drafts.map((draft) => draft.title)).toEqual(['목차 새로 쓰기']);
+		expect(childrenOf(added)[0]).toMatchObject({ business: '개발', type: '문서', size: 'S' });
+	});
+
+	test('goes to the same people as the whole', async () => {
+		const added = resultOf(await run('task_add', { title: '부탁한 묶음', childTitles: ['부탁한 조각'], participantPersonHints: ['박예시'] }));
+		expect(childrenOf(added)[0]).toMatchObject({ status: 'requested', participantIDs: [exampleID], requesterID: sampleID });
+	});
+
+	test('is the same family when sent again, and keeps a part of the same name under another', async () => {
+		const family = { title: '첫 묶음', childTitles: ['이름이 같은 조각'] };
+		const first = resultOf(await run('task_add', family));
+		const again = resultOf(await run('task_add', family));
+		const other = resultOf(await run('task_add', { ...family, title: '둘째 묶음' }));
+
+		expect(again.taskID).toBe(first.taskID as string);
+		expect(childrenOf(again)[0].taskID).toBe(childrenOf(first)[0].taskID as string);
+		expect(childrenOf(other)[0]).toMatchObject({ parentTaskID: other.taskID });
+		expect(childrenOf(other)[0].taskID).not.toBe(childrenOf(first)[0].taskID as string);
+	});
+
+	test('is not added when a part has no title', async () => {
+		const refused = await run('task_add', { title: '조각 하나가 빈 묶음', childTitles: ['있는 조각', ' '] });
+		expect(refused.status).toBe(400);
+		const listed = resultOf(await run('task_list', { everyWeek: true, query: '조각 하나가 빈 묶음' }));
+		expect(listed.count).toBe(0);
+	});
+});
+
 describe('a task put under another', () => {
 	test('goes under the one named, and comes back out when none is', async () => {
 		const parent = resultOf(await run('task_add', { title: '상위가 되는 일' }));

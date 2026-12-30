@@ -1,5 +1,10 @@
 [
 	{
+		"path": "task_draft_get.result.tasks[].childTitles",
+		"reason": "Work whose parts the note names is drafted as one task with a task under it for each part, so the parts no longer have to be listed in one title.",
+		"release": "a host drafts with the task_add its own release carries, so one that does not know childTitles never answers with it; the web/API catalog deploys before the host release that does, and the field is optional so an older host's answer still validates"
+	},
+	{
 		"path": "plugin_add.result.setupSkill",
 		"reason": "A plugin names the skill an administrator follows after installing it, and the answer carries it by the name skill_search fetches it by so the agent continues into setup in the same conversation.",
 		"release": "the host release whose capabilityd reads a plugin's setupSkill carries this catalog; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"

@@ -42,6 +42,11 @@
 						<p class="truncate font-medium">{outcome.title}</p>
 						{#if outcome.kind === 'added'}
 							{#if addedDetail(outcome)}<p class="text-xs text-muted-foreground">{addedDetail(outcome)}</p>{/if}
+							{#if outcome.childTitles.length > 0}
+								<ul class="mt-1 list-disc space-y-0.5 pl-3.5 text-xs text-muted-foreground marker:text-muted-foreground/50">
+									{#each outcome.childTitles as childTitle (childTitle)}<li class="break-words">{childTitle}</li>{/each}
+								</ul>
+							{/if}
 							{#if outcome.leftOut.length > 0}
 								<p class="break-words text-xs text-muted-foreground">{text.quickAddLeftOut.replace('{values}', outcome.leftOut.join(', '))}</p>
 							{/if}

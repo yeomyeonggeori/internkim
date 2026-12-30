@@ -1063,6 +1063,13 @@
             },
             "type": "array"
           },
+          "childTitles": {
+            "description": "The parts of this work, when the user names them: each is added as a task of its own under this one, with the same business, type, status, dates and people. Write each as a short title. Never make up parts nobody named.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "endsAt": {
             "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
@@ -1122,7 +1129,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
+            "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
             "type": "string"
           },
           "type": {
@@ -1147,6 +1154,13 @@
             },
             "type": "array"
           },
+          "childTitles": {
+            "description": "The parts of this work, when the user names them: each is added as a task of its own under this one, with the same business, type, status, dates and people. Write each as a short title. Never make up parts nobody named.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "endsAt": {
             "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
             "type": "string"
@@ -1206,7 +1220,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
+            "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
             "type": "string"
           },
           "type": {
@@ -1238,6 +1252,111 @@
           },
           "canUpdate": {
             "type": "boolean"
+          },
+          "children": {
+            "description": "The tasks added under this one from childTitles, in the order given.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "business": {
+                  "type": "string"
+                },
+                "canDelete": {
+                  "type": "boolean"
+                },
+                "canUpdate": {
+                  "type": "boolean"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "endDate": {
+                  "type": "string"
+                },
+                "opportunityID": {
+                  "type": "string"
+                },
+                "organizationID": {
+                  "type": "string"
+                },
+                "ownerID": {
+                  "type": "string"
+                },
+                "ownerName": {
+                  "type": "string"
+                },
+                "parentTaskID": {
+                  "type": "string"
+                },
+                "participantIDs": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantNames": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "participantPresentations": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "type": "string"
+                      },
+                      "mention": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "requesterID": {
+                  "type": "string"
+                },
+                "requesterName": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "startDate": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "taskID": {
+                  "minLength": 1,
+                  "pattern": "^\\S(?:.*\\S)?$",
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "weekCode": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taskID"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "content": {
             "type": "string"
@@ -1354,6 +1473,111 @@
             "canUpdate": {
               "type": "boolean"
             },
+            "children": {
+              "description": "The tasks added under this one from childTitles, in the order given.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "business": {
+                    "type": "string"
+                  },
+                  "canDelete": {
+                    "type": "boolean"
+                  },
+                  "canUpdate": {
+                    "type": "boolean"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "endDate": {
+                    "type": "string"
+                  },
+                  "opportunityID": {
+                    "type": "string"
+                  },
+                  "organizationID": {
+                    "type": "string"
+                  },
+                  "ownerID": {
+                    "type": "string"
+                  },
+                  "ownerName": {
+                    "type": "string"
+                  },
+                  "parentTaskID": {
+                    "type": "string"
+                  },
+                  "participantIDs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "participantNames": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "participantPresentations": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "mention": {
+                          "type": "string"
+                        },
+                        "personID": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "requesterID": {
+                    "type": "string"
+                  },
+                  "requesterName": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "string"
+                  },
+                  "startDate": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "taskID": {
+                    "minLength": 1,
+                    "pattern": "^\\S(?:.*\\S)?$",
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "weekCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "taskID"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
             "content": {
               "type": "string"
             },
@@ -1446,7 +1670,7 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
-      "version": "8",
+      "version": "9",
       "worksOffline": false
     },
     {
@@ -4152,7 +4376,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
+            "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
             "type": "string"
           },
           "type": {
@@ -4248,7 +4472,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
+            "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence. Omit to keep the current title.",
             "type": "string"
           },
           "type": {
@@ -5220,6 +5444,13 @@
                   },
                   "type": "array"
                 },
+                "childTitles": {
+                  "description": "The parts of this work, when the user names them: each is added as a task of its own under this one, with the same business, type, status, dates and people. Write each as a short title. Never make up parts nobody named.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "endsAt": {
                   "description": "When the work is due. ISO 8601 with timezone offset for a moment, or YYYY-MM-DD for a whole day. Resolve relative dates from the current date. Omit when the user did not specify one.",
                   "type": "string"
@@ -5275,7 +5506,7 @@
                   "type": "string"
                 },
                 "title": {
-                  "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
+                  "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
                   "type": "string"
                 },
                 "type": {
@@ -5317,6 +5548,13 @@
                   },
                   "childTaskHints": {
                     "description": "Existing tasks to move under the new task, each an exact task ID or exact CURRENT title from a task_list result. Every one of them must stand on its own already; when any cannot move, the new task is not added either.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "childTitles": {
+                    "description": "The parts of this work, when the user names them: each is added as a task of its own under this one, with the same business, type, status, dates and people. Write each as a short title. Never make up parts nobody named.",
                     "items": {
                       "type": "string"
                     },
@@ -5377,7 +5615,7 @@
                     "type": "string"
                   },
                   "title": {
-                    "description": "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
+                    "description": "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.",
                     "type": "string"
                   },
                   "type": {

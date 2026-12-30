@@ -27,6 +27,7 @@ import {
 	noLabelExamples,
 	taskLabelDraftOf,
 	withDecidedTaskLabels,
+	type DecidedTaskLabels,
 	type LabelExamples,
 	type LabelsTheRecordDecided
 } from './task-labels';
@@ -199,21 +200,73 @@ function writtenFields(context: RecordContext, written: TaskWritten, row: TaskRo
 	};
 }
 
-type TaskAddInput = TaskWritten & { childTaskHints?: string[] };
+type NewTask = TaskWritten & { title: string; childTaskHints?: string[] };
+
+type TaskAddInput = TaskWritten & { childTaskHints?: string[]; childTitles?: string[] };
+
+type LabelledTask = { asked: NewTask; input: NewTask; decided: DecidedTaskLabels | null };
 
 export async function taskAdd(
 	context: RecordContext,
+	{ childTitles = [], ...asked }: TaskAddInput,
+	announceTaskChange?: TaskChangeAnnouncer
+): Promise<AnsweredTask & { children?: AnsweredTask[] }> {
+	const title = titleWritten(asked.title);
+	const titlesUnderIt = childTitles.map(titleWritten);
+	const added = await addLabelledTask(context, await labelledTask(context, { ...asked, title }), announceTaskChange);
+	if (titlesUnderIt.length === 0) return added;
+	return { ...added, children: await addChildTasks(context, asked, added, titlesUnderIt) };
+}
+
+function titleWritten(title: string | undefined): string {
+	const written = title?.trim();
+	if (!written) throw new InputRefused('a task needs a title');
+	return written;
+}
+
+async function addChildTasks(
+	context: RecordContext,
 	asked: TaskAddInput,
+	parent: AnsweredTask,
+	titles: string[]
+): Promise<AnsweredTask[]> {
+	const shared = sharedWithChildren(asked, parent);
+	const labelled = await Promise.all(titles.map((title) => labelledTask(context, { ...shared, title })));
+	const children: AnsweredTask[] = [];
+	for (const child of labelled) children.push(await addLabelledTask(context, child));
+	return children;
+}
+
+function sharedWithChildren(asked: TaskAddInput, parent: AnsweredTask): TaskWritten {
+	const { status, startsAt, endsAt, participantPersonHints, organizationHint, opportunityHint } = asked;
+	return {
+		status,
+		startsAt,
+		endsAt,
+		participantPersonHints,
+		organizationHint,
+		opportunityHint,
+		business: parent.business,
+		type: parent.type,
+		parentTaskHint: parent.taskID
+	};
+}
+
+async function labelledTask(context: RecordContext, asked: NewTask): Promise<LabelledTask> {
+	const decided = missesATaskLabel(asked) ? await context.decideTaskLabels(await labelDraftOf(context, asked.title, asked.note)) : null;
+	return { asked, input: withDecidedTaskLabels(asked, decided), decided };
+}
+
+async function addLabelledTask(
+	context: RecordContext,
+	{ asked, input, decided }: LabelledTask,
 	announceTaskChange?: TaskChangeAnnouncer
 ): Promise<AnsweredTask> {
-	if (!asked.title?.trim()) throw new InputRefused('a task needs a title');
-	const decided = missesATaskLabel(asked) ? await context.decideTaskLabels(await labelDraftOf(context, asked.title, asked.note)) : null;
-	const input = withDecidedTaskLabels(asked, decided);
 	const written = writtenFields(context, input, null);
 	const participantIDs = written.participantIDs ?? [context.requesterID];
 	const status = statusOfAssignedWork(written.status, participantIDs, context.requesterID);
 
-	const title = asked.title.trim();
+	const { title } = asked;
 	const parentHint = input.parentTaskHint?.trim() ?? '';
 	const childHints = input.childTaskHints ?? [];
 	const relatedHints = parentHint ? [parentHint, ...childHints] : childHints;
@@ -224,7 +277,7 @@ export async function taskAdd(
 	const parentTask = parentHint ? relatedTasks[0] : null;
 	const childTasks = parentHint ? relatedTasks.slice(1) : relatedTasks;
 	const parentTaskID = parentTask?.id ?? null;
-	const duplicate = duplicateJustAdded(context, recentDuplicates, participantIDs, title);
+	const duplicate = duplicateJustAdded(context, recentDuplicates, participantIDs, title, parentTaskID);
 	const links = await crmColumnsWritten(context, input, duplicate ?? null);
 	const childTaskIDs = childTasks.map((child) => child.id);
 	const saved = duplicate
@@ -283,13 +336,15 @@ function duplicateJustAdded(
 	context: RecordContext,
 	tasks: TaskRow[],
 	participantIDs: string[],
-	title: string
+	title: string,
+	parentTaskID: string | null
 ): TaskRow | undefined {
 	const owner = compatibilityOwnerOf(participantIDs.map((id) => ({ id, name: '' }))).id;
 	if (!owner) return undefined;
 	return tasks.find(
 		(row) =>
 			row.title === title &&
+			(parentTaskID === null || row.parent_task_id === parentTaskID) &&
 			ownerOf(context, row).id === owner &&
 			addedWithinTheDuplicateWindow(row.created_at, context.now)
 	);
