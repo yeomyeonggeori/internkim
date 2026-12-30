@@ -973,6 +973,9 @@
 		isSessionView && hasLoadedOnce && !visibleMessages.some((message) => message.id === sessionRootID) ? sessionRootID : null
 	);
 	const isSessionLoading = $derived(!hasLoadedOnce || (sessionRootID !== null && sessionRootIDBeingRead === sessionRootID));
+	const isTimelineShown = $derived(
+		hasLoadedOnce && shownMessages.length > 0 && !(isSessionView && (isSessionLoading || timeline.length === 0))
+	);
 
 	$effect(() => {
 		if (channelId && missingSessionRootID) void readSession(channelId, missingSessionRootID);
@@ -1612,27 +1615,7 @@
 	style:--dock-height="{dockHeight}px" use:receivesFileDrag={fileDrag}>
 	<ConversationFileDropOverlay visible={fileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
-			{#if isSessionView && !hasLoadedOnce && !sessionRootID}
-				{@render sessionGreeting()}
-		{:else if isSessionView && isSessionLoading}
-				<SessionLoadingSkeleton label={text.loadingMessages} />
-		{:else if !hasLoadedOnce}
-				<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />
-		{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
-			<div class="h-full"></div>
-		{:else if loadFailed && shownMessages.length === 0}
-			<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
-		{:else if isSessionView && timeline.length === 0}
-			{@render sessionGreeting()}
-		{:else if shownMessages.length === 0}
-			<Empty.Root class="h-full pb-[var(--dock-height)]">
-				<Empty.Header>
-					<Empty.Media variant="icon"><MessageCircleDashedIcon /></Empty.Media>
-					<Empty.Title>{text.emptyTitle}</Empty.Title>
-					<Empty.Description>{text.emptyDescription}</Empty.Description>
-				</Empty.Header>
-			</Empty.Root>
-		{:else}
+		{#if isTimelineShown}
 			<div class="relative flex h-full flex-col">
 				{#if isLoadingOlder}
 					<div class="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center">
@@ -1670,6 +1653,30 @@
 							onclick={scrollToBottom}
 						/>
 					</div>
+				{/if}
+			</div>
+		{:else}
+			<div class="h-full" data-page-scroll={isComposerOutsideOnPhone || undefined}>
+				{#if isSessionView && !hasLoadedOnce && !sessionRootID}
+					{@render sessionGreeting()}
+				{:else if isSessionView && isSessionLoading}
+					<SessionLoadingSkeleton label={text.loadingMessages} />
+				{:else if !hasLoadedOnce}
+					<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />
+				{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
+					<div class="h-full"></div>
+				{:else if loadFailed && shownMessages.length === 0}
+					<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
+				{:else if isSessionView && timeline.length === 0}
+					{@render sessionGreeting()}
+				{:else}
+					<Empty.Root class="h-full pb-[var(--dock-height)]">
+						<Empty.Header>
+							<Empty.Media variant="icon"><MessageCircleDashedIcon /></Empty.Media>
+							<Empty.Title>{text.emptyTitle}</Empty.Title>
+							<Empty.Description>{text.emptyDescription}</Empty.Description>
+						</Empty.Header>
+					</Empty.Root>
 				{/if}
 			</div>
 		{/if}

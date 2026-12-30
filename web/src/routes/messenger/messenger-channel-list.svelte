@@ -59,8 +59,7 @@
 		channelOrder,
 		selectChannel,
 		sidebarWidth = '16rem',
-		isFullScreen = false,
-		isPageScroll = false
+		isFullScreen = false
 	}: {
 		activeID: string | undefined;
 		inbox?: { isActive: boolean; isEmpty?: boolean; unread: MessengerReadCount; isUnreadPending: boolean; open: () => void };
@@ -85,7 +84,6 @@
 		selectChannel: (channelID: string) => void;
 		sidebarWidth?: string;
 		isFullScreen?: boolean;
-		isPageScroll?: boolean;
 	} = $props();
 
 	const text = createPageText(channelText);
@@ -196,7 +194,7 @@
 
 <Sidebar.Provider class={cn('messenger-channel-list h-full min-h-0 w-auto', className)} style="--sidebar-width: {sidebarWidth};">
 	<Sidebar.Root collapsible="none" class={isFullScreen ? 'bg-background' : undefined}>
-		<Sidebar.Content data-page-scroll={isPageScroll || undefined} class="pt-2">
+		<Sidebar.Content data-page-scroll={isFullScreen || undefined} class="pt-2">
 			{#if inbox}
 			<Sidebar.Group class="pb-0">
 				<Sidebar.Menu>

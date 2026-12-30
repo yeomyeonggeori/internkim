@@ -89,10 +89,23 @@ function conversationPaneOf(page: Page): Locator {
 	return page.locator('header', { has: page.getByRole('button', { name: '대화 검색' }) }).locator('xpath=..');
 }
 
-async function leftEdgeOf(locator: Locator): Promise<number> {
+async function boxOf(locator: Locator) {
 	const box = await locator.boundingBox();
 	if (box === null) throw new Error('the element has no layout box to measure');
-	return box.x;
+	return box;
+}
+
+async function leftEdgeOf(locator: Locator): Promise<number> {
+	return (await boxOf(locator)).x;
+}
+
+async function topEdgeOf(locator: Locator): Promise<number> {
+	return (await boxOf(locator)).y;
+}
+
+async function bottomEdgeOf(locator: Locator): Promise<number> {
+	const box = await boxOf(locator);
+	return box.y + box.height;
 }
 
 test.describe('a swipe on a phone follows the finger', () => {
@@ -227,7 +240,7 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await expect(page.getByText(laterText, { exact: true })).toBeHidden();
 	});
 
-	test('the channel list scrolls its last channel completely clear of the fixed composer', async ({ page }) => {
+	test('the channel list comes back scrolled where it was left, its last channel clear of the fixed composer', async ({ page }) => {
 		await page.setViewportSize({ width: screenWidth, height: 640 });
 		const manyChannels = Array.from({ length: 24 }, (_, index) => ({
 			id: `channel-scroll-${index + 1}`,
@@ -235,22 +248,25 @@ test.describe('a swipe on a phone follows the finger', () => {
 			kind: 'group' as const,
 			myRole: 'member' as const
 		}));
-		await mockDeviceMessenger(page, reader, manyChannels, []);
+		await mockDeviceMessenger(page, reader, manyChannels, messages);
 		await page.goto('/messenger');
 		const list = fullScreenChannelList(page);
 		const lastChannel = list.getByRole('button', { name: '스크롤 채널 24', exact: true });
 		await expect(lastChannel).toBeVisible();
 
-		const scroller = list.locator('[data-page-scroll]');
-		await scroller.evaluate((element) => {
-			element.scrollTop = element.scrollHeight;
-		});
+		await list.locator('[data-page-scroll]').evaluate((scroller) => scroller.scrollTo({ top: scroller.scrollHeight }));
+		const bottomWhenLeft = await bottomEdgeOf(lastChannel);
+		expect(bottomWhenLeft).toBeLessThanOrEqual(await topEdgeOf(page.locator('.app-ask-agent-dock')));
 
-		const lastRowBox = await lastChannel.boundingBox();
-		const dockBox = await page.locator('.app-ask-agent-dock').boundingBox();
-		expect(lastRowBox).not.toBeNull();
-		expect(dockBox).not.toBeNull();
-		expect(lastRowBox!.y + lastRowBox!.height).toBeLessThanOrEqual(dockBox!.y);
+		await lastChannel.click();
+		const start = page.getByText(laterText, { exact: true });
+		await expect(start).toBeVisible();
+		await dragTo(start, 4, 124);
+		await expect.poll(() => bottomEdgeOf(lastChannel)).toBeCloseTo(bottomWhenLeft, 0);
+
+		await touch(start, 'pointerup', 124 + screenWidth / 2);
+		await expect(conversationPaneOf(page)).toBeHidden();
+		await expect.poll(() => bottomEdgeOf(lastChannel)).toBeCloseTo(bottomWhenLeft, 0);
 	});
 
 	test('leaving a channel clears staged attachments and hides the voice-ask button inside a regular channel', async ({ page }) => {

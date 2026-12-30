@@ -927,7 +927,6 @@
 					selectChannel={chooseChannel}
 					sidebarWidth={isSinglePane ? '100%' : '16rem'}
 					isFullScreen={isSinglePane}
-					isPageScroll={isSinglePane && isShowingChannelListOnPhone}
 				/>
 			</div>
 			{#if isInboxOpen}
@@ -1018,7 +1017,7 @@
 				{#if !hasLoadedConversations && isCompanyComputerOffline}
 					<div class="flex-1"></div>
 				{:else if !hasLoadedConversations && hasConversationFailure}
-					<ChannelLoadFailure title={text.loadConversationsFailed} retry={readWholeConversationList} />
+					<ChannelLoadFailure class="max-sm:pb-(--app-content-bottom-inset)" title={text.loadConversationsFailed} retry={readWholeConversationList} />
 				{:else}
 				{#key `${cacheGeneration}:${reconnectGeneration}`}
 					<Channel

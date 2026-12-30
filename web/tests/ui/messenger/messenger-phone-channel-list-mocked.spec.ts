@@ -57,12 +57,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
 	});
 }
 
-test('the last conversation scrolls clear of the ask field', async ({ page }) => {
-	const last = channelListOf(page).getByRole('button').last();
-	await channelListOf(page).locator('[data-sidebar="content"]').evaluate((content) => content.scrollTo({ top: content.scrollHeight }));
-	await capture(page, 'channel-list-end');
+test('a conversation with no messages yet centers its notice in the room above the ask field', async ({ page }) => {
+	await channelListOf(page).getByRole('button', { name: '채널 1', exact: true }).click();
+	const notice = page.locator('[data-slot="empty"]');
+	await expect(notice).toBeVisible();
+	await capture(page, 'conversation-empty');
 
-	expect((await edgesOf(last)).bottom).toBeLessThanOrEqual((await edgesOf(askFieldOf(page))).top);
+	expect((await edgesOf(notice)).bottom).toBeLessThanOrEqual((await edgesOf(askFieldOf(page))).top);
 });
 
 test('a conversation opened from the list keeps its composer above the tabs', async ({ page }) => {
