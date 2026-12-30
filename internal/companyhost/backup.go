@@ -58,7 +58,7 @@ func Backup(request BackupRequest, machine Machine, progress io.Writer) (BackupR
 	if errorValue != nil {
 		return BackupResult{}, errorValue
 	}
-	release, errorValue := holdTheBackupLock(directoryPath)
+	release, errorValue := waitForTheBackupLock(directoryPath, progress)
 	if errorValue != nil {
 		return BackupResult{}, errorValue
 	}
@@ -270,8 +270,27 @@ func prepareBackupDirectory(requested string) (string, error) {
 	return directoryPath, os.Chmod(directoryPath, blueclaw.CompanyHostStateRootMode)
 }
 
+func openTheBackupLock(directoryPath string) (*os.File, error) {
+	return os.OpenFile(filepath.Join(directoryPath, backupLockFileName), os.O_RDWR|os.O_CREATE, 0o600)
+}
+
+func waitForTheBackupLock(directoryPath string, progress io.Writer) (func(), error) {
+	lock, errorValue := openTheBackupLock(directoryPath)
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	if filelock.Try(lock) != nil {
+		fmt.Fprintf(progress, "Waiting for the snapshot, backup or restore that holds %s…\n", lock.Name())
+		if errorValue := filelock.Wait(lock); errorValue != nil {
+			lock.Close()
+			return nil, fmt.Errorf("waiting for %s: %w", lock.Name(), errorValue)
+		}
+	}
+	return func() { lock.Close() }, nil
+}
+
 func holdTheBackupLock(directoryPath string) (func(), error) {
-	lock, errorValue := os.OpenFile(filepath.Join(directoryPath, backupLockFileName), os.O_RDWR|os.O_CREATE, 0o600)
+	lock, errorValue := openTheBackupLock(directoryPath)
 	if errorValue != nil {
 		return nil, errorValue
 	}

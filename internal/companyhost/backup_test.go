@@ -312,3 +312,39 @@ func TestABackupDoesNotCarryTheRelaysInFlightMessages(t *testing.T) {
 		}
 	}
 }
+
+func TestABackupStartsOnceTheSnapshotBesideItIsDone(t *testing.T) {
+	directory := t.TempDir()
+	releaseTheSnapshot, errorValue := holdTheBackupLock(directory)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	isWaiting, saysItWaits := io.Pipe()
+	started := make(chan error, 1)
+	go func() {
+		release, errorValue := waitForTheBackupLock(directory, saysItWaits)
+		if errorValue == nil {
+			release()
+		}
+		started <- errorValue
+	}()
+	if _, errorValue := isWaiting.Read(make([]byte, 256)); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	select {
+	case errorValue := <-started:
+		t.Fatalf("the backup did not wait for the snapshot: %v", errorValue)
+	default:
+	}
+
+	releaseTheSnapshot()
+
+	select {
+	case errorValue := <-started:
+		if errorValue != nil {
+			t.Fatalf("the backup was refused after the snapshot ended: %v", errorValue)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the backup never started after the snapshot ended")
+	}
+}
