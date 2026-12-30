@@ -42,7 +42,7 @@
 
 <div class="flex min-w-0 flex-col gap-5 px-5 py-5 sm:px-6">
 	<header class="flex flex-col gap-3">
-		<h2 class="text-sm font-semibold">{text.memoryDetails}</h2>
+		<h2 data-page-header class="text-sm font-semibold">{text.memoryDetails}</h2>
 		<div class="flex items-center gap-2 text-sm">
 			{#if scope === undefined}<div aria-hidden="true" class="flex h-[1lh] items-center"><Skeleton class="h-4 w-16" /></div>{:else}<span class="font-medium">{scope}</span>{/if}
 		</div>

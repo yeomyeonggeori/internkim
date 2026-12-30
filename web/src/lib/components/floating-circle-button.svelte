@@ -13,7 +13,7 @@
 	}: {
 		label: string;
 		href?: string;
-		onclick?: () => void;
+		onclick?: (event: MouseEvent) => void;
 		class?: string;
 		style?: string;
 		ref?: HTMLElement | null;
@@ -25,7 +25,7 @@
 </script>
 
 {#if href}
-	<a bind:this={ref} {href} aria-label={label} {style} class={cn(surfaceClass, className)}>{@render children()}</a>
+	<a bind:this={ref} {href} aria-label={label} {style} {onclick} class={cn(surfaceClass, className)}>{@render children()}</a>
 {:else}
 	<button bind:this={ref} type="button" aria-label={label} {style} {onclick} class={cn(surfaceClass, className)}>{@render children()}</button>
 {/if}

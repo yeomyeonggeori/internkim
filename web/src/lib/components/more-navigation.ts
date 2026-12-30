@@ -36,35 +36,27 @@ export function moreNavigationDirection(fromPathname: string, toPathname: string
 	return undefined;
 }
 
-export type MoreSwipeTarget =
-	| { kind: 'none' }
-	| { kind: 'in-page-back' }
-	| { kind: 'previous-page'; fallbackHref: string }
-	| { kind: 'more'; href: string };
-
-export type MoreSwipeContext = {
-	isMobile: boolean;
-	isBackSwipeHandledByPage: boolean;
-	hasInPageBackAction: boolean;
-	hasPageState: boolean;
-	pathname: string;
-	moreHref: string;
-	moreItemHrefs: string[];
-};
-
 export function moreSectionOf(pathname: string, moreItemHrefs: string[]): string | undefined {
 	const routePath = sectionPathOf(pathname);
 	const matched = moreItemHrefs.find((href) => isWithin(routePath, sectionPathOf(href)));
 	return matched === undefined ? undefined : sectionPathOf(matched);
 }
 
-export function moreSwipeTargetOf(context: MoreSwipeContext): MoreSwipeTarget {
-	if (!context.isMobile || context.isBackSwipeHandledByPage) return { kind: 'none' };
-	if (!isReachedFromMore(context.pathname, context.moreItemHrefs)) return { kind: 'none' };
-	if (context.hasInPageBackAction) return { kind: 'in-page-back' };
-	const itemAbove = moreItemAbove(context.pathname, context.moreItemHrefs);
-	if (itemAbove !== undefined || context.hasPageState) {
-		return { kind: 'previous-page', fallbackHref: itemAbove ?? context.moreHref };
-	}
-	return { kind: 'more', href: context.moreHref };
+export type MoreBackTarget =
+	| { kind: 'in-page' }
+	| { kind: 'previous-page'; href: string }
+	| { kind: 'more'; href: string };
+
+export type MoreBackContext = {
+	hasInPageBack: boolean;
+	pathname: string;
+	moreHref: string;
+	moreItemHrefs: string[];
+};
+
+export function moreBackTargetOf({ hasInPageBack, pathname, moreHref, moreItemHrefs }: MoreBackContext): MoreBackTarget | undefined {
+	if (!isReachedFromMore(pathname, moreItemHrefs)) return undefined;
+	if (hasInPageBack) return { kind: 'in-page' };
+	const itemAbove = moreItemAbove(pathname, moreItemHrefs);
+	return itemAbove === undefined ? { kind: 'more', href: moreHref } : { kind: 'previous-page', href: itemAbove };
 }

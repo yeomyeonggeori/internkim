@@ -3,15 +3,9 @@ import {
 	swipeSettleTransition,
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
-import { moreItemAbove, moreSectionOf, type MoreSwipeTarget } from './more-navigation';
+import { moreItemAbove, moreSectionOf, type MoreBackTarget } from './more-navigation';
 
 type SwipePlacement = { progress: number; isSettling: boolean };
-
-export type MoreBackSwipeActions = {
-	openMore: (href: string) => void;
-	runInPageBack: () => void;
-	goPreviousPage: (fallbackHref: string) => void;
-};
 
 class MoreBackSwipeRegistry {
 	isHandlingSwipe = $state(false);
@@ -67,10 +61,10 @@ export class MoreBackSwipe {
 		}
 	}
 
-	swipeOptions(target: MoreSwipeTarget, actions: MoreBackSwipeActions): FollowFingerSwipeOptions {
+	swipeOptions(target: MoreBackTarget | undefined, goBack: (target: MoreBackTarget) => void): FollowFingerSwipeOptions {
 		const travelPixels = () => this.containerElement?.offsetWidth || window.innerWidth;
 		return {
-			disabled: target.kind === 'none',
+			disabled: target === undefined,
 			travelPixels,
 			onStart: () => {
 				clearTimeout(this.#settleTimer);
@@ -82,11 +76,7 @@ export class MoreBackSwipe {
 			onEnd: (shouldCommit) => {
 				this.#placement = { progress: shouldCommit ? 1 : 0, isSettling: true };
 				this.#settleTimer = setTimeout(() => {
-					if (shouldCommit) {
-						if (target.kind === 'in-page-back') actions.runInPageBack();
-						else if (target.kind === 'previous-page') actions.goPreviousPage(target.fallbackHref);
-						else if (target.kind === 'more') actions.openMore(target.href);
-					}
+					if (shouldCommit && target) goBack(target);
 					this.#placement = undefined;
 				}, swipeSettleMilliseconds);
 			}

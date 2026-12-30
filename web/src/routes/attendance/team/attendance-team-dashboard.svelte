@@ -13,6 +13,7 @@
 	import TeamPersonMonth from './team-person-month.svelte';
 	import { ToolRefused } from '$lib/public-api-call';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
+	import PageBackButton from '$lib/components/page-back-button.svelte';
 	import { getAttendanceViewState } from '../attendance-view-state.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { leaveOpenedTeamThroughHistory, rememberOpenedTeam, teamKeyInHistory } from './attendance-team-history';
@@ -25,7 +26,6 @@
 	import AttendanceCompanyMetrics from './attendance-company-metrics.svelte';
 	import AttendanceTeamCard from './attendance-team-card.svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import Clock3Icon from '@lucide/svelte/icons/clock-3';
 	import LocationLabel from '../shared/location-label.svelte';
@@ -215,11 +215,7 @@
         {/if}
 		<div class="flex flex-wrap items-end justify-between gap-3">
 			<div>
-				{#if teamState.selectedTeamKey}
-					<Button variant="ghost" size="sm" class="-ml-2 mb-1" onclick={backToTeams}>
-						<ArrowLeftIcon />{text.teamBack}
-					</Button>
-				{/if}
+				{#if teamState.selectedTeamKey}<PageBackButton label={text.teamBack} goBack={backToTeams} class="-ml-2 mb-1" />{/if}
 				<h2 class="text-xl font-semibold tracking-tight max-sm:text-lg">{scopeTitle}</h2>
 			</div>
 			<div class="flex items-center gap-3">{#if teamState.serverTime}<span class="text-xs text-muted-foreground">{text.asOfTemplate.replace('{time}', timeOf(teamState.serverTime))}</span>{:else if areTeamsPending}<Skeleton class="my-0.5 h-3 w-14" aria-hidden="true" />{/if}</div>

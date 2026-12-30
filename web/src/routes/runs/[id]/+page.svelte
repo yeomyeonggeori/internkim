@@ -5,12 +5,11 @@
 	import { page } from '$app/state';
 	import { taskListPathOf } from '$lib/app-shell';
 	import { displayPersonName } from '$lib/person-name.svelte';
-	import { Button } from '$lib/components/ui/button';
 	import { CopyButton } from '$lib/components/ui/copy-button';
+	import PageBackButton from '$lib/components/page-back-button.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { isRunsAccessDenied } from '../runs-read-error';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { onDestroy } from 'svelte';
 	import ApprovalDecision from '../approval-decision.svelte';
 	import RetryTaskButton from '../retry-task-button.svelte';
@@ -110,10 +109,7 @@
 
 <main class="flex min-h-full w-full self-start flex-col gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
 	<div data-page-header class="flex min-h-9 flex-wrap items-center justify-between gap-3">
-		<Button href={taskListPath} variant="ghost" size="sm" class="max-sm:hidden">
-			<ArrowLeftIcon data-icon="inline-start" />
-			{text.backToList}
-		</Button>
+		<PageBackButton label={text.backToList} href={taskListPath} />
 		{#if taskRun || !loadError}
 			<div class="ml-auto flex flex-wrap items-center gap-2">
 				{#if taskRun?.status === 'failed'}

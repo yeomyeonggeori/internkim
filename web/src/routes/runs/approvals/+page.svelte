@@ -6,9 +6,9 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
+	import PageBackButton from '$lib/components/page-back-button.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import HourglassIcon from '@lucide/svelte/icons/hourglass';
 	import RefreshCwIcon from '@lucide/svelte/icons/refresh-cw';
 	import { page } from '$app/state';
@@ -95,10 +95,7 @@
 	<div data-page-header class="flex min-h-9 flex-wrap items-center justify-between gap-3">
 		<h1 class="text-xl font-semibold">{text.approvalsTitle}</h1>
 		<div class="flex items-center gap-2">
-			<Button href={taskListPathOf(page.url.pathname)} variant="ghost" size="sm" class="max-sm:hidden">
-				<ArrowLeftIcon data-icon="inline-start" />
-				{text.backToList}
-			</Button>
+			<PageBackButton label={text.backToList} href={taskListPathOf(page.url.pathname)} />
 			<Button variant="outline" size="sm" disabled={isLoading} onclick={load}>
 				<RefreshCwIcon data-icon="inline-start" />
 				{text.refresh}

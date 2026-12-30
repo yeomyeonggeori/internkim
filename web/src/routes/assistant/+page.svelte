@@ -10,7 +10,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { appShellText } from '$lib/i18n/app-shell-text';
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
-	import { handleBackSwipeInPage } from '$lib/components/page-back-swipe.svelte';
+	import { handleBackSwipeInPage } from '$lib/components/page-back.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -133,7 +133,7 @@
 	let isSessionStoppable = $state(false);
 
 	$effect.pre(() =>
-		pageComposer.direct({
+		pageComposer.register({
 			placeholder: shellText.askAgent,
 			send: async (message) => {
 				await sessionView?.sendFromOutside(message);

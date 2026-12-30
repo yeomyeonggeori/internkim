@@ -27,6 +27,7 @@
 	import CurrencySwitcher from '$lib/components/currency-switcher.svelte';
 	import CompanyOverview from '$lib/data-room/company-overview.svelte';
 	import FolderBreadcrumb from '$lib/data-room/folder-breadcrumb.svelte';
+	import { inPageBack } from '$lib/components/page-back.svelte';
 	import DocumentViewer from '$lib/data-room/document-viewer.svelte';
 	import { previewSourceOf, type ViewerDocument } from '$lib/data-room/viewer';
 	import { downloadFile } from '$lib/files/download';
@@ -88,6 +89,13 @@
 			? [{ code: selectedCategory.code, name: categoryName(selectedCategory, currentLocale.value) }]
 			: [])
 	]);
+
+	const categoryAbove = $derived(breadcrumbs.at(-2)?.code);
+
+	$effect(() => {
+		const code = categoryAbove;
+		if (code !== undefined) return inPageBack.register(() => openCategory(code));
+	});
 
 	async function load() {
 		const generation = ++loadGeneration;
