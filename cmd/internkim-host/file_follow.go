@@ -172,6 +172,9 @@ func (following *fileJournalFollowing) catchUpOnce(ctx context.Context, kept kep
 		if errorValue := following.apply(ctx, journal, kept.keyring, followed, companyhost.ApplyingTheFileJournalOnto(following.roots, &extracted)); errorValue != nil {
 			return errorValue
 		}
+		if len(extracted.LogsLeftOut) > 0 {
+			log.Printf("the company's file journal kept %d SQLite logs apart from their databases, so this box follows without them", len(extracted.LogsLeftOut))
+		}
 		position = filestream.FollowedPosition{Sequence: followed[len(followed)-1].Sequence, IsProjectionOwed: true, Unowned: extracted.Unresolved}
 		if errorValue := following.followed.Keep(companyID, position); errorValue != nil {
 			return onThisBox(errorValue)

@@ -2,7 +2,10 @@ package filestream
 
 import (
 	"io/fs"
+	"os"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/hostbackup"
 )
 
 const settledAfter = time.Second
@@ -15,12 +18,19 @@ type keptStamp struct {
 
 type keptStamps map[string]keptStamp
 
-func stampOf(information fs.FileInfo) keptStamp {
-	return keptStamp{
+func stampOf(filePath string, information fs.FileInfo) keptStamp {
+	stamp := keptStamp{
 		changedAtNanoseconds: lastChangeOf(information).UnixNano(),
 		size:                 information.Size(),
 		mode:                 information.Mode(),
 	}
+	writeAheadLog, errorValue := os.Lstat(filePath + hostbackup.WriteAheadLogSuffix)
+	if errorValue != nil {
+		return stamp
+	}
+	stamp.changedAtNanoseconds = max(stamp.changedAtNanoseconds, lastChangeOf(writeAheadLog).UnixNano())
+	stamp.size += writeAheadLog.Size()
+	return stamp
 }
 
 func (stamps keptStamps) holds(name string, stamp keptStamp) bool {

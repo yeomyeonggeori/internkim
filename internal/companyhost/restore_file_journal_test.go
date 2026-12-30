@@ -67,6 +67,44 @@ func TestATakeOverOwnsOnlyWhatTheFileJournalLeft(t *testing.T) {
 	}
 }
 
+func TestADatabaseIsNeverJoinedToALogTheJournalKeptApartFromIt(t *testing.T) {
+	workspace := resolvedTemporaryDirectory(t)
+	databaseAt := func(moment string) string { return "SQLite format 3\x00" + moment }
+	entries := []journalEntry{
+		{isFull: true, files: map[string]string{"workspace/memory.db": databaseAt("the full entry")}},
+		{files: map[string]string{"workspace/memory.db-wal": "pages of another copy", "workspace/travel-journal": "a person's own file"}},
+	}
+
+	extracted := replayed(t, workspace, entries)
+
+	if _, errorValue := os.Stat(filepath.Join(workspace, "memory.db-wal")); !os.IsNotExist(errorValue) {
+		t.Error("a log kept apart from its database was restored beside it")
+	}
+	if len(extracted.LogsLeftOut) != 1 {
+		t.Errorf("the restore reports %v left out, want the one log", extracted.LogsLeftOut)
+	}
+	if held, _ := os.ReadFile(filepath.Join(workspace, "travel-journal")); string(held) != "a person's own file" {
+		t.Errorf("a file that only ends like a database's log holds %q", held)
+	}
+}
+
+func TestADatabaseReplacedInAReplayLosesTheLogsOfTheOneBefore(t *testing.T) {
+	workspace := resolvedTemporaryDirectory(t)
+	entries := []journalEntry{
+		{isFull: true, files: map[string]string{"workspace/memory.db-wal": "written before its database"}},
+		{files: map[string]string{"workspace/memory.db": "SQLite format 3\x00a later copy that already holds its log"}},
+	}
+
+	extracted := replayed(t, workspace, entries)
+
+	if _, errorValue := os.Stat(filepath.Join(workspace, "memory.db-wal")); !os.IsNotExist(errorValue) {
+		t.Error("the log of the database before survived beside the one that replaced it")
+	}
+	if paths := pathsOf(extracted.Unresolved); len(paths) != 1 || paths[0] != filepath.Join(workspace, "memory.db") {
+		t.Errorf("left to own once the people exist: %v, want only the database", paths)
+	}
+}
+
 func TestAFullFileJournalEntryLeavesNothingEarlierToOwn(t *testing.T) {
 	workspace := resolvedTemporaryDirectory(t)
 	entries := []journalEntry{
