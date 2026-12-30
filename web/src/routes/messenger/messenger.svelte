@@ -959,7 +959,6 @@
 				</div>
 			{/if}
 			<div
-				data-page-composer={isChannelCovered ? 'covered' : 'open'}
 				class={[
 					'flex min-h-0 min-w-0 flex-1 flex-col',
 					!isSinglePane && 'remembered-empty-inbox:flex',
@@ -1036,6 +1035,8 @@
 						showSenderNames={activeConversation?.kind === 'group'}
 						canModerate={activeConversation?.myRole === 'owner' || activeConversation?.myRole === 'admin'}
 						composerReplacement={blockedMembers.has(blockablePartnerOf(activeConversation)?.memberID) ? blockedBanner : undefined}
+						isComposerOutsideOnPhone
+						isDirectingPageComposer={!isChannelCovered}
 						threadLayout={isInboxOpen || isMobile.current ? 'focus' : 'sheet'}
 						onReadThrough={isChannelCovered || revealsUnderway > 0
 							? undefined

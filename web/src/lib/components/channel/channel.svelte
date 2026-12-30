@@ -16,6 +16,7 @@
 	import ReportDialog from './report-dialog.svelte';
 	import { ReportFlow } from './report-flow.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
+	import { pageComposer } from '$lib/components/page-composer.svelte';
 	import { messageReportTargetOf } from './message-report-target';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import HeldMessageNotice from './held-message-notice.svelte';
@@ -185,6 +186,7 @@
 		greetingTitle,
 		greetingActions = [],
 		isComposerOutsideOnPhone = false,
+		isDirectingPageComposer = false,
 		isSessionView = false,
 		showsDates = true,
 		isSessionStoppable = $bindable(false),
@@ -210,6 +212,7 @@
 		greetingTitle?: string;
 		greetingActions?: Array<{ label: string; href: string }>;
 		isComposerOutsideOnPhone?: boolean;
+		isDirectingPageComposer?: boolean;
 		isSessionView?: boolean;
 		showsDates?: boolean;
 		isSessionStoppable?: boolean;
@@ -469,6 +472,49 @@
 
 	$effect(() => {
 		isSessionStoppable = isSessionView && (workShownInThread.length > 0 || speechPlayback.isSpeaking);
+	});
+
+	const hasOutsideComposerReplacement = $derived(
+		composerReplacement !== undefined || (openThreadRoot !== null ? threadCapture.isCapturing : capture.isCapturing)
+	);
+
+	$effect.pre(() => {
+		if (!isDirectingPageComposer || !isComposerOutsideOnPhone || !isPhone.current || hasOutsideComposerReplacement) return;
+		return pageComposer.direct({
+			get placeholder() {
+				return openThreadRoot !== null
+					? (composerPlaceholder ?? text.threadComposerPlaceholder)
+					: (composerPlaceholder ?? text.composerPlaceholder);
+			},
+			get participants() {
+				return participants;
+			},
+			get isGroup() {
+				return isGroup;
+			},
+			get disabled() {
+				return openThreadRoot === null && isAwaitingChannel;
+			},
+			get isSending() {
+				return openThreadRoot !== null ? isThreadSending : isSending;
+			},
+			get editing() {
+				return openThreadRoot !== null
+					? (isEditingInThread ? editingMessage : undefined)
+					: (isEditingInThread ? undefined : editingMessage);
+			},
+			get draftKey() {
+				return openThreadRoot !== null ? threadDraftKey : conversationDraftKey;
+			},
+			get hearsRequester() {
+				return hearsTheRequester;
+			},
+			send: (message) => (openThreadRoot !== null ? sendThreadReply(message) : sendToConversation(message)),
+			onSaveEdit: saveMessageEdit,
+			onCancelEdit: () => (editingMessage = undefined),
+			onTyping: () => typing.announce(openThreadRoot?.id),
+			onCapture: () => (openThreadRoot !== null ? threadCapture.begin() : capture.begin())
+		});
 	});
 
 	$effect(() => {
@@ -1512,7 +1558,7 @@
 		{#if threadCapture.isCapturing}
 			<MessageCaptureOverlay scroller={threadScroller} firstID={threadCapture.firstID} lastID={threadCapture.lastID} />
 		{:else}
-			<div class="pointer-events-none absolute inset-x-0 bottom-(--dock-height) z-10 flex justify-center">
+			<div class={['pointer-events-none absolute inset-x-0 bottom-(--dock-height) z-10 flex justify-center', isComposerOutsideOnPhone && 'max-sm:bottom-[calc(var(--app-content-bottom-inset)+var(--dock-height))]']}>
 				<JumpToLatestButton
 					isVisible={threadAnchor.isAwayFromLatest}
 					label={jumpToLatestLabel(threadAnchor.unseenCount, text)}
@@ -1521,7 +1567,7 @@
 			</div>
 		{/if}
 	</div>
-	<ConversationDock activity={threadAnchor.isAwayFromLatest ? threadActivity : ''} bind:height={threadDockHeight}>
+	<ConversationDock activity={threadAnchor.isAwayFromLatest ? threadActivity : ''} bind:height={threadDockHeight} class={isComposerOutsideOnPhone ? 'max-sm:bottom-(--app-content-bottom-inset)' : undefined}>
 		{#if threadCapture.isCapturing}
 			<MessageCaptureBar
 				scroller={threadScroller}
@@ -1531,7 +1577,7 @@
 				onDone={threadCapture.end}
 			/>
 		{/if}
-		<div class={threadCapture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']}>
+		<div class={threadCapture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && !composerReplacement && 'max-sm:hidden']}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
 		{:else if !(isComposerOutsideOnPhone && isPhone.current)}
@@ -1559,7 +1605,7 @@
 	</div>
 {/snippet}
 
-<div class="relative flex min-h-0 flex-1">
+<div class="relative flex min-h-0 flex-1" data-page-composer={isDirectingPageComposer && hasOutsideComposerReplacement ? 'open' : undefined}>
 <div
 	class={['flex min-h-0 min-w-0 flex-1 flex-col', isConversationBehindThread && threadSwipe.isRevealingConversation ? 'absolute inset-0' : 'relative', isConversationBehindThread && !threadSwipe.isRevealingConversation && 'hidden']}
 	style={isConversationBehindThread ? threadSwipe.conversationStyle : undefined}
@@ -1617,7 +1663,7 @@
 					<MessageCaptureOverlay scroller={scrollContainer} firstID={capture.firstID} lastID={capture.lastID} />
 				{/if}
 				{#if !capture.isCapturing}
-					<div class="pointer-events-none absolute inset-x-0 bottom-(--dock-height) z-10 flex justify-center">
+					<div class={['pointer-events-none absolute inset-x-0 bottom-(--dock-height) z-10 flex justify-center', isComposerOutsideOnPhone && 'max-sm:bottom-[calc(var(--app-content-bottom-inset)+var(--dock-height))]']}>
 						<JumpToLatestButton
 							isVisible={conversationAnchor.isAwayFromLatest}
 							label={jumpToLatestLabel(conversationAnchor.unseenCount, text)}
@@ -1628,7 +1674,7 @@
 			</div>
 		{/if}
 	</div>
-	<ConversationDock activity={conversationAnchor.isAwayFromLatest ? activity : ''} bind:height={dockHeight}>
+	<ConversationDock activity={conversationAnchor.isAwayFromLatest ? activity : ''} bind:height={dockHeight} class={isComposerOutsideOnPhone ? 'max-sm:bottom-(--app-content-bottom-inset)' : undefined}>
 		{#if capture.isCapturing}
 			<MessageCaptureBar
 				scroller={scrollContainer}
@@ -1638,7 +1684,7 @@
 				onDone={capture.end}
 			/>
 		{/if}
-		<div class={capture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && 'max-sm:hidden']} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
+		<div class={capture.isCapturing ? 'hidden' : ['contents', isComposerOutsideOnPhone && !composerReplacement && 'max-sm:hidden']} inert={isAwaitingChannel} aria-hidden={isAwaitingChannel ? 'true' : undefined}>
 		{#if composerReplacement}
 		{@render composerReplacement()}
 		{:else if !(isComposerOutsideOnPhone && isPhone.current)}

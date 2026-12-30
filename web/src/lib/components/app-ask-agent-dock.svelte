@@ -23,6 +23,9 @@
 	let isSessionSheetOpen = $state(false);
 
 	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
+	const draftKey = $derived(
+		pageComposer.direction && 'draftKey' in pageComposer.direction ? pageComposer.direction.draftKey : 'ask-agent'
+	);
 	const agentConversationID = $derived(conversationList.conversations.find(isAgentDirectMessage)?.id);
 
 	$effect(() => {
@@ -60,12 +63,18 @@
 		<ChannelComposer
 			name="ask-agent"
 			{placeholder}
-			participants={[]}
-			isGroup={false}
-			isSending={isAsking}
-			draftKey="ask-agent"
-			hearsRequester={isShown && isMobile.current}
+			participants={pageComposer.direction?.participants ?? []}
+			isGroup={pageComposer.direction?.isGroup ?? false}
+			disabled={pageComposer.direction?.disabled ?? false}
+			isSending={pageComposer.direction ? (pageComposer.direction.isSending ?? false) : isAsking}
+			editing={pageComposer.direction?.editing}
+			{draftKey}
+			hearsRequester={isShown && isMobile.current && (pageComposer.direction?.hearsRequester ?? true)}
 			onSend={send}
+			onSaveEdit={pageComposer.direction?.onSaveEdit}
+			onCancelEdit={pageComposer.direction?.onCancelEdit}
+			onTyping={pageComposer.direction?.onTyping}
+			onCapture={pageComposer.direction?.onCapture}
 			isStoppable={pageComposer.direction?.isStoppable}
 			onStop={pageComposer.direction?.stop}
 		/>

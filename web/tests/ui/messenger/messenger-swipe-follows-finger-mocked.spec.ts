@@ -101,11 +101,15 @@ test.describe('a swipe on a phone follows the finger', () => {
 		const start = page.getByText(laterText, { exact: true });
 		const channelList = fullScreenChannelList(page);
 		const conversationPane = conversationPaneOf(page);
+		const composer = page.locator('.app-ask-agent-dock .channel-composer');
 		await expect(channelList).toBeHidden();
+		await expect(composer).toBeVisible();
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
 
 		await dragTo(start, 4, 124);
 		await expect(channelList).toBeVisible();
 		await expect.poll(() => leftEdgeOf(conversationPane)).toBeCloseTo(120, 0);
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
 		const output = process.env.MOBILE_UX_SCREENSHOTS;
 		if (output) await page.screenshot({ path: `${output}/channel-list-mid-swipe.png` });
 
@@ -113,6 +117,9 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await expect(channelList).toBeVisible();
 		await expect(conversationPane).toBeHidden();
 		await expect(page).toHaveURL(/\/messenger\/?$/);
+		await expect(composer).toBeVisible();
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
+		await expect(page.getByRole('combobox', { name: '김인턴에게 요청하기' })).toBeVisible();
 	});
 
 	test('the channel list goes back when the finger lets go early', async ({ page }) => {
@@ -182,12 +189,16 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await openChannelOnPhone(page);
 		const thread = await openThread(page);
 		await expect(page.getByText(laterText, { exact: true })).toBeHidden();
+		const composer = page.locator('.app-ask-agent-dock .channel-composer');
+		await expect(page.getByRole('combobox', { name: '답글 보내기' })).toBeVisible();
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
 		const start = thread.getByText(replyText, { exact: true });
 		const channelNamesInHeaders = page.locator('header').getByText('스와이프 채널', { exact: true });
 		const channelNamesBeforeSwipe = await channelNamesInHeaders.count();
 
 		await dragTo(start, 20, 140);
 		await expect.poll(() => leftEdgeOf(thread)).toBeCloseTo(120, 0);
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
 		await expect(page.getByText(laterText, { exact: true })).toBeVisible();
 		const crumbs = page.getByRole('navigation', { name: '글타래' });
 		await expect.poll(async () => (await crumbs.boundingBox())?.x ?? 0).toBeGreaterThan(120);
@@ -200,6 +211,8 @@ test.describe('a swipe on a phone follows the finger', () => {
 		await expect(thread).toHaveCount(0);
 		await expect(page).toHaveURL(new RegExp(`/messenger\\?channel=${channelID}$`));
 		await expect(page.getByText(laterText, { exact: true })).toBeVisible();
+		await expect.poll(() => leftEdgeOf(composer)).toBeCloseTo(0, 0);
+		await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
 	});
 
 	test('the thread stays open when the finger lets go early', async ({ page }) => {
@@ -212,5 +225,46 @@ test.describe('a swipe on a phone follows the finger', () => {
 
 		await expect.poll(() => leftEdgeOf(thread)).toBeCloseTo(0, 0);
 		await expect(page.getByText(laterText, { exact: true })).toBeHidden();
+	});
+
+	test('the channel list scrolls its last channel completely clear of the fixed composer', async ({ page }) => {
+		await page.setViewportSize({ width: screenWidth, height: 640 });
+		const manyChannels = Array.from({ length: 24 }, (_, index) => ({
+			id: `channel-scroll-${index + 1}`,
+			name: `스크롤 채널 ${index + 1}`,
+			kind: 'group' as const,
+			myRole: 'member' as const
+		}));
+		await mockDeviceMessenger(page, reader, manyChannels, []);
+		await page.goto('/messenger');
+		const list = fullScreenChannelList(page);
+		const lastChannel = list.getByRole('button', { name: '스크롤 채널 24', exact: true });
+		await expect(lastChannel).toBeVisible();
+
+		const scroller = list.locator('[data-page-scroll]');
+		await scroller.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+
+		const lastRowBox = await lastChannel.boundingBox();
+		const dockBox = await page.locator('.app-ask-agent-dock').boundingBox();
+		expect(lastRowBox).not.toBeNull();
+		expect(dockBox).not.toBeNull();
+		expect(lastRowBox!.y + lastRowBox!.height).toBeLessThanOrEqual(dockBox!.y);
+	});
+
+	test('leaving a channel clears staged attachments and hides the voice-ask button inside a regular channel', async ({ page }) => {
+		await openChannelOnPhone(page);
+		await expect(page.getByRole('button', { name: '말로 물어보기' })).toHaveCount(0);
+
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('button', { name: '파일 첨부' }).click();
+		await (await chooser).setFiles({ name: '채널첨부.txt', mimeType: 'text/plain', buffer: Buffer.from('채널 파일') });
+		await expect(page.getByText('채널첨부.txt', { exact: true })).toBeVisible();
+
+		await page.getByRole('button', { name: '채널 목록 열기' }).click();
+		await expect(fullScreenChannelList(page)).toBeVisible();
+		await expect(page.getByRole('combobox', { name: '김인턴에게 요청하기' })).toBeVisible();
+		await expect(page.getByText('채널첨부.txt', { exact: true })).toHaveCount(0);
 	});
 });
