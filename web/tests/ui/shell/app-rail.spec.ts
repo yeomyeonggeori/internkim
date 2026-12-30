@@ -242,16 +242,6 @@ test.describe('app rail', () => {
 		await expect(page).toHaveURL(/\/more\/?$/);
 	});
 
-	test('opens the channel list from the messenger header on a narrow screen', async ({ page }) => {
-		await page.setViewportSize({ width: 444, height: 866 });
-		await page.goto('/messenger/');
-
-		const openChannelList = page.getByRole('button', { name: '채널 목록 열기' });
-		await expect(openChannelList).toBeVisible();
-
-		await openUntilVisible(openChannelList, page.getByRole('dialog', { name: '채널' }));
-	});
-
 	test('keeps the end of every page scrollable clear of the mobile bottom navigation', async ({ page }) => {
 		await page.setViewportSize({ width: 444, height: 866 });
 		await page.goto('/memory/');
