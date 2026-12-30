@@ -61,7 +61,8 @@ function heldDraftOf(entry: OutgoingEntry): HeldDraft | undefined {
 		mentions: entry.draft.mentions,
 		sender: entry.message.sender,
 		sentAt: entry.message.sentAt,
-		sendID: entry.sendID
+		sendID: entry.sendID,
+		isTranscribed: entry.draft.isTranscribed
 	};
 }
 
@@ -75,7 +76,7 @@ function failedEntryOf(message: HeldMessage): OutgoingEntry {
 			sentAt: message.sentAt,
 			attachments: stagedPreviewsOf(message.id, message.attachments)
 		},
-		draft: { text: message.text, attachments: [], mentions: message.mentions },
+		draft: { text: message.text, attachments: [], mentions: message.mentions, isTranscribed: message.isTranscribed },
 		sendID: message.sendID,
 		staged: message.attachments,
 		channelID: message.channelID,

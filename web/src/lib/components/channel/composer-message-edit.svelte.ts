@@ -7,6 +7,7 @@ export type MessageEditTarget = {
 };
 
 export type StashedDraft = {
+	isTranscribed?: boolean;
 	text: string;
 	mentions: DraftMentions;
 };

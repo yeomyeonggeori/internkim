@@ -513,7 +513,7 @@ export async function keepAttachmentForSending(
 
 export type MessengerAnswer = { interactionID: string; key: string; values?: Record<string, unknown> };
 
-export type MessengerSend = { sendID: string; sentAt: string; isTemporary?: boolean };
+export type MessengerSend = { sendID: string; sentAt: string; isTemporary?: boolean; isTranscribed?: boolean };
 
 export async function writePost(
 	channelID: string,

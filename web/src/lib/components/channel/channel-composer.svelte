@@ -8,6 +8,7 @@
 		mentions: DraftMentions;
 		isTemporary?: boolean;
 		isSpoken?: boolean;
+		isTranscribed?: boolean;
 	};
 </script>
 
@@ -99,6 +100,7 @@
 	let showsSelectionFormatting = $state(false);
 	let selectionAnchor = $state<HTMLElement | null>(null);
 	let value = $state('');
+	let holdsTranscribedWords = false;
 	let composerEditor = $state<ComposerEditor | null>(null);
 	let activeFormats = $state<ComposerFormat[]>([]);
 	let isLocalSending = $state(false);
@@ -137,6 +139,7 @@
 	async function hear(spoken: string): Promise<void> {
 		const isWholeMessage = !hasContent;
 		value = spokenInto(value, spoken);
+		holdsTranscribedWords = true;
 		keepTypedDraft();
 		await tick();
 		if (!isWholeMessage) return composerEditor?.focus();
@@ -149,6 +152,7 @@
 		pendingAttachments.clear();
 		messageEdit.forget();
 		value = '';
+		holdsTranscribedWords = false;
 		mentions.forget();
 		showsSelectionFormatting = false;
 		selectionAnchor = null;
@@ -176,12 +180,13 @@
 
 	function showDraft(draft: StashedDraft | MessageEditTarget): void {
 		value = draft.text;
+		holdsTranscribedWords = 'isTranscribed' in draft && draft.isTranscribed === true;
 		mentions.forget();
 		mentions.remember(draft.mentions);
 	}
 
 	function typedDraft(): StashedDraft {
-		return { text: value, mentions: mentions.mentionsIn(value) };
+		return { text: value, mentions: mentions.mentionsIn(value), isTranscribed: holdsTranscribedWords };
 	}
 
 	function showKeptDraft(): void {
@@ -189,6 +194,7 @@
 		const kept = draftKey === undefined ? undefined : readComposerDraft(draftKey);
 		if (kept) return showDraft(kept);
 		value = '';
+		holdsTranscribedWords = false;
 		mentions.forget();
 	}
 
@@ -233,25 +239,28 @@
 		const attachments = pendingAttachments.outgoing;
 		if ((!trimmed && attachments.length === 0) || !pendingAttachments.isReady || isCurrentlySending) return;
 		const outgoingMentions = mentions.mentionsIn(trimmed);
+		const isTranscribed = holdsTranscribedWords;
 		const generation = submitGeneration;
 		isLocalSending = true;
 		value = '';
+		holdsTranscribedWords = false;
 		keepTypedDraft();
 		mentions.forget();
 		pendingAttachments.clear();
 		showsSelectionFormatting = false;
 		selectionAnchor = null;
 		activeFormats = [];
-		await onSend({ text: trimmed, attachments, mentions: outgoingMentions, isSpoken })
-			.catch(() => restoreUnsent(trimmed, attachments))
+		await onSend({ text: trimmed, attachments, mentions: outgoingMentions, isSpoken, isTranscribed })
+			.catch(() => restoreUnsent(trimmed, attachments, isTranscribed))
 			.finally(() => {
 				if (submitGeneration === generation) isLocalSending = false;
 			});
 	}
 
-	function restoreUnsent(unsentText: string, attachments: ChannelOutgoingAttachment[]): void {
+	function restoreUnsent(unsentText: string, attachments: ChannelOutgoingAttachment[], isTranscribed: boolean): void {
 		if (value !== '') return;
 		value = unsentText;
+		holdsTranscribedWords = isTranscribed;
 		keepTypedDraft();
 		void pendingAttachments.add(attachments.map(({ content, filename, contentType }) => new File([content], filename, { type: contentType })));
 	}
@@ -266,6 +275,7 @@
 	}
 
 	function handleInput(): void {
+		if (value.trim() === '') holdsTranscribedWords = false;
 		refreshMentions();
 		keepTypedDraft();
 		if (value.trim() !== '' && !messageEdit.isEditing) onTyping?.();
