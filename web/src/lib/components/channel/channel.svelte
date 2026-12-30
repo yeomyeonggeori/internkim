@@ -135,7 +135,7 @@
 	} from './thread-history';
 	import { ThreadSwipeBack } from './thread-swipe-back.svelte';
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
-	import { handleBackSwipeInPage } from '$lib/components/page-back-swipe.svelte';
+	import { handleBackSwipeInPage } from '$lib/components/page-back.svelte';
 	import CornerDownRightIcon from '@lucide/svelte/icons/corner-down-right';
 	import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 	import MessageCircleDashedIcon from '@lucide/svelte/icons/message-circle-dashed';
@@ -480,7 +480,7 @@
 
 	$effect.pre(() => {
 		if (!isDirectingPageComposer || !isComposerOutsideOnPhone || !isPhone.current || hasOutsideComposerReplacement) return;
-		return pageComposer.direct({
+		return pageComposer.register({
 			get placeholder() {
 				return openThreadRoot !== null
 					? (composerPlaceholder ?? text.threadComposerPlaceholder)

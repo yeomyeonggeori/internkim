@@ -12,6 +12,7 @@
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import { inPageBack } from '$lib/components/page-back.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import PageScroll from '$lib/components/page-scroll.svelte';
 	import FileDetail from './file-detail.svelte';
@@ -41,6 +42,13 @@
 				]
 			}))
 	);
+
+	const folderAbove = $derived(files.breadcrumbs.at(-2)?.path);
+
+	$effect(() => {
+		const path = folderAbove;
+		if (path !== undefined) return inPageBack.register(() => void files.openDirectory(path));
+	});
 
 	function openEntry(entry: FileBrowserEntry) {
 		const selected = files.currentEntries.find((candidate) => candidate.agentPath === entry.id);

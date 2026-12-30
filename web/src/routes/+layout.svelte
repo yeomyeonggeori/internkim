@@ -19,8 +19,8 @@
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
 	import { MoreBackSwipe, moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
-	import { isReachedFromMore, moreNavigationDirection, moreSwipeTargetOf } from '$lib/components/more-navigation';
-	import { currentInPageBackSwipeAction, isBackSwipeHandledByPage } from '$lib/components/page-back-swipe.svelte';
+	import { moreBackTargetOf, moreNavigationDirection, type MoreBackTarget } from '$lib/components/more-navigation';
+	import { inPageBack, isBackSwipeHandledByPage } from '$lib/components/page-back.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
@@ -99,23 +99,22 @@
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
 	const isKnownSignedOut = $derived(data.session?.authenticated === false);
 	const canAskAgent = $derived(!browser || isSignedIn);
-	const isMorePage = $derived(!isKnownSignedOut && !isEmbeddedFrame() && isReachedFromMore(page.url.pathname, moreItemHrefs));
+	const moreBackTarget = $derived(
+		isKnownSignedOut || isEmbeddedFrame()
+			? undefined
+			: moreBackTargetOf({
+					hasInPageBack: inPageBack.current !== undefined,
+					pathname: page.url.pathname,
+					moreHref: appNavigation.morePath,
+					moreItemHrefs
+				})
+	);
 	const isMobile = new IsMobile();
 	const moreBackSwipe = new MoreBackSwipe();
 	let isNavigatingFromMoreSwipe = false;
-	const moreSwipeTarget = $derived(
-		moreSwipeTargetOf({
-			isMobile: isMobile.current && isMorePage,
-			isBackSwipeHandledByPage: isBackSwipeHandledByPage(),
-			hasInPageBackAction: currentInPageBackSwipeAction() !== undefined,
-			hasPageState: Object.keys(page.state).length > 0,
-			pathname: page.url.pathname,
-			moreHref: appNavigation.morePath,
-			moreItemHrefs
-		})
-	);
+	const moreSwipeTarget = $derived(isMobile.current && !isBackSwipeHandledByPage() ? moreBackTarget : undefined);
 	$effect(() => {
-		moreBackSwipeRegistry.isHandlingSwipe = moreSwipeTarget.kind !== 'none';
+		moreBackSwipeRegistry.isHandlingSwipe = moreSwipeTarget !== undefined;
 		return () => {
 			moreBackSwipeRegistry.isHandlingSwipe = false;
 		};
@@ -129,21 +128,22 @@
 			moreItemHrefs
 		);
 	});
-	function goBackFromMoreSubpage(fallbackHref: string) {
-		isNavigatingFromMoreSwipe = true;
-		if (moreBackSwipe.hasSectionHistory) {
+	function goBackOneStep(target: MoreBackTarget) {
+		if (target.kind === 'in-page') {
+			inPageBack.current?.();
+			return;
+		}
+		if (target.kind === 'previous-page' && moreBackSwipe.hasSectionHistory) {
 			history.back();
 			return;
 		}
-		void goto(fallbackHref).finally(() => {
+		void goto(target.href).finally(() => {
 			isNavigatingFromMoreSwipe = false;
 		});
 	}
-	function openMoreFromSwipe(href: string) {
-		isNavigatingFromMoreSwipe = true;
-		void goto(href).finally(() => {
-			isNavigatingFromMoreSwipe = false;
-		});
+	function goBackOneStepBySwipe(target: MoreBackTarget) {
+		isNavigatingFromMoreSwipe = target.kind !== 'in-page';
+		goBackOneStep(target);
 	}
 
 	onNavigate((navigation) => {
@@ -552,13 +552,9 @@
 					<div
 						bind:this={moreBackSwipe.containerElement}
 						data-app-shell-scroll
-						data-more-page={isMorePage || undefined}
+						data-more-page={moreBackTarget ? true : undefined}
 						style={moreBackSwipe.contentStyle}
-						use:followFingerSwipe={moreBackSwipe.swipeOptions(moreSwipeTarget, {
-							openMore: openMoreFromSwipe,
-							runInPageBack: () => currentInPageBackSwipeAction()?.(),
-							goPreviousPage: goBackFromMoreSubpage
-						})}
+						use:followFingerSwipe={moreBackSwipe.swipeOptions(moreSwipeTarget, goBackOneStepBySwipe)}
 						class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0"
 					>
 						{#if usesWebAuthGate(page.url.pathname)}
@@ -569,7 +565,7 @@
 							{@render contained()}
 						{/if}
 					</div>
-					{#if isMorePage}<AppMoreBackBar />{/if}
+					{#if moreBackTarget}<AppMoreBackBar target={moreBackTarget} goBack={goBackOneStep} />{/if}
 				</div>
 				{#if !isEmbeddedFrame()}
 					<AppFloatingActionButton />

@@ -116,7 +116,7 @@ test.describe('memory workbench', () => {
 		await expect(page.getByLabel('저장된 기억')).toBeVisible();
 		await expect(page.getByLabel('저장된 기억').getByText('마지막으로 떠올린 때')).toBeVisible();
 		await page.screenshot({ path: test.info().outputPath('workbench-mobile-detail.png'), fullPage: true });
-		await page.getByRole('button', { name: '기억 목록', exact: true }).click();
+		await page.getByRole('button', { name: '뒤로', exact: true }).click();
 		await expect(page.getByLabel('저장된 기억')).toBeHidden();
 		await expect(page.getByRole('button', { name: /금요일 오후에 회고/ })).toBeVisible();
 	});

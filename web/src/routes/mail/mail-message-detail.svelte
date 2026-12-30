@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageBackButton from '$lib/components/page-back-button.svelte';
 	import PageBar from '$lib/components/page-bar.svelte';
 	import PageScroll from '$lib/components/page-scroll.svelte';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
@@ -8,7 +9,6 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import ArchiveIcon from '@lucide/svelte/icons/archive';
 	import ArchiveXIcon from '@lucide/svelte/icons/archive-x';
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ForwardIcon from '@lucide/svelte/icons/forward';
 	import MailIcon from '@lucide/svelte/icons/mail';
 	import MoreVerticalIcon from '@lucide/svelte/icons/more-vertical';
@@ -111,12 +111,8 @@
 
 <section class="flex min-h-0 flex-1 flex-col bg-background">
 	<PageBar>
-		<header class="flex h-[52px] shrink-0 items-center gap-1 border-b px-2 sm:px-3">
-			{#if goBack}
-				<TooltipIconButton label={text.backToList} variant="ghost" size="icon-sm" onclick={goBack}>
-					<ArrowLeftIcon />
-				</TooltipIconButton>
-			{/if}
+		<header data-page-header="inset" class="flex h-15 shrink-0 items-center gap-1 border-b px-2 sm:h-[52px] sm:px-3">
+			{#if goBack}<PageBackButton isIconOnly label={text.backToList} {goBack} />{/if}
 			{#if selectedMessage}
 				<div class="flex items-center gap-1 max-sm:ml-auto">
 					{#each moveTargets as target (target)}

@@ -7,9 +7,9 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import XIcon from '@lucide/svelte/icons/x';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
+	import PageBackButton from '$lib/components/page-back-button.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import { Button, type ButtonVariant } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -215,9 +215,9 @@
 						</section>
 					{/each}
 				</div>
-				<aside bind:this={detailPanel} class={cn('min-w-0 scroll-mt-4 xl:max-h-[65svh] xl:overflow-y-auto xl:border-l', !selectedFact && 'hidden xl:block')} aria-label={text.memoryDetails}>
+				<aside bind:this={detailPanel} class={cn('min-w-0 xl:max-h-[65svh] xl:overflow-y-auto xl:border-l', !selectedFact && 'hidden xl:block')} aria-label={text.memoryDetails}>
 					{#if selectedFact}
-						<div class="px-4 pt-3 xl:hidden"><Button variant="ghost" size="sm" onclick={() => selectedFactID = ''}><ArrowLeftIcon data-icon="inline-start" />{text.factListTab}</Button></div>
+						<PageBackButton label={text.factListTab} goBack={() => selectedFactID = ''} class="mt-3 ml-4 xl:hidden" />
 						{#key selectedFact.factID}
 							<MemoryFactDetail fact={selectedFact} scope={scopeLabel(selectedFact)} {text} onForgotten={removeForgottenFact} />
 						{/key}

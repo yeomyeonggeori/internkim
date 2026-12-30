@@ -3,7 +3,7 @@ import { appNavigation } from '$lib/components/app-navigation.svelte';
 import { routePathOf } from '$lib/company-path';
 import { allowBackGesture } from '$lib/native-shell/back-gesture';
 import { moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
-import { isBackSwipeHandledByPage } from '$lib/components/page-back-swipe.svelte';
+import { isBackSwipeHandledByPage } from '$lib/components/page-back.svelte';
 
 function withoutTrailingSlash(path: string): string {
 	return path.length > 1 ? path.replace(/\/$/, '') : path;

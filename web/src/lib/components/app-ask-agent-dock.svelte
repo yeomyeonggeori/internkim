@@ -22,9 +22,9 @@
 	let askedSession = $state<AskedSession | undefined>(undefined);
 	let isSessionSheetOpen = $state(false);
 
-	const placeholder = $derived(pageComposer.direction?.placeholder ?? text.askAgent);
+	const placeholder = $derived(pageComposer.current?.placeholder ?? text.askAgent);
 	const draftKey = $derived(
-		pageComposer.direction && 'draftKey' in pageComposer.direction ? pageComposer.direction.draftKey : 'ask-agent'
+		pageComposer.current && 'draftKey' in pageComposer.current ? pageComposer.current.draftKey : 'ask-agent'
 	);
 	const agentConversationID = $derived(conversationList.conversations.find(isAgentDirectMessage)?.id);
 
@@ -33,7 +33,7 @@
 	});
 
 	function send(message: OutgoingMessage): Promise<void> {
-		const direction = pageComposer.direction;
+		const direction = pageComposer.current;
 		return direction ? direction.send(message) : askInSheet(message);
 	}
 
@@ -63,20 +63,20 @@
 		<ChannelComposer
 			name="ask-agent"
 			{placeholder}
-			participants={pageComposer.direction?.participants ?? []}
-			isGroup={pageComposer.direction?.isGroup ?? false}
-			disabled={pageComposer.direction?.disabled ?? false}
-			isSending={pageComposer.direction ? (pageComposer.direction.isSending ?? false) : isAsking}
-			editing={pageComposer.direction?.editing}
+			participants={pageComposer.current?.participants ?? []}
+			isGroup={pageComposer.current?.isGroup ?? false}
+			disabled={pageComposer.current?.disabled ?? false}
+			isSending={pageComposer.current ? (pageComposer.current.isSending ?? false) : isAsking}
+			editing={pageComposer.current?.editing}
 			{draftKey}
-			hearsRequester={isShown && isMobile.current && (pageComposer.direction?.hearsRequester ?? true)}
+			hearsRequester={isShown && isMobile.current && (pageComposer.current?.hearsRequester ?? true)}
 			onSend={send}
-			onSaveEdit={pageComposer.direction?.onSaveEdit}
-			onCancelEdit={pageComposer.direction?.onCancelEdit}
-			onTyping={pageComposer.direction?.onTyping}
-			onCapture={pageComposer.direction?.onCapture}
-			isStoppable={pageComposer.direction?.isStoppable}
-			onStop={pageComposer.direction?.stop}
+			onSaveEdit={pageComposer.current?.onSaveEdit}
+			onCancelEdit={pageComposer.current?.onCancelEdit}
+			onTyping={pageComposer.current?.onTyping}
+			onCapture={pageComposer.current?.onCapture}
+			isStoppable={pageComposer.current?.isStoppable}
+			onStop={pageComposer.current?.stop}
 		/>
 	</div>
 </div>

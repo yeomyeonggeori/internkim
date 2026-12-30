@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { signInToAttendance } from './attendance-central-test-utils';
 import { signInToTheTaskBoard } from '../task/task-central-test-utils';
 import { exampleCompanySlug } from '../support/central-test-utils';
+import { swipeSideways } from '../messenger/swipe-sideways';
 
 test.use({ locale: 'ko-KR' });
 
@@ -108,6 +109,25 @@ test('a day opened from a person month covers that month and steps back to it', 
 
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('from a team the one back button and the swipe both return to the team cards', async ({ page }) => {
+		await signInToAttendance(page);
+		const attendanceURL = page.url();
+		const openDevelopment = () =>
+			page.getByTestId('attendance-team-card').filter({ hasText: '개발팀' }).getByRole('button', { name: /모두 보기/ }).click();
+
+		await openDevelopment();
+		await expect(page.getByTestId('team-employee-page')).toBeVisible();
+		await expect(page.getByRole('button', { name: '팀 목록' })).toHaveCount(0);
+		await page.getByRole('button', { name: '뒤로', exact: true }).click();
+		await expect(page.getByTestId('attendance-team-card')).toHaveCount(3);
+
+		await openDevelopment();
+		await expect(page.getByTestId('team-employee-page')).toBeVisible();
+		await swipeSideways(page.locator('[data-app-shell-scroll]'), 16, 300);
+		await expect(page.getByTestId('attendance-team-card')).toHaveCount(3);
+		expect(page.url()).toBe(attendanceURL);
+	});
 
 	test('a day opened from a person month covers the whole month sheet', async ({ page }) => {
 		await signInToAttendance(page);
