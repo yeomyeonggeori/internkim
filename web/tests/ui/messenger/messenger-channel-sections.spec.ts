@@ -46,11 +46,9 @@ test('a section folded in the mobile channel list is folded in the sidebar too',
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto('/messenger?channel=channel-plaza');
 	await page.getByRole('button', { name: '채널 목록 열기' }).click();
-	const sheet = page.getByRole('dialog');
-	await sheet.getByRole('button', { name: '채널', exact: true }).click();
-	await expect(sheet.getByText('샘플광장')).toBeHidden();
-	await page.keyboard.press('Escape');
-	await expect(sheet).toBeHidden();
+	const channelList = page.locator('[data-messenger-channel-list]');
+	await channelList.getByRole('button', { name: '채널', exact: true }).click();
+	await expect(channelList.getByText('샘플광장')).toBeHidden();
 
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(page.getByRole('button', { name: '채널', exact: true })).toHaveAttribute('aria-expanded', 'false');

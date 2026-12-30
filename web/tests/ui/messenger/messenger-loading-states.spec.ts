@@ -47,7 +47,7 @@ for (const width of everyScreen) {
 		await capture(page, `messenger-cold-${width}`);
 		pending.release();
 		await expect(page.locator('[data-sidebar="menu-button"]:visible').filter({ hasText: '샘플광장' }).first()).toBeVisible();
-		if (width < smallBreakpointWidth) await page.keyboard.press('Escape');
+		if (width < smallBreakpointWidth) await page.getByRole('button', { name: '샘플광장', exact: true }).click();
 		await expect(page.getByText(message.text)).toBeVisible();
 		await expect(page.locator('[data-messenger-list-skeleton]')).toHaveCount(0);
 		await capture(page, `messenger-loaded-${width}`);
