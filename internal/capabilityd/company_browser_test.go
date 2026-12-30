@@ -14,7 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
-	"strconv"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -313,24 +313,21 @@ func testDeviceBrowser(t *testing.T) (string, func(context.Context, browserrunti
 	return "", nil
 }
 
+const moliWithoutItsPrivateNetworkBlock = `#!/bin/bash
+kept=()
+for word in "$@"; do [ "$word" = --block-private-networks ] || kept+=("$word"); done
+exec "$MOLI_REACHING_LOOPBACK" "${kept[@]}"
+`
+
 func launchMoliThatReachesLoopback(ctx context.Context, launch browserruntime.DeviceBrowserLaunch) (browserruntime.RunningDeviceBrowser, error) {
-	command := exec.Command(launch.ExecutablePath, "serve",
-		"--host", "127.0.0.1", "--port", strconv.Itoa(launch.Port), "--realtime", "--resource",
-		"--profile-dir", launch.ProfileDirectory, "--http-cache-dir", launch.CacheDirectory)
-	if errorValue := os.MkdirAll(launch.ProfileDirectory, 0o700); errorValue != nil {
+	if errorValue := os.MkdirAll(launch.MemberDirectory, 0o700); errorValue != nil {
 		return nil, errorValue
 	}
-	if errorValue := command.Start(); errorValue != nil {
+	wrapper := filepath.Join(launch.MemberDirectory, "moli-reaching-loopback")
+	script := strings.Replace(moliWithoutItsPrivateNetworkBlock, "$MOLI_REACHING_LOOPBACK", launch.ExecutablePath, 1)
+	if errorValue := os.WriteFile(wrapper, []byte(script), 0o700); errorValue != nil {
 		return nil, errorValue
 	}
-	browser := &headlessBrowser{command: command, exited: make(chan struct{})}
-	go func() {
-		_ = command.Wait()
-		close(browser.exited)
-	}()
-	if errorValue := waitForDevtoolsVersion(ctx, launch.Port); errorValue != nil {
-		browser.Stop()
-		return nil, errorValue
-	}
-	return browser, nil
+	launch.ExecutablePath, launch.Kind = wrapper, browserruntime.MoliBrowser
+	return browserruntime.LaunchDeviceBrowserProcess(ctx, launch)
 }

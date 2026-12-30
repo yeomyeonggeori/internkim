@@ -48,10 +48,15 @@ type devtoolsConnection struct {
 	mutex    sync.Mutex
 	nextID   int64
 	answers  map[int64]chan devtoolsFrame
+	hear     func(event devtoolsFrame)
 	readDone chan struct{}
 }
 
 func dialDevtools(ctx context.Context, browser DeviceBrowser) (*devtoolsConnection, error) {
+	return dialDevtoolsHearing(ctx, browser, func(devtoolsFrame) {})
+}
+
+func dialDevtoolsHearing(ctx context.Context, browser DeviceBrowser, hear func(event devtoolsFrame)) (*devtoolsConnection, error) {
 	socketURL, errorValue := devtoolsBrowserSocketURL(ctx, browser)
 	if errorValue != nil {
 		return nil, errorValue
@@ -64,6 +69,7 @@ func dialDevtools(ctx context.Context, browser DeviceBrowser) (*devtoolsConnecti
 	connection := &devtoolsConnection{
 		socket:   socket,
 		answers:  map[int64]chan devtoolsFrame{},
+		hear:     hear,
 		readDone: make(chan struct{}),
 	}
 	go connection.read()
@@ -142,9 +148,14 @@ func (connection *devtoolsConnection) read() {
 			return
 		}
 		var frame devtoolsFrame
-		if json.Unmarshal(document, &frame) == nil && frame.ID != nil {
-			connection.deliverAnswer(frame)
+		if json.Unmarshal(document, &frame) != nil {
+			continue
 		}
+		if frame.ID == nil {
+			connection.hear(frame)
+			continue
+		}
+		connection.deliverAnswer(frame)
 	}
 }
 

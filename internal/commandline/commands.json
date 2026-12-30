@@ -37,6 +37,11 @@
         "dismiss-notification", "dismiss-all-notifications", "notification-action",
         "clipboard-set", "clipboard-clear", "permissions"
       ],
+      "refused": [
+        { "because": "commands already takes several lines in one call", "commands": ["batch"] },
+        { "because": "it needs a session this tool does not keep; press, drag and mouse-click do the whole gesture", "commands": ["key-down", "key-up", "mouse-down", "mouse-up"] },
+        { "because": "it starts or sets up something other than the work on this computer", "commands": ["cursor-overlay", "mcp", "sandbox", "session", "trace"] }
+      ],
       "actingOptions": [],
       "refusedOptions": ["--trace", "--trace-strict", "--screenshot", "--debug", "--session", "--agent-id", "--cdp"]
     },
@@ -66,7 +71,23 @@
       "act": [
         "close", "open", "back", "forward", "reload", "tab",
         "click", "dblclick", "type", "fill", "press", "keyboard", "hover", "focus",
-        "check", "uncheck", "select", "drag", "scroll", "scrollintoview", "find", "eval"
+        "check", "uncheck", "select", "drag", "scroll", "scrollintoview", "find", "eval",
+        "upload", "dialog", "mouse", "keydown", "keyup"
+      ],
+      "operandsBeforeFiles": { "upload": 1 },
+      "refused": [
+        { "because": "open does it", "commands": ["goto", "navigate", "pushstate", "window"] },
+        { "because": "press does it", "commands": ["key"] },
+        { "because": "click does it", "commands": ["tap", "swipe"] },
+        { "because": "close does it", "commands": ["exit"] },
+        { "because": "commands already takes several lines in one call", "commands": ["batch", "flow"] },
+        { "because": "web_fetch reads an address without a browser", "commands": ["read"] },
+        { "because": "it writes a file on the computer the browser runs on, and no answer brings that file back", "commands": ["download", "pdf", "record"] },
+        { "because": "the clipboard belongs to the person using that computer; fill and type put text in the page", "commands": ["clipboard"] },
+        { "because": "a saved sign-in is the requester's own; they sign in on the page through browser_handoff", "commands": ["auth", "cookies", "state", "storage"] },
+        { "because": "it inspects how a page is built rather than using it", "commands": ["a11y", "diff", "highlight", "inspect", "network", "profiler", "react", "removeinitscript", "trace", "vitals"] },
+        { "because": "it runs what the page itself offers to agents, which nobody here has reviewed", "commands": ["poppy", "webmcp"] },
+        { "because": "it starts, connects or sets up something other than this page", "commands": ["chat", "confirm", "connect", "dashboard", "deny", "device", "doctor", "install", "mcp", "plugin", "plugins", "profiles", "session", "set", "stream", "upgrade"] }
       ],
       "actingOptions": ["--fn"],
       "refusedOptions": [

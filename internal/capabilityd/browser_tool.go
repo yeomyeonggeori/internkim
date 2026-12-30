@@ -40,9 +40,14 @@ func (service Service) answerBrowserCall(ctx context.Context, request capabiliti
 		return handedOverResponse(request.ToolName, handoff), browserPlacement{place: handoff.place}, nil
 	}
 	location, _ := service.browserLocations.locationOf(requester)
+	unmoved := browserPlacement{place: cmp.Or(location.place, theCompanyComputer)}
+	request, errorValue := service.carryingItsAttachments(ctx, request)
+	if errorValue != nil {
+		return attachmentNotCarriedResponse(request.ToolName, errorValue), unmoved, nil
+	}
 	call, refusal := browserCallOf(request)
 	if refusal != "" {
-		return deviceBrowserFailedResponse(request.ToolName, refusal), browserPlacement{place: cmp.Or(location.place, theCompanyComputer)}, nil
+		return deviceBrowserFailedResponse(request.ToolName, refusal), unmoved, nil
 	}
 	if location.place == theCompanyComputer && (location.isPinned || !opensAnAddressFirst(call)) {
 		response, errorValue := service.answerOnTheCompanyComputer(ctx, request, call)
@@ -61,6 +66,8 @@ func (service Service) answerBrowserCall(ctx context.Context, request capabiliti
 
 const pageOutOfReachMessage = "the page is open on the requester's computer, which is not connected now, so nothing was done in it. " +
 	"Open the address again to go on in the company computer's browser, where sign-ins made on the requester's computer are not."
+
+const appTooOldForTheCommandMessage = "nothing was run: the internkim app on the requester's computer is older than this command and has to be updated there. Its answer was: "
 
 func opensAnAddressFirst(call browserstation.Request) bool {
 	return len(call.Commands) > 0 && len(call.Commands[0]) > 0 && call.Commands[0][0] == "open"
@@ -81,6 +88,9 @@ func (service Service) answerOnTheRequestersComputer(ctx context.Context, toolNa
 	service.browserLocations.record(call.Requester, theRequestersComputer)
 	if errorValue != nil {
 		return deviceBrowserFailedResponse(toolName, errorValue.Error()+"; read the page there before acting again"), true, nil
+	}
+	if answer.Refusal != "" {
+		return deviceBrowserFailedResponse(toolName, appTooOldForTheCommandMessage+answer.Refusal), true, nil
 	}
 	response, errorValue := browserResponse(toolName, answer)
 	return response, true, errorValue

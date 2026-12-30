@@ -13,18 +13,25 @@ import (
 var commandsDocument []byte
 
 type Program struct {
-	Version                  string         `json:"version"`
-	StandardInputText        map[string]int `json:"standardInputText"`
-	AppendedArguments        []string       `json:"appendedArguments"`
-	OmittedFields            []string       `json:"omittedFields"`
-	Outlined                 bool           `json:"outlined"`
-	Read                     []string       `json:"read"`
-	Act                      []string       `json:"act"`
-	ActingOptions            []string       `json:"actingOptions"`
-	RefusedOptions           []string       `json:"refusedOptions"`
-	PictureCommands          []string       `json:"pictureCommands"`
-	PictureOptionsWithAValue []string       `json:"pictureOptionsWithAValue"`
-	Observation              Observation    `json:"observation"`
+	Version                  string            `json:"version"`
+	StandardInputText        map[string]int    `json:"standardInputText"`
+	OperandsBeforeFiles      map[string]int    `json:"operandsBeforeFiles"`
+	AppendedArguments        []string          `json:"appendedArguments"`
+	OmittedFields            []string          `json:"omittedFields"`
+	Outlined                 bool              `json:"outlined"`
+	Read                     []string          `json:"read"`
+	Act                      []string          `json:"act"`
+	Refused                  []RefusedCommands `json:"refused"`
+	ActingOptions            []string          `json:"actingOptions"`
+	RefusedOptions           []string          `json:"refusedOptions"`
+	PictureCommands          []string          `json:"pictureCommands"`
+	PictureOptionsWithAValue []string          `json:"pictureOptionsWithAValue"`
+	Observation              Observation       `json:"observation"`
+}
+
+type RefusedCommands struct {
+	Because  string   `json:"because"`
+	Commands []string `json:"commands"`
 }
 
 const endOfOptions = "--"
@@ -52,6 +59,15 @@ func ProgramNames() []string {
 
 func (program Program) Acts(command string) bool {
 	return slices.Contains(program.Act, command)
+}
+
+func (program Program) reasonItRefuses(command string) string {
+	for _, refused := range program.Refused {
+		if slices.Contains(refused.Commands, command) {
+			return refused.Because
+		}
+	}
+	return ""
 }
 
 func (program Program) actingOptionIn(arguments []string) string {

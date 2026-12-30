@@ -20514,7 +20514,7 @@
         "state": "ok"
       },
       "canonicalName": "browser_act",
-      "description": "Operate the page in that same browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff; an address the requester opens themselves is a different browser without what was done here. They can watch this browser and take it at any moment: the call then waits until they hand it back, and answers with the page as they left it.",
+      "description": "Operate the page in that same browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, upload, which puts files in the page through a file input or the button that opens a file chooser, dialog, which accepts or dismisses what the page asks, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff; an address the requester opens themselves is a different browser without what was done here. They can watch this browser and take it at any moment: the call then waits until they hand it back, and answers with the page as they left it.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -20525,6 +20525,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "commands": {
             "description": "agent-browser command lines without the program name, one word per entry, run in order in this one call: [[\"open\", \"https://example.com/form\"], [\"fill\", \"@e3\", \"이샘플\"], [\"select\", \"@e5\", \"sales\"], [\"click\", \"@e7\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
             "items": {
@@ -20545,6 +20553,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "attachments": {
+            "description": "Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "commands": {
             "description": "agent-browser command lines without the program name, one word per entry, run in order in this one call: [[\"open\", \"https://example.com/form\"], [\"fill\", \"@e3\", \"이샘플\"], [\"select\", \"@e5\", \"sales\"], [\"click\", \"@e7\"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.",
             "items": {
@@ -20684,7 +20700,7 @@
         "state": "ok"
       },
       "canonicalName": "browser_handoff",
-      "description": "Hand the browser to the requester so they do one step in it themselves, such as signing in or entering a one-time code. Open the page that needs them first; they take that very page, on whichever computer it is open. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you. An end of abandoned or expired leaves that one step undone and nothing else: another site or step can still be handed over.",
+      "description": "Hand the browser to the requester for one step only they may do: signing in, typing a secret or giving their consent. A step is not theirs because a command failed, was refused or looks hard: do it another way with browser_act, or say in your answer what stopped you. Open the page that needs them first; they take that very page, on whichever computer it is open. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you. An end of abandoned or expired leaves that one step undone and nothing else: another site or step can still be handed over.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -20695,6 +20711,16 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "because": {
+            "description": "What makes this step the requester's alone. sign_in: proving who they are, a one-time code, a passkey or a check meant for a person included. secret: typing what only they may know, such as a password or a card number. consent: granting a permission or agreeing to terms in their own name. requested: they said they would do this step themselves. A step that fits none of these is not handed over.",
+            "enum": [
+              "sign_in",
+              "secret",
+              "consent",
+              "requested"
+            ],
+            "type": "string"
+          },
           "handoff": {
             "description": "Leave unset. The runtime sets it when the requester takes the browser.",
             "type": "string"
@@ -20706,6 +20732,7 @@
           }
         },
         "required": [
+          "because",
           "step"
         ],
         "type": "object"
@@ -20792,7 +20819,7 @@
       },
       "sideEffect": "read",
       "sideEffectClass": "read",
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {
@@ -21247,7 +21274,7 @@
         "state": "ok"
       },
       "canonicalName": "desktop_handoff",
-      "description": "Hand one step on the requester's desktop, their own computer, to them, such as typing a password or granting a permission, which you never do or ask for in the conversation. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
+      "description": "Hand the requester one step on their desktop, their own computer, that only they may do: typing a secret or granting a permission, which you never do or ask for in the conversation. A step is not theirs because a command failed, was refused or looks hard: do it another way with desktop_act or desktop_run, or say in your answer what stopped you. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
       "estimatedLatency": "interactive",
       "idempotency": {
         "required": false,
@@ -21262,6 +21289,16 @@
             "description": "The app they do it in, by the name list-apps gives it. It is opened and brought to the front on that computer.",
             "type": "string"
           },
+          "because": {
+            "description": "What makes this step the requester's alone. sign_in: proving who they are, a one-time code, a passkey or a check meant for a person included. secret: typing what only they may know, such as a password or a card number. consent: granting a permission or agreeing to terms in their own name. requested: they said they would do this step themselves. A step that fits none of these is not handed over.",
+            "enum": [
+              "sign_in",
+              "secret",
+              "consent",
+              "requested"
+            ],
+            "type": "string"
+          },
           "handoff": {
             "description": "Leave unset. The runtime sets it when the requester takes the step.",
             "type": "string"
@@ -21273,6 +21310,7 @@
           }
         },
         "required": [
+          "because",
           "step"
         ],
         "type": "object"
@@ -21331,7 +21369,7 @@
       },
       "sideEffect": "read",
       "sideEffectClass": "read",
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

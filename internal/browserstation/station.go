@@ -14,8 +14,10 @@ import (
 const Program = "agent-browser"
 
 type Station struct {
-	Runtime browser.AgentBrowserRuntime
-	Desk    *desk
+	Runtime  browser.AgentBrowserRuntime
+	Desk     *desk
+	Files    placedFiles
+	Choosers fileChoosers
 
 	timesTakenBefore int
 }
@@ -26,7 +28,7 @@ func (station Station) Answer(ctx context.Context, request Request) Answer {
 		return Answer{Refusal: errorValue.Error(), ChangesWhatItRunsOn: errors.Is(errorValue, commandline.ErrChangesWhatItRunsOn)}
 	}
 	station.timesTakenBefore = station.Desk.timesTakenSoFar()
-	return Answer{Run: commandline.Execute(ctx, station, calls)}
+	return Answer{Run: station.notingAnOpenedChooser(commandline.Execute(ctx, station, calls))}
 }
 
 func (station Station) Run(ctx context.Context, call commandline.Call) (commandline.Step, error) {
@@ -35,13 +37,18 @@ func (station Station) Run(ctx context.Context, call commandline.Call) (commandl
 		return commandline.Step{}, errorValue
 	}
 	defer endTurn()
+	placed, errorValue := call.WithFilesAt(station.Files.pathOf)
+	if errorValue != nil {
+		return commandline.Step{Call: call, Answer: commandline.Answer{Refusal: errorValue.Error()}}, nil
+	}
+	station.coverNewPages(ctx, call)
 	entered := station.cornerOfTheFrameEnteredBy(ctx, call)
 	station.showTheStep(ctx, call, false)
-	output, errorValue := station.Runtime.RunCommandLine(ctx, call.Arguments)
+	output, errorValue := station.Runtime.RunCommandLine(ctx, placed.Arguments)
 	if errorValue != nil {
 		return commandline.Step{}, errorValue
 	}
-	step := commandline.Step{Call: call, Answer: commandline.Answer{Output: string(output)}}
+	step := station.uploadThroughTheChooser(ctx, commandline.Step{Call: placed, Answer: commandline.Answer{Output: string(output)}})
 	station.Desk.followTheFrame(step, entered)
 	station.showTheStep(ctx, call, true)
 	if call.Observes() && step.Envelope().Succeeded() {

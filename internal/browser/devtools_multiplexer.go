@@ -59,19 +59,21 @@ type devtoolsMultiplexer struct {
 	sessions         map[string]*devtoolsClient
 	clients          map[*devtoolsClient]bool
 	autoAttachHolder *devtoolsClient
+	fileChoosers     fileChooserSharing
 	attaching        attachUnderWay
 	attachTurn       chan struct{}
 	ended            chan struct{}
 }
 
-func newDevtoolsMultiplexer(pipe *devtoolsPipe) *devtoolsMultiplexer {
+func newDevtoolsMultiplexer(pipe *devtoolsPipe, kind DeviceBrowserKind) *devtoolsMultiplexer {
 	multiplexer := &devtoolsMultiplexer{
-		pipe:       pipe,
-		pending:    map[int64]pendingCommand{},
-		sessions:   map[string]*devtoolsClient{},
-		clients:    map[*devtoolsClient]bool{},
-		attachTurn: make(chan struct{}, 1),
-		ended:      make(chan struct{}),
+		pipe:         pipe,
+		pending:      map[int64]pendingCommand{},
+		sessions:     map[string]*devtoolsClient{},
+		clients:      map[*devtoolsClient]bool{},
+		fileChoosers: newFileChooserSharing(kind),
+		attachTurn:   make(chan struct{}, 1),
+		ended:        make(chan struct{}),
 	}
 	go multiplexer.readAnswers()
 	return multiplexer
@@ -113,6 +115,7 @@ func (multiplexer *devtoolsMultiplexer) forgetSessionsOf(client *devtoolsClient)
 		if owner == client {
 			owned = append(owned, session)
 			delete(multiplexer.sessions, session)
+			multiplexer.fileChoosers.detached(session)
 		}
 	}
 	return owned
@@ -130,7 +133,11 @@ func (multiplexer *devtoolsMultiplexer) send(ctx context.Context, client *devtoo
 		multiplexer.mutex.Unlock()
 		return
 	}
+	alsoAsked := multiplexer.fileChoosers.alsoAskedOf(frame)
 	multiplexer.mutex.Unlock()
+	for _, asked := range alsoAsked {
+		_ = multiplexer.forward(asked, pendingCommand{})
+	}
 	command := pendingCommand{client: client, clientID: *frame.ID, endsAttach: startsABrowserAttach(frame)}
 	if command.endsAttach && !multiplexer.takeAttachTurn(ctx, attachUnderWay{client: client, targetID: targetIDOf(frame.Params)}) {
 		return
@@ -278,7 +285,9 @@ func (multiplexer *devtoolsMultiplexer) route(frame devtoolsFrame) {
 	case frame.Method == devtoolsDetachedEvent:
 		multiplexer.routeDetached(frame)
 	case frame.SessionID != "":
-		multiplexer.deliverTo(multiplexer.sessions[frame.SessionID], frame)
+		for _, told := range multiplexer.fileChoosers.toldTo(frame) {
+			multiplexer.deliverTo(multiplexer.sessions[told.SessionID], told)
+		}
 	default:
 		multiplexer.broadcast(frame)
 	}
@@ -308,6 +317,7 @@ func (multiplexer *devtoolsMultiplexer) routeAttached(frame devtoolsFrame) {
 		return
 	}
 	multiplexer.sessions[session] = owner
+	multiplexer.fileChoosers.attached(session, attachedTargetIDOf(frame.Params))
 	if frame.SessionID == "" && multiplexer.attaching.isPageSocket && multiplexer.attaching.client == owner {
 		owner.pageSession = session
 		return
@@ -320,13 +330,7 @@ func (multiplexer *devtoolsMultiplexer) ownerOfAttach(frame devtoolsFrame) *devt
 		return multiplexer.sessions[frame.SessionID]
 	}
 	attaching := multiplexer.attaching
-	var attached struct {
-		TargetInfo struct {
-			TargetID string `json:"targetId"`
-		} `json:"targetInfo"`
-	}
-	_ = json.Unmarshal(frame.Params, &attached)
-	if attaching.client != nil && (attaching.targetID == "" || attaching.targetID == attached.TargetInfo.TargetID) {
+	if attaching.client != nil && (attaching.targetID == "" || attaching.targetID == attachedTargetIDOf(frame.Params)) {
 		return attaching.client
 	}
 	return multiplexer.autoAttachHolder
@@ -336,6 +340,7 @@ func (multiplexer *devtoolsMultiplexer) routeDetached(frame devtoolsFrame) {
 	session := sessionIDOf(frame.Params)
 	owner := multiplexer.sessions[session]
 	delete(multiplexer.sessions, session)
+	multiplexer.fileChoosers.detached(session)
 	if owner != nil && owner.isPageSocket && owner.pageSession == session {
 		owner.leave()
 		return
@@ -399,6 +404,16 @@ func targetIDOf(parameters json.RawMessage) string {
 	}
 	_ = json.Unmarshal(parameters, &target)
 	return target.TargetID
+}
+
+func attachedTargetIDOf(parameters json.RawMessage) string {
+	var attached struct {
+		TargetInfo struct {
+			TargetID string `json:"targetId"`
+		} `json:"targetInfo"`
+	}
+	_ = json.Unmarshal(parameters, &attached)
+	return attached.TargetInfo.TargetID
 }
 
 func sessionIDOf(document json.RawMessage) string {

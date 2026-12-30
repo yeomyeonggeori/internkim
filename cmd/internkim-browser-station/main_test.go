@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
+	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
 
 const stationRequester = "sample@example.com"
@@ -182,6 +184,68 @@ func closeAgentBrowserSession(home string, agentBrowserPath string) {
 	command := exec.Command(agentBrowserPath, "--session", stationSession(), "close")
 	command.Env = append(os.Environ(), "HOME="+home)
 	_ = command.Run()
+}
+
+const pageThatTakesFiles = `
+document.body.innerHTML = '<input id="shown" type="file"><input id="hidden" type="file" style="display:none"><button id="opener">Image</button><button id="asks">Delete</button><ul id="got"></ul>';
+const take = where => async event => { for (const file of event.target.files) document.getElementById('got').append(where + ' ' + file.name + ' ' + await file.text() + ';'); };
+document.getElementById('shown').onchange = take('shown');
+document.getElementById('hidden').onchange = take('hidden');
+document.getElementById('opener').onclick = () => { const made = document.createElement('input'); made.type = 'file'; made.onchange = take('made'); made.click(); };
+document.getElementById('asks').onclick = () => { document.getElementById('got').append('confirmed ' + confirm('Really?') + ';'); };
+'written'`
+
+func TestTheStationPutsFilesInAPageWithoutAFileChooserEverShowing(t *testing.T) {
+	agentBrowserPath := os.Getenv("INTERNKIM_AGENT_BROWSER_PATH")
+	for setting, options := range map[string]func(executable string) []string{
+		"INTERNKIM_TEST_MOLI":   func(moli string) []string { return []string{"--moli", moli} },
+		"INTERNKIM_TEST_CHROME": func(chrome string) []string { return []string{"--moli", "unused", "--chrome", chrome} },
+	} {
+		t.Run(setting, func(t *testing.T) {
+			executable := os.Getenv(setting)
+			if executable == "" || agentBrowserPath == "" {
+				t.Skipf("%s and INTERNKIM_AGENT_BROWSER_PATH name the browser and agent-browser the station runs", setting)
+			}
+			store := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { _, _ = writer.Write([]byte("carried")) }))
+			defer store.Close()
+			home := shortHome(t)
+			local := filepath.Join(home, "local.txt")
+			if errorValue := os.WriteFile(local, []byte("local"), 0o600); errorValue != nil {
+				t.Fatal(errorValue)
+			}
+			station := startStation(t, home, append([]string{"--state-directory", filepath.Join(home, "browsers"), "--agent-browser", agentBrowserPath, "--first-port", strconv.Itoa(freeLocalPort(t))}, options(executable)...)...)
+			t.Cleanup(func() { closeAgentBrowserSession(home, agentBrowserPath) })
+
+			answer := station.ask(t, browserstation.Request{RequestID: "request-1", Requester: stationRequester, Kind: commandline.KindAct,
+				Files: []capabilityprotocol.OpenedFile{{Path: "/workspace/carried.txt", Filename: "carried.txt", Address: store.URL}},
+				Commands: [][]string{
+					{"open", "about:blank"},
+					{"eval", pageThatTakesFiles},
+					{"upload", "#shown", local},
+					{"upload", "#hidden", "carried.txt"},
+					{"upload", "#opener", local},
+					{"wait", "500"},
+					{"get", "text", "#got"},
+				}})
+
+			got := answer.Run.Output()
+			for _, taken := range []string{"shown local.txt local;", "hidden carried.txt carried;", "made local.txt local;"} {
+				if !strings.Contains(got, taken) {
+					t.Errorf("the page did not take %q:\n%s\n%s", taken, got, station.logs)
+				}
+			}
+
+			clicked := station.ask(t, browserstation.Request{RequestID: "request-2", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"click", "#opener"}}})
+			if !strings.Contains(clicked.Run.Output(), "opened its file chooser") {
+				t.Errorf("a click that opened a file chooser answered:\n%s\n%s", clicked.Run.Output(), station.logs)
+			}
+
+			confirmed := station.ask(t, browserstation.Request{RequestID: "request-3", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"click", "#asks"}, {"dialog", "accept"}, {"get", "text", "#got"}}})
+			if !strings.Contains(confirmed.Run.Output(), "confirmed true;") {
+				t.Errorf("a page that asked for confirmation answered:\n%s\n%s", confirmed.Run.Output(), station.logs)
+			}
+		})
+	}
 }
 
 func TestTheStationRunsARequestersChromeOutOfTheWayAndHandsItsWindowOver(t *testing.T) {

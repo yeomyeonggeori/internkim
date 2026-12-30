@@ -15,6 +15,7 @@ import (
 const desktopHandoffToolName = "desktop_handoff"
 
 type desktopHandoffInput struct {
+	Because string `json:"because"`
 	Step    string `json:"step"`
 	App     string `json:"app"`
 	Handoff string `json:"handoff"`
@@ -50,6 +51,7 @@ func (service Service) handTheDesktopOver(ctx context.Context, request capabilit
 		handoffID: newWorkID(),
 		requester: requester,
 		place:     theRequestersDesktop,
+		because:   input.Because,
 		step:      input.Step,
 		app:       strings.TrimSpace(input.App),
 		expiresAt: time.Now().Add(browserHandoffLifetime),
@@ -58,7 +60,7 @@ func (service Service) handTheDesktopOver(ctx context.Context, request capabilit
 		return commandFailedResponse(request.ToolName, desktopProvider, errorValue.Error()+"; nothing was handed over")
 	}
 	service.desktopHandoffs.open(handoff)
-	log.Printf("tool.desktop.handed_over: handoff=%s expiresAt=%s", handoff.handoffID, handoff.expiresAt.UTC().Format(time.RFC3339))
+	log.Printf("tool.desktop.handed_over: handoff=%s because=%s expiresAt=%s", handoff.handoffID, handoff.because, handoff.expiresAt.UTC().Format(time.RFC3339))
 	go service.watchUntilItEnds(service.desktopHandoffs, handoff, service.letGoOfTheDesktop)
 	return handoffRequiredResponse(request.ToolName, handoff)
 }

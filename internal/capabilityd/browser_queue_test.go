@@ -38,7 +38,7 @@ func serviceWithAFullBrowser(t *testing.T, gateway http.HandlerFunc) Service {
 func browserOpenFor(email string) capabilities.ToolInvokeRequest {
 	return capabilities.ToolInvokeRequest{
 		ToolName: "browser_act",
-		Input:    []byte(`{"url":"https://example.com"}`),
+		Input:    []byte(`{"commands":[["open","https://example.com"]]}`),
 		Context:  capabilities.ToolInvokeContext{RequesterEmail: email},
 	}
 }

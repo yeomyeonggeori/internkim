@@ -13,6 +13,7 @@ type openHandoff struct {
 	requester    string
 	place        browserPlace
 	signInOrigin string
+	because      string
 	step         string
 	app          string
 	requirement  *secretRequirement

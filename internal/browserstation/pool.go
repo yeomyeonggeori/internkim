@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/browser"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const longestSessionClose = 5 * time.Second
@@ -18,10 +19,14 @@ type Pool struct {
 	Runner           browser.CommandRunner
 	Desks            *Desks
 
+	TakesOnlyCarriedFiles bool
+
 	ReadShownPage       func(ctx context.Context, running browser.DeviceBrowser) (browser.ShownPage, error)
 	ReadCookieJarDigest func(ctx context.Context, running browser.DeviceBrowser, address string) (string, error)
 	ShowWindows         func(ctx context.Context, running browser.DeviceBrowser) error
 	HideWindows         func(ctx context.Context, running browser.DeviceBrowser) error
+
+	KeepFileChoosersClosed func(ctx context.Context, running browser.DeviceBrowser) (fileChoosers, error)
 }
 
 func (pool Pool) RuntimeOf(ctx context.Context, requester string) (browser.AgentBrowserRuntime, error) {
@@ -65,9 +70,19 @@ func (pool Pool) Answer(ctx context.Context, request Request) (Answer, error) {
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
-	answer := Station{Runtime: pool.runtimeOf(running), Desk: pool.Desks.of(request.Requester)}.Answer(ctx, request)
+	answer := pool.runCommands(ctx, request, running)
 	pool.keepOutOfTheWay(ctx, request.Requester, running)
 	return answer, nil
+}
+
+func (pool Pool) runCommands(ctx context.Context, request Request, running browser.DeviceBrowser) Answer {
+	files, errorValue := pool.placeFiles(ctx, request.Requester, request.Files)
+	if errorValue != nil {
+		return Answer{Run: commandline.Run{Planned: len(request.Commands), Interruption: errorValue}}
+	}
+	choosers := pool.keepFileChoosersClosed(ctx, request, running)
+	defer choosers.Close()
+	return Station{Runtime: pool.runtimeOf(running), Desk: pool.Desks.of(request.Requester), Files: files, Choosers: choosers}.Answer(ctx, request)
 }
 
 func (pool Pool) keepOutOfTheWay(ctx context.Context, requester string, running browser.DeviceBrowser) {

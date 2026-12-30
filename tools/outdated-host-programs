@@ -16,7 +16,10 @@ request:
     INTERNKIM_AGENT_BROWSER_PATH) over internal/browser and
     internal/capabilityd, and an open of a named internet host.
   - agent-browser and agent-desktop: the new --help read against
-    commands.json. Every new command is classified as a read or an act, and
+    commands.json. internal/commandline's vocabulary test, run with
+    INTERNKIM_AGENT_BROWSER_PATH and INTERNKIM_AGENT_DESKTOP_PATH naming the
+    new release, fails until every command is a read, an act or refused with
+    a reason. What a person does to a page or a window by hand is an act, and
     every option that writes a file, loads or saves state, or changes what
     the program connects to is refused. Then the browser evaluation
     (-tags llmeval, TestBrowserToolsCarryAModelThroughEverydayWebWork) runs

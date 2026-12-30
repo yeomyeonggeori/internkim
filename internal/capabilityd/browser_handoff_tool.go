@@ -28,6 +28,7 @@ const appTooOldToHandOverMessage = "the internkim app on the requester's compute
 var errNoWebPageToHandOver = errors.New("the browser shows no web page, so there is nothing to hand over; open the page that needs the requester first")
 
 type browserHandoffInput struct {
+	Because string `json:"because"`
 	Step    string `json:"step"`
 	Handoff string `json:"handoff"`
 }
@@ -47,10 +48,10 @@ func (service Service) invokeBrowserHandoffTool(ctx context.Context, request cap
 	if handoffID := strings.TrimSpace(input.Handoff); handoffID != "" {
 		return service.reportTheHandedBackBrowser(ctx, request, handoffID)
 	}
-	return service.handTheBrowserOver(ctx, request, input.Step)
+	return service.handTheBrowserOver(ctx, request, input)
 }
 
-func (service Service) handTheBrowserOver(ctx context.Context, request capabilities.ToolInvokeRequest, step string) (capabilities.ToolInvokeResponse, error) {
+func (service Service) handTheBrowserOver(ctx context.Context, request capabilities.ToolInvokeRequest, input browserHandoffInput) (capabilities.ToolInvokeResponse, error) {
 	requester := requesterKeyOf(request.Context)
 	if requester == "" || strings.TrimSpace(request.Context.ConversationID) == "" {
 		return deviceBrowserFailedResponse(request.ToolName, nobodyToHandOverToMessage), nil
@@ -62,7 +63,7 @@ func (service Service) handTheBrowserOver(ctx context.Context, request capabilit
 	if open, isOpen := service.browserHandoffs.openFor(requester); isOpen {
 		return handedOverResponse(request.ToolName, open), nil
 	}
-	handoff, place, errorValue := service.openAHandoff(ctx, openHandoff{requester: requester, step: step})
+	handoff, place, errorValue := service.openAHandoff(ctx, openHandoff{requester: requester, because: input.Because, step: input.Step})
 	if errorValue != nil {
 		return service.notHandedOverResponse(request.ToolName, requester, place, errorValue), nil
 	}
@@ -158,7 +159,7 @@ func (service Service) beginHandoff(handoff openHandoff) {
 	service.handedElsewhere.forget(handoff.requester)
 	service.browserLocations.record(handoff.requester, handoff.place)
 	service.browserHandoffs.open(handoff)
-	log.Printf("tool.browser.handed_over: handoff=%s place=%s origin=%s expiresAt=%s", handoff.handoffID, handoff.place, handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339))
+	log.Printf("tool.browser.handed_over: handoff=%s because=%s place=%s origin=%s expiresAt=%s", handoff.handoffID, handoff.because, handoff.place, handoff.signInOrigin, handoff.expiresAt.UTC().Format(time.RFC3339))
 	go service.watchUntilItEnds(service.browserHandoffs, handoff, service.letGoOfTheBrowser)
 }
 

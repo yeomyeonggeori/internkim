@@ -65,6 +65,19 @@ what makes the deleting tools appear in your coding agent. You choose it when
 you connect, or later under connected apps in settings
 ([Permissions](/api#permissions)).
 
+When the work needs a file, where the file is decides how to hand it over:
+
+- **On the computer where the Intern Kim app is open under your account**, name its
+  full path in the message, such as `/Users/sample/Pictures/photo.png`. The agent
+  opens it there and can put it in a web page itself.
+- **In the company already**, name its workspace path in `attachments`.
+- **Anywhere else**, keep it first with `POST /v1/files`
+  ([Keeping a file](/api#keeping-a-file)) and put the path it answers in
+  `attachments`, or attach the file yourself in the messenger.
+
+A path on your computer is refused in `attachments`, which is read on the
+company's computer.
+
 Every search from here reads with your account, channels included, so it shows
 what the messenger shows you: the rooms you are in and the open ones. Asked
 through the agent in the messenger, a search answers only with what both you

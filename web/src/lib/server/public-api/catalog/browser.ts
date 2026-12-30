@@ -6,6 +6,7 @@ import {
   CapabilitySideEffect,
 } from './protocol';
 import { commandLinesResultSchema, commandLinesSchema } from './command-lines';
+import { handoffReasonSchema, notTheirsBecauseItIsHard } from './handoff';
 
 import type { CapabilityToolDefinition } from './definition';
 
@@ -19,11 +20,15 @@ const browserReadInputSchema = z.strictObject({
 
 const browserActInputSchema = z.strictObject({
   commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["open", "https://example.com/form"], ["fill", "@e3", "이샘플"], ["select", "@e5", "sales"], ["click", "@e7"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.'),
+  attachments: z.array(z.string().min(1))
+    .describe('Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: ["upload", "@e4", "photo.png"]. A file already on the requester\'s computer is not listed here: while the browser runs there, the line names its full path on that computer.')
+    .optional(),
 });
 
 const browserActInputIntentSchema = browserActInputSchema.partial();
 
 const browserHandoffInputSchema = z.strictObject({
+  because: handoffReasonSchema,
   step: z.string()
     .min(1)
     .describe('What the requester does in the browser themselves, in a few plain words of their language, because they read it: "sign in to the vendor portal", "enter the code sent to their phone".'),
@@ -63,7 +68,7 @@ export const browserToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: 'device_browser',
     policyResource: 'tool:browser_act',
-    description: "Operate the page in that same browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff; an address the requester opens themselves is a different browser without what was done here. They can watch this browser and take it at any moment: the call then waits until they hand it back, and answers with the page as they left it.",
+    description: "Operate the page in that same browser with agent-browser commands, several in one call, in order: open a URL, click, fill, type, select, check, press, scroll, hover, drag, tab, back, upload, which puts files in the page through a file input or the button that opens a file chooser, dialog, which accepts or dismisses what the page asks, eval, which runs JavaScript in the page and answers its last value, such as every row of a table at once, and wait --fn, which waits until a JavaScript condition in the page holds. It also runs every browser_read command. The call stops at the first command that fails, says which and why, and runs none after it. When the last command that ran acted, the answer carries a snapshot of the page it left, and the next refs come from there. A sign-in, a one-time code or a check meant for a person goes to browser_handoff; an address the requester opens themselves is a different browser without what was done here. They can watch this browser and take it at any moment: the call then waits until they hand it back, and answers with the page as they left it.",
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     timeoutSecond: browserCallTimeoutSecond,
@@ -78,8 +83,8 @@ export const browserToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: "device_browser",
     policyResource: "tool:browser_handoff",
-    description: "Hand the browser to the requester so they do one step in it themselves, such as signing in or entering a one-time code. Open the page that needs them first; they take that very page, on whichever computer it is open. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you. An end of abandoned or expired leaves that one step undone and nothing else: another site or step can still be handed over.",
-    version: "1",
+    description: `Hand the browser to the requester for one step only they may do: signing in, typing a secret or giving their consent. ${notTheirsBecauseItIsHard('browser_act')} Open the page that needs them first; they take that very page, on whichever computer it is open. Never type a password or code yourself and never ask for one in the conversation. The call waits while they work and answers how it ended and where the browser is; nothing they see or type there reaches you. An end of abandoned or expired leaves that one step undone and nothing else: another site or step can still be handed over.`,
+    version: "2",
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     inputSchema: browserHandoffInputSchema,
     result: { schema: browserHandoffResultSchema, effects: [] },

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/commandline"
+	"github.com/yeomyeonggeori/internkim/pkg/capabilityprotocol"
 )
 
 const (
@@ -18,16 +19,17 @@ func (request Request) RunsCommands() bool {
 }
 
 type Request struct {
-	RequestID string           `json:"requestID,omitempty"`
-	Program   string           `json:"program,omitempty"`
-	Desktop   DesktopSession   `json:"desktop,omitzero"`
-	Requester string           `json:"requester"`
-	Kind      commandline.Kind `json:"kind"`
-	Commands  [][]string       `json:"commands,omitempty"`
-	HeldUntil time.Time        `json:"heldUntil,omitzero"`
-	CookiesOf string           `json:"cookiesOf,omitempty"`
-	ScreenURL string           `json:"screenURL,omitempty"`
-	HandoffID string           `json:"handoffID,omitempty"`
+	RequestID string                          `json:"requestID,omitempty"`
+	Program   string                          `json:"program,omitempty"`
+	Desktop   DesktopSession                  `json:"desktop,omitzero"`
+	Requester string                          `json:"requester"`
+	Kind      commandline.Kind                `json:"kind"`
+	Commands  [][]string                      `json:"commands,omitempty"`
+	Files     []capabilityprotocol.OpenedFile `json:"files,omitempty"`
+	HeldUntil time.Time                       `json:"heldUntil,omitzero"`
+	CookiesOf string                          `json:"cookiesOf,omitempty"`
+	ScreenURL string                          `json:"screenURL,omitempty"`
+	HandoffID string                          `json:"handoffID,omitempty"`
 }
 
 type DesktopSession struct {

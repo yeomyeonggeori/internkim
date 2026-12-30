@@ -1668,5 +1668,15 @@
 		"path": "company_settings_update.result.refusesTraining",
 		"reason": "Model calls never go to an AI provider that trains on what it receives, so there is no setting for it. Allowing training would be a provision of personal information to a third party that needs each member's consent, which a company setting cannot stand in for.",
 		"release": "#3698 reached the web/API and our own host, as host-only builds that never became a release, so no customer host carries refusesTraining; the #3707 web/API deployment and the next host-only build of our host carry its removal together"
+	},
+	{
+		"path": "browser_handoff.input.because",
+		"reason": "A handoff named no reason, so a step the tools could not do was handed over beside the ones only a person may do. The reason is one of a closed list, and picking a file or a failed command is none of them.",
+		"release": "the next host release carries this catalog with the capabilityd that reads it; the agent on a host reads the descriptors its own build embeds, so an older host keeps asking without the field and its own capabilityd still answers"
+	},
+	{
+		"path": "desktop_handoff.input.because",
+		"reason": "A handoff named no reason, so a step the tools could not do was handed over beside the ones only a person may do. The reason is one of a closed list, and picking a file or a failed command is none of them.",
+		"release": "the next host release carries this catalog with the capabilityd that reads it; the agent on a host reads the descriptors its own build embeds, so an older host keeps asking without the field and its own capabilityd still answers"
 	}
 ]

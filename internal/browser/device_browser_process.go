@@ -88,6 +88,9 @@ func LaunchDeviceBrowserProcess(ctx context.Context, launch DeviceBrowserLaunch)
 func prepareDeviceBrowserDirectories(launch DeviceBrowserLaunch, owner *deviceBrowserOwner) error {
 	membersDirectory := filepath.Dir(launch.MemberDirectory)
 	stateDirectory := filepath.Dir(membersDirectory)
+	if errorValue := os.RemoveAll(launch.FilesDirectory); errorValue != nil {
+		return fmt.Errorf("the files of an earlier browser could not be removed: %w", errorValue)
+	}
 	for _, directory := range []string{stateDirectory, membersDirectory, launch.MemberDirectory, launch.ProfileDirectory, launch.CacheDirectory} {
 		if errorValue := os.MkdirAll(directory, 0o700); errorValue != nil {
 			return fmt.Errorf("the device browser directory %s could not be made: %w", directory, errorValue)
@@ -122,7 +125,7 @@ func startDeviceBrowserProcess(launch DeviceBrowserLaunch, owner *deviceBrowserO
 		pipe.close()
 		return nil, fmt.Errorf("the device browser %s could not start: %w", launch.ExecutablePath, errorValue)
 	}
-	process := &deviceBrowserProcess{command: command, multiplexer: newDevtoolsMultiplexer(pipe), exited: make(chan struct{})}
+	process := &deviceBrowserProcess{command: command, multiplexer: newDevtoolsMultiplexer(pipe, launch.Kind), exited: make(chan struct{})}
 	go func() {
 		process.exitError = command.Wait()
 		logFile.Close()
