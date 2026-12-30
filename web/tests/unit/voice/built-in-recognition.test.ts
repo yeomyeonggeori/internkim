@@ -8,6 +8,7 @@ class FakeRecognizer implements Handlers {
 	lang = '';
 	continuous = false;
 	interimResults = false;
+	onstart: Handlers['onstart'] = null;
 	onresult: Handlers['onresult'] = null;
 	onerror: Handlers['onerror'] = null;
 	onend: Handlers['onend'] = null;
@@ -24,15 +25,25 @@ class FakeRecognizer implements Handlers {
 	}
 }
 
-function listeningWith(recognizer: FakeRecognizer): { recognition: BuiltInRecognition; shown: string[] } {
-	const shown: string[] = [];
-	const track = Object.assign(new EventTarget(), { readyState: 'live' }) as MediaStreamTrack;
-	return { recognition: new BuiltInRecognition(recognizer, track, 'ko', (words) => shown.push(words)), shown };
+function listeningWith(recognizer: FakeRecognizer, giveUp = (): void => {}): BuiltInRecognition {
+	const recognition = new BuiltInRecognition(recognizer, 'ko', { hearWords: () => {}, giveUp });
+	recognizer.onstart?.();
+	return recognition;
+}
+
+function inBrowser<Result>(userAgent: string, act: () => Result): Result {
+	const actual = navigator.userAgent;
+	Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
+	try {
+		return act();
+	} finally {
+		Object.defineProperty(navigator, 'userAgent', { value: actual, configurable: true });
+	}
 }
 
 test('a sentence is parted from the one before it, and a word still being heard is not split', async () => {
 	const recognizer = new FakeRecognizer();
-	const { recognition } = listeningWith(recognizer);
+	const recognition = listeningWith(recognizer);
 
 	recognizer.hear({ transcript: '내일 일정 알려 줘', isFinal: true }, { transcript: '회의' }, { transcript: '를 잡아 줘' });
 
@@ -41,7 +52,7 @@ test('a sentence is parted from the one before it, and a word still being heard 
 
 test('what was said before the recognizer stopped by itself is kept', async () => {
 	const recognizer = new FakeRecognizer();
-	const { recognition } = listeningWith(recognizer);
+	const recognition = listeningWith(recognizer);
 
 	recognizer.hear({ transcript: '내일 일정 알려 줘', isFinal: true });
 	recognizer.onerror?.({ error: 'no-speech' });
@@ -51,14 +62,36 @@ test('what was said before the recognizer stopped by itself is kept', async () =
 	expect(await recognition.finish()).toBe('내일 일정 알려 줘 회의를 잡아 줘');
 });
 
-test('a recognizer that failed answers nothing and takes back the part it showed', async () => {
+test('words heard before the recognizer failed are kept', async () => {
 	const recognizer = new FakeRecognizer();
-	const { recognition, shown } = listeningWith(recognizer);
+	const recognition = listeningWith(recognizer);
 
 	recognizer.hear({ transcript: '내일 일정' });
 	recognizer.onerror?.({ error: 'network' });
 	recognizer.onend?.();
 
-	expect(await recognition.finish()).toBe('');
-	expect(shown).toEqual(['내일 일정', '']);
+	expect(await recognition.finish()).toBe('내일 일정');
+});
+
+test('a recognizer that failed before it heard a word gives up at once', () => {
+	const recognizer = new FakeRecognizer();
+	let hasGivenUp = false;
+	listeningWith(recognizer, () => (hasGivenUp = true));
+
+	recognizer.onerror?.({ error: 'network' });
+	recognizer.onend?.();
+
+	expect(hasGivenUp).toBe(true);
+});
+
+test('words are not repeated on an Android browser that marks partial results as final', async () => {
+	const recognizer = new FakeRecognizer();
+	const recognition = inBrowser('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Mobile Safari/537.36', () =>
+		listeningWith(recognizer)
+	);
+
+	const partials = [{ transcript: '내일' }, { transcript: '내일 일정' }];
+	recognizer.hear(...(recognizer.continuous ? partials.map((partial) => ({ ...partial, isFinal: true })) : partials.slice(-1)));
+
+	expect(await recognition.finish()).toBe('내일 일정');
 });

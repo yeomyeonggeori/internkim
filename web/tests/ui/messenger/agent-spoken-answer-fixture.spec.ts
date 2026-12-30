@@ -100,10 +100,13 @@ async function giveThePageARecognizerThatIsRefused(page: Page): Promise<void> {
 
 async function giveThePageARecognizerThatHears(page: Page): Promise<(words: string) => Promise<void>> {
 	await page.addInitScript(() => {
+		MediaDevices.prototype.getUserMedia = () => Promise.reject(new Error('the recognizer has the microphone'));
 		class HearingRecognizer {
+			onstart?: () => void;
 			onresult?: (event: { results: object[] }) => void;
 			onend?: () => void;
 			start(): void {
+				this.onstart?.();
 				Object.assign(window, { hearWords: (transcript: string) => this.onresult?.({ results: [[{ transcript }]] }) });
 			}
 			stop(): void {
@@ -118,7 +121,6 @@ async function giveThePageARecognizerThatHears(page: Page): Promise<(words: stri
 
 async function openTheAgentTab(page: Page, fixture: SpokenQuestionFixture): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });
-	await giveThePageAMicrophone(page);
 	await prepareWorkspaceLoading(page, fixture);
 	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
 		if (route.request().url().includes('user_id=eq.')) return route.fallback();
@@ -150,7 +152,7 @@ test('words show while they are spoken and are sent as heard, before the company
 
 	const composer = page.locator('.channel-composer:visible');
 	await composer.getByRole('button', { name: '말로 물어보기' }).click();
-	await expect.poll(() => loudBarsIn(composer)).toBeGreaterThan(10);
+	await expect(composer.getByText('듣는 중')).toBeVisible();
 	await speak('오늘 일정');
 	await expect(composer.getByText('오늘 일정')).toBeVisible();
 	await speak('오늘 일정 알려줘');
@@ -166,7 +168,7 @@ test('a message tells the agent it was transcribed when any of its words were sp
 	const composer = page.locator('.channel-composer:visible');
 	const say = async (words: string) => {
 		await composer.getByRole('button', { name: '말로 물어보기' }).click();
-		await expect.poll(() => loudBarsIn(composer)).toBeGreaterThan(10);
+		await expect(composer.getByText('듣는 중')).toBeVisible();
 		await speak(words);
 		await composer.getByRole('button', { name: '녹음 마치기' }).click();
 	};
@@ -204,6 +206,7 @@ test('in the iPhone app the phone hears the question', async ({ page }) => {
 
 test('what was asked by voice is answered aloud in its chat, and Stop ends the reading', async ({ page }) => {
 	const fixture = new SpokenQuestionFixture();
+	await giveThePageAMicrophone(page);
 	await giveThePageARecognizerThatIsRefused(page);
 	await openTheAgentTab(page, fixture);
 
