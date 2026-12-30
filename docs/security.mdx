@@ -60,8 +60,8 @@ authenticating that member (`internal/capabilityd/TRUST_BOUNDARY.md`).
 
 What a plugin's server answers a person stays in the 14-day task log like any
 tool result, until the person disconnects the server. `connection_delete` then
-also forgets those calls and the model requests that carried them, and no
-memory or learned skill is drawn from them meanwhile.
+also forgets the tool calls, summaries and model requests of every run that
+called it, and no memory or learned skill is drawn from them meanwhile.
 [External plugins](/external-plugins#retention) says what is kept where.
 
 What this leaves open:

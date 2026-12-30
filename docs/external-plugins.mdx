@@ -359,14 +359,21 @@ its events and its model exchanges.
 
 Disconnecting ends it sooner. Once `connection_delete` has revoked and deleted
 the grant, it asks Blueclaw's `POST /admin/api/tool-results/forget` to forget,
-for that person, every tool named `<server>__*`. In each of their runs that
-called the server, Blueclaw deletes those calls with their inputs and results,
-the run's turn inputs and its recorded model requests, which carry the same
-results as prompt text, and every stored part nothing else refers to. Other
-people's runs and other servers' calls stay. The answer counts the runs, calls
-and model exchanges forgotten, or says why the ledger could not forget, and the
-connection is deleted either way. What the agent said in the conversation
-stays there with the rest of the person's conversation.
+for that person, every tool named `<server>__*`. Each of their runs that called
+the server keeps where it came from, what the person wrote, what the agent said
+and how it ended, including a failure reason, which can quote an error the
+server answered. Everything else recorded in it is deleted: the calls to every
+tool, since another tool may have carried the server's answer on, the turn
+inputs, the summaries, the model requests and the long answers stored beside the
+run.
+
+A run still under way loses the server's calls, its turn inputs, its model
+requests and its stored long answers at once. It needs the rest to go on, and
+the retention sweeper deletes that on its next pass after the run ends. Other
+people's runs stay, and so do runs that never called the server. The answer
+counts the runs, calls and model exchanges forgotten, or says why the ledger
+could not forget, and the connection is deleted either way. What the agent said
+in the conversation stays there with the rest of the person's conversation.
 
 Nothing long-lived is derived from an external result automatically. A run that
 called an external server is skipped by memory extraction
