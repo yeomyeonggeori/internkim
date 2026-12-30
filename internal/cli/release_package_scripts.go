@@ -60,6 +60,7 @@ func postInstallBody(format linuxPackageFormat) string {
 		`}`,
 		``,
 		`systemd-sysusers ` + blueclaw.CompanyPackageSysusersPath + ` || refuse "systemd-sysusers could not create the service accounts declared in ` + blueclaw.CompanyPackageSysusersPath + `"`,
+		giveTheGPUNodeToItsGroup(),
 		`systemd-tmpfiles --create ` + blueclaw.CompanyPackageTmpfilesPath + ` || refuse "systemd-tmpfiles could not create the directories declared in ` + blueclaw.CompanyPackageTmpfilesPath + `"`,
 		`command -v fc-cache >/dev/null 2>&1 && fc-cache -f ` + path.Dir(blueclaw.CompanyPackageDocumentFontPath) + ` >/dev/null 2>&1 || true`,
 		hostSetupLines(packageLayout.InstallStepCommands()),
@@ -160,6 +161,10 @@ func reloadSystemdWhileItRuns() string {
 		`  systemctl daemon-reload >/dev/null 2>&1 || refuse "systemd did not reload; this package supervises its services with systemd"`,
 		`fi`,
 	}, "\n")
+}
+
+func giveTheGPUNodeToItsGroup() string {
+	return `udevadm control --reload >/dev/null 2>&1 && udevadm trigger --subsystem-match=drm --sysname-match='renderD*' >/dev/null 2>&1 && udevadm settle --timeout=10 >/dev/null 2>&1 || true`
 }
 
 func scheduleTheBackupUnlessMasked() string {

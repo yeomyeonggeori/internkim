@@ -154,6 +154,27 @@ func TestTheAdministratorGroupIsDeclared(t *testing.T) {
 	}
 }
 
+func TestTheSpeechAccountJoinsTheGroupsThatOwnAGPU(t *testing.T) {
+	declared := blueclaw.CompanyHostSysusersFile()
+	for _, group := range []string{"video", "render"} {
+		if !strings.Contains(declared, "m "+blueclaw.SpeechUserName+" "+group+"\n") {
+			t.Errorf("sysusers does not put %s in %s:\n%s", blueclaw.SpeechUserName, group, declared)
+		}
+	}
+}
+
+func TestThePostInstallGivesTheGPUNodeToItsGroupBetweenMakingTheGroupAndRestartingTheServices(t *testing.T) {
+	for _, format := range linuxPackageFormats() {
+		script := maintainerScript(format, postInstallScript)
+		groupIsMade := strings.Index(script, "systemd-sysusers "+blueclaw.CompanyPackageSysusersPath)
+		nodeIsGiven := strings.Index(script, giveTheGPUNodeToItsGroup())
+		servicesRestart := strings.Index(script, "systemctl restart")
+		if groupIsMade > nodeIsGiven || nodeIsGiven > servicesRestart {
+			t.Errorf("the %s postinst makes the group at %d, gives it the node at %d and restarts the services at %d", format.Name, groupIsMade, nodeIsGiven, servicesRestart)
+		}
+	}
+}
+
 func TestTheAdministratorGroupManagesEveryPackageUnitAndNothingElse(t *testing.T) {
 	rules := blueclaw.CompanyHostPolkitRules()
 	for _, unit := range blueclaw.CompanyPackageUnits() {
