@@ -223,6 +223,7 @@
 			toast.info(inboxText.emptyToast);
 			return;
 		}
+		if (activeID === undefined) forgetRequestedChannel();
 		isChannelSheetOpen = false;
 		isShowingChannelListOnPhone = false;
 		channelListSwipe.reset();
@@ -247,6 +248,10 @@
 		pendingEmptyInboxToast = false;
 		channelListSwipe.reset();
 		rememberMessengerPlace({ kind: 'channel-list' });
+		forgetRequestedChannel();
+	}
+
+	function forgetRequestedChannel() {
 		const url = withoutLinkedMessage(new URL(location.href));
 		url.searchParams.delete('channel');
 		replaceState(url, {});
@@ -538,10 +543,10 @@
 
 	function selectInitialChannel(isListSettled = true) {
 		if (isDestroyed) return;
-		const hasRequestedChannel = new URL(location.href).searchParams.has('channel');
-		if (isSinglePane && isShowingChannelListOnPhone && !hasRequestedChannel) return;
+		const url = new URL(location.href);
+		if (isSinglePane && isShowingChannelListOnPhone && !url.searchParams.has('channel')) return;
 		const initial = initialChannelOf({
-			url: page.url,
+			url,
 			conversations,
 			lastChannelID: initialPlace.rememberedChannelID ?? loadLastChannelID(),
 			firstChannel: groupChannels[0],

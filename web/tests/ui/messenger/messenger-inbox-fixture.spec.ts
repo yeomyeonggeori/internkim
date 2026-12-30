@@ -277,6 +277,21 @@ test('returning to the inbox from a channel opens the newest item right away', a
 	await expect(page.getByRole('region', { name: '글타래' }).getByText('로그인 화면 고쳤어요')).toBeVisible();
 });
 
+test('the inbox opened before the linked channel has loaded stays open once it has', async ({ page }) => {
+	const fixture = new MessengerInboxFixture();
+	fixture.hold('person.conversations.list');
+	fixture.hold('person.inbox.list');
+	await openMessenger(page, 1280, fixture, '/messenger?channel=channel-1');
+	await page.getByRole('button', { name: '수신함', exact: true }).click();
+	await expect(inboxPanel(page)).toBeVisible();
+
+	fixture.release('person.conversations.list');
+
+	await expect(page.locator('[data-messenger-channel-list]').getByRole('button', { name: '광장', exact: true })).toBeVisible();
+	fixture.release('person.inbox.list');
+	await expect(inboxPanel(page).locator('[data-inbox-entry]')).toHaveCount(3);
+});
+
 test('reaching the end of the inbox brings the page before its oldest entry, then stops offering more', async ({ page }) => {
 	const fixture = new PagedInboxFixture();
 	await openMessenger(page, 1280, fixture);
