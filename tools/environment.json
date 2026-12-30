@@ -497,6 +497,10 @@
     "process": "web fixture tests",
     "description": "optional comma-separated attendance scene names to save during a targeted evidence refresh; all scene assertions still run"
   },
+  "SHARED_OAUTH_CLIENTS": {
+    "process": "web",
+    "description": "a JSON list of the OAuth clients every company's host may sign people in through, each with its clientID, clientSecret, tokenEndpoint and optional revocationEndpoint; unset, the deployment shares none and each company enters its own"
+  },
   "SKELETON_FIDELITY_DIRECTORY": {
     "process": "web fixture tests",
     "description": "optional output directory for matched CRM, organization and task loading-to-ready geometry evidence"

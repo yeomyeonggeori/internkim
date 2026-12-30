@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { z } from 'zod';
 import { addMember, asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
 import { theHolderNamedBy } from '../../../supabase/functions/_shared/host-holder';
@@ -43,9 +44,11 @@ async function handlersOf(path: string): Promise<AgentRoute[]> {
 
 const agentRoutes = (
 	await Promise.all(
-		readdirSync(agentRoutesDirectory, { withFileTypes: true })
-			.filter((entry) => entry.isDirectory() && !routesThatTakeAScheduledJobSecret.includes(entry.name))
-			.map((entry) => handlersOf(entry.name))
+		readdirSync(agentRoutesDirectory, { recursive: true, encoding: 'utf8' })
+			.filter((file) => basename(file) === '+server.ts')
+			.map((file) => dirname(file))
+			.filter((path) => !routesThatTakeAScheduledJobSecret.includes(path))
+			.map(handlersOf)
 	)
 ).flat();
 
