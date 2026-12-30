@@ -50,6 +50,20 @@ describe('member score details', () => {
 		expect(details['sample-member'].weeklyScore).toBe(115);
 	});
 
+	test('counts work once when a task has tasks under it', () => {
+		const parent = { ...completedTask(['sample-member'], '2026-08-10', 'XL'), isCountedByChildren: true };
+		const child = completedTask(['sample-member'], '2026-08-03', 'M');
+
+		expect(memberScoreDetails([parent, child], ['sample-member'], weekStart)).toEqual(
+			memberScoreDetails([child], ['sample-member'], weekStart)
+		);
+		expect(memberTaskTallies([parent, child], ['sample-member'])['sample-member']).toEqual({
+			distance: 3,
+			activeTaskCount: 0,
+			completeTaskCount: 2
+		});
+	});
+
 	test('gives every participant the whole distance of a shared task', () => {
 		const details = memberScoreDetails(
 			[completedTask(['sample-member', 'other-member'], '2026-08-10', 'M')],

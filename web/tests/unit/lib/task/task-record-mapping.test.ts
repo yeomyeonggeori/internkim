@@ -51,6 +51,22 @@ describe('a task the record answered', () => {
 		expect(state.tasks).toHaveLength(2);
 		expect(state.isAdmin).toBe(false);
 	});
+	test('is counted by its children wherever they are, unless they were all stopped', () => {
+		const state = taskStatePreviewOf({
+			scope: 'everyone', count: 5,
+			tasks: [
+				answered({ taskID: 'parent-here' }),
+				answered({ taskID: 'child', parentTaskID: 'parent-here' }),
+				answered({ taskID: 'parent-of-another-week' }),
+				answered({ taskID: 'parent-of-stopped' }),
+				answered({ taskID: 'stopped-child', parentTaskID: 'parent-of-stopped', status: 'stopped' })
+			],
+			childProgress: [{ parentTaskID: 'parent-of-another-week', completed: 1, total: 2, percent: 50 }],
+			registeredLabels: { businesses: [], types: [], sizes: [], statuses: [] }
+		}, { memberID: 'member-1', email: 'member1@example.com', name: '이샘플', isAdmin: false }, { kind: 'history' });
+
+		expect(state.tasks.filter((task) => task.isCountedByChildren).map((task) => task.id).sort()).toEqual(['parent-here', 'parent-of-another-week']);
+	});
 	test('carries whether the record lets the viewer delete it', () => {
 		expect(taskOf(answered({ canDelete: true })).canDelete).toBe(true);
 		expect(taskOf(answered({ canDelete: false })).canDelete).toBe(false);
