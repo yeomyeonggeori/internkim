@@ -154,11 +154,17 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 	);
 }
 
-export function embeddingServerCommandForPlane(serverDirectory: string, modelPath: string, port: number): string[] {
-	return theCommandThatStarts('llama-server', join(serverDirectory, 'llama-server'), {
-		'-m': modelPath,
-		'--port': String(port)
-	});
+export function embeddingServerCommandForPlane(
+	hostCommandPath: string,
+	serverDirectory: string,
+	modelPath: string,
+	port: number
+): string[] {
+	return theCommandThatStarts(
+		'llama-server',
+		{ internkim: hostCommandPath, 'llama-server': join(serverDirectory, 'llama-server') },
+		{ '-m': modelPath, '--port': String(port) }
+	);
 }
 
 export function blueclawArgumentsForPlane(argumentsForPlane: BlueclawPlaneArguments): string[] {
@@ -450,6 +456,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 		const embeddingServerURL = `http://127.0.0.1:${embeddingPort}`;
 		const embeddingServer = Bun.spawn(
 			embeddingServerCommandForPlane(
+				join(binaryDirectory, 'internkim-host'),
 				join(planeDirectory, 'llama.cpp'),
 				join(planeDirectory, 'models', 'embeddinggemma-2-Q8_0.gguf'),
 				embeddingPort
