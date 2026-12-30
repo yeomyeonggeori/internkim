@@ -1,8 +1,8 @@
 import { recordingSampleRate, wavOf } from './wav';
 
-export type RecordingSession = { finish: () => Promise<Blob>; cancel: () => void; level: () => number };
+export type Recording = { track: MediaStreamTrack; level: () => number; stop: () => Promise<void>; wav: () => Promise<Blob> };
 
-export async function startRecording(): Promise<RecordingSession> {
+export async function startRecording(): Promise<Recording> {
 	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 	const recorder = new MediaRecorder(stream);
 	const chunks: Blob[] = [];
@@ -10,19 +10,16 @@ export async function startRecording(): Promise<RecordingSession> {
 	const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
 	const meter = meterOf(stream);
 	recorder.start();
-	const stop = async () => {
-		recorder.stop();
-		await stopped;
-		stream.getTracks().forEach((track) => track.stop());
-		await meter.close();
-	};
 	return {
-		finish: async () => {
-			await stop();
-			return wavRecordingOf(new Blob(chunks, { type: recorder.mimeType }));
+		track: stream.getAudioTracks()[0],
+		level: meter.level,
+		stop: async () => {
+			recorder.stop();
+			await stopped;
+			stream.getTracks().forEach((track) => track.stop());
+			await meter.close();
 		},
-		cancel: () => void stop(),
-		level: meter.level
+		wav: () => wavRecordingOf(new Blob(chunks, { type: recorder.mimeType }))
 	};
 }
 

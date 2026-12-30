@@ -1,7 +1,8 @@
 import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 import { currentLocale } from '$lib/i18n/locale.svelte';
 import { readSpeechStatus, transcribed, type SpeechLanguage } from './speech';
-import { startRecording, type RecordingSession } from './recording';
+import { hasBuiltInRecognition } from './built-in-recognition';
+import { startListening, type Listening } from './listening';
 import { speechPlayback } from './speech-playback.svelte';
 
 export type VoiceState = 'unavailable' | 'preparing' | 'ready' | 'recording' | 'transcribing' | 'failed';
@@ -16,8 +17,9 @@ export class VoiceInput {
 	fraction = $state(0);
 	levels = $state.raw<readonly number[]>([]);
 	seconds = $state(0);
-	#languages: readonly SpeechLanguage[] = [];
-	#session: RecordingSession | null = null;
+	words = $state('');
+	#hostLanguages: readonly SpeechLanguage[] = [];
+	#listening: Listening | null = null;
 	#poll: ReturnType<typeof setTimeout> | undefined;
 	#meter: ReturnType<typeof setInterval> | undefined;
 	#cutoff: ReturnType<typeof setTimeout> | undefined;
@@ -32,11 +34,12 @@ export class VoiceInput {
 	watch(): () => void {
 		if (isInsideTauriPhoneShell()) return () => {};
 		this.#isWatching = true;
+		if (hasBuiltInRecognition()) this.state = 'ready';
 		void this.#readStatus();
 		return () => {
 			this.#isWatching = false;
 			clearTimeout(this.#poll);
-			this.#stopRecording();
+			this.#stopListening();
 		};
 	}
 
@@ -51,54 +54,59 @@ export class VoiceInput {
 
 	cancel(): void {
 		if (this.state !== 'recording') return;
-		this.#stopRecording();
+		this.#stopListening();
 		this.state = 'ready';
 	}
 
 	async #readStatus(): Promise<void> {
 		const status = await readSpeechStatus().catch(() => null);
-		if (!this.#isWatching || this.state === 'recording' || this.state === 'transcribing') return;
-		if (!status || status.state === 'failed') return void (this.state = 'unavailable');
-		this.fraction = status.fraction;
-		this.#languages = status.languages ?? [];
-		this.state = status.state;
-		if (status.state === 'preparing') this.#poll = setTimeout(() => void this.#readStatus(), statusPollMilliseconds);
+		if (!this.#isWatching) return;
+		this.#hostLanguages = status?.languages ?? [];
+		if (status?.state === 'preparing') this.#poll = setTimeout(() => void this.#readStatus(), statusPollMilliseconds);
+		if (hasBuiltInRecognition() || this.isListening) return;
+		this.fraction = status?.fraction ?? 0;
+		this.state = !status || status.state === 'failed' ? 'unavailable' : status.state;
 	}
 
 	async #record(): Promise<void> {
 		speechPlayback.prepareDuringPress();
+		this.words = '';
 		try {
-			this.#session = await startRecording();
+			this.#listening = await startListening({
+				locale: currentLocale.value,
+				hearWords: (words) => (this.words = words),
+				transcribe: (recording) => transcribed(recording, this.#hostLanguage())
+			});
 		} catch {
 			this.state = 'failed';
 			return;
 		}
 		this.state = 'recording';
-		this.#followLevel(this.#session);
+		this.#followLevel(this.#listening);
 		this.#cutoff = setTimeout(() => void this.#hear(), longestRecordingMilliseconds);
 	}
 
-	#spokenLanguage(): SpeechLanguage | undefined {
-		return this.#languages.find((language) => language === currentLocale.value);
+	#hostLanguage(): SpeechLanguage | undefined {
+		return this.#hostLanguages.find((language) => language === currentLocale.value);
 	}
 
-	#followLevel(session: RecordingSession): void {
+	#followLevel(listening: Listening): void {
 		const startedAt = Date.now();
 		this.levels = [];
 		this.seconds = 0;
 		this.#meter = setInterval(() => {
-			this.levels = [...this.levels, session.level()].slice(-longestLevelCount);
+			this.levels = [...this.levels, listening.level()].slice(-longestLevelCount);
 			this.seconds = Math.floor((Date.now() - startedAt) / 1000);
 		}, levelMilliseconds);
 	}
 
 	async #hear(): Promise<void> {
-		const session = this.#session;
-		if (!session) return;
+		const listening = this.#listening;
+		if (!listening) return;
 		this.#stopFollowing();
 		this.state = 'transcribing';
 		try {
-			const text = await transcribed(await session.finish(), this.#spokenLanguage());
+			const text = await listening.finish();
 			if (!text) throw new Error('nothing was heard');
 			await this.heard(text);
 			this.state = 'ready';
@@ -110,11 +118,11 @@ export class VoiceInput {
 	#stopFollowing(): void {
 		clearInterval(this.#meter);
 		clearTimeout(this.#cutoff);
-		this.#session = null;
+		this.#listening = null;
 	}
 
-	#stopRecording(): void {
-		this.#session?.cancel();
+	#stopListening(): void {
+		this.#listening?.cancel();
 		this.#stopFollowing();
 	}
 }
