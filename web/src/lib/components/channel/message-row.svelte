@@ -78,6 +78,34 @@
 	const setContextMenuOpen = (isOpen: boolean): void => openContextMenu.setOpen(menuID, isOpen);
 	let isMenuFromBar = $state(false);
 	let pictureUnderPointer = $state('');
+	let isHoverBarMounted = $state(false);
+	let unmountHoverBarTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function showHoverBar(): void {
+		clearTimeout(unmountHoverBarTimer);
+		isHoverBarMounted = true;
+	}
+
+	function scheduleHideHoverBar(): void {
+		clearTimeout(unmountHoverBarTimer);
+		unmountHoverBarTimer = setTimeout(() => {
+			isHoverBarMounted = false;
+		}, 260);
+	}
+
+	function handlePointerEnter(event: PointerEvent): void {
+		if (event.pointerType === 'touch') return;
+		showHoverBar();
+	}
+
+	function handleFocusOut(event: FocusEvent): void {
+		const row = event.currentTarget;
+		const next = event.relatedTarget;
+		if (row instanceof HTMLElement && next instanceof Node && row.contains(next)) return;
+		scheduleHideHoverBar();
+	}
+
+	$effect(() => () => clearTimeout(unmountHoverBarTimer));
 
 	const canChangeThis = $derived(canChange && isSettled);
 	const hasActions = $derived(canChangeThis || canReply || canReport || copyable.kind !== 'nothing' || onCapture !== undefined);
@@ -136,6 +164,10 @@
 	data-held={isAnchoredPickerOpen}
 	class="group/row relative -mx-4 px-4 py-1 transition-colors data-[held=true]:z-10 data-[held=true]:bg-muted/40 has-[[role=listbox]]:z-10 [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:bg-muted/40"
 	onpointerdown={notePictureUnderPointer}
+	onpointerenter={handlePointerEnter}
+	onpointerleave={scheduleHideHoverBar}
+	onfocusin={showHoverBar}
+	onfocusout={handleFocusOut}
 	use:swipeToReply={{ onReply, disabled: !canReply || !isSettled }}
 >
 	<MessageContextMenu
@@ -202,7 +234,7 @@
 			<ReplyIcon class="size-4" />
 		</div>
 	{/if}
-	{#if hasActions && isSettled}
+	{#if hasActions && isSettled && (isHoverBarMounted || isAnchoredPickerOpen)}
 		<MessageHoverBar
 			{mine}
 			canReact={canChangeThis}
@@ -213,7 +245,7 @@
 			onOpenMenu={openMenuAt}
 		/>
 	{/if}
-	{#if canChangeThis}
+	{#if canChangeThis && isAnchoredPickerOpen}
 		<EmojiPicker
 			bind:open={isAnchoredPickerOpen}
 			onPick={onReact}
