@@ -13,6 +13,8 @@
 	const barPitchPixels = 4;
 	const text = createPageText(channelText);
 	let waveWidth = $state(0);
+	let wordsRoom = $state(0);
+	let wordsWidth = $state(0);
 	const isTranscribing = $derived(voice.state === 'transcribing');
 	const barCount = $derived(Math.floor(waveWidth / barPitchPixels));
 	const bars = $derived(Array.from({ length: barCount }, (_, index) => voice.levels[voice.levels.length - barCount + index] ?? 0));
@@ -43,12 +45,18 @@
 
 <div class={['voice-recording', className]} role="group" aria-label={text.voiceRecording} data-state={voice.state}>
 	<button type="button" class="voice-cancel" aria-label={text.cancelVoiceRecording} disabled={isTranscribing} onclick={cancel}><XIcon /></button>
-	<div class="voice-wave" aria-hidden="true" bind:clientWidth={waveWidth}>
-		{#each bars as level, index (index)}
-			<span style:transform="scaleY({heightOf(level)})"></span>
-		{/each}
-	</div>
-	<span class="voice-time" role={isTranscribing ? 'status' : 'timer'}>{isTranscribing ? text.voiceTranscribing : elapsed}</span>
+	{#if voice.words}
+		<div class="voice-words" aria-hidden="true" data-cut={wordsWidth > wordsRoom} bind:clientWidth={wordsRoom}>
+			<div bind:clientWidth={wordsWidth}>{voice.words}</div>
+		</div>
+	{:else}
+		<div class="voice-wave" aria-hidden="true" bind:clientWidth={waveWidth}>
+			{#each bars as level, index (index)}
+				<span style:transform="scaleY({heightOf(level)})"></span>
+			{/each}
+		</div>
+	{/if}
+	<span class="voice-time" role={isTranscribing ? 'status' : 'timer'}>{isTranscribing && !voice.words ? text.voiceTranscribing : elapsed}</span>
 	<button type="button" class="voice-finish" aria-label={text.finishVoiceRecording} disabled={isTranscribing} onclick={finish}>
 		{#if isTranscribing}<Spinner />{:else if sendsAtOnce}<ArrowUpIcon />{:else}<CheckIcon />{/if}
 	</button>
@@ -137,6 +145,24 @@
 		border-radius: 1px;
 		background: var(--foreground);
 		transition: transform 60ms linear;
+	}
+
+	.voice-words {
+		display: flex;
+		flex: 1;
+		justify-content: flex-end;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	.voice-words[data-cut='true'] {
+		mask-image: linear-gradient(to right, transparent, black 2rem);
+	}
+
+	.voice-words div {
+		flex-shrink: 0;
+		margin-right: auto;
 	}
 
 	.voice-recording[data-state='transcribing'] .voice-wave {

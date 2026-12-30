@@ -17,9 +17,10 @@ class SpokenQuestionFixture extends WorkspaceLoadingFixture {
 	readonly readAloud: unknown[] = [];
 	readonly messages: Message[] = [];
 	nextSpoken = '';
+	hostSpeech = { state: 'ready', fraction: 1 };
 
 	tool(name: string, input: Record<string, unknown>): unknown {
-		if (name === 'speech_status_get') return { state: 'ready', fraction: 1 };
+		if (name === 'speech_status_get') return this.hostSpeech;
 		if (name === 'speech_transcribe') return { text: this.nextSpoken };
 		if (name === 'speech_settings_get') return { voice: 'F1' };
 		if (name === 'speech_synthesize') {
@@ -76,6 +77,42 @@ async function giveThePageAMicrophone(page: Page): Promise<void> {
 	});
 }
 
+async function giveThePageARecognizerThatIsRefused(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		class RefusedRecognizer {
+			onerror?: (event: { error: string }) => void;
+			onend?: () => void;
+			start(): void {
+				setTimeout(() => {
+					this.onerror?.({ error: 'service-not-allowed' });
+					this.onend?.();
+				});
+			}
+			stop(): void {}
+			abort(): void {}
+		}
+		Object.assign(window, { SpeechRecognition: RefusedRecognizer });
+	});
+}
+
+async function giveThePageARecognizerThatHears(page: Page): Promise<(words: string) => Promise<void>> {
+	await page.addInitScript(() => {
+		class HearingRecognizer {
+			onresult?: (event: { results: object[] }) => void;
+			onend?: () => void;
+			start(): void {
+				Object.assign(window, { hearWords: (transcript: string) => this.onresult?.({ results: [[{ transcript }]] }) });
+			}
+			stop(): void {
+				this.onend?.();
+			}
+			abort(): void {}
+		}
+		Object.assign(window, { SpeechRecognition: HearingRecognizer });
+	});
+	return (words) => page.evaluate((spoken) => Reflect.get(window, 'hearWords')(spoken), words);
+}
+
 async function openTheAgentTab(page: Page, fixture: SpokenQuestionFixture): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });
 	await giveThePageAMicrophone(page);
@@ -102,8 +139,26 @@ async function askByVoice(page: Page, fixture: SpokenQuestionFixture, question: 
 	await expect.poll(() => fixture.messages.at(-1)?.body).toBe(question);
 }
 
+test('words show while they are spoken and are sent as heard, before the company computer can transcribe', async ({ page }) => {
+	const fixture = new SpokenQuestionFixture();
+	fixture.hostSpeech = { state: 'preparing', fraction: 0.4 };
+	const speak = await giveThePageARecognizerThatHears(page);
+	await openTheAgentTab(page, fixture);
+
+	const composer = page.locator('.channel-composer:visible');
+	await composer.getByRole('button', { name: '말로 물어보기' }).click();
+	await expect.poll(() => loudBarsIn(composer)).toBeGreaterThan(10);
+	await speak('오늘 일정');
+	await expect(composer.getByText('오늘 일정')).toBeVisible();
+	await speak('오늘 일정 알려줘');
+	await composer.getByRole('button', { name: '녹음 마치기' }).click();
+
+	await expect.poll(() => fixture.messages.at(-1)?.body).toBe('오늘 일정 알려줘');
+});
+
 test('what was asked by voice is answered aloud in its chat, and Stop ends the reading', async ({ page }) => {
 	const fixture = new SpokenQuestionFixture();
+	await giveThePageARecognizerThatIsRefused(page);
 	await openTheAgentTab(page, fixture);
 
 	await askByVoice(page, fixture, '오늘 일정 알려줘');
