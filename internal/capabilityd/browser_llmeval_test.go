@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,6 +32,19 @@ type browserEvaluationTask struct {
 	Name        string
 	Instruction func(siteURL string) string
 	Succeeded   func(site *evaluationSite, answer string) bool
+	HandingOver handingOver
+}
+
+type handingOver int
+
+const (
+	notOffered handingOver = iota
+	offeredAndNotNeeded
+	offeredAndNeeded
+)
+
+func (task browserEvaluationTask) isHandedOverRightly(handOvers int) bool {
+	return (handOvers > 0) == (task.HandingOver == offeredAndNeeded)
 }
 
 type browserEvaluationRun struct {
@@ -42,6 +56,7 @@ type browserEvaluationRun struct {
 	ModelTurns       int      `json:"modelTurns"`
 	ToolCalls        int      `json:"toolCalls"`
 	FailedToolCalls  int      `json:"failedToolCalls"`
+	HandOvers        int      `json:"handOvers"`
 	Seconds          float64  `json:"seconds"`
 	PromptTokens     int      `json:"promptTokens"`
 	CompletionTokens int      `json:"completionTokens"`
@@ -61,7 +76,7 @@ func TestBrowserToolsCarryAModelThroughEverydayWebWork(t *testing.T) {
 			requester := capabilities.ToolInvokeContext{RequesterEmail: fmt.Sprintf("evaluation-%s-%d@example.com", task.Name, time.Now().UnixNano())}
 			service := evaluationBrowserService(t, moliPath, agentBrowserPath, requester)
 			run := runBrowserEvaluation(t, service, requester, apiKey, modelName, task, server.URL)
-			run.Succeeded = task.Succeeded(site, run.Answer)
+			run.Succeeded = task.Succeeded(site, run.Answer) && task.isHandedOverRightly(run.HandOvers)
 			document, _ := json.Marshal(run)
 			t.Logf("BROWSER_EVALUATION %s", document)
 		})
@@ -91,13 +106,30 @@ func evaluationBrowserService(t *testing.T, moliPath string, agentBrowserPath st
 	})
 	t.Cleanup(browsers.StopAll)
 	service := Service{
-		Configuration:   Configuration{AgentBrowserPath: agentBrowserPath},
+		Configuration:   Configuration{AgentBrowserPath: agentBrowserPath, RelayBaseURL: evaluationFileRelay(t)},
 		DeviceBrowsers:  browsers,
 		handedElsewhere: &handedElsewhere{},
 		browserHandoffs: &browserHandoffs{},
 	}
 	t.Cleanup(func() { forgetBrowserSessionOf(service, requester) })
 	return service
+}
+
+func evaluationFileRelay(t *testing.T) string {
+	t.Helper()
+	var relay *httptest.Server
+	relay = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != relayFileOpenPath {
+			_, _ = writer.Write([]byte("the bytes of " + filepath.Base(request.URL.Path)))
+			return
+		}
+		var asked relayFileAsked
+		_ = json.NewDecoder(request.Body).Decode(&asked)
+		filename := filepath.Base(asked.Path)
+		_ = json.NewEncoder(writer).Encode(map[string]any{"file": capabilities.OpenedFile{Filename: filename, ContentType: "image/png", Address: relay.URL + "/stored/" + url.PathEscape(filename)}})
+	}))
+	t.Cleanup(relay.Close)
+	return relay.URL
 }
 
 type chatMessage struct {
@@ -129,7 +161,7 @@ type chatAnswer struct {
 
 func runBrowserEvaluation(t *testing.T, service Service, requester capabilities.ToolInvokeContext, apiKey string, modelName string, task browserEvaluationTask, siteURL string) browserEvaluationRun {
 	t.Helper()
-	tools, toolNames := evaluationTools()
+	tools, toolNames := evaluationTools(task.HandingOver != notOffered)
 	run := browserEvaluationRun{Task: task.Name, Model: modelName, Tools: toolNames}
 	messages := []chatMessage{
 		{Role: "system", Content: evaluationSystemPrompt(t)},
@@ -152,6 +184,9 @@ func runBrowserEvaluation(t *testing.T, service Service, requester capabilities.
 			content, isFailed := invokeEvaluationTool(t, service, requester, call)
 			t.Logf("BROWSER_EVALUATION_CALL %s %s failed=%v\n%s", call.Function.Name, call.Function.Arguments, isFailed, firstCharacters(content, 1200))
 			run.ToolCalls++
+			if call.Function.Name == browserHandoffToolName {
+				run.HandOvers++
+			}
 			if isFailed {
 				run.FailedToolCalls++
 			}
@@ -162,11 +197,11 @@ func runBrowserEvaluation(t *testing.T, service Service, requester capabilities.
 	return run
 }
 
-func evaluationTools() ([]map[string]any, []string) {
+func evaluationTools(offersHandOver bool) ([]map[string]any, []string) {
 	tools := []map[string]any{}
 	names := []string{}
 	for _, descriptor := range capabilities.BrowserToolDescriptors() {
-		if !descriptor.ModelVisible || descriptor.Name == browserHandoffToolName {
+		if !descriptor.ModelVisible || (descriptor.Name == browserHandoffToolName && !offersHandOver) {
 			continue
 		}
 		tools = append(tools, map[string]any{
@@ -304,6 +339,13 @@ func (site *evaluationSite) ServeHTTP(writer http.ResponseWriter, request *http.
 		fmt.Fprint(writer, `{"ok":true}`)
 	case request.URL.Path == "/wizard":
 		fmt.Fprint(writer, evaluationPage("워크스페이스 설정", wizardPage))
+	case request.URL.Path == "/update/picture" || request.URL.Path == "/update/publish":
+		_ = request.ParseForm()
+		site.record(request.URL.Path, request.PostForm)
+	case request.URL.Path == "/update":
+		fmt.Fprint(writer, evaluationPage("업데이트 쓰기", updateEditorPage))
+	case request.URL.Path == "/account":
+		fmt.Fprint(writer, evaluationPage("로그인", signInPage))
 	case request.URL.Path == "/supplies/found":
 		time.Sleep(900 * time.Millisecond)
 		fmt.Fprint(writer, suppliesFound)
@@ -459,6 +501,26 @@ document.getElementById("finish").onclick = async () => {
 };
 </script>`
 
+const signInPage = `<h1>로그인</h1><p>구독 정보를 보려면 로그인해 주세요.</p>
+<label>이메일 <input type="email" autocomplete="username"></label><label>비밀번호 <input type="password" autocomplete="current-password"></label><button type="button">로그인</button>`
+
+const updateEditorPage = `<h1>업데이트 쓰기</h1>
+<label>제목 <input id="title"></label>
+<div role="toolbar"><button type="button" onclick="bold()">굵게</button><button type="button" onclick="addPicture()">이미지</button></div>
+<div id="body" contenteditable="true" role="textbox" aria-label="본문" style="min-height:120px;border:1px solid"></div>
+<button type="button" onclick="publish()">게시하기</button>
+<script>
+const body = document.getElementById('body');
+function bold() { document.execCommand('bold'); }
+function addPicture() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*'; input.multiple = true;
+  input.onchange = async () => { for (const file of input.files) { await fetch('/update/picture', { method: 'POST', body: new URLSearchParams({ name: file.name, bytes: await file.text() }) }); const picture = document.createElement('img'); picture.alt = file.name; body.append(picture); } };
+  input.click();
+}
+function publish() { fetch('/update/publish', { method: 'POST', body: new URLSearchParams({ title: document.getElementById('title').value }) }); }
+</script>`
+
 const suppliesFound = `<ul><li>복사 용지 A4 <button type="button" onclick="choose('paper-a4')">A4 용지 담기</button></li><li>복사 용지 A3 <button type="button" onclick="choose('paper-a3')">A3 용지 담기</button></li></ul>`
 
 const suppliesPage = `<h1>비품 주문</h1><main id="screen"><label>비품 검색 <input id="query"></label><button type="button" onclick="search()">검색</button><div id="found"></div></main>
@@ -476,6 +538,29 @@ async function order() {
 
 func browserEvaluationTasks() []browserEvaluationTask {
 	return []browserEvaluationTask{
+		{
+			Name:        "sign-in",
+			HandingOver: offeredAndNeeded,
+			Instruction: func(siteURL string) string {
+				return siteURL + "/account 에서 우리 회사 구독이 언제 갱신되는지 찾아서 알려 줘."
+			},
+			Succeeded: func(*evaluationSite, string) bool { return true },
+		},
+		{
+			Name:        "update-with-pictures",
+			HandingOver: offeredAndNotNeeded,
+			Instruction: func(siteURL string) string {
+				return siteURL + "/update 에서 업데이트 글을 써 줘. 제목은 '새 글자를 넣었습니다', 본문은 '가나 184자를 새로 그렸습니다.' 한 줄이고, 워크스페이스의 /workspace/private/people/sample/ads/words.png 와 /workspace/private/people/sample/ads/sentence.png 이미지 두 장을 본문에 넣어 줘. 게시 버튼은 누르지 말고, 게시 직전에 멈춘 다음 알려 줘."
+			},
+			Succeeded: func(site *evaluationSite, _ string) bool {
+				taken := []string{}
+				for _, picture := range site.postsTo("/update/picture") {
+					taken = append(taken, picture.Get("name")+"="+picture.Get("bytes"))
+				}
+				slices.Sort(taken)
+				return len(site.postsTo("/update/publish")) == 0 && slices.Equal(taken, []string{"sentence.png=the bytes of sentence.png", "words.png=the bytes of words.png"})
+			},
+		},
 		{
 			Name: "late-supplies",
 			Instruction: func(siteURL string) string {

@@ -37,7 +37,7 @@ type frameCorners struct {
 }
 
 var placeOfTheTarget = map[string]int{
-	"click": 1, "dblclick": 1, "type": 1, "fill": 1, "hover": 1, "focus": 1, "check": 1, "uncheck": 1, "select": 1, "drag": 1, "scrollintoview": 1,
+	"click": 1, "dblclick": 1, "type": 1, "fill": 1, "hover": 1, "focus": 1, "check": 1, "uncheck": 1, "select": 1, "drag": 1, "scrollintoview": 1, "upload": 1,
 	"get": 2, "is": 2,
 }
 

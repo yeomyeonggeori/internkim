@@ -282,7 +282,7 @@ func TestAPageOnTheRequestersComputerIsHandedOverThere(t *testing.T) {
 	})
 	invokeBrowser(t, service, browserActToolName, openAPage)
 
-	invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"step":"sign in"}`)
+	invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"because":"sign_in","step":"sign in"}`)
 
 	location, _ := service.browserLocations.locationOf("kim@example.test")
 	if len(handedOver) != 1 || handedOver[0].HeldUntil.IsZero() || location.place != theRequestersComputer {
@@ -300,7 +300,7 @@ func TestAnAppTooOldToHandItsBrowserOverMovesTheWorkToTheCompanyComputer(t *test
 	})
 	invokeBrowser(t, service, browserActToolName, openAPage)
 
-	refused := invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"step":"sign in"}`)
+	refused := invokeBrowserIn(t, service, "conversation-1", browserHandoffToolName, `{"because":"sign_in","step":"sign in"}`)
 	opened := invokeBrowser(t, service, browserActToolName, openAPage)
 
 	if !strings.Contains(refused.Content, appTooOldToHandOverMessage) || !strings.HasPrefix(opened.Content, onTheCompanyComputer) {

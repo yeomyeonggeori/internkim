@@ -52,6 +52,7 @@ type DeviceBrowserLaunch struct {
 	MemberDirectory  string
 	ProfileDirectory string
 	CacheDirectory   string
+	FilesDirectory   string
 	LogPath          string
 	UserName         string
 	Token            string
@@ -262,13 +263,15 @@ func (browsers *DeviceBrowsers) forgetWhenExited(member *memberBrowser) {
 	<-member.running.Exited()
 	browsers.mutex.Lock()
 	defer browsers.mutex.Unlock()
-	if browsers.members[member.key] == member {
-		delete(browsers.members, member.key)
+	if current, isRunningAgain := browsers.members[member.key]; isRunningAgain && current != member {
+		return
 	}
+	delete(browsers.members, member.key)
+	browsers.forgetFilesOf(member.key)
 }
 
 func (browsers *DeviceBrowsers) launchOf(member *memberBrowser) DeviceBrowserLaunch {
-	memberDirectory := filepath.Join(browsers.settings.StateDirectory, "members", member.key)
+	memberDirectory := browsers.memberDirectoryOf(member.key)
 	return DeviceBrowserLaunch{
 		Kind:             browsers.settings.Kind,
 		ExecutablePath:   browsers.settings.ExecutablePath,
@@ -276,10 +279,15 @@ func (browsers *DeviceBrowsers) launchOf(member *memberBrowser) DeviceBrowserLau
 		MemberDirectory:  memberDirectory,
 		ProfileDirectory: filepath.Join(memberDirectory, "profile"),
 		CacheDirectory:   filepath.Join(memberDirectory, "cache"),
+		FilesDirectory:   browsers.filesDirectoryOf(member.key),
 		LogPath:          filepath.Join(memberDirectory, browsers.settings.Kind.logName()),
 		UserName:         browsers.settings.UserName,
 		Token:            member.token,
 	}
+}
+
+func (browsers *DeviceBrowsers) memberDirectoryOf(key string) string {
+	return filepath.Join(browsers.settings.StateDirectory, "members", key)
 }
 
 func (browsers *DeviceBrowsers) canStop(member *memberBrowser) bool {

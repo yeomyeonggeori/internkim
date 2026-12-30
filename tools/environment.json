@@ -213,8 +213,12 @@
     "description": "where Homebrew is installed, taken instead of asking `brew --prefix`; /opt/homebrew on Apple silicon, /usr/local on Intel, and anything at all in a prefix somebody chose"
   },
   "INTERNKIM_AGENT_BROWSER_PATH": {
-    "process": "internal/browser and internal/capabilityd tests",
-    "description": "path to an agent-browser binary for internal/capabilityd's company-browser and write-approval tests, which otherwise find agent-browser on PATH, and for its live browser evaluation, which requires it"
+    "process": "go tests",
+    "description": "path to an agent-browser binary for internal/capabilityd's company-browser and write-approval tests, which otherwise find agent-browser on PATH, for its live browser evaluation, which requires it, and for internal/commandline/vocabulary_test.go, which compares its commands with commands.json"
+  },
+  "INTERNKIM_AGENT_DESKTOP_PATH": {
+    "process": "go tests",
+    "description": "path to the pinned agent-desktop whose commands internal/commandline/vocabulary_test.go compares with commands.json; unset skips that comparison"
   },
   "INTERNKIM_RIG_ARCHITECTURE": {
     "process": "tools/native_install_rig.py",

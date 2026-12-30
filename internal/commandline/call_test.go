@@ -24,14 +24,14 @@ func TestAReadRefusesACommandThatChangesTheDesktopAndAnActRunsEither(t *testing.
 }
 
 func TestAReadNamesOnlyTheCommandsThatChangeNothing(t *testing.T) {
-	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"session"})
+	_, errorValue := NewCall(KindRead, "agent-desktop", []string{"teleport"})
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "snapshot") || strings.Contains(errorValue.Error(), "click") {
 		t.Fatalf("an unknown read was answered %v", errorValue)
 	}
 }
 
 func TestACommandOutsideBothListsIsRefusedWithTheListThatIsRun(t *testing.T) {
-	for _, command := range []string{"mcp", "batch", "session", "--headed", ""} {
+	for _, command := range []string{"teleport", "--headed", ""} {
 		_, errorValue := NewCall(KindAct, "agent-desktop", []string{command, "x"})
 		if errorValue == nil || !strings.Contains(errorValue.Error(), "click") {
 			t.Errorf("%q was answered %v", command, errorValue)
@@ -39,6 +39,19 @@ func TestACommandOutsideBothListsIsRefusedWithTheListThatIsRun(t *testing.T) {
 	}
 	if _, errorValue := NewCall(KindRead, "agent-desktop", nil); errorValue == nil {
 		t.Error("a call with no arguments was built")
+	}
+}
+
+func TestACommandTheProgramHasButThisToolNeverRunsIsRefusedWithTheReason(t *testing.T) {
+	for _, program := range ProgramNames() {
+		for _, refused := range Programs[program].Refused {
+			for _, command := range refused.Commands {
+				_, errorValue := NewCall(KindAct, program, []string{command, "x"})
+				if refused.Because == "" || errorValue == nil || !strings.HasSuffix(errorValue.Error(), refused.Because) {
+					t.Errorf("%s %q was answered %v", program, command, errorValue)
+				}
+			}
+		}
 	}
 }
 

@@ -6,6 +6,7 @@ import {
   CapabilitySideEffect,
 } from './protocol';
 import { commandLinesResultSchema, commandLinesSchema } from './command-lines';
+import { handoffReasonSchema, notTheirsBecauseItIsHard } from './handoff';
 
 import type { CapabilityToolDefinition } from './definition';
 
@@ -34,6 +35,7 @@ const desktopRunResultSchema = z.strictObject({
 });
 
 const desktopHandoffInputSchema = z.strictObject({
+  because: handoffReasonSchema,
   step: z.string()
     .min(1)
     .describe('What the requester does on their computer themselves, in a few plain words of their language, because they read it: "type the password of the disk image", "allow the screen recording permission".'),
@@ -104,8 +106,8 @@ export const desktopToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Local,
     privacyClass: 'requester_desktop',
     policyResource: 'tool:desktop_handoff',
-    description: "Hand one step on the requester's desktop, their own computer, to them, such as typing a password or granting a permission, which you never do or ask for in the conversation. The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.",
-    version: '1',
+    description: `Hand the requester one step on their desktop, their own computer, that only they may do: typing a secret or granting a permission, which you never do or ask for in the conversation. ${notTheirsBecauseItIsHard('desktop_act or desktop_run')} The app they need comes to the front there, and they say when it is done. The call waits while they work and answers how it ended; desktop_read and desktop_act are refused meanwhile, so take a snapshot afterwards to see what changed. An end of abandoned or expired leaves that one step undone and nothing else. A step in a web page is browser_handoff's.`,
+    version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Interactive,
     requiresUserPresence: true,
     inputSchema: desktopHandoffInputSchema,

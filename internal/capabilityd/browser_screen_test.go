@@ -166,7 +166,7 @@ func TestABrowserTakenAndHandedBackStaysWhereThePersonSignedIn(t *testing.T) {
 
 func TestABrowserAboutToBeHandedOverIsStillWatchedAndNotTakenFirst(t *testing.T) {
 	fixture := newScreenFixture(t)
-	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, askedIn(sampleRequester)))
+	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in"}`, askedIn(sampleRequester)))
 
 	_, watched := fixture.ask(t, "look", browserScreenRequest{RequesterEmail: sampleRequester})
 	taken, _ := fixture.ask(t, "take-over", browserScreenRequest{RequesterEmail: sampleRequester})

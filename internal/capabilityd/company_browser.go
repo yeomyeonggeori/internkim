@@ -1,8 +1,11 @@
 package capabilityd
 
 import (
+	"context"
+
 	"github.com/yeomyeonggeori/internkim/internal/browserstation"
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
+	"github.com/yeomyeonggeori/internkim/internal/commandline"
 )
 
 const (
@@ -18,6 +21,8 @@ func (service Service) companyStations() browserstation.Pool {
 		Runner:           service.browserCommandRunner(),
 		Desks:            service.companyDesks,
 
+		TakesOnlyCarriedFiles: true,
+
 		ReadShownPage:       service.readShownPage,
 		ReadCookieJarDigest: service.readCookieJarDigest,
 	}
@@ -28,11 +33,28 @@ func browserCallOf(request capabilities.ToolInvokeRequest) (browserstation.Reque
 	if errorValue != nil {
 		return browserstation.Request{}, errorValue.Error()
 	}
+	kind := commandKindByToolName[request.ToolName]
+	if _, errorValue := commandline.NewCalls(kind, browserstation.Program, input.Commands); errorValue != nil {
+		return browserstation.Request{}, commandLinesRefusal(errorValue, browserActToolName)
+	}
 	return browserstation.Request{
 		Requester: requesterKeyOf(request.Context),
-		Kind:      commandKindByToolName[request.ToolName],
+		Kind:      kind,
 		Commands:  input.Commands,
+		Files:     request.Transport.OpenedFiles,
 	}, ""
+}
+
+func (service Service) carryingItsAttachments(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeRequest, error) {
+	opened, errorValue := service.openedAttachments(ctx, request)
+	request.Transport.OpenedFiles = opened
+	return request, errorValue
+}
+
+func attachmentNotCarriedResponse(toolName string, errorValue error) capabilities.ToolInvokeResponse {
+	response := deviceBrowserFailedResponse(toolName, "nothing was run, because a file named in attachments could not be read: "+errorValue.Error())
+	response.ErrorCode = failureCodeOf(errorValue)
+	return response
 }
 
 func browserResponse(toolName string, answer browserstation.Answer) (capabilities.ToolInvokeResponse, error) {

@@ -93,7 +93,10 @@ func (program Program) wrongCommand(programName string, kind Kind, command strin
 	if kind == KindRead && program.Acts(command) {
 		return fmt.Errorf("%s %q %w", programName, command, ErrChangesWhatItRunsOn)
 	}
-	return fmt.Errorf("%q is not a %s command this tool runs; the first word is one of: %s", command, programName, strings.Join(program.commandsOf(kind), ", "))
+	if because := program.reasonItRefuses(command); because != "" {
+		return fmt.Errorf("%s %q is never run here: %s", programName, command, because)
+	}
+	return fmt.Errorf("%q is not a %s command; the first word is one of: %s", command, programName, strings.Join(program.commandsOf(kind), ", "))
 }
 
 func (program Program) commandsOf(kind Kind) []string {
@@ -106,6 +109,7 @@ func (program Program) commandsOf(kind Kind) []string {
 type Envelope struct {
 	OK      bool         `json:"ok"`
 	Success bool         `json:"success"`
+	Code    string       `json:"code"`
 	Data    EnvelopeData `json:"data"`
 	Error   struct {
 		Disposition disposition `json:"disposition"`

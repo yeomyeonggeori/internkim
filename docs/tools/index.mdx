@@ -108,6 +108,11 @@ agent's own browser calls are refused. The screen and your typing travel between
 the app through the connection gateway, which keeps neither. An end without
 Done leaves that one step undone; the agent may still hand you another.
 
+Every hand-over, of the browser or of an app on your computer, names why the
+step is yours: `sign_in`, `secret`, `consent`, or `requested` when you said you
+would do it. The list is closed, so a step the agent finds hard, such as
+choosing a file, has no reason to give and is refused.
+
 On a computer where the Intern Kim app finds Chrome, the agent's browser there
 is a Chrome window with a profile of its own, kept minimized while the agent
 works. A hand-over brings that window to the front with a bar over its top
@@ -206,8 +211,8 @@ command lines of agent-browser or agent-desktop, run in order in one call. A
 call stops at the first command that fails, says which and why, and runs none
 after it. `browser_read` and `desktop_read` run only commands that change
 nothing; `browser_act` and `desktop_act` run those and the ones that do. For
-each program the two lists, the options never passed, and the pinned release
-with its hash are kept in
+each program the two lists, the commands never run with the reason for each, the
+options never passed, and the pinned release with its hash are kept in
 [`internal/commandline/commands.json`](https://github.com/yeomyeonggeori/internkim/blob/main/internal/commandline/commands.json),
 which the company's computer and the desktop app both read. Every line is
 checked before the first one runs. A line that writes text carries it inline,
@@ -219,6 +224,21 @@ the requester's when their desktop app runs one, under the same rules in both. A
 word that names a file it would write is refused, and a screenshot takes only its
 options and comes back as an attachment. agent-desktop's screenshot of the
 requester's screen comes back attached too.
+
+`upload` puts files in a page, through its file input or the button that opens a
+file chooser. While `browser_act` runs, a chooser the page opens is kept off the
+screen, and the answer says it opened. Where a file is decides how it is named:
+
+| The file is | It is named by | It works while the browser runs on |
+| --- | --- | --- |
+| on the requester's computer | its full path there, in the command line | the requester's computer |
+| in the workspace | its workspace path in `attachments`, and its file name in the command line | either computer |
+
+An attachment is read as the requester, so a file they may not open stops the call
+before anything runs. It is kept beside the browser until that browser closes,
+because a page may read it long after it was chosen. The browser on the company
+computer takes nothing but attachments, since the account it runs under is not
+the requester's.
 
 A `snapshot` that chooses no size is asked for in its compact form, which for
 agent-browser keeps only what can be acted on. agent-desktop's snapshots and

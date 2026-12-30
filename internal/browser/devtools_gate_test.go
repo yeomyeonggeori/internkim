@@ -31,7 +31,7 @@ func startScriptedGate(t *testing.T) (*scriptedBrowser, DeviceBrowser) {
 		t.Fatal(errorValue)
 	}
 	token := newDevtoolsToken()
-	gate := serveDevtoolsGate(listener, newDevtoolsMultiplexer(newDevtoolsPipe(commandsWriter, answersReader)), token)
+	gate := serveDevtoolsGate(listener, newDevtoolsMultiplexer(newDevtoolsPipe(commandsWriter, answersReader), MoliBrowser), token)
 	scripted := &scriptedBrowser{commands: make(chan devtoolsFrame, 64), answers: answersWriter}
 	go scripted.readCommands(commandsReader)
 	t.Cleanup(func() {

@@ -143,7 +143,7 @@ func handoffTargetOf(t *testing.T, response capabilities.ToolInvokeResponse) cap
 func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testing.T) {
 	fixture := newHandoffFixture(t)
 
-	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
 
 	registration := fixture.relay.registered(t)
 	if target.HandoffID == "" || target.HandoffID != registration.HandoffID || target.ID != target.HandoffID || target.InputField != "handoff" {
@@ -155,7 +155,7 @@ func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testin
 	if target.Title != "https://portal.example.com" || registration.SignInOrigin != "https://portal.example.com" || registration.RequesterEmail != "sample@example.com" {
 		t.Fatalf("the hand-over names the origin and the requester only, got %+v %+v", target, registration)
 	}
-	for toolName, input := range map[string]string{"browser_read": `{"commands":[["snapshot"]]}`, "browser_act": `{"commands":[["click","@e1"]]}`, "browser_handoff": `{"step":"sign in"}`} {
+	for toolName, input := range map[string]string{"browser_read": `{"commands":[["snapshot"]]}`, "browser_act": `{"commands":[["click","@e1"]]}`, "browser_handoff": `{"because":"sign_in","step":"sign in"}`} {
 		if response := fixture.invoke(t, toolName, input, askedIn("sample@example.com")); response.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(response.Content, "in their own hands") {
 			t.Fatalf("%s ran in a browser the requester holds: %+v", toolName, response)
 		}
@@ -167,13 +167,13 @@ func TestAHandOverWaitsOnTheRequesterAndKeepsTheModelOutOfTheirBrowser(t *testin
 
 func TestTheHandedBackBrowserReportsHowItEndedAndWhetherTheSignInChangedItsCookies(t *testing.T) {
 	fixture := newHandoffFixture(t)
-	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
 	fixture.relay.setStatus(relayHandoffDone)
 	onTheHold := askedIn("sample@example.com")
 	onTheHold["holdID"] = "hold-1"
 	onTheHold["taskRunID"] = "run-1"
 
-	response := fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal","handoff":"`+target.HandoffID+`"}`, onTheHold)
+	response := fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in to the vendor portal","handoff":"`+target.HandoffID+`"}`, onTheHold)
 
 	var result browserHandoffResult
 	if response.Outcome != capabilities.ToolOutcomeSucceeded || json.Unmarshal(response.Result, &result) != nil {
@@ -194,13 +194,13 @@ func TestAfterAnUnfinishedHandOverTheBrowserIsStillWhereItWasHandedOver(t *testi
 	fixture := newHandoffFixture(t)
 	now := time.Now()
 	fixture.service.browserLocations = &browserLocations{now: func() time.Time { return now }}
-	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, askedIn("sample@example.com")))
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in"}`, askedIn("sample@example.com")))
 	now = now.Add(browserHandoffLifetime)
 	fixture.relay.setStatus(relayHandoffAbandoned)
 	onTheHold := askedIn("sample@example.com")
 	onTheHold["holdID"], onTheHold["taskRunID"] = "hold-1", "run-1"
 
-	fixture.invoke(t, "browser_handoff", `{"step":"sign in","handoff":"`+target.HandoffID+`"}`, onTheHold)
+	fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in","handoff":"`+target.HandoffID+`"}`, onTheHold)
 
 	if location, _ := fixture.service.browserLocations.locationOf("sample@example.com"); location.place != theCompanyComputer || location.isPinned {
 		t.Fatalf("the browser handed over on the company computer is now looked for at %+v", location)
@@ -212,7 +212,7 @@ func TestABrowserThatWasNotHandedOverIsNotHeld(t *testing.T) {
 	fixture.service.DeviceBrowsers = fakeDeviceBrowsers(1, time.Now())
 	fixture.service.Configuration.RelayBaseURL = "http://127.0.0.1:1"
 
-	refused := fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, askedIn("sample@example.com"))
+	refused := fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in"}`, askedIn("sample@example.com"))
 	response := fixture.invoke(t, "browser_read", `{"commands":[["snapshot"]]}`, askedIn("other@example.com"))
 
 	if refused.Outcome != capabilities.ToolOutcomeFailed || response.Outcome != capabilities.ToolOutcomeSucceeded {
@@ -220,10 +220,20 @@ func TestABrowserThatWasNotHandedOverIsNotHeld(t *testing.T) {
 	}
 }
 
+func TestAStepThatIsNotTheRequestersAloneIsNotHandedOver(t *testing.T) {
+	fixture := newHandoffFixture(t)
+	for _, input := range []string{`{"step":"choose the two images in the file dialog"}`, `{"because":"file_chooser","step":"choose the two images in the file dialog"}`} {
+		response := fixture.invoke(t, "browser_handoff", input, askedIn("sample@example.com"))
+		if response.ErrorCode != "invalid_input" || !strings.Contains(response.Content, "because") {
+			t.Fatalf("%s answered %+v", input, response)
+		}
+	}
+}
+
 func TestAHandoffTheModelNamesWithoutAHoldIsRefused(t *testing.T) {
 	fixture := newHandoffFixture(t)
 
-	response := fixture.invoke(t, "browser_handoff", `{"step":"sign in","handoff":"invented"}`, askedIn("sample@example.com"))
+	response := fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in","handoff":"invented"}`, askedIn("sample@example.com"))
 
 	if response.Outcome != capabilities.ToolOutcomeFailed || !strings.Contains(response.Content, "set only by the runtime") || len(fixture.ledger) != 0 {
 		t.Fatalf("a model-set handoff must be refused before anything is read, got %+v", response)
@@ -233,7 +243,7 @@ func TestAHandoffTheModelNamesWithoutAHoldIsRefused(t *testing.T) {
 func TestAHandOverOutsideAConversationIsRefused(t *testing.T) {
 	fixture := newHandoffFixture(t)
 
-	response := fixture.invoke(t, "browser_handoff", `{"step":"sign in"}`, map[string]string{"requesterEmail": "sample@example.com"})
+	response := fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in"}`, map[string]string{"requesterEmail": "sample@example.com"})
 
 	if response.Outcome != capabilities.ToolOutcomeFailed || fixture.service.browserHandoffs.isHandedOver("sample@example.com") {
 		t.Fatalf("nobody can take a browser handed over outside a conversation, got %+v", response)
@@ -242,7 +252,7 @@ func TestAHandOverOutsideAConversationIsRefused(t *testing.T) {
 
 func TestAHandOverTheRequesterDeclinedUnlocksTheBrowserWithoutAnotherCall(t *testing.T) {
 	fixture := newHandoffFixture(t)
-	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
 
 	fixture.relay.setStatus(relayHandoffAbandoned)
 
@@ -293,7 +303,7 @@ func TestABrowserHandedOverInItsOwnWindowTellsTheRelayToShowNoScreen(t *testing.
 	chrome := &chromeOnTheRequestersComputer{}
 	fixture.service.requesterBrowserStations = chrome
 
-	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
+	target := handoffTargetOf(t, fixture.invoke(t, "browser_handoff", `{"because":"sign_in","step":"sign in to the vendor portal"}`, askedIn("sample@example.com")))
 	if !strings.Contains(string(target.Facts), "in front of the requester on their own computer") {
 		t.Fatalf("the message asking for the step must learn the browser is already a window in front of the requester, got facts %s", target.Facts)
 	}
