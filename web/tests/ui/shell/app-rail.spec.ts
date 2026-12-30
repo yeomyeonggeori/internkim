@@ -215,6 +215,33 @@ test.describe('app rail', () => {
 		);
 	});
 
+	test('swiping right on a top-level more screen returns to the more page', async ({ page }) => {
+		await page.setViewportSize({ width: 444, height: 866 });
+		await page.goto('/memory/');
+		await expect(page.locator('html[data-hydrated]')).toBeAttached();
+
+		const scrollContainer = page.locator('[data-app-shell-scroll]');
+		await expect(scrollContainer).toBeVisible();
+
+		await swipeRightOn(scrollContainer, 16, 280);
+		await expect(page).toHaveURL(/\/more\/?$/);
+	});
+
+	test('swiping right on a nested more page returns to the previous page before returning to more', async ({ page }) => {
+		await page.setViewportSize({ width: 444, height: 866 });
+		await page.goto('/settings/');
+		await expect(page.locator('html[data-hydrated]')).toBeAttached();
+		await page.getByRole('link', { name: '알림' }).click();
+		await expect(page).toHaveURL(/\/settings\/notifications\/?$/);
+
+		const scrollContainer = page.locator('[data-app-shell-scroll]');
+		await swipeRightOn(scrollContainer, 16, 280);
+		await expect(page).toHaveURL(/\/settings\/?$/);
+
+		await swipeRightOn(scrollContainer, 16, 280);
+		await expect(page).toHaveURL(/\/more\/?$/);
+	});
+
 	test('opens the channel list from the messenger header on a narrow screen', async ({ page }) => {
 		await page.setViewportSize({ width: 444, height: 866 });
 		await page.goto('/messenger/');
@@ -316,6 +343,35 @@ async function openUntilVisible(trigger: Locator, revealed: Locator): Promise<vo
 		await trigger.click();
 		await expect(revealed).toBeVisible({ timeout: 1_000 });
 	}).toPass({ timeout: 15_000 });
+}
+
+async function swipeRightOn(target: Locator, fromClientX: number, toClientX: number): Promise<void> {
+	const dispatchTouch = async (type: 'pointerdown' | 'pointermove' | 'pointerup', clientX: number) => {
+		await target.evaluate(
+			(element, event) => {
+				const rect = element.getBoundingClientRect();
+				const clientY = rect.top + Math.min(120, rect.height / 2);
+				element.dispatchEvent(
+					new PointerEvent(event.type, {
+						pointerId: 19,
+						pointerType: 'touch',
+						isPrimary: true,
+						clientX: event.clientX,
+						clientY,
+						bubbles: true
+					})
+				);
+			},
+			{ type, clientX }
+		);
+	};
+	await dispatchTouch('pointerdown', fromClientX);
+	const steps = 8;
+	for (let step = 1; step <= steps; step++) {
+		await dispatchTouch('pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps);
+		await target.page().waitForTimeout(16);
+	}
+	await dispatchTouch('pointerup', toClientX);
 }
 
 async function railMetrics(page: Page): Promise<RailMetrics> {
