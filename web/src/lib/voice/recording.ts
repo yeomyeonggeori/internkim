@@ -1,6 +1,6 @@
 import { recordingSampleRate, wavOf } from './wav';
 
-export type Recording = { track: MediaStreamTrack; level: () => number; stop: () => Promise<void>; wav: () => Promise<Blob> };
+export type Recording = { level: () => number; stop: () => Promise<void>; wav: () => Promise<Blob> };
 
 export async function startRecording(): Promise<Recording> {
 	const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -11,7 +11,6 @@ export async function startRecording(): Promise<Recording> {
 	const meter = meterOf(stream);
 	recorder.start();
 	return {
-		track: stream.getAudioTracks()[0],
 		level: meter.level,
 		stop: async () => {
 			recorder.stop();

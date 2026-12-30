@@ -17,7 +17,8 @@
 	let wordsWidth = $state(0);
 	const isTranscribing = $derived(voice.state === 'transcribing');
 	const barCount = $derived(Math.floor(waveWidth / barPitchPixels));
-	const bars = $derived(Array.from({ length: barCount }, (_, index) => voice.levels[voice.levels.length - barCount + index] ?? 0));
+	const levels = $derived(voice.levels ?? []);
+	const bars = $derived(Array.from({ length: barCount }, (_, index) => levels[levels.length - barCount + index] ?? 0));
 	const elapsed = $derived(`${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, '0')}`);
 
 	function finish(): void {
@@ -49,12 +50,14 @@
 		<div class="voice-words" aria-hidden="true" data-cut={wordsWidth > wordsRoom} bind:clientWidth={wordsRoom}>
 			<div bind:clientWidth={wordsWidth}>{voice.words}</div>
 		</div>
-	{:else}
+	{:else if voice.levels}
 		<div class="voice-wave" aria-hidden="true" bind:clientWidth={waveWidth}>
 			{#each bars as level, index (index)}
 				<span style:transform="scaleY({heightOf(level)})"></span>
 			{/each}
 		</div>
+	{:else}
+		<span class="voice-listening">{isTranscribing ? '' : text.voiceListening}</span>
 	{/if}
 	<span class="voice-time" role={isTranscribing ? 'status' : 'timer'}>{isTranscribing && !voice.words ? text.voiceTranscribing : elapsed}</span>
 	<button type="button" class="voice-finish" aria-label={text.finishVoiceRecording} disabled={isTranscribing} onclick={finish}>
@@ -145,6 +148,11 @@
 		border-radius: 1px;
 		background: var(--foreground);
 		transition: transform 60ms linear;
+	}
+
+	.voice-listening {
+		flex: 1;
+		color: var(--muted-foreground);
 	}
 
 	.voice-words {

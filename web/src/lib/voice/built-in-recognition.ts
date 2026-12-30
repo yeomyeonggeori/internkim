@@ -1,17 +1,20 @@
 import type { Locale } from '$lib/i18n/locale';
-import { lastWordsAreOverdue, recognizedLanguages } from './spoken-words';
+import { lastWordsAreOverdue, recognizedLanguages, type Listening } from './spoken-words';
 
 type Recognizer = {
 	lang: string;
 	continuous: boolean;
 	interimResults: boolean;
+	onstart: (() => void) | null;
 	onresult: ((event: { results: SpeechRecognitionResultList }) => void) | null;
 	onerror: ((event: { error: string }) => void) | null;
 	onend: (() => void) | null;
-	start: (track: MediaStreamTrack) => void;
+	start: () => void;
 	stop: () => void;
 	abort: () => void;
 };
+
+type Listener = { hearWords: (words: string) => void; giveUp: () => void };
 
 declare global {
 	interface Window {
@@ -20,56 +23,72 @@ declare global {
 	}
 }
 
+const firstChromeThatKeepsListeningOnAndroid = 157;
+
 export function hasBuiltInRecognition(): boolean {
 	return recognizerHere() !== undefined;
 }
 
-export function startBuiltInRecognition(track: MediaStreamTrack, locale: Locale, hearWords: (words: string) => void): BuiltInRecognition | undefined {
+export async function listenWithTheBrowser(locale: Locale, listener: Listener): Promise<Listening> {
 	const Recognizer = recognizerHere();
-	return Recognizer && new BuiltInRecognition(new Recognizer(), track, locale, hearWords);
+	if (!Recognizer) throw new Error('this browser has no speech recognition');
+	const recognition = new BuiltInRecognition(new Recognizer(), locale, listener);
+	await recognition.started;
+	return recognition;
 }
 
 function recognizerHere(): (new () => Recognizer) | undefined {
-	// Android gives the microphone to one app at a time, and its recognizer is another app: https://developer.android.com/media/platform/sharing-audio-input
-	if (/android/i.test(navigator.userAgent)) return undefined;
 	return window.SpeechRecognition ?? window.webkitSpeechRecognition;
 }
 
-export class BuiltInRecognition {
+function canKeepListening(): boolean {
+	// Chrome for Android before 157 marks every partial result of a continuous session as final: https://chromium.googlesource.com/chromium/src/+/refs/tags/156.0.8078.81/content/public/android/java/src/org/chromium/content/browser/SpeechRecognitionImpl.java
+	const chromeOnAndroid = navigator.userAgent.match(/Android.*Chrome\/(\d+)/);
+	return !chromeOnAndroid || Number(chromeOnAndroid[1]) >= firstChromeThatKeepsListeningOnAndroid;
+}
+
+export class BuiltInRecognition implements Listening {
 	#earlierWords = '';
 	#currentWords = '';
 	#isFinishing = false;
-	#hasFailed = false;
+	#hasStarted = false;
+	#failure: string | undefined;
+	readonly #start = Promise.withResolvers<void>();
 	#end = (): void => {};
 	readonly #ended = new Promise<void>((resolve) => (this.#end = resolve));
 
 	constructor(
 		private readonly recognizer: Recognizer,
-		private readonly track: MediaStreamTrack,
 		locale: Locale,
-		hearWords: (words: string) => void
+		private readonly listener: Listener
 	) {
 		recognizer.lang = recognizedLanguages[locale];
-		recognizer.continuous = true;
+		recognizer.continuous = canKeepListening();
 		recognizer.interimResults = true;
+		recognizer.onstart = () => {
+			this.#hasStarted = true;
+			this.#start.resolve();
+		};
 		recognizer.onresult = ({ results }) => {
 			this.#currentWords = wordsIn(results);
-			hearWords(this.#words);
+			listener.hearWords(this.#words);
 		};
 		recognizer.onerror = ({ error }) => {
-			if (error === 'no-speech') return;
-			this.#hasFailed = true;
-			hearWords('');
+			if (error !== 'no-speech') this.#failure = error;
 		};
 		recognizer.onend = () => this.#resumeOrEnd();
-		recognizer.start(track);
+		recognizer.start();
+	}
+
+	get started(): Promise<void> {
+		return this.#start.promise;
 	}
 
 	async finish(): Promise<string> {
 		this.#isFinishing = true;
 		this.recognizer.stop();
 		await Promise.race([this.#ended, lastWordsAreOverdue()]);
-		return this.#hasFailed ? '' : this.#words;
+		return this.#words;
 	}
 
 	cancel(): void {
@@ -82,10 +101,16 @@ export class BuiltInRecognition {
 	}
 
 	#resumeOrEnd(): void {
-		if (this.#isFinishing || this.#hasFailed || this.track.readyState === 'ended') return this.#end();
+		if (this.#isFinishing || this.#failure) return this.#endListening();
 		this.#earlierWords = this.#words;
 		this.#currentWords = '';
-		this.recognizer.start(this.track);
+		this.recognizer.start();
+	}
+
+	#endListening(): void {
+		this.#end();
+		if (!this.#hasStarted) return this.#start.reject(new Error(`the browser's speech recognition did not start: ${this.#failure}`));
+		if (!this.#isFinishing && !this.#words) this.listener.giveUp();
 	}
 }
 

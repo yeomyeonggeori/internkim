@@ -1,7 +1,7 @@
 import { isInsideTauriPhoneShell } from '$lib/native-shell/shell';
 import { currentLocale } from '$lib/i18n/locale.svelte';
 import { readSpeechStatus, transcribed, type SpeechLanguage } from './speech';
-import { hearsWithoutTheHost, startListening } from './listening';
+import { hearsWithoutTheHost, listenOnThisDevice, recordForTheHost } from './listening';
 import type { Listening } from './spoken-words';
 import { speechPlayback } from './speech-playback.svelte';
 
@@ -15,10 +15,11 @@ const longestLevelCount = 400;
 export class VoiceInput {
 	state = $state<VoiceState>('unavailable');
 	fraction = $state(0);
-	levels = $state.raw<readonly number[]>([]);
+	levels = $state.raw<readonly number[] | null>(null);
 	seconds = $state(0);
 	words = $state('');
 	#hostLanguages: readonly SpeechLanguage[] = [];
+	#canHostHear = false;
 	#listening: Listening | null = null;
 	#poll: ReturnType<typeof setTimeout> | undefined;
 	#meter: ReturnType<typeof setInterval> | undefined;
@@ -62,6 +63,7 @@ export class VoiceInput {
 		const status = await readSpeechStatus().catch(() => null);
 		if (!this.#isWatching) return;
 		this.#hostLanguages = status?.languages ?? [];
+		this.#canHostHear = status?.state === 'ready' && !isInsideTauriPhoneShell();
 		if (status?.state === 'preparing') this.#poll = setTimeout(() => void this.#readStatus(), statusPollMilliseconds);
 		if (hearsWithoutTheHost() || this.isListening) return;
 		this.fraction = status?.fraction ?? 0;
@@ -71,12 +73,31 @@ export class VoiceInput {
 	async #record(): Promise<void> {
 		speechPlayback.prepareDuringPress();
 		this.words = '';
+		await this.#follow(hearsWithoutTheHost() ? this.#listenHere().catch(() => this.#recordForTheHost()) : this.#recordForTheHost());
+	}
+
+	#listenHere(): Promise<Listening> {
+		return listenOnThisDevice({
+			locale: currentLocale.value,
+			hearWords: (words) => (this.words = words),
+			giveUp: () => this.#handOverToTheHost()
+		});
+	}
+
+	async #recordForTheHost(): Promise<Listening> {
+		if (!this.#canHostHear) throw new Error('the company computer cannot transcribe now');
+		return recordForTheHost((recording) => transcribed(recording, this.#hostLanguage()));
+	}
+
+	#handOverToTheHost(): void {
+		this.#stopFollowing();
+		this.state = 'ready';
+		void this.#follow(this.#recordForTheHost());
+	}
+
+	async #follow(starting: Promise<Listening>): Promise<void> {
 		try {
-			this.#listening = await startListening({
-				locale: currentLocale.value,
-				hearWords: (words) => (this.words = words),
-				transcribe: (recording) => transcribed(recording, this.#hostLanguage())
-			});
+			this.#listening = await starting;
 		} catch {
 			this.state = 'failed';
 			return;
@@ -92,10 +113,10 @@ export class VoiceInput {
 
 	#followLevel(listening: Listening): void {
 		const startedAt = Date.now();
-		this.levels = [];
+		this.levels = listening.level ? [] : null;
 		this.seconds = 0;
 		this.#meter = setInterval(() => {
-			this.levels = [...this.levels, listening.level()].slice(-longestLevelCount);
+			if (listening.level) this.levels = [...(this.levels ?? []), listening.level()].slice(-longestLevelCount);
 			this.seconds = Math.floor((Date.now() - startedAt) / 1000);
 		}, levelMilliseconds);
 	}
