@@ -89,11 +89,15 @@ if [ -x "$relay_binary" ] && [ -x "$admin_binary" ] && [ "$(cat "$revision_file"
   echo "buzz-relay artifact already up to date at $built_revision"
   exit 0
 fi
+if "$repository_root/tools/reuse-built-artifact" "$revision_file" "$built_revision" "$relay_binary" "$admin_binary"; then
+  exit 0
+fi
 
 mkdir -p "$artifact_directory"
 if [ ! -d "$source_directory/.git" ]; then
   rm -rf "$source_directory"
-  git clone "$source_repository" "$source_directory"
+  git init -q "$source_directory"
+  git -C "$source_directory" remote add origin "$source_repository"
 fi
 git -C "$source_directory" fetch --depth 1 origin "$pinned_revision"
 # The clone carries the last build's patches, so a moved pin is checked out over
@@ -290,8 +294,10 @@ else
     '
 fi
 
+rm -f "$revision_file"
 cp "$source_directory/target/release/buzz-relay" "$relay_binary"
 cp "$source_directory/target/release/buzz-admin" "$admin_binary"
 chmod +x "$relay_binary" "$admin_binary"
 printf '%s\n' "$built_revision" > "$revision_file"
+rm -rf "$source_directory"
 echo "buzz-relay artifact prepared at $built_revision for $target"
