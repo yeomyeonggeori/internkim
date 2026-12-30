@@ -80,16 +80,6 @@ export function formatTaskTimestamp(value?: string, now = new Date(), locale?: s
 
 export function formatDuration(durationMS?: number): string {
 	if (durationMS === undefined || !Number.isFinite(durationMS) || durationMS < 100) return '';
-	return formatLatency(durationMS);
-}
-
-export function formatEventClock(value?: string): string {
-	const parsed = new Date(value ?? '');
-	if (Number.isNaN(parsed.getTime())) return '';
-	return parsed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, fractionalSecondDigits: 3 });
-}
-
-export function formatLatency(latencyMS: number): string {
-	if (latencyMS >= 1000) return `${(latencyMS / 1000).toFixed(1)}s`;
-	return `${latencyMS}ms`;
+	if (durationMS >= 1000) return `${(durationMS / 1000).toFixed(1)}s`;
+	return `${durationMS}ms`;
 }

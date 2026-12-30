@@ -1,7 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from './workspace-loading-fixture';
-import { createDevTasksMockResponse } from '../../../dev-tasks-mock-plugin';
 import { desktopWidth, everyScreen } from '../support/screen-widths';
 import { returnToAppAfterBeingAway } from '../support/return-to-app';
 
@@ -25,8 +24,6 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 		if (status) return { status, body: { error: 'Fixture read refused' } };
 		if (capability === 'person.files.download') return { status: 200, body: { transfer: { state: 'ready', address: 'http://127.0.0.1:56801/storage/v1/object/sign/asset/loading/sample.md?token=fixture', sizeBytes: 64 } } };
 		if (capability === 'person.persona.user') return { status: 200, body: { schemaVersion: 1, callMe: '샘플 님' } };
-		const paths: Record<string, string> = { 'person.runs.inbound': '/runs/api/inbound', 'person.runs.llm_call': '/runs/api/llm-call', 'person.runs.turn_input': '/runs/api/turn-input' };
-		if (paths[capability]) return createDevTasksMockResponse(this.runs, { method: 'GET', pathname: paths[capability], searchParams: new URLSearchParams(Object.entries(body).map(([key, value]) => [key, String(value)])), body: '' }) ?? { status: 404, body: {} };
 		return super.host(capability, body);
 	}
 }
@@ -42,7 +39,6 @@ async function prepare(page: Page, fixture: SupplementaryFixture) {
 	await page.route('**/api/company/host-setup', route => reply(route, 'host-setup', { company: { id: companyID, name: '예시 회사', slug: 'example-co' }, hasConfiguration: true, lastSeenAt: '2026-10-06T03:00:00Z' }));
 	await page.route('**/api/company/box', route => route.fulfill({ json: { connected: null, empty: [] } }));
 	await page.route('**/api/member/push-device', route => route.fulfill({ json: { serverKey: '', isServerKeyVaulted: false, hasClaimedDevice: false } }));
-	await page.route('**/admin/api/diagnostics/service-logs?*', route => reply(route, 'service-logs', { service: 'blueclaw', lines: ['2026-10-06T03:00:00Z task accepted', '2026-10-06T03:00:01Z model request started', '2026-10-06T03:00:04Z task completed'], count: 3 }));
 	await page.route(`**/api/v1/data-room/${companyID}`, route => reply(route, 'public-data-room', { categories: categories.map(({ nameKO, ...category }) => ({ ...category, name_ko: nameKO })), documents: documents.map(document => ({ id: document.documentID, title: document.title, summary: document.summary, category_code: document.categoryCode, document_date: document.date, status: document.status, extension: null })), company: { profile: {}, metrics: [], records: [] }, viewer: null }));
 	await page.route('http://127.0.0.1:56801/**', async route => {
 		const path = new URL(route.request().url()).pathname;
@@ -64,10 +60,6 @@ const scenes: Scene[] = [
 	{ name: 'public-data-room', path: `/share/${companyID}`, gates: ['public-data-room'], ready: 'button:has-text("회사 소개")' },
 	{ name: 'file-preview', path: '/example-co/files', gates: ['person.files.download'], ready: 'article:has-text("Fixture preview")', action: async page => { await page.getByRole('button', { name: /주간-회고-1.md/ }).click(); } },
 	{ name: 'run-approvals', path: '/example-co/runs/approvals', gates: ['person.runs.list'], ready: 'button:has-text("이번만 승인")' },
-	{ name: 'run-logs', path: '/example-co/runs/dev-task-run-001', gates: ['service-logs'], ready: 'pre:has-text("task accepted")', action: async page => { await page.getByRole('tab', { name: '로그', exact: true }).click(); } },
-	{ name: 'run-inbound', path: '/example-co/runs', gates: ['person.runs.inbound'], ready: 'text=다음 주 출시 확정됐어요!', action: async page => { await page.getByRole('tab', { name: '받은 메시지', exact: true }).click(); } },
-	{ name: 'run-exchange', path: '/example-co/runs/dev-task-run-001', gates: ['person.runs.llm_call'], ready: 'main pre', action: async page => { await page.getByRole('button', { name: /요청 검토/ }).click(); } },
-	{ name: 'run-turn-input', path: '/example-co/runs/dev-task-run-001', gates: ['person.runs.turn_input'], ready: 'main pre', action: async page => { await page.getByRole('tab', { name: '전체 기록', exact: true }).click(); await page.getByRole('button', { name: /task.turn_input/ }).first().click(); } },
 	{ name: 'oauth', path: '/oauth/consent?authorization_id=fixture-authorization', gates: ['oauth'], ready: 'button:has-text("허용")' }
 ];
 
@@ -190,7 +182,6 @@ for (const status of [401, 403]) for (const target of ['memory', 'files', 'mail'
 			await expect(page.locator('main h1')).toBeVisible();
 			fixture.statuses.set('person.runs.detail', status);
 			await expect(page.locator('main h1')).toHaveCount(0);
-			await expect(page.getByRole('tab', { name: '로그', exact: true })).toHaveCount(0);
 		}
 	});
 }

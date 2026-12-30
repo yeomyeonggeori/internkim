@@ -54,6 +54,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "speech_synthesize", Handler: Service.invokeSpeechSynthesizeTool},
 	{ToolName: "host_diagnostics_get", Handler: Service.invokeHostDiagnosticsTool},
 	{ToolName: hostUpdateToolName, Handler: Service.invokeHostUpdateTool},
+	{ToolName: hostRunContentRequestToolName, Handler: Service.invokeHostRunContentRequestTool},
+	{ToolName: hostRunContentDecideToolName, Handler: Service.invokeHostRunContentDecideTool},
 	{ToolName: hostRunStopToolName, Handler: Service.invokeHostRunStopTool},
 	{ToolName: hostSessionStopToolName, Handler: Service.invokeHostSessionStopTool},
 	{ToolName: pluginAddToolName, Handler: Service.invokePluginAddTool},

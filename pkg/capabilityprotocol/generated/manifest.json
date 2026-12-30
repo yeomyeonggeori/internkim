@@ -1,8 +1,8 @@
 {
-  "aggregateHash": "23dab617a5285e4076919cfcdc4264982c5b6eaad5b5047bc471f1c927df2d79",
+  "aggregateHash": "090650bf23d0e669ef9a8c2cf5455d384ef86eddb70122ff209ccd7e42880bd8",
   "capabilityToolCatalog": {
     "fileName": "capability-tools.json",
-    "hash": "ac1e5efe82d180076b5e817f2fa656738fc1f17c43149a69e7df35f72abffbd2"
+    "hash": "ae8f0aa946c6483779e346dec2b5cfb70ccaa9d1f243b3668c16071c1e2a2835"
   },
   "protocolVersion": "0.4.0",
   "schemas": [
@@ -88,7 +88,7 @@
     },
     {
       "fileName": "task-event-name.schema.json",
-      "hash": "a7f2fbc118b0fdecda33f47fba4e28db773ee7b38638aedfd4ccea34210e2e50",
+      "hash": "d4ecbae6547332d2670858515bd005452293f66299c0d2505a2b86c64f07bbb5",
       "name": "task-event-name"
     },
     {

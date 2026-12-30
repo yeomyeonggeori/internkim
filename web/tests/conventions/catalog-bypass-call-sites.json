@@ -101,12 +101,6 @@
    "adminApiFetch(memorySchedulesURL(request))": 1,
    "adminApiFetch(change.path)": 1
   },
-  "src/routes/runs/llm-calls.ts": {
-   "person.runs.llm_call": 1,
-   "person.runs.turn_input": 1,
-   "person.runs.inbound": 1,
-   "adminApiFetch(`${path}?${new URLSearchParams(parameters).toString()}`)": 1
-  },
   "src/routes/runs/runs-api.ts": {
    "person.runs.approve": 1,
    "person.runs.retry": 1,
@@ -116,7 +110,6 @@
    "adminApiFetch(`/runs/api/${encodeURIComponent(taskRunID)}`)": 1,
    "adminApiFetch('/runs/api/approve')": 1,
    "adminApiFetch('/runs/api/retry')": 1,
-   "adminApiFetch(`/admin/api/diagnostics/service-logs?${query.toString()}`)": 1,
    "adminApiFetch(`/runs/api/detail?${query.toString()}`)": 1
   },
   "src/routes/settings/persona-api.ts": {

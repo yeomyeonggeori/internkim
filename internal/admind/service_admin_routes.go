@@ -93,14 +93,8 @@ func (service *Service) handleAdminDiagnosticsRoute(responseWriter http.Response
 	switch {
 	case request.Method == http.MethodGet && path == "/diagnostics/requests":
 		service.writeAdminRequestDiagnostics(responseWriter)
-	case request.Method == http.MethodGet && path == "/diagnostics/connector-events":
-		service.proxyBlueclawConnectorEvents(responseWriter, request)
-	case request.Method == http.MethodGet && path == "/diagnostics/tasks":
-		service.proxyBlueclawTaskList(responseWriter, request)
 	case request.Method == http.MethodGet && path == "/diagnostics/learning":
 		service.proxyBlueclawLearningOverview(responseWriter, request)
-	case request.Method == http.MethodGet && path == "/diagnostics/task-detail":
-		service.proxyBlueclawTaskDetail(responseWriter, request)
 	case request.Method == http.MethodGet && path == "/maintenance/attachment-cleanup":
 		service.handleAttachmentCleanup(responseWriter, request, false)
 	case request.Method == http.MethodPost && path == "/maintenance/attachment-cleanup":
@@ -108,7 +102,7 @@ func (service *Service) handleAdminDiagnosticsRoute(responseWriter http.Response
 	case request.Method == http.MethodGet && path == "/diagnostics/service-logs":
 		service.writeServiceLogs(responseWriter, request)
 	case request.Method == http.MethodGet && path == "/diagnostics/llm-failure":
-		service.writeLLMFailureEvidence(responseWriter, request)
+		localCallersOnly(service.writeLLMFailureEvidence)(responseWriter, request)
 	default:
 		return false
 	}

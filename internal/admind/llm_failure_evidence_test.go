@@ -11,7 +11,7 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/llmbackend"
 )
 
-func TestLLMFailureEvidenceRequiresAdminAndPreservesDocument(t *testing.T) {
+func TestLLMFailureEvidenceIsReadOnTheHostItselfAndPreservesDocument(t *testing.T) {
 	workspacePath := t.TempDir()
 	_, capture := llmbackend.NewExchangeCapture(nil)
 	identifier, errorValue := llmbackend.WriteFailureEvidence(workspacePath, map[string]string{"prompt": "private test request"}, capture)
@@ -20,22 +20,27 @@ func TestLLMFailureEvidenceRequiresAdminAndPreservesDocument(t *testing.T) {
 	}
 	service := NewService(Configuration{BlueclawWorkspacePath: workspacePath})
 	seatAdministratorInTheCompanyForTest(t, service, "admin@example.com")
-	for _, isAdmin := range []bool{false, true} {
+	for name, asked := range map[string]struct {
+		remoteAddress string
+		email         string
+		isAnswered    bool
+	}{
+		"nobody signed in":        {"198.51.100.10:443", "", false},
+		"a remote administrator":  {"198.51.100.10:443", "admin@example.com", false},
+		"somebody on the machine": {"127.0.0.1:52000", "", true},
+	} {
 		request := httptest.NewRequest(http.MethodGet, "/admin/api/diagnostics/llm-failure?id="+identifier, nil)
-		request.RemoteAddr = "198.51.100.10:443"
-		if isAdmin {
-			request.Header.Set("Cf-Access-Authenticated-User-Email", "admin@example.com")
+		request.RemoteAddr = asked.remoteAddress
+		if asked.email != "" {
+			request.Header.Set("Cf-Access-Authenticated-User-Email", asked.email)
 		}
 		response := httptest.NewRecorder()
 		service.router().ServeHTTP(response, request)
-		if !isAdmin {
-			if response.Code != http.StatusForbidden || strings.Contains(response.Body.String(), "private test request") {
-				t.Fatalf("unauthorized evidence response: %d %s", response.Code, response.Body.String())
-			}
-			continue
+		if (response.Code == http.StatusOK) != asked.isAnswered || strings.Contains(response.Body.String(), "private test request") != asked.isAnswered {
+			t.Fatalf("%s was answered %d %s", name, response.Code, response.Body.String())
 		}
-		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "private test request") || response.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("authorized evidence response: %d %s", response.Code, response.Body.String())
+		if asked.isAnswered && response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("the evidence may be cached: %v", response.Header())
 		}
 	}
 	information, errorValue := os.Stat(filepath.Join(llmbackend.FailureEvidenceDirectory(workspacePath), identifier+".json"))

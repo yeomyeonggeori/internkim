@@ -225,10 +225,13 @@ A call carried to the company is answered by `admind`, in its own words:
 
 ## Host diagnostics [#host-diagnostics]
 
-Company administrators can read the work-history page's existing views through
-`GET /v1/diagnostics/{view}` or the `host_diagnostics_get` MCP tool. Both reuse
-the page's readers and return its recorded evidence. The served reference
-lists the views and query fields from the tool contract.
+Company administrators can read the full record of a run, received messages and
+service logs, which the work-history page does not show, through
+`GET /v1/diagnostics/{view}` or the `host_diagnostics_get` MCP tool. Their own
+runs and messages come whole. Another person's come as a summary marked
+`isContentWithheld`, unless that person agreed to share the run
+([Security](/security#model)). The served reference lists the views and query
+fields from the tool contract.
 
 ## Keeping a file [#keeping-a-file]
 

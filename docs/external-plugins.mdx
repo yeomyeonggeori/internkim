@@ -353,9 +353,11 @@ Google Technical Information and which includes embeddings, memory indexes and
 user profiles, may be kept for 30 days (¶2(b)). The rules below apply to every
 external server, Google's or another publisher's.
 
-A task's record keeps the usual 14 days. Blueclaw's retention sweeper
-(`internal/scheduler/retention_scheduler.go`) then deletes a finished run with
-its events and its model exchanges.
+Three days after a run completes, Blueclaw's retention sweeper
+(`internal/scheduler/retention_scheduler.go`) deletes what the server answered
+and leaves a summary. A run that failed keeps it for the 14 days every run
+lasts. Until then it is read by the person who asked for the run, and by an
+administrator only once that person agrees ([Security](/security#model)).
 
 Disconnecting ends it sooner. Once `connection_delete` has revoked and deleted
 the grant, it asks Blueclaw's `POST /admin/api/tool-results/forget` to forget,

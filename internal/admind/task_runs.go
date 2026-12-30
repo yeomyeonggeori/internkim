@@ -35,12 +35,10 @@ func (service *Service) handleTaskRuns(responseWriter http.ResponseWriter, reque
 		service.stopScopedTaskRun(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/session/stop":
 		service.stopScopedSession(responseWriter, request, viewerEmail, isViewerAdmin)
-	case "/runs/api/llm-call":
-		service.proxyAdminOnlyRunsRead(responseWriter, request, isViewerAdmin, "/admin/api/run/llm-call", "id")
-	case "/runs/api/turn-input":
-		service.proxyAdminOnlyRunsRead(responseWriter, request, isViewerAdmin, "/admin/api/run/turn-input", "id")
-	case "/runs/api/inbound":
-		service.proxyAdminOnlyRunsRead(responseWriter, request, isViewerAdmin, "/admin/api/connector/events", "conversationID", "messageID", "limit")
+	case runContentRequestPath:
+		service.askForRunContent(responseWriter, request, viewerEmail, isViewerAdmin)
+	case runContentDecidePath:
+		service.decideOnRunContent(responseWriter, request, viewerEmail, isViewerAdmin)
 	default:
 		if request.Method == http.MethodDelete && strings.HasPrefix(request.URL.Path, "/runs/api/") {
 			service.proxyScopedTaskDelete(responseWriter, request, viewerEmail, isViewerAdmin)
@@ -188,7 +186,7 @@ func (service *Service) proxyScopedTaskDetail(responseWriter http.ResponseWriter
 	service.writeJSON(responseWriter, detail)
 }
 
-func (service *Service) proxyAdminOnlyRunsRead(responseWriter http.ResponseWriter, request *http.Request, isViewerAdmin bool, blueclawPath string, forwardedNames ...string) {
+func (service *Service) proxyAdminOnlyRunsRead(responseWriter http.ResponseWriter, request *http.Request, viewerEmail string, isViewerAdmin bool, blueclawPath string, forwardedNames ...string) {
 	if request.Method != http.MethodGet {
 		http.NotFound(responseWriter, request)
 		return
@@ -197,25 +195,42 @@ func (service *Service) proxyAdminOnlyRunsRead(responseWriter http.ResponseWrite
 		http.Error(responseWriter, "only an admin can read what the agent was sent", http.StatusForbidden)
 		return
 	}
-	query := url.Values{}
+	query := viewerQuery(viewerEmail, isViewerAdmin)
 	for _, name := range forwardedNames {
 		if value := strings.TrimSpace(request.URL.Query().Get(name)); value != "" {
 			query.Set(name, value)
 		}
 	}
-	var answer any
-	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodGet, blueclawPath+"?"+query.Encode(), nil, &answer); errorValue != nil {
-		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
+	service.answerBlueclawRead(request.Context(), responseWriter, blueclawPath+"?"+query.Encode())
+}
+
+func (service *Service) answerBlueclawRead(ctx context.Context, responseWriter http.ResponseWriter, blueclawPath string) {
+	blueclawRequest, errorValue := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(service.Configuration.BlueclawBaseURL, "/")+blueclawPath, nil)
+	if errorValue != nil {
+		http.Error(responseWriter, errorValue.Error(), http.StatusInternalServerError)
 		return
 	}
-	service.writeJSON(responseWriter, answer)
+	response, errorValue := service.httpClient().Do(blueclawRequest)
+	if errorValue != nil {
+		http.Error(responseWriter, "Blueclaw unavailable: "+errorValue.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	defer response.Body.Close()
+	responseWriter.Header().Set("Content-Type", response.Header.Get("Content-Type"))
+	responseWriter.WriteHeader(response.StatusCode)
+	_, _ = io.Copy(responseWriter, response.Body)
+}
+
+func viewerQuery(viewerEmail string, isViewerAdmin bool) url.Values {
+	query := url.Values{}
+	query.Set("viewerEmail", viewerEmail)
+	query.Set("viewerIsAdmin", strconv.FormatBool(isViewerAdmin))
+	return query
 }
 
 func scopedTaskDetailPath(taskRunID string, viewerEmail string, isViewerAdmin bool) string {
-	query := url.Values{}
+	query := viewerQuery(viewerEmail, isViewerAdmin)
 	query.Set("taskRunID", taskRunID)
-	query.Set("viewerEmail", viewerEmail)
-	query.Set("viewerIsAdmin", strconv.FormatBool(isViewerAdmin))
 	return "/admin/api/run/detail?" + query.Encode()
 }
 

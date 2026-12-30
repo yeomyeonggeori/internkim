@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { createDevTasksMockResponse, createDevTasksMockState } from '../../../dev-tasks-mock-plugin';
-import type { ServiceLogsResponse, TaskDetail, TaskRunsResponse } from '../../../src/routes/runs/runs-api';
+import { askForDevRunContent, createDevTasksMockResponse, createDevTasksMockState } from '../../../dev-tasks-mock-plugin';
+import type { TaskDetail, TaskRunsResponse } from '../../../src/routes/runs/runs-api';
 
 describe('dev tasks mock plugin', () => {
 	test('returns task runs with limit and offset pagination', async () => {
@@ -23,25 +23,11 @@ describe('dev tasks mock plugin', () => {
 		expect(body.dailyCostScope?.isTruncated).toBe(true);
 	});
 
-	test('keeps the admin diagnostics task list mock available', async () => {
-		const state = createDevTasksMockState('admin@example.com');
-		const response = await createDevTasksMockResponse(state, {
-			method: 'GET',
-			pathname: '/admin/api/diagnostics/tasks',
-			searchParams: new URLSearchParams('limit=15&offset=15&includeTotal=true')
-		});
-
-		expect(response?.status).toBe(200);
-		const body = response?.body as TaskRunsResponse;
-		expect(body.totalCount).toBe(60);
-		expect(body.taskRuns[0]?.taskRunID).toBe('dev-task-run-016');
-	});
-
 	test('filters task runs by status before pagination', async () => {
 		const state = createDevTasksMockState('admin@example.com');
 		const response = await createDevTasksMockResponse(state, {
 			method: 'GET',
-			pathname: '/admin/api/diagnostics/tasks',
+			pathname: '/runs/api',
 			searchParams: new URLSearchParams('status=failed&limit=15&offset=0&includeTotal=true')
 		});
 
@@ -85,18 +71,21 @@ describe('dev tasks mock plugin', () => {
 		expect(body.taskRuns.some((taskRun) => taskRun.taskRunID === 'dev-task-run-001')).toBe(false);
 	});
 
-	test('returns correlated service logs', async () => {
+	test("shows a colleague's run as a summary until it is shared", async () => {
 		const state = createDevTasksMockState('admin@example.com');
-		const response = await createDevTasksMockResponse(state, {
-			method: 'GET',
-			pathname: '/admin/api/diagnostics/service-logs',
-			searchParams: new URLSearchParams('service=blueclaw&taskRunID=dev-task-run-001')
-		});
+		const colleaguesRunID = 'dev-task-run-002';
+		const detail = async () => {
+			const response = await createDevTasksMockResponse(state, {
+				method: 'GET',
+				pathname: '/runs/api/detail',
+				searchParams: new URLSearchParams({ taskRunID: colleaguesRunID })
+			});
+			return response?.body as TaskDetail;
+		};
 
-		expect(response?.status).toBe(200);
-		const body = response?.body as ServiceLogsResponse;
-		expect(body.taskRunID).toBe('dev-task-run-001');
-		expect(body.lines.some((line) => line.includes('saved /workspace'))).toBe(true);
+		expect(await detail()).toMatchObject({ isViewersOwn: false, canAskForContent: true, taskRun: { isContentWithheld: true, prompt: undefined } });
+		askForDevRunContent(state, colleaguesRunID);
+		expect(await detail()).toMatchObject({ canAskForContent: false, contentReaders: [{ state: 'requested' }], taskRun: { isContentWithheld: true } });
 	});
 
 	test('returns an authenticated development session', async () => {

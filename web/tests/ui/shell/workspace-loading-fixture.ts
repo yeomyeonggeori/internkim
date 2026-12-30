@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { createDevMailMockState } from '../../../dev-mail-mock-state';
 import { createDevMemoryMockResponse, createDevMemoryMockState } from '../../../dev-memory-mock-plugin';
-import { createDevTasksMockResponse, createDevTasksMockState } from '../../../dev-tasks-mock-plugin';
+import { askForDevRunContent, createDevTasksMockResponse, createDevTasksMockState, decideOnDevRunContent } from '../../../dev-tasks-mock-plugin';
 import { answerThatTheMemberConsented } from '../support/member-consent';
 
 const memberID = '10000000-0000-4000-8000-000000000001';
@@ -52,6 +52,8 @@ export class WorkspaceLoadingFixture {
 		if (name === 'mail_mailbox_list') return { mailboxes: this.mail.mailboxes };
 		if (name === 'mail_message_list' || name === 'mail_message_search') return { messages: this.mail.messages.filter(message => message.mailbox === (input.mailbox || 'INBOX')).map(({ body, ...message }) => ({ ...message, preview: this.omitMailPreview ? '' : message.preview, isRead: true })).filter(message => input.unreadOnly !== true || !message.isRead), nextCursor: '' };
 		if (name === 'mail_message_read') return this.mail.messages.find(message => message.uid === Number(input.uid));
+		if (name === 'host_run_content_request') return askForDevRunContent(this.runs, String(input.taskRunID));
+		if (name === 'host_run_content_decide') return decideOnDevRunContent(this.runs, String(input.taskRunID), String(input.readerPersonID), input.isShared === true);
 		if (name === 'notification_settings_get') return { categories: [], mutedConversationIDs: [] };
 		return {};
 	}

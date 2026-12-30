@@ -16,7 +16,6 @@
 	import { isRunsAccessDenied } from './runs-read-error';
 	import * as Table from '$lib/components/ui/table';
 	import * as UnderlineTabs from '$lib/components/ui/underline-tabs';
-	import * as Tabs from '$lib/components/ui/tabs';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import PersonNameCell from '$lib/components/person-name-cell.svelte';
 	import { goto } from '$app/navigation';
@@ -30,7 +29,6 @@
 	import TaskRunStatus from './task-run-status.svelte';
 	import { tasksText } from './text';
 	import RetryTaskButton from './retry-task-button.svelte';
-	import InboundMessages from './inbound-messages.svelte';
 	import { clearCachedRun, clearCachedRuns, getCachedRuns, setCachedRuns, setOpenedRun } from './runs-cache';
 
 	let { data } = $props();
@@ -57,7 +55,6 @@
 	let costByIDForGeneration = new Map<string, Pick<TaskRunSummary, 'llmCostUSD' | 'llmCallCount'>>();
 	const isAdmin = $derived(data.isAdmin);
 	const isAwaitingRuns = $derived(answeredStatusFilter !== statusFilter && !loadError);
-	let selectedView = $state('tasks');
 	let deletingTaskRunIDs = $state<Set<string>>(new Set());
 	let taskPageCount = $derived(Math.max(1, Math.ceil(totalTaskRunCount / taskPageSize)));
 	let hasNextTaskPage = $derived(taskPageIndex + 1 < taskPageCount);
@@ -297,24 +294,15 @@
 	<title>{text.pageTitle}</title>
 </svelte:head>
 
+{#snippet request(taskRun: TaskRunSummary)}
+	{#if taskRun.isContentWithheld}<span class="font-normal text-muted-foreground">{text.withheldPrompt}</span>{:else}{taskRun.prompt || '—'}{/if}
+{/snippet}
+
 {#snippet runCost(taskRun: TaskRunSummary)}
 	{#if isCostPending && !costedTaskRunIDs.has(taskRun.taskRunID)}<span aria-hidden="true" class="flex h-[1lh] items-center justify-end"><Skeleton class="h-3 w-10" /></span>{:else}{taskRunCostLabel(taskRun)}{/if}
 {/snippet}
 
 <main class="grid min-h-full w-full self-start content-start gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-	{#if isAdmin === undefined}
-		<div aria-hidden="true" class="flex h-8 items-center"><Skeleton class="h-4 w-28" /></div>
-	{:else if isAdmin}
-		<Tabs.Root bind:value={selectedView} data-page-header>
-			<Tabs.List class="max-sm:w-full">
-				<Tabs.Trigger value="tasks">{text.viewTasks}</Tabs.Trigger>
-				<Tabs.Trigger value="inbound">{text.viewInbound}</Tabs.Trigger>
-			</Tabs.List>
-		</Tabs.Root>
-	{/if}
-	{#if isAdmin && selectedView === 'inbound'}
-		<InboundMessages {text} />
-	{:else}
 	{#if dailyCostRows.length > 0}
 	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3">
 		<p class="text-xs text-muted-foreground">{text.dailyCostTitle} · {dailyCostScopeLabel(dailyCostScope)}</p>
@@ -383,7 +371,7 @@
 						>
 							<div class="flex min-w-0 items-start justify-between gap-3">
 								<div class="min-w-0">
-									<p class="line-clamp-2 text-sm font-medium">{taskRun.prompt || '—'}</p>
+									<p class="line-clamp-2 text-sm font-medium">{@render request(taskRun)}</p>
 									{#if isAdmin}
 										<PersonNameCell
 											name={taskRun.requesterDisplayName ?? ''}
@@ -459,7 +447,7 @@
 								>
 									<Table.Cell class="max-w-0">
 										<div class="flex min-w-0 flex-col gap-1">
-											<p class="truncate text-sm font-medium">{taskRun.prompt || '—'}</p>
+											<p class="truncate text-sm font-medium">{@render request(taskRun)}</p>
 											{#if taskRun.failureReason}
 												<p class="truncate text-xs text-destructive">{taskRun.failureReason}</p>
 											{:else if taskRun.result}
@@ -535,6 +523,5 @@
 				ariaLabel={text.paginationLabel}
 			/>
 		</div>
-	{/if}
 	{/if}
 </main>

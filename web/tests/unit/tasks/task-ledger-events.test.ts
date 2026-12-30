@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { eventLane, formatEventBody, readTaskDetail, summarizeTimeline } from '../../../src/routes/runs/runs-api';
+import { readTaskDetail } from '../../../src/routes/runs/runs-api';
 
 const relayAnswer = {
 	taskRun: {
@@ -36,27 +36,13 @@ describe('the ledger a run detail page renders, read out of a relay answer', () 
 		]);
 	});
 
-	test('sorts each event into the lane the timeline filters by', () => {
-		const lanes = readTaskDetail(relayAnswer).taskEvents.map((taskEvent) => eventLane(taskEvent.name));
+	test('says who may read the run, and nothing about it when the host is too old to say', () => {
+		const reader = { personID: 'person-2', displayName: '예시 박', state: 'requested' };
+		const answer = { ...relayAnswer, isViewersOwn: true, canAskForContent: false, contentReaders: [reader] };
 
-		expect(lanes).toEqual(['llm', 'tool', 'failure', 'other']);
-	});
-
-	test('counts the calls and the cost the summary strip shows', () => {
-		const summary = summarizeTimeline(readTaskDetail(relayAnswer).taskEvents);
-
-		expect(summary.llmCallCount).toBe(1);
-		expect(summary.llmLatencyMS).toBe(420);
-		expect(summary.llmTotalTokens).toBe(900);
-		expect(summary.toolCallCount).toBe(1);
-		expect(Number(summary.llmCostUSD.toFixed(4))).toBe(0.0012);
-	});
-
-	test('pretty-prints a JSON body and leaves a plain one alone', () => {
-		const [llmCall, , failure] = readTaskDetail(relayAnswer).taskEvents;
-
-		expect(formatEventBody(llmCall.body)).toContain('\n  "latencyMs": 420');
-		expect(formatEventBody(failure.body)).toBe('the tool refused');
+		expect(readTaskDetail(answer)).toMatchObject({ isViewersOwn: true, canAskForContent: false, contentReaders: [reader] });
+		expect(readTaskDetail(relayAnswer)).toMatchObject({ isViewersOwn: undefined, canAskForContent: false, contentReaders: [] });
+		expect(readTaskDetail(relayAnswer).taskRun.isContentWithheld).toBe(false);
 	});
 
 	test('an event with no body still renders as an empty one', () => {

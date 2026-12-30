@@ -1,7 +1,15 @@
 import { adminApiFetch } from '$lib/admin-api';
 import { callCompanyApp } from '$lib/host-bridge';
 import { isSupabaseConfigured } from '$lib/supabase';
+import { invokeTool } from '$lib/public-api-call';
+import { z } from 'zod';
 import { RunsReadError } from './runs-read-error';
+
+const contentReaderSchema = z.object({
+	personID: z.string(),
+	displayName: z.string().optional(),
+	state: z.enum(['requested', 'shared', 'declined'])
+});
 
 export type TaskRunSummary = {
 	taskRunID: string;
@@ -13,6 +21,7 @@ export type TaskRunSummary = {
 	prompt?: string;
 	result?: string;
 	failureReason?: string;
+	isContentWithheld?: boolean;
 	llmCostUSD?: number;
 	llmCallCount?: number;
 	createdAt?: string;
@@ -26,15 +35,14 @@ export type TaskEvent = {
 	createdAt?: string;
 };
 
+export type ContentReader = z.infer<typeof contentReaderSchema>;
+
 export type TaskDetail = {
 	taskRun: TaskRunSummary;
 	taskEvents: TaskEvent[];
-};
-
-export type TaskDetailShareOptions = {
-	events?: TaskEvent[];
-	includeEvents?: boolean;
-	title?: string;
+	contentReaders: ContentReader[];
+	isViewersOwn?: boolean;
+	canAskForContent: boolean;
 };
 
 export type TaskRunsRequest = {
@@ -122,6 +130,14 @@ export function readRetryTaskRunResponse(document: unknown): RetryTaskRunRespons
 	return { taskRunID: record.taskRunID, status: record.status };
 }
 
+export async function askForRunContent(taskRunID: string): Promise<void> {
+	await invokeTool('host_run_content_request', { taskRunID });
+}
+
+export async function decideOnRunContent(taskRunID: string, readerPersonID: string, isShared: boolean): Promise<void> {
+	await invokeTool('host_run_content_decide', { taskRunID, readerPersonID, isShared });
+}
+
 export const waitingApprovalStatus = 'waiting_approval';
 export const confirmationRequestedEventName = 'confirmation.requested';
 export const approvalDecisions = ['approve', 'reject'] as const;
@@ -148,7 +164,7 @@ export function approvalDecisionRequestOf(taskRunID: string, decision: ApprovalD
 }
 
 export function pendingApprovalOf(detail: TaskDetail): PendingApproval | undefined {
-	if (detail.taskRun.status !== waitingApprovalStatus) return undefined;
+	if (detail.taskRun.status !== waitingApprovalStatus || detail.isViewersOwn === false) return undefined;
 	return {
 		taskRun: detail.taskRun,
 		question: lastEventField(detail.taskEvents, confirmationRequestedEventName, 'userFacingMessage')
@@ -166,7 +182,7 @@ function lastEventField(taskEvents: TaskEvent[], eventName: string, fieldName: s
 }
 
 export async function fetchRunsWaitingForApproval(limit = 20): Promise<TaskRunSummary[]> {
-	const response = await fetchTaskRuns({ status: waitingApprovalStatus, limit });
+	const response = await fetchTaskRuns({ status: waitingApprovalStatus, limit, requester: 'me' });
 	return response.taskRuns;
 }
 
@@ -282,7 +298,14 @@ export function readTaskDetail(document: unknown): TaskDetail {
 	if (!record || !taskRun) {
 		throw new Error('Task detail response was malformed');
 	}
-	return { taskRun, taskEvents: readTaskEvents(record.taskEvents) };
+	const readers = z.array(contentReaderSchema).safeParse(record.contentReaders);
+	return {
+		taskRun,
+		taskEvents: readTaskEvents(record.taskEvents),
+		contentReaders: readers.success ? readers.data : [],
+		isViewersOwn: typeof record.isViewersOwn === 'boolean' ? record.isViewersOwn : undefined,
+		canAskForContent: record.canAskForContent === true
+	};
 }
 
 function readTaskEvents(entries: unknown): TaskEvent[] {
@@ -301,60 +324,6 @@ function readTaskEvents(entries: unknown): TaskEvent[] {
 	});
 }
 
-export type EventLane = 'llm' | 'tool' | 'failure' | 'other';
-
-export function eventLane(eventName: string): EventLane {
-	if (eventName === 'llm.call') return 'llm';
-	if (eventName.startsWith('tool.')) return 'tool';
-	if (eventName === 'task.failed' || eventName.startsWith('agent.failure') || eventName === 'agent.recovery_attempt') return 'failure';
-	return 'other';
-}
-
-export type TimelineSummary = {
-	llmCallCount: number;
-	llmLatencyMS: number;
-	llmTotalTokens: number;
-	llmCachedPromptTokens: number;
-	llmCostUSD: number;
-	learningCostUSD: number;
-	toolCallCount: number;
-};
-
-export function summarizeTimeline(taskEvents: TaskEvent[]): TimelineSummary {
-	const summary: TimelineSummary = {
-		llmCallCount: 0,
-		llmLatencyMS: 0,
-		llmTotalTokens: 0,
-		llmCachedPromptTokens: 0,
-		llmCostUSD: 0,
-		learningCostUSD: 0,
-		toolCallCount: 0
-	};
-	for (const taskEvent of taskEvents) {
-		if (taskEvent.name === 'llm.call') {
-			summary.llmCallCount += 1;
-			const body = readRecord(parseEventBody(taskEvent.body));
-			if (body && typeof body.latencyMs === 'number') summary.llmLatencyMS += body.latencyMs;
-			if (body && typeof body.totalTokens === 'number') summary.llmTotalTokens += body.totalTokens;
-			if (body && typeof body.cachedPromptTokens === 'number') summary.llmCachedPromptTokens += body.cachedPromptTokens;
-			summary.llmCostUSD += effectiveCallCostUSD(body);
-			if (body && typeof body.purpose === 'string' && body.purpose.startsWith('learning.')) summary.learningCostUSD += effectiveCallCostUSD(body);
-		}
-		if (taskEvent.name.startsWith('tool.') && taskEvent.name.endsWith('.result')) {
-			summary.toolCallCount += 1;
-		}
-	}
-	return summary;
-}
-
-function effectiveCallCostUSD(body: Record<string, unknown> | undefined): number {
-	if (!body) return 0;
-	const cost = typeof body.costUSD === 'number' ? body.costUSD : 0;
-	if (cost > 0) return cost;
-	const upstreamCost = typeof body.upstreamInferenceCostUSD === 'number' ? body.upstreamInferenceCostUSD : 0;
-	return upstreamCost > 0 ? upstreamCost : 0;
-}
-
 export function formatCostUSD(costUSD: number): string {
 	if (costUSD <= 0) return '$0';
 	if (costUSD < 1) return `$${costUSD.toFixed(4)}`;
@@ -367,88 +336,6 @@ export function parseEventBody(body: string): unknown {
 	} catch {
 		return undefined;
 	}
-}
-
-export function formatEventBody(body: string): string {
-	const parsed = parseEventBody(body);
-	if (parsed === undefined) return body;
-	return JSON.stringify(parsed, undefined, 2);
-}
-
-export function taskDetailShareText(detail: TaskDetail, options: TaskDetailShareOptions = {}): string {
-	const taskRun = detail.taskRun;
-	const selectedEvents = options.events ?? detail.taskEvents;
-	const includeEvents = options.includeEvents ?? true;
-	const sections = [
-		`# ${options.title ?? 'Task Run'} ${taskRun.taskRunID}`,
-		[
-			shareLine('status', taskRun.status),
-			shareLine('createdAt', taskRun.createdAt),
-			shareLine('updatedAt', taskRun.updatedAt),
-			shareLine('requester', taskRun.requesterDisplayName || taskRun.requesterPersonID),
-			shareLine('prompt', taskRun.prompt),
-			shareLine('result', taskRun.result),
-			shareLine('failureReason', taskRun.failureReason),
-			shareLine('eventCount', String(detail.taskEvents.length))
-		]
-			.filter(Boolean)
-			.join('\n')
-	];
-	if (includeEvents && selectedEvents.length > 0) {
-		sections.push(['## Events', selectedEvents.map((taskEvent, index) => taskEventShareText(taskEvent, index + 1)).join('\n\n')].join('\n\n'));
-	}
-	return sections.filter(Boolean).join('\n\n');
-}
-
-export function taskEventShareText(taskEvent: TaskEvent, eventNumber?: number): string {
-	const heading = eventNumber ? `### Event ${eventNumber}: ${taskEvent.name}` : `### ${taskEvent.name}`;
-	const formattedBody = formatEventBody(taskEvent.body);
-	const bodyLanguage = parseEventBody(taskEvent.body) === undefined ? 'text' : 'json';
-	return [
-		heading,
-		taskEvent.createdAt ? shareLine('createdAt', taskEvent.createdAt) : '',
-		'',
-		`${markdownFence(formattedBody)}${bodyLanguage}`,
-		formattedBody,
-		markdownFence(formattedBody)
-	]
-		.filter((line) => line !== '')
-		.join('\n');
-}
-
-function shareLine(label: string, value: string | undefined): string {
-	const trimmedValue = value?.trim();
-	if (!trimmedValue) return '';
-	return `- ${label}: ${trimmedValue}`;
-}
-
-function markdownFence(content: string): string {
-	let fenceLength = 3;
-	for (const match of content.matchAll(/`+/g)) {
-		fenceLength = Math.max(fenceLength, match[0].length + 1);
-	}
-	return '`'.repeat(fenceLength);
-}
-
-export type ServiceLogsResponse = { service: string; taskRunID?: string; count: number; lines: string[] };
-
-export async function fetchServiceLogs(service: string, taskRunID: string, limit = 200): Promise<ServiceLogsResponse> {
-	const query = new URLSearchParams({ service, taskRunID, limit: String(limit) });
-	const response = await adminApiFetch(`/admin/api/diagnostics/service-logs?${query.toString()}`);
-	if (!response.ok) {
-		throw new Error(`Service logs request returned ${response.status}`);
-	}
-	const document: unknown = await response.json();
-	const record = readRecord(document);
-	return {
-		service: record && typeof record.service === 'string' ? record.service : service,
-		taskRunID: record && typeof record.taskRunID === 'string' ? record.taskRunID : undefined,
-		count: record && typeof record.count === 'number' ? record.count : 0,
-		lines:
-			record && Array.isArray(record.lines)
-				? record.lines.filter((line): line is string => typeof line === 'string')
-				: []
-	};
 }
 
 function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
@@ -466,6 +353,7 @@ function readTaskRunSummary(entry: unknown): TaskRunSummary | undefined {
 		prompt: typeof record.prompt === 'string' ? record.prompt : undefined,
 		result: typeof record.result === 'string' ? record.result : undefined,
 		failureReason: typeof record.failureReason === 'string' ? record.failureReason : undefined,
+		isContentWithheld: record.isContentWithheld === true,
 		llmCostUSD: typeof record.llmCostUSD === 'number' && record.llmCostUSD >= 0 ? record.llmCostUSD : undefined,
 		llmCallCount: typeof record.llmCallCount === 'number' && record.llmCallCount >= 0 ? Math.floor(record.llmCallCount) : undefined,
 		createdAt: typeof record.createdAt === 'string' ? record.createdAt : undefined,

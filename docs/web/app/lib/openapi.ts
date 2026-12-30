@@ -786,7 +786,7 @@ function diagnosticsPath(copy: ApiCopy) {
 	return {
 		get: {
 			operationId: 'readHostDiagnostics',
-			summary: 'Read the existing work-history view as a company administrator',
+			summary: 'Read a host diagnostics view as a company administrator',
 			description: tool.description,
 			parameters: Object.keys(properties).map((name) => ({
 				name, in: name === 'view' ? 'path' : 'query', required: name === 'view',

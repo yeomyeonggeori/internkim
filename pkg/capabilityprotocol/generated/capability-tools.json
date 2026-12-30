@@ -49104,7 +49104,7 @@
         "state": "ok"
       },
       "canonicalName": "host_diagnostics_get",
-      "description": "Read host diagnostics through the same execution records, event ledger, model exchanges, turn inputs, connector events, service logs and request metrics as the work-history web page. Only a company administrator may ask. Use recorded IDs for detail views. This reads existing evidence and executes no commands supplied by the caller.",
+      "description": "Read host diagnostics: execution records, event ledger, model exchanges, turn inputs, connector events, service logs and request metrics. Only a company administrator may ask. Their own runs and messages come whole; other people's come as a summary (who, when, status, tools, cost) marked isContentWithheld, unless that person agreed to share the run. Use recorded IDs for detail views. This reads existing evidence and executes no commands supplied by the caller.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -49152,7 +49152,7 @@
             "type": "string"
           },
           "view": {
-            "description": "The existing work-history view to read: runs lists executions; run reads its event ledger; model_call reads a recorded model exchange; turn_input reads the recorded input; inbound reads connector events; service_logs reads service logs; requests reads request metrics.",
+            "description": "The view to read: runs lists executions; run reads its event ledger; model_call reads a recorded model exchange; turn_input reads the recorded input; inbound reads connector events; service_logs reads service logs; requests reads request metrics.",
             "enum": [
               "runs",
               "run",
@@ -49661,6 +49661,310 @@
       },
       "sideEffect": "destructive",
       "sideEffectClass": "destructive",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_content_request",
+      "description": "Ask the person a run belongs to whether the requester may read what it read and wrote. Only an administrator may ask. The agent asks that person in a direct message with buttons to agree or decline; until they agree, the requester sees the run's summary.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of somebody else's run, as the work history lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of somebody else's run, as the work history lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_content_request",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_content_request",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isChanged": {
+            "description": "False when it already stood there, and nobody was told again.",
+            "type": "boolean"
+          },
+          "readerEmail": {
+            "description": "The administrator who asked to read it.",
+            "type": "string"
+          },
+          "requesterEmail": {
+            "description": "The person who asked for the run, and who decides.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Where the request stands now.",
+            "enum": [
+              "requested",
+              "shared",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "taskRunID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "state",
+          "isChanged",
+          "requesterEmail",
+          "readerEmail"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_content_request",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "isChanged": {
+              "description": "False when it already stood there, and nobody was told again.",
+              "type": "boolean"
+            },
+            "readerEmail": {
+              "description": "The administrator who asked to read it.",
+              "type": "string"
+            },
+            "requesterEmail": {
+              "description": "The person who asked for the run, and who decides.",
+              "type": "string"
+            },
+            "state": {
+              "description": "Where the request stands now.",
+              "enum": [
+                "requested",
+                "shared",
+                "declined"
+              ],
+              "type": "string"
+            },
+            "taskRunID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "state",
+            "isChanged",
+            "requesterEmail",
+            "readerEmail"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_content_decide",
+      "description": "Answer an administrator who asked to read one of the requester's own runs: agree, decline, or take an agreement back. Only the person the run belongs to may. The administrator gets a direct message with the answer.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isShared": {
+            "description": "True to let that administrator read what the run read and wrote, false to decline or to take an agreement back.",
+            "type": "boolean"
+          },
+          "readerPersonID": {
+            "description": "The exact ID of the administrator who asked, from the contentReaders of the run.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "taskRunID": {
+            "description": "The exact ID of the requester's own run.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isShared": {
+            "description": "True to let that administrator read what the run read and wrote, false to decline or to take an agreement back.",
+            "type": "boolean"
+          },
+          "readerPersonID": {
+            "description": "The exact ID of the administrator who asked, from the contentReaders of the run.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "taskRunID": {
+            "description": "The exact ID of the requester's own run.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "readerPersonID",
+          "isShared"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_content_decide",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_content_decide",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isChanged": {
+            "description": "False when it already stood there, and nobody was told again.",
+            "type": "boolean"
+          },
+          "readerEmail": {
+            "description": "The administrator who asked to read it.",
+            "type": "string"
+          },
+          "requesterEmail": {
+            "description": "The person who asked for the run, and who decides.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Where the request stands now.",
+            "enum": [
+              "requested",
+              "shared",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "taskRunID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "state",
+          "isChanged",
+          "requesterEmail",
+          "readerEmail"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_content_decide",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "isChanged": {
+              "description": "False when it already stood there, and nobody was told again.",
+              "type": "boolean"
+            },
+            "readerEmail": {
+              "description": "The administrator who asked to read it.",
+              "type": "string"
+            },
+            "requesterEmail": {
+              "description": "The person who asked for the run, and who decides.",
+              "type": "string"
+            },
+            "state": {
+              "description": "Where the request stands now.",
+              "enum": [
+                "requested",
+                "shared",
+                "declined"
+              ],
+              "type": "string"
+            },
+            "taskRunID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "state",
+            "isChanged",
+            "requesterEmail",
+            "readerEmail"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
       "version": "1",
       "worksOffline": false
     },
