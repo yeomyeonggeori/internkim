@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { WorkspaceLoadingFixture, prepareWorkspaceLoading } from '../shell/workspace-loading-fixture';
 
 test.use({ locale: 'ko-KR', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
@@ -64,6 +64,35 @@ test('a briefing the agent sent opens as a chat, stays in the list, and is read 
 	await expect(page.getByText('10시에 주간 회의가 있어요')).toBeHidden();
 });
 
+async function swipeRightOn(target: Locator, fromClientX: number, toClientX: number): Promise<void> {
+	const dispatchTouch = async (type: 'pointerdown' | 'pointermove' | 'pointerup', clientX: number) => {
+		await target.evaluate(
+			(element, event) => {
+				const rect = element.getBoundingClientRect();
+				const clientY = rect.top + Math.min(120, rect.height / 2);
+				element.dispatchEvent(
+					new PointerEvent(event.type, {
+						pointerId: 23,
+						pointerType: 'touch',
+						isPrimary: true,
+						clientX: event.clientX,
+						clientY,
+						bubbles: true
+					})
+				);
+			},
+			{ type, clientX }
+		);
+	};
+	await dispatchTouch('pointerdown', fromClientX);
+	const steps = 8;
+	for (let step = 1; step <= steps; step++) {
+		await dispatchTouch('pointermove', fromClientX + ((toClientX - fromClientX) * step) / steps);
+		await target.page().waitForTimeout(16);
+	}
+	await dispatchTouch('pointerup', toClientX);
+}
+
 test('a new chat records nothing as read', async ({ page }) => {
 	const fixture = new AgentStartedSessionFixture();
 	fixture.isBriefingUnread = false;
@@ -72,4 +101,32 @@ test('a new chat records nothing as read', async ({ page }) => {
 	await expect(page.getByRole('complementary', { name: '대화' }).getByRole('listitem')).toHaveCount(2);
 	await expect(page.getByText('10시에 주간 회의가 있어요')).toBeHidden();
 	expect(fixture.marks).toEqual([]);
+});
+
+test('swiping right on mobile opens the session list from both the initial screen and an opened session without leaving the session', async ({ page }) => {
+	const fixture = new AgentStartedSessionFixture();
+	fixture.isBriefingUnread = false;
+	await page.setViewportSize({ width: 390, height: 844 });
+	await prepareWorkspaceLoading(page, fixture);
+	await page.route('http://127.0.0.1:56801/rest/v1/member?**', async (route) => {
+		if (route.request().url().includes('user_id=eq.')) return route.fallback();
+		await route.fulfill({ json: members });
+	});
+	await page.goto('/assistant');
+	await expect(page.locator('html[data-hydrated]')).toBeAttached();
+
+	const sessionDialog = page.getByRole('dialog', { name: '대화' });
+	await expect(page.getByText('무엇을 도와드릴까요?')).toBeVisible();
+	await swipeRightOn(page.getByText('무엇을 도와드릴까요?'), 16, 260);
+	await expect(sessionDialog).toBeVisible();
+
+	await sessionDialog.getByRole('button', { name: /견적서 정리해줘/ }).click();
+	await expect(sessionDialog).toBeHidden();
+	await expect(page.getByText('표로 정리했어요')).toBeVisible();
+	await expect(page).toHaveURL(/\/assistant\?session=question$/);
+
+	await swipeRightOn(page.getByText('표로 정리했어요'), 16, 260);
+	await expect(sessionDialog).toBeVisible();
+	await expect(page).toHaveURL(/\/assistant\?session=question$/);
+	await expect(page.getByText('표로 정리했어요')).toBeVisible();
 });

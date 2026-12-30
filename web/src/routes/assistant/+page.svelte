@@ -8,8 +8,11 @@
 	import { agentQuestion } from '$lib/messenger/agent-question.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { appShellText } from '$lib/i18n/app-shell-text';
+	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
+	import { handleBackSwipeInPage } from '$lib/components/page-back-swipe.svelte';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { pageComposer } from '$lib/components/page-composer.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, replaceState } from '$app/navigation';
 	import AgentSessionView from '$lib/components/agent-session-view.svelte';
@@ -22,8 +25,11 @@
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
 	import { sessionsOf, type AssistantSession } from './assistant-sessions';
+	import { SessionSheetSwipe } from './session-sheet-swipe.svelte';
 
 	const text = createPageText(channelText);
+	const isMobile = new IsMobile();
+	const sessionSheetSwipe = new SessionSheetSwipe();
 	const unknownSessionTitleWidths = ['w-4/5', 'w-3/5', 'w-2/3', 'w-1/2'];
 
 	let agentChannelID = $state<string | undefined>(undefined);
@@ -106,6 +112,12 @@
 	});
 
 	onMount(refreshSessions);
+	onDestroy(() => sessionSheetSwipe.destroy());
+
+	$effect(() => {
+		if (!isMobile.current) return;
+		return handleBackSwipeInPage();
+	});
 
 	const shellText = createPageText(appShellText);
 	const hasUnreadElsewhere = $derived(
@@ -172,7 +184,13 @@
 {/snippet}
 
 <Sheet.Root bind:open={isSessionSheetOpen}>
-	<SideSheet title={text.chatSessionsTitle} class="w-72">
+	<SideSheet
+		bind:ref={sessionSheetSwipe.sheetElement}
+		title={text.chatSessionsTitle}
+		style={sessionSheetSwipe.sheetStyle}
+		overlayProps={{ style: sessionSheetSwipe.overlayStyle }}
+		class="w-72"
+	>
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</SideSheet>
 </Sheet.Root>
@@ -182,7 +200,14 @@
 		<SidebarPrimaryAction label={text.newChat} onclick={() => chooseSession(null)} />
 		<div class="min-h-0 flex-1 overflow-y-auto">{@render sessionList()}</div>
 	</aside>
-	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+	<div
+		class="relative flex min-h-0 min-w-0 flex-1 flex-col"
+		use:followFingerSwipe={sessionSheetSwipe.swipeOptions({
+			open: () => (isSessionSheetOpen = true),
+			close: () => (isSessionSheetOpen = false),
+			disabled: !isMobile.current || isSessionSheetOpen
+		})}
+	>
 		<FloatingCircleButton label={text.openChatSessions} onclick={() => (isSessionSheetOpen = true)} class="top-[calc(var(--app-safe-top)+0.75rem)] left-3">
 			<MenuIcon />
 			{#if hasUnreadElsewhere}
