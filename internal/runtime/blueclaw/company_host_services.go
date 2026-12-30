@@ -275,7 +275,7 @@ func companyHostEmbeddingService(layout CompanyHostLayout) CompanyHostService {
 		Name:        EmbeddingServiceName,
 		Description: "internkim Embedding Server",
 		Command: []string{
-			layout.EmbeddingServerPath(),
+			layout.CommandPath(), "embedding", layout.EmbeddingServerPath(),
 			"-m", layout.EmbeddingModelPath(),
 			"--embeddings",
 			"--pooling", "mean",
