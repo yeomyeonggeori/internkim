@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 
@@ -14,7 +13,6 @@ import (
 const accessTokenRenewalMargin = 5 * time.Minute
 
 var (
-	errNotConnected       = errors.New("the requester has not connected this server")
 	errSecretsUnavailable = errors.New("this host cannot open secrets yet, so it makes no call that needs a sign-in")
 	errClientMissing      = errors.New("the company holds no OAuth client bound to this server's token endpoint")
 )
@@ -83,34 +81,25 @@ func (service Service) mintAccessToken(ctx context.Context, requesterEmail strin
 	if service.secrets == nil {
 		return externalplugin.AccessToken{}, errSecretsUnavailable
 	}
-	bindingTarget, errorValue := externalplugin.GrantBindingTarget(server.URL)
+	grant, errorValue := service.openGrant(ctx, requesterEmail, server)
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
-	}
-	binding := secretBinding{Kind: externalplugin.GrantBindingKind, Target: bindingTarget}
-	grant, errorValue := service.secrets.Open(ctx, theRequestersOwn(requesterEmail), server.Name, binding)
-	if errors.Is(errorValue, errSecretNotKept) {
-		return externalplugin.AccessToken{}, errNotConnected
-	}
-	if errorValue != nil {
-		return externalplugin.AccessToken{}, fmt.Errorf("opening %s's grant to %s: %w", requesterEmail, server.Name, errorValue)
-	}
-	refreshToken := grant.withheldFields[externalplugin.RefreshTokenFieldLabel]
-	if refreshToken == "" {
-		return externalplugin.AccessToken{}, errNotConnected
 	}
 	client, errorValue := service.oauthClientOf(ctx, requesterEmail, *server.Authorization)
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
 	}
-	minted, errorValue := externalplugin.RefreshAccessToken(ctx, service.pluginHTTPClient(), server.Authorization.TokenEndpoint, client, refreshToken, now)
+	if !grant.isRenewableThrough(client) {
+		return externalplugin.AccessToken{}, errClientReplaced
+	}
+	minted, errorValue := externalplugin.RefreshAccessToken(ctx, service.pluginHTTPClient(), server.Authorization.TokenEndpoint, client, grant.refreshToken, now)
 	if errors.Is(errorValue, externalplugin.ErrGrantRefused) {
 		return externalplugin.AccessToken{}, fmt.Errorf("%w: %w", errNotConnected, errorValue)
 	}
 	if errorValue != nil {
 		return externalplugin.AccessToken{}, errorValue
 	}
-	service.keepRotatedRefreshToken(ctx, requesterEmail, server.Name, binding, refreshToken, minted.RefreshToken)
+	service.keepRenewedGrant(ctx, requesterEmail, server, grant, grant.renewedThrough(client, minted))
 	return minted, nil
 }
 
@@ -134,14 +123,4 @@ func (service Service) oauthClientOf(ctx context.Context, requesterEmail string,
 		return externalplugin.OAuthClient{}, fmt.Errorf("reading the company's secret bound to %s: %w", bindingTarget, errorValue)
 	}
 	return client, nil
-}
-
-func (service Service) keepRotatedRefreshToken(ctx context.Context, requesterEmail string, serverName string, binding secretBinding, previous string, rotated string) {
-	if rotated == "" || rotated == previous {
-		return
-	}
-	secretFields := map[string]string{externalplugin.RefreshTokenFieldLabel: rotated}
-	if errorValue := service.secrets.Keep(ctx, theRequestersOwn(requesterEmail), serverName, binding, map[string]string{}, secretFields); errorValue != nil {
-		log.Printf("capability.external_grant_unkept: server=%s requester=%s error=%v", serverName, requesterEmail, errorValue)
-	}
 }

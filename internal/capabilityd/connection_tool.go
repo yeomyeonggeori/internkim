@@ -226,15 +226,11 @@ func (service Service) keepTheGrant(ctx context.Context, request capabilities.To
 	if code == "" {
 		return errors.New("the page ended done without the code the authorization server sent back, so nothing was kept")
 	}
-	binding, errorValue := grantBindingOf(consent.server)
-	if errorValue != nil {
-		return errorValue
-	}
 	refreshToken, errorValue := externalplugin.ExchangeCode(ctx, service.pluginHTTPClient(), consent.server.Authorization.TokenEndpoint, consent.client, code, consent.proofKey.Verifier, consent.redirectURI)
 	if errorValue != nil {
 		return errorValue
 	}
-	return service.secrets.Keep(ctx, theRequestersOwn(requesterKeyOf(request.Context)), consent.server.Name, binding, map[string]string{}, map[string]string{externalplugin.RefreshTokenFieldLabel: refreshToken})
+	return service.keepGrant(ctx, requesterKeyOf(request.Context), consent.server.installedServer, externalGrant{refreshToken: refreshToken, clientID: consent.client.ID})
 }
 
 func (service Service) invokeConnectionDeleteTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -249,30 +245,26 @@ func (service Service) invokeConnectionDeleteTool(ctx context.Context, request c
 	if refusal != nil {
 		return *refusal, nil
 	}
-	refreshToken, refusal := service.grantOf(ctx, request, server)
+	grant, refusal := service.grantOf(ctx, request, server)
 	if refusal != nil {
 		return *refusal, nil
 	}
-	result := service.revokeTheGrant(ctx, request, server, refreshToken)
+	result := service.revokeTheGrant(ctx, request, server, grant)
 	return service.deleteTheGrant(ctx, request, result)
 }
 
-func (service Service) grantOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (string, *capabilities.ToolInvokeResponse) {
-	binding, errorValue := grantBindingOf(server)
-	if errorValue != nil {
-		return "", connectionRefusal(request.ToolName, "server_unreadable", errorValue)
-	}
-	grant, errorValue := service.secrets.Open(ctx, theRequestersOwn(requesterKeyOf(request.Context)), server.Name, binding)
-	if errors.Is(errorValue, errSecretNotKept) {
-		return "", connectionRefusal(request.ToolName, "not_connected", fmt.Errorf("the requester has not connected %s, so there is nothing to disconnect", server.Name))
+func (service Service) grantOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (externalGrant, *capabilities.ToolInvokeResponse) {
+	grant, errorValue := service.openGrant(ctx, requesterKeyOf(request.Context), server.installedServer)
+	if errors.Is(errorValue, errNotConnected) {
+		return externalGrant{}, connectionRefusal(request.ToolName, "not_connected", fmt.Errorf("the requester has not connected %s, so there is nothing to disconnect", server.Name))
 	}
 	if errorValue != nil {
-		return "", connectionRefusal(request.ToolName, "grant_unreadable", errorValue)
+		return externalGrant{}, connectionRefusal(request.ToolName, "grant_unreadable", errorValue)
 	}
-	return grant.withheldFields[externalplugin.RefreshTokenFieldLabel], nil
+	return grant, nil
 }
 
-func (service Service) revokeTheGrant(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer, refreshToken string) connectionDeleteResult {
+func (service Service) revokeTheGrant(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer, grant externalGrant) connectionDeleteResult {
 	result := connectionDeleteResult{Server: server.Name, Revocation: revocationUnavailable}
 	if server.Authorization.RevocationEndpoint == "" {
 		return result
@@ -282,7 +274,7 @@ func (service Service) revokeTheGrant(ctx context.Context, request capabilities.
 		result.Revocation, result.RevocationRefusal = revocationRefused, refusal.Message
 		return result
 	}
-	if errorValue := externalplugin.RevokeToken(ctx, service.pluginHTTPClient(), server.Authorization.RevocationEndpoint, client, refreshToken); errorValue != nil {
+	if errorValue := externalplugin.RevokeToken(ctx, service.pluginHTTPClient(), server.Authorization.RevocationEndpoint, client, grant.refreshToken); errorValue != nil {
 		result.Revocation, result.RevocationRefusal = revocationRefused, errorValue.Error()
 		return result
 	}
@@ -322,14 +314,6 @@ func (service Service) forgetWhatTheServerAnswered(ctx context.Context, request 
 	}
 	result.Forgotten = forgotten
 	return result
-}
-
-func grantBindingOf(server connectableServer) (secretBinding, error) {
-	host, errorValue := externalplugin.GrantBindingTarget(server.URL)
-	if errorValue != nil {
-		return secretBinding{}, errorValue
-	}
-	return secretBinding{Kind: externalplugin.GrantBindingKind, Target: host}, nil
 }
 
 func connectionEndedResponse(toolName string, ended string, server string) (capabilities.ToolInvokeResponse, error) {
