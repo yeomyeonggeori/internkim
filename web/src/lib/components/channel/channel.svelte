@@ -706,6 +706,19 @@
 		return container.scrollHeight - container.clientHeight - Math.abs(container.scrollTop);
 	}
 
+	function nextAnimationFrame(): Promise<void> {
+		if (typeof requestAnimationFrame === 'undefined' || document.visibilityState !== 'visible') {
+			return Promise.resolve();
+		}
+		return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+	}
+
+	async function waitForPaint(): Promise<void> {
+		await tick();
+		await nextAnimationFrame();
+		await nextAnimationFrame();
+	}
+
 	async function loadOlderMessages() {
 		if (isLoadingOlder || !hasMoreBefore || !historyCursor) return;
 		const requestedChannelID = channelId;
@@ -733,6 +746,7 @@
 			}
 			olderMessages = [...fresh, ...olderMessages];
 			messages = [...fresh, ...messages];
+			await waitForPaint();
 		} finally {
 			if (isCurrentChannel(requestedChannelID, generation, messageCacheGeneration)) isLoadingOlder = false;
 		}
@@ -1543,14 +1557,14 @@
 		use:receivesFileDrag={threadFileDrag}
 	>
 	<ConversationFileDropOverlay visible={threadFileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
-	<div class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+	<div class="@container/conversation relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 		<div
 			bind:this={threadScroller}
 			data-page-scroll={isComposerOutsideOnPhone || undefined}
 			onscroll={handleThreadScroll}
 			use:dismissKeyboardOnScrollBack
 			use:chooseMessageOnClick={{ enabled: threadCapture.isCapturing, onChoose: threadCapture.choose }}
-			class={['@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]', isSessionView && 'max-sm:pt-(--session-top-inset,4rem) max-sm:[mask-image:linear-gradient(to_bottom,transparent,black_var(--session-top-inset,4rem))]']}
+			class={['isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-8 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]', isSessionView && 'max-sm:pt-(--session-top-inset,4rem) max-sm:[mask-image:linear-gradient(to_bottom,transparent,black_var(--session-top-inset,4rem))]']}
 		>
 			{#if openThreadRoot}
 				{@render typingRows(peopleTypingInThread, threadActivity)}
@@ -1616,7 +1630,7 @@
 	<ConversationFileDropOverlay visible={fileDrag.isOver} title={text.dropFilesTitle} description={text.dropFilesDescription} />
 	<div class="min-h-0 min-w-0 flex-1 overflow-hidden">
 		{#if isTimelineShown}
-			<div class="relative flex h-full flex-col">
+			<div class="@container/conversation relative flex h-full flex-col">
 				{#if isLoadingOlder}
 					<div class="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center">
 						<span
@@ -1634,7 +1648,7 @@
 					onscroll={handleViewportScroll}
 					use:dismissKeyboardOnScrollBack
 					use:chooseMessageOnClick={{ enabled: capture.isCapturing, onChoose: capture.choose }}
-					class="@container/conversation isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
+					class="isolate flex min-h-0 flex-1 flex-col-reverse gap-4 [&>:first-child]:mb-auto overflow-x-hidden overflow-y-auto overscroll-y-none px-4 pt-12 pb-[calc(var(--dock-height)+0.25rem)] [scrollbar-gutter:stable]"
 				>
 					{#if !isSessionView}
 						{@render typingRows(peopleShownTyping, activity)}
