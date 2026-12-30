@@ -53,7 +53,7 @@ type connectionDeleteResult struct {
 type connectionConsent struct {
 	handoffID   string
 	server      connectableServer
-	client      externalplugin.OAuthClient
+	client      signInClient
 	redirectURI string
 	proofKey    externalplugin.ProofKey
 }
@@ -168,14 +168,14 @@ func (consent connectionConsent) redirectRequirement() (redirectRequirement, err
 	return redirectRequirement{Plugin: consent.server.Plugin, Server: consent.server.Name, Host: endpoint.Hostname(), Scopes: consent.server.Scopes, AuthorizationURL: authorizationURL}, nil
 }
 
-func (service Service) clientOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (externalplugin.OAuthClient, *capabilities.ToolInvokeResponse) {
-	client, errorValue := service.oauthClientOf(ctx, requesterKeyOf(request.Context), *server.Authorization)
+func (service Service) clientOf(ctx context.Context, request capabilities.ToolInvokeRequest, server connectableServer) (signInClient, *capabilities.ToolInvokeResponse) {
+	client, errorValue := service.clientToConnectThrough(ctx, requesterKeyOf(request.Context), *server.Authorization)
 	if errors.Is(errorValue, errClientMissing) {
-		return externalplugin.OAuthClient{}, connectionRefusal(request.ToolName, "client_missing", fmt.Errorf(
+		return signInClient{}, connectionRefusal(request.ToolName, "client_missing", fmt.Errorf(
 			"%w, so %s cannot be connected yet: an administrator enters one as the plugin's setup skill says, as a company secret bound to that host", errorValue, server.Name))
 	}
 	if errorValue != nil {
-		return externalplugin.OAuthClient{}, connectionRefusal(request.ToolName, "client_unreadable", errorValue)
+		return signInClient{}, connectionRefusal(request.ToolName, "client_unreadable", errorValue)
 	}
 	return client, nil
 }
@@ -226,7 +226,7 @@ func (service Service) keepTheGrant(ctx context.Context, request capabilities.To
 	if code == "" {
 		return errors.New("the page ended done without the code the authorization server sent back, so nothing was kept")
 	}
-	refreshToken, errorValue := externalplugin.ExchangeCode(ctx, service.pluginHTTPClient(), consent.server.Authorization.TokenEndpoint, consent.client, code, consent.proofKey.Verifier, consent.redirectURI)
+	refreshToken, errorValue := externalplugin.ExchangeCode(ctx, consent.client.httpClient, consent.client.tokenEndpoint, consent.client.OAuthClient, code, consent.proofKey.Verifier, consent.redirectURI)
 	if errorValue != nil {
 		return errorValue
 	}
@@ -269,12 +269,12 @@ func (service Service) revokeTheGrant(ctx context.Context, request capabilities.
 	if server.Authorization.RevocationEndpoint == "" {
 		return result
 	}
-	client, refusal := service.clientOf(ctx, request, server)
-	if refusal != nil {
-		result.Revocation, result.RevocationRefusal = revocationRefused, refusal.Message
+	client, errorValue := service.clientThatRenews(ctx, requesterKeyOf(request.Context), *server.Authorization, grant)
+	if errorValue != nil {
+		result.Revocation, result.RevocationRefusal = revocationRefused, errorValue.Error()
 		return result
 	}
-	if errorValue := externalplugin.RevokeToken(ctx, service.pluginHTTPClient(), server.Authorization.RevocationEndpoint, client, grant.refreshToken); errorValue != nil {
+	if errorValue := externalplugin.RevokeToken(ctx, client.httpClient, client.revocationEndpoint, client.OAuthClient, grant.refreshToken); errorValue != nil {
 		result.Revocation, result.RevocationRefusal = revocationRefused, errorValue.Error()
 		return result
 	}

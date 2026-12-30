@@ -27,7 +27,7 @@ const pluginServerAuthorizationSchema = z.strictObject({
   tokenEndpoint: z.string().min(1),
   revocationEndpoint: z.string().min(1).optional(),
   clientSource: z.enum(PluginClientSource).describe(
-    "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+    "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, the server provides none, so a sign-in goes through the one an administrator entered or else the one internkim shares with every company.",
   ),
 });
 

@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -39,9 +40,27 @@ func (service Service) clientsFor(ctx context.Context, request capabilities.Tool
 				return nil, errorValue
 			}
 		}
-		clients[server.Server.Name] = keptOrProvisionedClient(*authorization, bindingTarget, keptBindings[bindingTarget])
+		client := keptOrProvisionedClient(*authorization, bindingTarget, keptBindings[bindingTarget])
+		if client.mustBeEntered() {
+			if client.isShared, errorValue = service.isAClientSharedFor(ctx, authorization.TokenEndpoint); errorValue != nil {
+				return nil, errorValue
+			}
+		}
+		clients[server.Server.Name] = client
 	}
 	return clients, nil
+}
+
+func (client serverClient) mustBeEntered() bool {
+	return client.source == clientSourceEntered && !client.isKept && !client.isShared
+}
+
+func (service Service) isAClientSharedFor(ctx context.Context, tokenEndpoint string) (bool, error) {
+	_, errorValue := service.sharedClientIDFor(ctx, tokenEndpoint)
+	if errors.Is(errorValue, errClientMissing) {
+		return false, nil
+	}
+	return errorValue == nil, errorValue
 }
 
 func keptOrProvisionedClient(authorization externalplugin.Authorization, bindingTarget string, isKept bool) serverClient {

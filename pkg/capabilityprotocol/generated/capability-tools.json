@@ -41788,7 +41788,7 @@
                       "type": "string"
                     },
                     "clientSource": {
-                      "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+                      "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, the server provides none, so a sign-in goes through the one an administrator entered or else the one internkim shares with every company.",
                       "enum": [
                         "metadata_document",
                         "registered",
@@ -43652,7 +43652,7 @@
                     "type": "string"
                   },
                   "clientSource": {
-                    "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+                    "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, the server provides none, so a sign-in goes through the one an administrator entered or else the one internkim shares with every company.",
                     "enum": [
                       "metadata_document",
                       "registered",
@@ -43788,7 +43788,7 @@
                       "type": "string"
                     },
                     "clientSource": {
-                      "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, an administrator entered one.",
+                      "description": "How this company's client at the authorization server came to be: metadata_document, the server reads the company's client metadata document; registered, the server registered one on request; entered, the server provides none, so a sign-in goes through the one an administrator entered or else the one internkim shares with every company.",
                       "enum": [
                         "metadata_document",
                         "registered",

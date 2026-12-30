@@ -69,6 +69,7 @@ const (
 	signInWithTheCompanysClientDocument    = "with the company's client document"
 	signInWithAClientTheCompanyKeeps       = "with a client the company keeps"
 	signInWithAClientRegisteredNow         = "with a client the company's computer registers on install"
+	signInWithTheSharedClient              = "with a client internkim shares with every company"
 	signInWithAClientAnAdministratorEnters = "with a client an administrator must enter after install"
 )
 
@@ -156,6 +157,8 @@ func (installation pluginInstallation) signInOf(server externalplugin.OfferedSer
 		return signInWithAClientTheCompanyKeeps
 	case client.needsRegistration:
 		return signInWithAClientRegisteredNow
+	case client.isShared:
+		return signInWithTheSharedClient
 	default:
 		return signInWithAClientAnAdministratorEnters
 	}
@@ -376,7 +379,7 @@ func (installation pluginInstallation) missingClients(appURL string) []missingCl
 	missing := []missingClient{}
 	for _, server := range installation.offered {
 		client, isProtected := installation.clients[server.Server.Name]
-		if !isProtected || client.source != clientSourceEntered || client.isKept {
+		if !isProtected || !client.mustBeEntered() {
 			continue
 		}
 		missing = append(missing, missingClient{

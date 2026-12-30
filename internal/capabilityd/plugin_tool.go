@@ -105,6 +105,7 @@ type serverClient struct {
 	source            string
 	bindingTarget     string
 	isKept            bool
+	isShared          bool
 	needsRegistration bool
 	registration      string
 }

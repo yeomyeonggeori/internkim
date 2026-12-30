@@ -35,6 +35,7 @@ type externalServerRig struct {
 	keeper   *recordingSecretKeeper
 	record   *recordStandIn
 	proxy    *httptest.Server
+	app      *sharingAppStandIn
 }
 
 func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript, isConnected bool) *externalServerRig {
@@ -51,15 +52,15 @@ func newExternalServerRig(t *testing.T, script externalplugintest.ProviderScript
 		pluginServerGetToolName: installedCalendarAnswer(t, provider),
 	}}
 	service := Service{
-		Configuration:      Configuration{ServiceTokenPath: aServiceTokenFile(t), CentralPlaneAppURL: pluginTestAppURL},
-		HTTPClient:         &http.Client{Transport: roundTripFunc(record.roundTrip)},
-		externalHTTPClient: provider.Server.Client(),
-		secrets:            keeper,
-		externalTokens:     &externalAccessTokens{},
+		Configuration:  Configuration{ServiceTokenPath: aServiceTokenFile(t)},
+		HTTPClient:     &http.Client{Transport: roundTripFunc(record.roundTrip)},
+		secrets:        keeper,
+		externalTokens: &externalAccessTokens{},
 	}
+	app := putASharingAppBefore(t, &service, provider)
 	proxy := httptest.NewServer(service.externalServerHandler())
 	t.Cleanup(proxy.Close)
-	rig := &externalServerRig{provider: provider, keeper: keeper, record: record, proxy: proxy}
+	rig := &externalServerRig{provider: provider, keeper: keeper, record: record, proxy: proxy, app: app}
 	if isConnected {
 		rig.keepAGrant(t, map[string]string{externalplugin.ClientIDFieldLabel: externalTestClientID}, externalTestRefreshToken)
 	}
@@ -356,6 +357,19 @@ func TestAGrantMadeThroughAReplacedClientIsToldToConnectAgainWithoutAskingThePro
 	}
 	if len(rig.provider.TokenRequests()) != 0 || len(rig.provider.ToolCalls()) != 0 {
 		t.Fatal("the provider was reached with a grant another client holds")
+	}
+}
+
+func TestAGrantMadeThroughTheSharedClientIsRenewedByItAfterTheCompanyEntersItsOwn(t *testing.T) {
+	rig := newExternalServerRig(t, externalplugintest.ProviderScript{AccessTokenLifetimeSeconds: anHourInSeconds}, false)
+	rig.app.shareAClient()
+	rig.keepAGrant(t, map[string]string{externalplugin.ClientIDFieldLabel: sharedTestClientID}, externalTestRefreshToken)
+
+	result := rig.callCreateEvent(t)
+
+	expected := []externalplugintest.TokenRequest{{RefreshToken: externalTestRefreshToken, ClientID: sharedTestClientID, ClientSecret: sharedTestClientSecret}}
+	if result.IsError || !reflect.DeepEqual(rig.provider.TokenRequests(), expected) {
+		t.Fatalf("answered %+v after the token endpoint saw %+v", result, rig.provider.TokenRequests())
 	}
 }
 

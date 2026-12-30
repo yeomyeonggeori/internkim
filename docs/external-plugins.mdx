@@ -210,22 +210,41 @@ way the review is asked again, as on install.
 Before anyone signs in, each server needs a client the authorization server
 recognises. The company's computer reads the server's protected resource
 metadata (RFC 9728) and then its authorization server's metadata (RFC 8414),
-and takes the first rung of this ladder that the metadata offers.
+and takes the first rung of this ladder that holds.
 
 1. `client_id_metadata_document_supported`: the client ID is
    `https://<zone>/oauth/client.json`, a document the web app serves. Nothing
    is kept.
 2. A `registration_endpoint`: the computer registers itself (RFC 7591) and
    keeps what comes back as a secret the company owns.
-3. Neither: `plugin_add` names the server under `clientMissing`, with the host of
-   the token endpoint and the redirect address the client must allow. The
+3. A client the company keeps, entered by an administrator.
+4. A client the deployment [shares](#shared-client) with every company.
+5. None of these: `plugin_add` names the server under `clientMissing`, with the
+   host of the token endpoint and the redirect address the client must allow. The
    plugin's setup skill walks the administrator through the provider's console
    and asks for the client with `secret_request`: owned by the company, bound to
    that host, the client ID readable and the client secret withheld.
 
-The runtime finds a server's client by that binding and nothing else, and reads
+The runtime finds a company's client by that binding and nothing else, and reads
 the ID from the readable field and the secret from the withheld one, whatever the
-fields are called. Google lands on the third rung.
+fields are called. Google offers neither of the first two rungs.
+
+### A client every company shares [#shared-client]
+
+`SHARED_OAUTH_CLIENTS` on the web app is a JSON list of clients, each with its
+`clientID`, `clientSecret`, `tokenEndpoint` and, when the provider has one,
+`revocationEndpoint`. A host reads their IDs from `/api/agent/oauth/clients`. A
+secret copied to every company's computer would be no secret, so it stays on the
+web app, and the host sends each code exchange, renewal and revocation to
+`/api/agent/oauth/token` or `/api/agent/oauth/revoke` with its own credential.
+The web app adds the secret, sends the request to the endpoint kept with the
+client, and returns the provider's answer.
+
+A person's tokens therefore pass through the web app's memory at sign-in and at
+each renewal, about once an hour while they are in use. They are neither stored
+nor logged. A company that wants them to pass nobody enters a client of its own,
+and people who connect after that go through it. Earlier connections keep
+renewing through the shared one until the person connects again.
 
 ## Signing a person in [#sign-in]
 
@@ -251,8 +270,9 @@ Each person connects their own account once.
    once more, exchanges the code, and seals the refresh token as that person's
    secret through `/api/agent/secret`.
 
-The central side sees a one-time code that is useless without the verifier,
-and a sealed token it cannot open. Every box of the company holds the company
+With the company's own client, the central side sees a one-time code that is
+useless without the verifier, and a sealed token it cannot open. A
+[shared client](#shared-client) adds the exchange and the renewals to that. Every box of the company holds the company
 key, so a consent begun on one box finishes on another or after a restart.
 
 Disconnecting is `connection_delete`. It calls the provider's revocation

@@ -102,6 +102,9 @@ wildcards.
   `/v1/responses`, charged in credits. Without them a model call answers `402`.
   The `model-gateway` edge function holds neither; its one secret is
   `INTERNKIM_APP_URL`, where it carries the calls of earlier hosts.
+- `SHARED_OAUTH_CLIENTS` lets every company on the deployment sign people in to a
+  provider through one [shared client](/external-plugins#shared-client). Without it
+  each company enters its own.
 - A company whose people use the Buzz desktop or phone app gives the gateway its
   messenger address, `<slug>.<zone>`, as a Workers route. That hostname belongs to
   the messenger and is not attached to Pages, because the relay answers paths under
