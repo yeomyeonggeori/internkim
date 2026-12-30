@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+command -v gitto >/dev/null 2>&1 || exit 1
+
+repository_root="$(cd "$(dirname "$0")/.." && pwd)"
+revision_file="$1"
+built_revision="$2"
+shift 2
+
+cd "$repository_root"
+gitto reuse --when "${revision_file#"$repository_root"/}" "$built_revision" "${@#"$repository_root"/}" 2>/dev/null

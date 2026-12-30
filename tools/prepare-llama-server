@@ -51,6 +51,9 @@ if [ -x "$server_directory/llama-server" ] && [ "$(cat "$revision_file" 2>/dev/n
   echo "llama-server artifact already up to date at $built_revision"
   exit 0
 fi
+if "$repository_root/tools/reuse-built-artifact" "$revision_file" "$built_revision" "$server_directory"; then
+  exit 0
+fi
 
 mkdir -p "$artifact_directory"
 if [ ! -d "$source_directory/.git" ]; then
@@ -84,8 +87,9 @@ container run --rm --platform "$container_platform" --memory 8G \
     cp -a build/bin/llama-server build/bin/lib*.so* /built/
   '
 
-rm -rf "$server_directory"
+rm -rf "$revision_file" "$server_directory"
 mv "$built_directory" "$server_directory"
 cp "$source_directory/LICENSE" "$server_directory/LICENSE"
 printf '%s\n' "$built_revision" > "$revision_file"
+rm -rf "$source_directory"
 echo "llama-server artifact prepared at $built_revision for $target"
