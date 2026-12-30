@@ -453,6 +453,10 @@ export const taskResultSchema = z.strictObject({
   canUpdate: z.boolean().optional(),
 });
 
+const taskAddResultSchema = taskResultSchema.extend({
+  children: z.array(taskResultSchema).describe('The tasks added under this one from childTitles, in the order given.').optional(),
+});
+
 const taskNoteDescription =
   "What the user said about the work beyond its title, in their own words: background, conditions, links. Never a restatement of the title, and never details the user did not give.";
 
@@ -460,7 +464,7 @@ const parentTaskHintDescription =
   'The task this one belongs under: its exact task ID or its exact CURRENT title as it appears in a task_list result. Never a new or intended title. Omit for work that stands on its own.';
 
 const taskTitleDescription =
-  "Concise noun-phrase title for the work itself, in the user's language. Keep the user's exact title when they give one, except for a status, due date or person written beside it: that goes in its own field, so 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.";
+  "Short noun phrase that says at a glance what the work is, in the user's language. Keep the user's exact title when they give one, except for what another field holds, such as a status, due date, person or list of parts written beside it: 'Quarterly report (done)' is titled 'Quarterly report'. Otherwise write one rather than reusing their sentence.";
 
 export const taskAddInputSchema = z.strictObject({
   title: z.string().describe(taskTitleDescription),
@@ -483,6 +487,9 @@ export const taskAddInputSchema = z.strictObject({
     .describe(`${describePersonHints('The people the task belongs to')} Omit it when the work is the requester\u2019s own, which is the usual case; the name the requester used to address you is not a participant.`)
     .optional(),
   parentTaskHint: z.string().max(256).describe(parentTaskHintDescription).optional(),
+  childTitles: z.array(z.string())
+    .describe('The parts of this work, when the user names them: each is added as a task of its own under this one, with the same business, type, status, dates and people. Write each as a short title. Never make up parts nobody named.')
+    .optional(),
   childTaskHints: z.array(z.string())
     .describe('Existing tasks to move under the new task, each an exact task ID or exact CURRENT title from a task_list result. Every one of them must stand on its own already; when any cannot move, the new task is not added either.')
     .optional(),
@@ -1018,12 +1025,12 @@ const taskToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'workspace_task',
     policyResource: 'tool:task_add',
     description: 'Create a new workspace task with typed task fields. Never ask the user to classify it: send the business when you know it, and the record decides whatever business, type and size is left out from the company definitions. Use this to add a todo or assignment for the requester or another team member. Use task_update for existing work.',
-    version: '8',
+    version: '9',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: taskAddInputSchema,
     inputIntentSchema: taskAddInputIntentSchema,
     result: {
-      schema: taskResultSchema,
+      schema: taskAddResultSchema,
       effects: [{
         objectType: 'task',
         effect: ResourceMutationEffect.Created,

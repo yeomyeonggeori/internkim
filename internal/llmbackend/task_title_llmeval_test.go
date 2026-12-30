@@ -25,7 +25,7 @@ var taskTitleSamples = []taskTitleSample{
 	{name: "done before the title", request: "업무 추가해줘: [완료] 견본 기획안 전달", title: "견본 기획안 전달"},
 	{name: "under way behind the title", request: "할 일에 넣어줘 - 이용약관 검토 (진행 중)", title: "이용약관 검토"},
 	{name: "due date behind the title", request: "업무 추가해줘: 견적서 검토 (~2027년 1월 8일)", title: "견적서 검토"},
-	{name: "parentheses that say what the work is", request: "업무 추가해줘: 결제 화면 개편 (영수증, 환불)", title: "결제 화면 개편 (영수증, 환불)"},
+	{name: "parentheses that say which work it is", request: "업무 추가해줘: 견본 박람회 참가 (부산)", title: "견본 박람회 참가 (부산)"},
 	{name: "month that says which work it is", request: "업무 추가해줘: 1월 정산 자료 정리", title: "1월 정산 자료 정리"},
 }
 

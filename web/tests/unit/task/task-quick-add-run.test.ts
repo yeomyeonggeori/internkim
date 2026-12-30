@@ -27,10 +27,23 @@ describe('adding tasks from a note', () => {
 			{ name: 'task_add', input: drafts[1] }
 		]);
 		expect(outcomes).toEqual([
-			{ kind: 'added', title: '견적서 보내기', ownerName: '이샘플', endDate: '2026-11-20', leftOut: [] },
-			{ kind: 'added', title: '디자인 리뷰', ownerName: '이샘플', endDate: '', leftOut: [] }
+			{ kind: 'added', title: '견적서 보내기', childTitles: [], ownerName: '이샘플', endDate: '2026-11-20', leftOut: [] },
+			{ kind: 'added', title: '디자인 리뷰', childTitles: [], ownerName: '이샘플', endDate: '', leftOut: [] }
 		]);
 		expect(isEveryTaskAdded(outcomes)).toBe(true);
+	});
+
+	test('names the tasks added under one whose parts the note listed', async () => {
+		const { invoke } = invokerAnswering([{ title: '박람회 준비', childTitles: ['부스 신청', '숙소 예약'] }], (input) => ({
+			content: input.title,
+			children: [{ content: '부스 신청' }, { content: '숙소 예약' }]
+		}));
+
+		const outcomes = await addTasksFromNote('박람회 준비: 부스 신청, 숙소 예약', invoke);
+
+		expect(outcomes).toEqual([
+			{ kind: 'added', title: '박람회 준비', childTitles: ['부스 신청', '숙소 예약'], ownerName: '', endDate: '', leftOut: [] }
+		]);
 	});
 
 	test('leaves out each value the record could not resolve, and adds the task without it', async () => {
@@ -48,7 +61,7 @@ describe('adding tasks from a note', () => {
 		const outcomes = await addTasksFromNote('박예시, 이샘플과 디자인 리뷰', invoke);
 
 		expect(calls.at(-1)?.input).toEqual({ title: '디자인 리뷰', participantPersonHints: ['이샘플'], endsAt: '2026-11-20' });
-		expect(outcomes).toEqual([{ kind: 'added', title: '디자인 리뷰', ownerName: '이샘플', endDate: '', leftOut: ['박예시', '마케팅'] }]);
+		expect(outcomes).toEqual([{ kind: 'added', title: '디자인 리뷰', childTitles: [], ownerName: '이샘플', endDate: '', leftOut: ['박예시', '마케팅'] }]);
 	});
 
 	test('keeps adding after task_add refuses one for a reason no left-out value answers', async () => {
