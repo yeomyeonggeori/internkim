@@ -14,6 +14,8 @@ const (
 	companyHostNoLoginShell = "/usr/sbin/nologin"
 )
 
+var gpuDeviceGroups = []string{"video", "render"}
+
 // CompanyHostServiceAccount is one unprivileged account the bundle runs a
 // service as. The relay has its own because it outlives the agent, the
 // embedding server needs neither the agent's identity nor its files, and the
@@ -49,6 +51,9 @@ func CompanyHostSysusersFile() string {
 		lines = append(lines, fmt.Sprintf("u %s - %q %s %s", account.Name, account.Description, homePath, companyHostNoLoginShell))
 	}
 	lines = append(lines, fmt.Sprintf("g %s -", CompanyHostAdministratorGroup))
+	for _, group := range gpuDeviceGroups {
+		lines = append(lines, fmt.Sprintf("m %s %s", SpeechUserName, group))
+	}
 	return strings.Join(append(lines, ""), "\n")
 }
 
