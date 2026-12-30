@@ -112,3 +112,17 @@ test('the working line above the composer shows only while the bubble is scrolle
 	await page.mouse.wheel(0, 3000);
 	await expect(line).toBeHidden();
 });
+
+test('a request from the Intern Kim tab stays in that tab after leaving an open channel', async ({ page }) => {
+	const messages: object[] = [];
+	await openConversation(page, '/messenger?channel=channel-agent', 'group', messages);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(page.getByRole('combobox', { name: '메시지 보내기' })).toBeVisible();
+
+	await page.getByRole('navigation').getByRole('link', { name: '김인턴', exact: true }).click();
+	await expect(page).toHaveURL(/\/assistant/);
+	await send(page, '다음 주 일정 정리해줘');
+
+	await expect(page.getByRole('paragraph').filter({ hasText: '다음 주 일정 정리해줘' })).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+});
