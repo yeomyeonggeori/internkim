@@ -987,6 +987,10 @@
 		isSessionView && hasLoadedOnce && !visibleMessages.some((message) => message.id === sessionRootID) ? sessionRootID : null
 	);
 	const isSessionLoading = $derived(!hasLoadedOnce || (sessionRootID !== null && sessionRootIDBeingRead === sessionRootID));
+	const hasNothingButFailure = $derived(loadFailed && shownMessages.length === 0);
+	const isSessionGreetingShown = $derived(
+		isSessionView && (hasLoadedOnce ? !isSessionLoading && !hasNothingButFailure && timeline.length === 0 : !sessionRootID)
+	);
 	const isTimelineShown = $derived(
 		hasLoadedOnce && shownMessages.length > 0 && !(isSessionView && (isSessionLoading || timeline.length === 0))
 	);
@@ -1671,18 +1675,16 @@
 			</div>
 		{:else}
 			<div class="h-full" data-page-scroll={isComposerOutsideOnPhone || undefined}>
-				{#if isSessionView && !hasLoadedOnce && !sessionRootID}
+				{#if isSessionGreetingShown}
 					{@render sessionGreeting()}
 				{:else if isSessionView && isSessionLoading}
 					<SessionLoadingSkeleton label={text.loadingMessages} />
 				{:else if !hasLoadedOnce}
 					<ChannelLoadingSkeleton label={text.loadingMessages} {showSenderNames} />
-				{:else if loadFailed && shownMessages.length === 0 && isOfflineNoticeShown}
+				{:else if hasNothingButFailure && isOfflineNoticeShown}
 					<div class="h-full"></div>
-				{:else if loadFailed && shownMessages.length === 0}
+				{:else if hasNothingButFailure}
 					<ChannelLoadFailure class="h-full pb-[var(--dock-height)]" title={text.loadMessagesFailed} retry={loadConversation} />
-				{:else if isSessionView && timeline.length === 0}
-					{@render sessionGreeting()}
 				{:else}
 					<Empty.Root class="h-full pb-[var(--dock-height)]">
 						<Empty.Header>

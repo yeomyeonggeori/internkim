@@ -3,7 +3,6 @@ import type { MessageEditTarget } from '$lib/components/channel/composer-message
 import type { EditOutcome } from '$lib/components/channel/message-edit';
 import type { MentionPerson } from '$lib/messenger/mention-candidates';
 import type { DraftMentions } from '$lib/messenger/mention-draft';
-import { untrack } from 'svelte';
 
 export type ComposerDirection = {
 	placeholder: string;
@@ -24,6 +23,7 @@ export type ComposerDirection = {
 };
 
 class PageComposer {
+	#registered: readonly ComposerDirection[] = [];
 	#direction = $state.raw<ComposerDirection | undefined>(undefined);
 
 	get direction(): ComposerDirection | undefined {
@@ -31,10 +31,13 @@ class PageComposer {
 	}
 
 	direct(direction: ComposerDirection): () => void {
-		this.#direction = direction;
-		return () => {
-			if (untrack(() => this.#direction) === direction) this.#direction = undefined;
-		};
+		this.#keep([...this.#registered, direction]);
+		return () => this.#keep(this.#registered.filter((other) => other !== direction));
+	}
+
+	#keep(registered: readonly ComposerDirection[]): void {
+		this.#registered = registered;
+		this.#direction = registered.at(-1);
 	}
 }
 
