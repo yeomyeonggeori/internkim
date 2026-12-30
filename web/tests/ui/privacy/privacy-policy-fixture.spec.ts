@@ -21,16 +21,16 @@ test('the policy arrives from the server already in the language the visitor rea
 	const englishHeading = /<h1[^>]*>(?:<!--[^>]*-->)*Privacy policy(?:<!--[^>]*-->)*<\/h1>/;
 	const koreanHeading = /<h1[^>]*>(?:<!--[^>]*-->)*개인정보처리방침(?:<!--[^>]*-->)*<\/h1>/;
 	const context = await browser.newContext({ baseURL, javaScriptEnabled: false, locale: 'en-US' });
+	const page = await context.newPage();
+	const servedPolicy = async () => (await page.goto('/privacy'))?.text();
 	try {
-		const englishBrowser = await context.request.get('/privacy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
-		const englishHtml = await englishBrowser.text();
+		const englishHtml = await servedPolicy();
 		expect(englishHtml).toContain('<html lang="en">');
 		expect(englishHtml).toMatch(englishHeading);
 		expect(englishHtml).not.toMatch(koreanHeading);
 
 		await context.addCookies([{ name: 'internkim.locale', value: 'ko', url: baseURL ?? '' }]);
-		const chosenKorean = await context.request.get('/privacy', { headers: { 'accept-language': 'en-US,en;q=0.9' } });
-		const koreanHtml = await chosenKorean.text();
+		const koreanHtml = await servedPolicy();
 		expect(koreanHtml).toContain('<html lang="ko">');
 		expect(koreanHtml).toMatch(koreanHeading);
 		expect(koreanHtml).not.toMatch(englishHeading);
