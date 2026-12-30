@@ -81,9 +81,15 @@ func TestTheWALFollowerFollowsAgainInsideItsProcessAfterAStreamFails(t *testing.
 	following, stop := context.WithCancel(context.Background())
 	attempts := make(chan time.Time, 3)
 	stopped := make(chan error, 1)
+	failuresLeft := 2
 	go func() {
-		stopped <- followAgainUntilStopped(following, func(context.Context, func()) error {
+		stopped <- followAgainUntilStopped(following, func(attempt context.Context, _ func()) error {
 			attempts <- time.Now()
+			if failuresLeft == 0 {
+				<-attempt.Done()
+				return attempt.Err()
+			}
+			failuresLeft--
 			return errors.New("the company database ended the WAL stream")
 		})
 	}()
