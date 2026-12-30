@@ -31,6 +31,7 @@ for (const viewport of [{ width: 320, height: 760 }, { width: 568, height: 320 }
 			await page.locator('[data-messenger-channel-list]').getByRole('button', { name: '모바일 화면에서 긴 채널 이름도 안전하게 표시하는 대화', exact: true }).click();
 			await expect(page.locator('[data-messenger-channel-list]')).toBeHidden();
 			if (viewport.width === narrowestWidth) {
+				await copyTheMessage(page);
 				await page.getByRole('combobox', { name: '메시지 보내기' }).focus();
 				await page.evaluate(() => {
 					const viewport = window.visualViewport!;
@@ -413,7 +414,8 @@ test.describe('the keyboard on a touch screen', () => {
 		await composer.tap();
 		await page.keyboard.type('옆을 눌렀다');
 		const sendButton = page.getByRole('button', { name: '보내기', exact: true });
-		await expect(sendButton).toBeVisible();
+		await expect(page.getByRole('navigation', { name: '앱' })).toBeHidden();
+		await sendButton.tap({ trial: true });
 		const button = await sendButton.boundingBox();
 		if (!button) throw new Error('the send button is not on screen');
 		const centerX = button.x + button.width / 2;

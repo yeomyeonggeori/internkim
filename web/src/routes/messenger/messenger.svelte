@@ -538,7 +538,7 @@
 
 	function selectInitialChannel(isListSettled = true) {
 		if (isDestroyed) return;
-		const hasRequestedChannel = page.url.searchParams.has('channel');
+		const hasRequestedChannel = new URL(location.href).searchParams.has('channel');
 		if (isSinglePane && isShowingChannelListOnPhone && !hasRequestedChannel) return;
 		const initial = initialChannelOf({
 			url: page.url,
