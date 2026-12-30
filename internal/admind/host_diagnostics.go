@@ -14,13 +14,13 @@ func (service *Service) hostDiagnosticReaders(viewerEmail string) map[string]htt
 			service.proxyScopedTaskDetail(writer, request, viewerEmail, true)
 		},
 		"model_call": func(writer http.ResponseWriter, request *http.Request) {
-			service.proxyAdminOnlyRunsRead(writer, request, true, "/admin/api/run/llm-call", "id")
+			service.proxyAdminOnlyRunsRead(writer, request, viewerEmail, true, "/admin/api/run/llm-call", "id")
 		},
 		"turn_input": func(writer http.ResponseWriter, request *http.Request) {
-			service.proxyAdminOnlyRunsRead(writer, request, true, "/admin/api/run/turn-input", "id")
+			service.proxyAdminOnlyRunsRead(writer, request, viewerEmail, true, "/admin/api/run/turn-input", "id")
 		},
 		"inbound": func(writer http.ResponseWriter, request *http.Request) {
-			service.proxyAdminOnlyRunsRead(writer, request, true, "/admin/api/connector/events", "conversationID", "messageID", "limit")
+			service.proxyAdminOnlyRunsRead(writer, request, viewerEmail, true, "/admin/api/connector/events", "conversationID", "messageID", "limit")
 		},
 		"service_logs": service.writeServiceLogs,
 		"requests": func(writer http.ResponseWriter, _ *http.Request) {

@@ -200,6 +200,8 @@ describe('canonical capability tools', () => {
       'event_list',
       'event_update',
       'host_diagnostics_get',
+      'host_run_content_decide',
+      'host_run_content_request',
       'host_run_stop',
       'host_session_stop',
       'host_update',

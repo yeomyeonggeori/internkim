@@ -236,6 +236,28 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"nextRunAt":"2026-09-21T00:00:00Z"`)
 			},
 		},
+		"host_run_content_request": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"taskRunID":"run-1","state":"requested","isChanged":true,"requesterEmail":"member@example.com","readerEmail":"admin@example.com"}`),
+			},
+			input: `{"taskRunID":"run-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"state":"requested"`)
+			},
+		},
+		"host_run_content_decide": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"taskRunID":"run-1","state":"shared","isChanged":true,"requesterEmail":"member@example.com","readerEmail":"admin@example.com"}`),
+			},
+			input: `{"taskRunID":"run-1","readerPersonID":"person-2","isShared":true}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"state":"shared"`)
+			},
+		},
 		"host_run_stop": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{

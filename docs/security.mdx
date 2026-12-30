@@ -58,8 +58,9 @@ this requester and this exact call, and that it was granted. A call a member mad
 through the public API is redeemed by `internkim-admind`, which recorded it after
 authenticating that member (`internal/capabilityd/TRUST_BOUNDARY.md`).
 
-What a plugin's server answers a person stays in the 14-day task log like any
-tool result, until the person disconnects the server. `connection_delete` then
+What a plugin's server answers a person stays in the record of their run like
+any tool result, for the days given below, or until the person disconnects the
+server. `connection_delete` then
 also forgets the tool calls, summaries and model requests of every run that
 called it, and no memory or learned skill is drawn from them meanwhile.
 [External plugins](/external-plugins#retention) says what is kept where.
@@ -126,8 +127,17 @@ What this leaves open:
   each provider keeps requests under its own policy.
 - On the company's computer, the agent's run ledger (`task_event`) and its
   record of model calls keep tool inputs and model exchanges before masking.
-  Finished runs are deleted after 14 days, and model calls outside a run after
-  30. An administrator can read every run's ledger and model calls.
+  Three days after a run completes, that is deleted and a summary stays: the
+  request, the answer, the tools used, the files they named and the cost. A run
+  that failed or was stopped keeps everything. Every run is deleted after 14
+  days, and so are model calls outside a run. The copy of a message the agent
+  received is emptied after 14 days too; the message in the messenger stays.
+- An administrator sees of another person's run who asked, when, how it ended,
+  which tools it used and what it cost. Reading the rest takes that person's
+  agreement, run by run: the administrator asks on the run's page, the agent asks
+  the person in a direct message with buttons, and the run records the answer.
+  They can take it back on their own run's page. Root on the company's computer
+  can open the database without asking.
 
 ## Keys and credentials [#keys]
 
