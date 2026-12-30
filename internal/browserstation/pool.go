@@ -26,7 +26,7 @@ type Pool struct {
 	ShowWindows         func(ctx context.Context, running browser.DeviceBrowser) error
 	HideWindows         func(ctx context.Context, running browser.DeviceBrowser) error
 
-	KeepFileChoosersClosed func(ctx context.Context, running browser.DeviceBrowser) (fileChoosers, error)
+	AttendPages func(ctx context.Context, running browser.DeviceBrowser) (attendedPages, error)
 }
 
 func (pool Pool) RuntimeOf(ctx context.Context, requester string) (browser.AgentBrowserRuntime, error) {
@@ -70,6 +70,8 @@ func (pool Pool) Answer(ctx context.Context, request Request) (Answer, error) {
 	if errorValue != nil {
 		return Answer{}, errorValue
 	}
+	endCall := pool.Desks.of(request.Requester).beginACall()
+	defer endCall()
 	answer := pool.runCommands(ctx, request, running)
 	pool.keepOutOfTheWay(ctx, request.Requester, running)
 	return answer, nil
@@ -80,9 +82,9 @@ func (pool Pool) runCommands(ctx context.Context, request Request, running brows
 	if errorValue != nil {
 		return Answer{Run: commandline.Run{Planned: len(request.Commands), Interruption: errorValue}}
 	}
-	choosers := pool.keepFileChoosersClosed(ctx, request, running)
-	defer choosers.Close()
-	return Station{Runtime: pool.runtimeOf(running), Desk: pool.Desks.of(request.Requester), Files: files, Choosers: choosers}.Answer(ctx, request)
+	pages := pool.attendPages(ctx, running)
+	defer pages.Close()
+	return Station{Runtime: pool.runtimeOf(running), Desk: pool.Desks.of(request.Requester), Files: files, Pages: pages}.Answer(ctx, request)
 }
 
 func (pool Pool) keepOutOfTheWay(ctx context.Context, requester string, running browser.DeviceBrowser) {

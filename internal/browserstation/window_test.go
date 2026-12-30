@@ -2,6 +2,7 @@ package browserstation
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -76,6 +77,43 @@ func TestAWindowedBrowserIsPutAwayAfterTheAgentsCommandsButNotWhileTheRequesterH
 
 	if !equalEvents(record.events, []string{"hide"}) {
 		t.Fatalf("the window went %v, want it hidden once, after the command nobody held", record.events)
+	}
+}
+
+type pagesWhoseEndIsRecorded struct {
+	recordedPages
+	record *windowRecord
+}
+
+func (pages *pagesWhoseEndIsRecorded) Close() {
+	pages.record.events = append(pages.record.events, "leave the pages")
+}
+
+func TestABrowserTakenInTheMiddleOfACallIsShownOnlyOnceThatCallHasLetItGo(t *testing.T) {
+	record := &windowRecord{}
+	pool := windowedPool(t, record)
+	pool.AttendPages = func(context.Context, browser.DeviceBrowser) (attendedPages, error) {
+		return &pagesWhoseEndIsRecorded{record: record}, nil
+	}
+	requester := "sample@example.com"
+	handed := make(chan struct{})
+	pool.Runner = &recordedRunner{answer: func([]string) string {
+		go func() {
+			_, _ = pool.Answer(context.Background(), Request{Requester: requester, Kind: KindHandOver, HeldUntil: time.Now().Add(time.Minute)})
+			close(handed)
+		}()
+		time.Sleep(50 * time.Millisecond)
+		return succeeded
+	}}
+
+	taken, errorValue := pool.Answer(context.Background(), Request{Requester: requester, Kind: commandline.KindAct, Commands: [][]string{{"click", "@e1"}, {"click", "@e2"}}})
+	<-handed
+
+	if errorValue != nil || !errors.Is(taken.Run.Interruption, ErrInTheRequestersHands) {
+		t.Fatalf("the interrupted call answered %+v, %v", taken, errorValue)
+	}
+	if want := []string{"leave the pages", "hide", "show", "read the shown page"}; !equalEvents(record.events, want) {
+		t.Fatalf("the window went %v, want %v", record.events, want)
 	}
 }
 

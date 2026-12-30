@@ -80,15 +80,11 @@ func windowStatesOf(ctx context.Context, t *testing.T, opened DeviceBrowser) str
 	}
 	states := []string{}
 	for _, windowID := range windows {
-		answer, errorValue := connection.browserCall(ctx, "Browser.getWindowBounds", map[string]any{"windowId": windowID})
+		state, errorValue := windowStateOf(ctx, connection, windowID)
 		if errorValue != nil {
 			t.Fatal(errorValue)
 		}
-		for _, state := range []string{windowMinimized, windowNormal, "maximized", "fullscreen"} {
-			if strings.Contains(string(answer), `"windowState":"`+state+`"`) {
-				states = append(states, state)
-			}
-		}
+		states = append(states, state)
 	}
 	return strings.Join(states, ",")
 }

@@ -87,7 +87,7 @@ func TestTheStationRunsARequestersBrowserAndClosesItWhenItsInputEnds(t *testing.
 
 func agentBrowserSessionProcess(t *testing.T, home string) *os.Process {
 	t.Helper()
-	written, errorValue := os.ReadFile(filepath.Join(home, ".agent-browser", stationSession()+".pid"))
+	written, errorValue := os.ReadFile(filepath.Join(home, stationSession()+".pid"))
 	if errorValue != nil {
 		t.Fatalf("agent-browser keeps no session for the requester: %v", errorValue)
 	}
@@ -111,7 +111,7 @@ func startStation(t *testing.T, home string, arguments ...string) *runningStatio
 		t.Fatalf("the station did not build: %v\n%s", errorValue, built)
 	}
 	command := exec.Command(program, arguments...)
-	command.Env = append(os.Environ(), "HOME="+home)
+	command.Env = append(os.Environ(), "AGENT_BROWSER_SOCKET_DIR="+home)
 	input, _ := command.StdinPipe()
 	output, _ := command.StdoutPipe()
 	logs := &strings.Builder{}
@@ -182,7 +182,7 @@ func freeLocalPort(t *testing.T) int {
 
 func closeAgentBrowserSession(home string, agentBrowserPath string) {
 	command := exec.Command(agentBrowserPath, "--session", stationSession(), "close")
-	command.Env = append(os.Environ(), "HOME="+home)
+	command.Env = append(os.Environ(), "AGENT_BROWSER_SOCKET_DIR="+home)
 	_ = command.Run()
 }
 
@@ -240,7 +240,8 @@ func TestTheStationPutsFilesInAPageWithoutAFileChooserEverShowing(t *testing.T) 
 				t.Errorf("a click that opened a file chooser answered:\n%s\n%s", clicked.Run.Output(), station.logs)
 			}
 
-			confirmed := station.ask(t, browserstation.Request{RequestID: "request-3", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"click", "#asks"}, {"dialog", "accept"}, {"get", "text", "#got"}}})
+			station.ask(t, browserstation.Request{RequestID: "request-3", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"click", "#asks"}}})
+			confirmed := station.ask(t, browserstation.Request{RequestID: "request-4", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"dialog", "accept"}, {"get", "text", "#got"}}})
 			if !strings.Contains(confirmed.Run.Output(), "confirmed true;") {
 				t.Errorf("a page that asked for confirmation answered:\n%s\n%s", confirmed.Run.Output(), station.logs)
 			}
@@ -272,5 +273,32 @@ func TestTheStationRunsARequestersChromeOutOfTheWayAndHandsItsWindowOver(t *test
 	}
 	if taken.Error != "" || taken.Page == nil || taken.Page.URL != handed.Page.URL {
 		t.Fatalf("taking back answered %+v\n%s", taken, station.logs)
+	}
+}
+
+const pageThatCountsClicks = `<!doctype html><title>counts clicks</title><button id="counted">Next</button><p id="count">0</p>
+<script>document.getElementById('counted').onclick = () => { document.getElementById('count').textContent = Number(document.getElementById('count').textContent) + 1; };</script>`
+
+func TestAClickReachesAPageOpenedInTheRequestersMinimizedChrome(t *testing.T) {
+	chromePath, agentBrowserPath := os.Getenv("INTERNKIM_TEST_CHROME"), os.Getenv("INTERNKIM_AGENT_BROWSER_PATH")
+	if chromePath == "" || agentBrowserPath == "" {
+		t.Skip("INTERNKIM_TEST_CHROME and INTERNKIM_AGENT_BROWSER_PATH name the Chrome and agent-browser the station runs")
+	}
+	site := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/html")
+		_, _ = writer.Write([]byte(pageThatCountsClicks))
+	}))
+	defer site.Close()
+	home := shortHome(t)
+	station := startStation(t, home, "--state-directory", filepath.Join(home, "browsers"), "--moli", "unused", "--chrome", chromePath, "--agent-browser", agentBrowserPath, "--first-port", strconv.Itoa(freeLocalPort(t)))
+	t.Cleanup(func() { closeAgentBrowserSession(home, agentBrowserPath) })
+
+	for _, visit := range []string{"first", "second"} {
+		station.ask(t, browserstation.Request{RequestID: visit, Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"open", site.URL + "/" + visit}, {"click", "#counted"}}})
+		read := station.ask(t, browserstation.Request{RequestID: visit + "-read", Requester: stationRequester, Kind: commandline.KindAct, Commands: [][]string{{"click", "#counted"}, {"get", "text", "#count"}}})
+
+		if steps := read.Run.Steps; len(steps) != 2 || !strings.Contains(steps[1].Answer.Output, `"text":"2"`) {
+			t.Errorf("the %s page counted other than two clicks:\n%s\n%s", visit, read.Run.Output(), station.logs)
+		}
 	}
 }

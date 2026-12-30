@@ -13,8 +13,12 @@ const (
 	windowNormal    = "normal"
 )
 
-const longestWaitForAShownPage = 3 * time.Second
-const shownPagePollInterval = 100 * time.Millisecond
+const (
+	longestWaitForAShownPage = 3 * time.Second
+	shownPagePollInterval    = 100 * time.Millisecond
+	longestWaitForAWindow    = 3 * time.Second
+	windowPollInterval       = 50 * time.Millisecond
+)
 
 type browserLevelCaller interface {
 	browserCall(ctx context.Context, method string, parameters map[string]any) (json.RawMessage, error)
@@ -59,8 +63,35 @@ func setEveryWindow(ctx context.Context, caller browserLevelCaller, state string
 		if _, errorValue := caller.browserCall(ctx, "Browser.setWindowBounds", bounds); errorValue != nil {
 			return errorValue
 		}
+		waitUntilTheWindowIs(ctx, caller, windowID, state)
 	}
 	return nil
+}
+
+// Chrome 159 on macOS answers a restore before its half-second animation, and macOS ignores a minimize sent during it.
+func waitUntilTheWindowIs(ctx context.Context, caller browserLevelCaller, windowID int64, state string) {
+	settling, stopWaiting := context.WithTimeout(ctx, longestWaitForAWindow)
+	defer stopWaiting()
+	for {
+		current, errorValue := windowStateOf(settling, caller, windowID)
+		if errorValue != nil || current == state || sleepOrDone(settling, windowPollInterval) != nil {
+			return
+		}
+	}
+}
+
+func windowStateOf(ctx context.Context, caller browserLevelCaller, windowID int64) (string, error) {
+	answer, errorValue := caller.browserCall(ctx, "Browser.getWindowBounds", map[string]any{"windowId": windowID})
+	if errorValue != nil {
+		return "", errorValue
+	}
+	var window struct {
+		Bounds struct {
+			WindowState string `json:"windowState"`
+		} `json:"bounds"`
+	}
+	errorValue = json.Unmarshal(answer, &window)
+	return window.Bounds.WindowState, errorValue
 }
 
 func windowsOf(ctx context.Context, caller browserLevelCaller) ([]int64, error) {

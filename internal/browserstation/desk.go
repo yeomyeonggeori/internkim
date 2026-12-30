@@ -11,8 +11,8 @@ import (
 var ErrInTheRequestersHands = errors.New("the requester took this browser into their own hands, so this command and the ones after it were not run")
 
 const (
-	longestWaitForACommand = 15 * time.Second
-	commandPollInterval    = 20 * time.Millisecond
+	longestWaitForCalls = 15 * time.Second
+	callsPollInterval   = 20 * time.Millisecond
 )
 
 type Desks struct {
@@ -21,6 +21,7 @@ type Desks struct {
 }
 
 type desk struct {
+	calls sync.RWMutex
 	turn  sync.Mutex
 	mutex sync.Mutex
 
@@ -55,6 +56,11 @@ func newDesk() *desk {
 	return &desk{frames: frameCorners{current: &box{}}}
 }
 
+func (desk *desk) beginACall() func() {
+	desk.calls.RLock()
+	return desk.calls.RUnlock
+}
+
 func (desk *desk) takeATurn(timesTakenBefore int) (func(), error) {
 	desk.turn.Lock()
 	if desk.timesTakenSoFar() != timesTakenBefore {
@@ -66,9 +72,9 @@ func (desk *desk) takeATurn(timesTakenBefore int) (func(), error) {
 
 func (desk *desk) handOver(ctx context.Context) {
 	desk.interruptTheCallsUnderWay()
-	waiting, stopWaiting := context.WithTimeout(ctx, longestWaitForACommand)
+	waiting, stopWaiting := context.WithTimeout(ctx, longestWaitForCalls)
 	defer stopWaiting()
-	desk.waitForTheCommandUnderWay(waiting)
+	desk.waitForTheInterruptedCalls(waiting)
 }
 
 func (desk *desk) interruptTheCallsUnderWay() {
@@ -77,15 +83,15 @@ func (desk *desk) interruptTheCallsUnderWay() {
 	desk.timesTaken++
 }
 
-func (desk *desk) waitForTheCommandUnderWay(ctx context.Context) {
-	for !desk.turn.TryLock() {
+func (desk *desk) waitForTheInterruptedCalls(ctx context.Context) {
+	for !desk.calls.TryLock() {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(commandPollInterval):
+		case <-time.After(callsPollInterval):
 		}
 	}
-	desk.turn.Unlock()
+	desk.calls.Unlock()
 }
 
 func (desk *desk) timesTakenSoFar() int {
