@@ -1,7 +1,7 @@
 import { invokeTool } from '$lib/public-api-call';
 import type { DataRoomDocument } from '$lib/data-room/browser';
-import { dataRoomCompanySchema, type DataRoomCompany } from '$lib/data-room/company';
-import { dataRoomRequest } from '$lib/data-room/guest';
+import type { DataRoomCompany } from '$lib/data-room/company';
+import { companyOfAnswer } from '$lib/data-room/company-answer';
 import { companyDocumentListResultSchema, dataRoomGetResultSchema } from '$lib/data-room/schemas';
 import { dataRoomReads, getDataRoomSnapshot, setDataRoomSnapshot, type DataRoomRoom } from './data-room-cache';
 
@@ -19,7 +19,7 @@ export function readDataRoomDocuments(scope: string): Promise<DataRoomDocument[]
 
 export function readDataRoomCompany(scope: string): Promise<DataRoomCompany> {
 	return dataRoomReads.company.start(scope, () =>
-		dataRoomRequest('/api/v1/data-room/company').then((answer) => dataRoomCompanySchema.parse(answer))
+		invokeTool('dataroom_company_get', {}).then(companyOfAnswer)
 	);
 }
 

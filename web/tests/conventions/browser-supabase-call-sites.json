@@ -27,9 +27,6 @@
     "auth.oauth.listGrants": 1,
     "auth.oauth.revokeGrant": 1
    },
-   "src/lib/data-room/guest.ts": {
-    "auth.getSession": 1
-   },
    "src/lib/host-bridge.ts": {
     "auth.getSession": 1,
     "auth.onAuthStateChange": 1

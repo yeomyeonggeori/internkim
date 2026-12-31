@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dataRoomGetResultSchema, dataRoomCategorySetInputSchema, dataRoomFieldSetInputSchema, dataRoomFieldNameSetInputSchema,
 	dataRoomPublicationUpdateInputSchema } from '../catalog/data-room';
-import type { RecordContext } from './company';
+import type { RecordContext, ToolPlace } from './company';
 import { companyDocumentOfHint } from './company-ledger-tools';
 import { companyFieldKindSchema, type CompanyFieldKind } from '$lib/data-room/model';
 import { fieldNamesOf, fieldNamesSchema } from '$lib/data-room/schemas';
@@ -129,13 +129,17 @@ export async function companyDataRoomLinksGet(context: RecordContext) {
 	})) });
 }
 
-export async function companyDataRoomLinkCreate(context: RecordContext, link: z.infer<typeof dataRoomLinkInputSchema>) {
+export async function companyDataRoomLinkCreate(
+	context: RecordContext,
+	link: z.infer<typeof dataRoomLinkInputSchema>,
+	{ appAddress }: ToolPlace
+) {
 	const accessCode = generateDataRoomCode();
-	const linkID = await dataRoomCall(context.caller, 'data_room_link_create', {
+	const linkID = z.string().uuid().parse(await dataRoomCall(context.caller, 'data_room_link_create', {
 		target_company: context.companyID, circle_id: link.circleID, label: link.label,
 		access_code: accessCode, lifetime_hours: link.lifetimeHours, can_download: link.canDownload
-	});
-	return { linkID: z.string().uuid().parse(linkID), accessCode };
+	}));
+	return { linkID, url: `${appAddress}/share/links/${linkID}`, accessCode };
 }
 
 export async function companyDataRoomLinkRevoke(context: RecordContext, link: z.infer<typeof dataRoomLinkRevokeSchema>) {

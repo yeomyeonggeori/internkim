@@ -7,8 +7,7 @@ import { companyFileStorage } from '$lib/company/file-storage';
 import { loadCompanyProfileImage } from '$lib/company/profile-image';
 import { connectedApps } from '$lib/connected-apps';
 import { loadCurrencyCatalogue } from '$lib/currency/currency-catalogue';
-import { dataRoomCompanySchema } from '$lib/data-room/company';
-import { dataRoomRequest } from '$lib/data-room/guest';
+import { companyOfAnswer } from '$lib/data-room/company-answer';
 import { circleListResultSchema, dataRoomGetResultSchema } from '$lib/data-room/schemas';
 import { personalAccessTokens } from '$lib/member/personal-access-tokens';
 import { listReports } from '$lib/messenger/message-reports';
@@ -61,9 +60,7 @@ export const currencyCatalogueRead = new CachedRead(loadCurrencyCatalogue);
 export const companyPeopleRead = new CachedRead(companyPeople);
 export const dataRoomRead = new CachedRead(async () => dataRoomGetResultSchema.parse(await invokeTool('dataroom_get', {})));
 export const circlesRead = new CachedRead(async () => circleListResultSchema.parse(await invokeTool('circle_list', {})).circles);
-export const dataRoomCompanyRead = new CachedRead(async () =>
-	dataRoomCompanySchema.parse(await dataRoomRequest('/api/v1/data-room/company'))
-);
+export const dataRoomCompanyRead = new CachedRead(async () => companyOfAnswer(await invokeTool('dataroom_company_get', {})));
 
 export const attendanceWorkPolicyRead = new CachedRead(fetchAttendanceWorkPolicy);
 export const attendanceLeavePolicyRead = new CachedRead(fetchAttendanceLeavePolicy);

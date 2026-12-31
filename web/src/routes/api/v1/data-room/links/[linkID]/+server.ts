@@ -11,6 +11,7 @@ import { dataRoomUnlockSchema } from '$lib/data-room/links';
 import { sharedDataRoomLinkSchema, sharedDocumentColumns } from '$lib/data-room/schemas';
 import { documentFileResponse } from '$lib/server/data-room-file';
 import { companyShownTo } from '$lib/server/data-room-company';
+import { controlPlane } from '$lib/server/control-plane';
 import { withOriginalExtension } from '$lib/data-room/storage-path';
 import { guestReadableForSeconds } from '$lib/file-store/address';
 import type { RequestHandler } from './$types';
@@ -86,7 +87,7 @@ export const GET = async ({ params, platform, cookies, url }: DataRoomLinkReques
 			.eq('company_id', companyID)
 			.not('category_code', 'is', null)
 			.order('created_at', { ascending: false }),
-		companyShownTo(caller, companyID, plane)
+		companyShownTo(caller, companyID, controlPlane(plane))
 	]);
 	if (categories.error || documents.error) error(502, 'the data room could not be read');
 	return json(

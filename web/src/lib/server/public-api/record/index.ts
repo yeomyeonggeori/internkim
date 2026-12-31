@@ -108,6 +108,7 @@ import { taskReportGet } from './task-report';
 import { leaveWorkingDaysGet } from './leave-working-days';
 import { attendanceWorkStatusGet } from './work-status';
 import { currencyConversionGet, currencyList } from './currency-tools';
+import { dataRoomCompanyGet, dataRoomPreviewGet } from './data-room-shown';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -132,6 +133,7 @@ import { taskReportGetInputSchema } from '../catalog/task-report';
 import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
 import { attendanceWorkStatusGetInputSchema } from '../catalog/work-status';
 import { currencyConversionGetInputSchema, currencyListInputSchema } from '../catalog/currency';
+import { dataRoomCompanyGetInputSchema, dataRoomPreviewGetInputSchema } from '../catalog/data-room-shown';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -352,7 +354,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	circle_channel_delete: recordTool(circleChannelDeleteInputSchema, nobody, (context, input) => companyCircleChannelDelete(context, input)),
 	dataroom_get: recordTool(dataRoomGetInputSchema, nobody, (context) => companyDataRoomGet(context)),
 	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, nobody, (context) => companyDataRoomLinksGet(context)),
-	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input) => companyDataRoomLinkCreate(context, input)),
+	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input, { place }) =>
+		companyDataRoomLinkCreate(context, input, placeTheAppAnswersAt('dataroom_link_add', place))),
+	dataroom_company_get: recordTool(dataRoomCompanyGetInputSchema, nobody, (context) => dataRoomCompanyGet(context)),
+	dataroom_preview_get: recordTool(dataRoomPreviewGetInputSchema, nobody, (context, input) => dataRoomPreviewGet(context, input)),
 	currency_list: recordTool(currencyListInputSchema, nobody, (_context, _input, { place }) => currencyList(exchangeRatesOf(place?.environment ?? {}))),
 	currency_conversion_get: recordTool(currencyConversionGetInputSchema, nobody, (_context, input, { place }) =>
 		currencyConversionGet(exchangeRatesOf(place?.environment ?? {}), input)),

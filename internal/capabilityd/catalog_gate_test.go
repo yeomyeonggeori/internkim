@@ -120,6 +120,23 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"shareableCircleIDs":["finance"]`)
 			},
 		},
+		"dataroom_company_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_company_get","result":{"profile":{"representative":"이샘플"},"metrics":[],"records":[]}}`)},
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"representative":"이샘플"`)
+			},
+		},
+		"dataroom_preview_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_preview_get","result":{"categories":[],"documents":[],"company":{"profile":{},"metrics":[],"records":[]},"viewer":null,"canDownload":false}}`)},
+			input:   `{"circleID":"investor"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"canDownload":false`)
+			},
+		},
 		"currency_list": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"currency_list","result":{"currencies":[{"code":"KRW","name":"South Korean Won"}]}}`)},
@@ -139,7 +156,7 @@ func gateCases() map[string]catalogGateCase {
 		},
 		"dataroom_link_add": {
 			kind:    provesCarrying,
-			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_link_add","result":{"linkID":"62000000-0000-4000-8000-000000000001","accessCode":"123456"}}`)},
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_link_add","result":{"linkID":"62000000-0000-4000-8000-000000000001","url":"https://space.example.test/share/links/62000000-0000-4000-8000-000000000001","accessCode":"123456"}}`)},
 			input:   `{"circleID":"finance","label":"Sample financial review"}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)

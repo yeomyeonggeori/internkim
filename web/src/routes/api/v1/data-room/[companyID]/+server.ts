@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { environmentOf } from '$lib/server/agent-request';
 import { dataRoomCaller } from '$lib/server/data-room-request';
 import { companyShownTo } from '$lib/server/data-room-company';
+import { controlPlane } from '$lib/server/control-plane';
 import { dataRoomPlane } from '$lib/server/data-room-link-request';
 import { documentFileResponse } from '$lib/server/data-room-file';
 import { sharedDataRoomSchema, sharedDocumentColumns } from '$lib/data-room/schemas';
@@ -22,7 +23,7 @@ export const GET: RequestHandler = async ({ request, platform, params, url }) =>
 			.eq('company_id', params.companyID).order('position'),
 		caller.from('company_document').select(sharedDocumentColumns)
 			.eq('company_id', params.companyID).not('category_code', 'is', null).order('created_at', { ascending: false }),
-		companyShownTo(caller, params.companyID, dataRoomPlane(environment))
+		companyShownTo(caller, params.companyID, controlPlane(dataRoomPlane(environment)))
 	]);
 	if (categories.error || documents.error) error(502, 'the data room could not be read');
 	return json(sharedDataRoomSchema.parse({ categories: categories.data, documents: documents.data.map(withOriginalExtension), company, viewer: viewerEmail }));

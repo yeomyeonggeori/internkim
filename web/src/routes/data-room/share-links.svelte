@@ -64,11 +64,7 @@
 	const publicSummary = $derived(
 		text.publicSummary.replace('{fields}', String(publicFieldCount)).replace('{documents}', String(publicDocumentCount))
 	);
-	const shareURL = $derived(
-		createdLink && typeof window !== 'undefined'
-			? `${window.location.origin}/share/links/${createdLink.linkID}`
-			: ''
-	);
+	const shareURL = $derived(createdLink?.url ?? '');
 
 	function chooseShareableCircle() {
 		if (sharing && !shareableCircleIDs.includes(circleID)) circleID = shareableCircleIDs[0] ?? '';

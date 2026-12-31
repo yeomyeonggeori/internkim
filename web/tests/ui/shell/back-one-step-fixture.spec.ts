@@ -14,6 +14,8 @@ test('from a data room folder the one back button and the swipe both return to i
 		route.fulfill({ json: { result: { categories, fields: [], publicDocumentIDs: [], canManage: false } } })
 	);
 	await page.route('**/api/v1/tools/company_document_list/invoke', (route) => route.fulfill({ json: { result: { count: 0, documents: [] } } }));
-	await page.route('**/api/v1/data-room/company', (route) => route.fulfill({ json: { profile: {}, metrics: [], records: [] } }));
+	await page.route('**/api/v1/tools/dataroom_company_get/invoke', (route) =>
+		route.fulfill({ json: { result: { profile: {}, metrics: [], records: [] } } })
+	);
 	await expectBackToTakeOneStep(page, { path: '/example-co/data-room', opener: /회사 소개/ });
 });

@@ -1,15 +1,7 @@
 import { z } from 'zod';
 import { saveBlob } from '$lib/files/download';
-import { supabase } from '$lib/supabase';
 import { DataRoomRefused } from './viewer';
 export { sharedDataRoomSchema } from './schemas';
-
-export async function dataRoomRequest(path: string, method = 'GET'): Promise<unknown> {
-	const { data } = await supabase().auth.getSession();
-	const headers = new Headers();
-	if (data.session) headers.set('Authorization', `Bearer ${data.session.access_token}`);
-	return answerOf(await fetch(path, { method, headers }));
-}
 
 export async function publicDataRoomRead(path: string): Promise<unknown> {
 	return answerOf(await fetch(path));

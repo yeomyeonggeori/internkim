@@ -7350,6 +7350,4275 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "dataroom_company_get",
+      "description": "Company dataroom: Get the company page of the data room as the requester sees it: the profile, metrics by period, milestones and funding, ownership, and activity. Each field belongs to a category, and a field whose category the requester does not read is left out.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "dataroom_company_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "dataroom_company_get",
+      "namespace": "dataroom",
+      "namespaceSummary": "The company document archive: categories, what its public page shows, and revocable links.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "additionalProperties": false,
+            "properties": {
+              "attendance": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "away": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "done": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "memberCount": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "needsCheckout": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "notStarted": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "working": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "memberCount",
+                      "working",
+                      "done",
+                      "away",
+                      "notStarted",
+                      "needsCheckout"
+                    ],
+                    "type": "object"
+                  },
+                  "teams": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "away": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "done": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "memberCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "needsCheckout": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "notStarted": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "preview": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "away": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "occurredAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "person": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "person",
+                                  "occurredAt"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "done": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "occurredAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "person": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "person",
+                                  "occurredAt"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "notStarted": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "occurredAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "person": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "person",
+                                  "occurredAt"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "working": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "occurredAt": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "person": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "person",
+                                  "occurredAt"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "working",
+                            "done",
+                            "away",
+                            "notStarted"
+                          ],
+                          "type": "object"
+                        },
+                        "recordedLocations": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "count": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "teamKey": {
+                          "type": "string"
+                        },
+                        "unknownLocationCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "working": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "teamKey",
+                        "name",
+                        "memberCount",
+                        "working",
+                        "done",
+                        "away",
+                        "needsCheckout",
+                        "notStarted",
+                        "unknownLocationCount",
+                        "recordedLocations",
+                        "preview"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "date",
+                  "summary",
+                  "teams"
+                ],
+                "type": "object"
+              },
+              "board": {
+                "additionalProperties": false,
+                "properties": {
+                  "counts": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "count": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "tasks": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "business": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "people": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "size": {
+                          "type": "string"
+                        },
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "status",
+                        "people"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "vocabulary": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "businesses": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "color": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "types": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "color": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "vocabulary",
+                  "counts",
+                  "tasks"
+                ],
+                "type": "object"
+              },
+              "contributions": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "date": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "people": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "image": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "description": "What the tasks and the teams above name this person by.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "today": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "today",
+              "attendance",
+              "contributions",
+              "people"
+            ],
+            "type": "object"
+          },
+          "fieldNames": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "profile",
+                    "metric",
+                    "record"
+                  ],
+                  "type": "string"
+                },
+                "names": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "kind",
+                "field",
+                "names"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                      "type": "number"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": "object"
+                },
+                "basis": {
+                  "enum": [
+                    "expected",
+                    "reported"
+                  ],
+                  "type": "string"
+                },
+                "metric": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "period": {
+                  "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                  "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "metric",
+                "period",
+                "basis"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ownership": {
+            "additionalProperties": false,
+            "properties": {
+              "asOf": {
+                "type": "string"
+              },
+              "kinds": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "founder",
+                        "employee",
+                        "investor",
+                        "option_pool",
+                        "other"
+                      ],
+                      "type": "string"
+                    },
+                    "shares": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "shares"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "rounds": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                      "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                      "type": "string"
+                    },
+                    "kinds": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "founder",
+                              "employee",
+                              "investor",
+                              "option_pool",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "shares": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "shares"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "kinds"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "asOf",
+              "kinds",
+              "rounds"
+            ],
+            "type": "object"
+          },
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "bankAccount": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "brandName": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "capital": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                    "type": "number"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                    "pattern": "^[A-Z]{3}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "currency"
+                ],
+                "type": "object"
+              },
+              "description": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "email": {
+                "type": "string"
+              },
+              "employeeCount": {
+                "type": "number"
+              },
+              "fax": {
+                "type": "string"
+              },
+              "fiscalYearEnd": {
+                "type": "string"
+              },
+              "foundedDate": {
+                "type": "string"
+              },
+              "jurisdiction": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "legalAttributes": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "language": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "label",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "name": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "officeAddress": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "representative": {
+                "type": "string"
+              },
+              "slogan": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "language",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "website": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "records": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                      "type": "number"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": "object"
+                },
+                "attributes": {
+                  "items": {
+                    "additionalProperties": false,
+                    "description": "One detail of a record: a value, or an amount when it is money.",
+                    "properties": {
+                      "amount": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                            "type": "number"
+                          },
+                          "currency": {
+                            "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                            "pattern": "^[A-Z]{3}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ],
+                        "type": "object"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "committed": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                      "type": "number"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": "object"
+                },
+                "date": {
+                  "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                  "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "in_progress",
+                    "completed"
+                  ],
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "category",
+                "title",
+                "attributes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "metrics",
+          "records"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:dataroom_company_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "activity": {
+              "additionalProperties": false,
+              "properties": {
+                "attendance": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "away": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "done": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "memberCount": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "needsCheckout": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "notStarted": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "working": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "memberCount",
+                        "working",
+                        "done",
+                        "away",
+                        "notStarted",
+                        "needsCheckout"
+                      ],
+                      "type": "object"
+                    },
+                    "teams": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "away": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "done": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "memberCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "needsCheckout": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "notStarted": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "preview": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "away": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurredAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "person": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "person",
+                                    "occurredAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "done": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurredAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "person": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "person",
+                                    "occurredAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "notStarted": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurredAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "person": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "person",
+                                    "occurredAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "working": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "occurredAt": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "person": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "person",
+                                    "occurredAt"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "working",
+                              "done",
+                              "away",
+                              "notStarted"
+                            ],
+                            "type": "object"
+                          },
+                          "recordedLocations": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "count": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "count"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "teamKey": {
+                            "type": "string"
+                          },
+                          "unknownLocationCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "working": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "teamKey",
+                          "name",
+                          "memberCount",
+                          "working",
+                          "done",
+                          "away",
+                          "needsCheckout",
+                          "notStarted",
+                          "unknownLocationCount",
+                          "recordedLocations",
+                          "preview"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "summary",
+                    "teams"
+                  ],
+                  "type": "object"
+                },
+                "board": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "counts": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "tasks": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "business": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "endDate": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "people": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "size": {
+                            "type": "string"
+                          },
+                          "startDate": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "status",
+                          "people"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "vocabulary": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "businesses": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "types": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "color": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "vocabulary",
+                    "counts",
+                    "tasks"
+                  ],
+                  "type": "object"
+                },
+                "contributions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "date": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "count"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "people": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "image": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "description": "What the tasks and the teams above name this person by.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "today": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "today",
+                "attendance",
+                "contributions",
+                "people"
+              ],
+              "type": "object"
+            },
+            "fieldNames": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "profile",
+                      "metric",
+                      "record"
+                    ],
+                    "type": "string"
+                  },
+                  "names": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "field",
+                  "names"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "logo": {
+              "type": "string"
+            },
+            "metrics": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                        "type": "number"
+                      },
+                      "currency": {
+                        "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                        "pattern": "^[A-Z]{3}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "basis": {
+                    "enum": [
+                      "expected",
+                      "reported"
+                    ],
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "period": {
+                    "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                    "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "metric",
+                  "period",
+                  "basis"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "ownership": {
+              "additionalProperties": false,
+              "properties": {
+                "asOf": {
+                  "type": "string"
+                },
+                "kinds": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "founder",
+                          "employee",
+                          "investor",
+                          "option_pool",
+                          "other"
+                        ],
+                        "type": "string"
+                      },
+                      "shares": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "shares"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "rounds": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "date": {
+                        "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                        "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                        "type": "string"
+                      },
+                      "kinds": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "founder",
+                                "employee",
+                                "investor",
+                                "option_pool",
+                                "other"
+                              ],
+                              "type": "string"
+                            },
+                            "shares": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "shares"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "kinds"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "asOf",
+                "kinds",
+                "rounds"
+              ],
+              "type": "object"
+            },
+            "profile": {
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "bankAccount": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "brandName": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "capital": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                      "type": "number"
+                    },
+                    "currency": {
+                      "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                      "pattern": "^[A-Z]{3}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": "object"
+                },
+                "description": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "employeeCount": {
+                  "type": "number"
+                },
+                "fax": {
+                  "type": "string"
+                },
+                "fiscalYearEnd": {
+                  "type": "string"
+                },
+                "foundedDate": {
+                  "type": "string"
+                },
+                "jurisdiction": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "legalAttributes": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "language": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "label",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "officeAddress": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "phone": {
+                  "type": "string"
+                },
+                "representative": {
+                  "type": "string"
+                },
+                "slogan": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "language": {
+                        "type": "string"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "language",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "website": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "records": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                        "type": "number"
+                      },
+                      "currency": {
+                        "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                        "pattern": "^[A-Z]{3}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "attributes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "One detail of a record: a value, or an amount when it is money.",
+                      "properties": {
+                        "amount": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "amount": {
+                              "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                              "type": "number"
+                            },
+                            "currency": {
+                              "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                              "pattern": "^[A-Z]{3}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "amount",
+                            "currency"
+                          ],
+                          "type": "object"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "committed": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                        "type": "number"
+                      },
+                      "currency": {
+                        "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                        "pattern": "^[A-Z]{3}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "date": {
+                    "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                    "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "in_progress",
+                      "completed"
+                    ],
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "category",
+                  "title",
+                  "attributes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "profile",
+            "metrics",
+            "records"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "dataroom_preview_get",
+      "description": "Company dataroom: Get a preview of what a share link for one circle would show, before dataroom_link_add creates it: the categories, documents and company page its reader sees. Nothing is shared. Refused for a circle that reads more than the requester may share; dataroom_links_get answers the ones that are shareable.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "canDownload": {
+            "description": "true to read a link that lets its reader download originals. Answered as false when the requester may not create one.",
+            "type": "boolean"
+          },
+          "circleID": {
+            "description": "The exact id of the circle, as circle_list shows it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "circleID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "dataroom_preview_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "dataroom_preview_get",
+      "namespace": "dataroom",
+      "namespaceSummary": "The company document archive: categories, what its public page shows, and revocable links.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "canDownload": {
+            "type": "boolean"
+          },
+          "categories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "name_ko": {
+                  "type": "string"
+                },
+                "parent": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "slug": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "parent",
+                "name",
+                "name_ko",
+                "description",
+                "slug"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "company": {
+            "additionalProperties": false,
+            "properties": {
+              "activity": {
+                "additionalProperties": false,
+                "properties": {
+                  "attendance": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "away": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "done": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "memberCount": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "needsCheckout": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "notStarted": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "working": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "memberCount",
+                          "working",
+                          "done",
+                          "away",
+                          "notStarted",
+                          "needsCheckout"
+                        ],
+                        "type": "object"
+                      },
+                      "teams": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "away": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "done": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "memberCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "needsCheckout": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "notStarted": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "preview": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "away": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "occurredAt": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "person": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "person",
+                                      "occurredAt"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "done": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "occurredAt": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "person": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "person",
+                                      "occurredAt"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "notStarted": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "occurredAt": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "person": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "person",
+                                      "occurredAt"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                },
+                                "working": {
+                                  "items": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "occurredAt": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "person": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "person",
+                                      "occurredAt"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "type": "array"
+                                }
+                              },
+                              "required": [
+                                "working",
+                                "done",
+                                "away",
+                                "notStarted"
+                              ],
+                              "type": "object"
+                            },
+                            "recordedLocations": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "count": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "count"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "teamKey": {
+                              "type": "string"
+                            },
+                            "unknownLocationCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "working": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "teamKey",
+                            "name",
+                            "memberCount",
+                            "working",
+                            "done",
+                            "away",
+                            "needsCheckout",
+                            "notStarted",
+                            "unknownLocationCount",
+                            "recordedLocations",
+                            "preview"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "summary",
+                      "teams"
+                    ],
+                    "type": "object"
+                  },
+                  "board": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "counts": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "count": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            },
+                            "status": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "tasks": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "business": {
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "type": "string"
+                            },
+                            "endDate": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "people": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "size": {
+                              "type": "string"
+                            },
+                            "startDate": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "status",
+                            "people"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "vocabulary": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "businesses": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "color": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "types": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "color": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "vocabulary",
+                      "counts",
+                      "tasks"
+                    ],
+                    "type": "object"
+                  },
+                  "contributions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "count": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "date": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "count"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "people": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "image": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "description": "What the tasks and the teams above name this person by.",
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "today": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "today",
+                  "attendance",
+                  "contributions",
+                  "people"
+                ],
+                "type": "object"
+              },
+              "fieldNames": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "profile",
+                        "metric",
+                        "record"
+                      ],
+                      "type": "string"
+                    },
+                    "names": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "field",
+                    "names"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "logo": {
+                "type": "string"
+              },
+              "metrics": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                          "type": "number"
+                        },
+                        "currency": {
+                          "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                          "pattern": "^[A-Z]{3}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "type": "object"
+                    },
+                    "basis": {
+                      "enum": [
+                        "expected",
+                        "reported"
+                      ],
+                      "type": "string"
+                    },
+                    "metric": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                      "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "metric",
+                    "period",
+                    "basis"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "ownership": {
+                "additionalProperties": false,
+                "properties": {
+                  "asOf": {
+                    "type": "string"
+                  },
+                  "kinds": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "founder",
+                            "employee",
+                            "investor",
+                            "option_pool",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "shares": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "shares"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "rounds": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "date": {
+                          "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                          "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                          "type": "string"
+                        },
+                        "kinds": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "kind": {
+                                "enum": [
+                                  "founder",
+                                  "employee",
+                                  "investor",
+                                  "option_pool",
+                                  "other"
+                                ],
+                                "type": "string"
+                              },
+                              "shares": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "shares"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "kinds"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "asOf",
+                  "kinds",
+                  "rounds"
+                ],
+                "type": "object"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "properties": {
+                  "address": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "bankAccount": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "brandName": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "capital": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                        "type": "number"
+                      },
+                      "currency": {
+                        "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                        "pattern": "^[A-Z]{3}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "currency"
+                    ],
+                    "type": "object"
+                  },
+                  "description": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "employeeCount": {
+                    "type": "number"
+                  },
+                  "fax": {
+                    "type": "string"
+                  },
+                  "fiscalYearEnd": {
+                    "type": "string"
+                  },
+                  "foundedDate": {
+                    "type": "string"
+                  },
+                  "jurisdiction": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "legalAttributes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "language": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "label",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "officeAddress": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "representative": {
+                    "type": "string"
+                  },
+                  "slogan": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "language": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "language",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "website": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "records": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                          "type": "number"
+                        },
+                        "currency": {
+                          "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                          "pattern": "^[A-Z]{3}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "type": "object"
+                    },
+                    "attributes": {
+                      "items": {
+                        "additionalProperties": false,
+                        "description": "One detail of a record: a value, or an amount when it is money.",
+                        "properties": {
+                          "amount": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "amount": {
+                                "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                                "type": "number"
+                              },
+                              "currency": {
+                                "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                                "pattern": "^[A-Z]{3}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "amount",
+                              "currency"
+                            ],
+                            "type": "object"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "committed": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                          "type": "number"
+                        },
+                        "currency": {
+                          "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                          "pattern": "^[A-Z]{3}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "type": "object"
+                    },
+                    "date": {
+                      "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                      "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "in_progress",
+                        "completed"
+                      ],
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "category",
+                    "title",
+                    "attributes"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "profile",
+              "metrics",
+              "records"
+            ],
+            "type": "object"
+          },
+          "documents": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "category_code": {
+                  "type": "string"
+                },
+                "document_date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "extension": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "summary": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "summary",
+                "category_code",
+                "document_date",
+                "status",
+                "extension"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "viewer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "categories",
+          "documents",
+          "company",
+          "viewer",
+          "canDownload"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:dataroom_preview_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "canDownload": {
+              "type": "boolean"
+            },
+            "categories": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "name_ko": {
+                    "type": "string"
+                  },
+                  "parent": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "slug": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "parent",
+                  "name",
+                  "name_ko",
+                  "description",
+                  "slug"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "company": {
+              "additionalProperties": false,
+              "properties": {
+                "activity": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "attendance": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "away": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "done": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "memberCount": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "needsCheckout": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "notStarted": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "working": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "memberCount",
+                            "working",
+                            "done",
+                            "away",
+                            "notStarted",
+                            "needsCheckout"
+                          ],
+                          "type": "object"
+                        },
+                        "teams": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "away": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "done": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "memberCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "needsCheckout": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "notStarted": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "preview": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "away": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "occurredAt": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "person": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "person",
+                                        "occurredAt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "done": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "occurredAt": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "person": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "person",
+                                        "occurredAt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "notStarted": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "occurredAt": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "person": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "person",
+                                        "occurredAt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "working": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "occurredAt": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "person": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "person",
+                                        "occurredAt"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "type": "array"
+                                  }
+                                },
+                                "required": [
+                                  "working",
+                                  "done",
+                                  "away",
+                                  "notStarted"
+                                ],
+                                "type": "object"
+                              },
+                              "recordedLocations": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "count": {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "count"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "teamKey": {
+                                "type": "string"
+                              },
+                              "unknownLocationCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "working": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "teamKey",
+                              "name",
+                              "memberCount",
+                              "working",
+                              "done",
+                              "away",
+                              "needsCheckout",
+                              "notStarted",
+                              "unknownLocationCount",
+                              "recordedLocations",
+                              "preview"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "summary",
+                        "teams"
+                      ],
+                      "type": "object"
+                    },
+                    "board": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "counts": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "count": {
+                                "maximum": 9007199254740991,
+                                "minimum": -9007199254740991,
+                                "type": "integer"
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "count"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "tasks": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "business": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "endDate": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "people": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "size": {
+                                "type": "string"
+                              },
+                              "startDate": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "status",
+                              "people"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "vocabulary": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "businesses": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "color": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "types": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "color": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "vocabulary",
+                        "counts",
+                        "tasks"
+                      ],
+                      "type": "object"
+                    },
+                    "contributions": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "date": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "people": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "image": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "description": "What the tasks and the teams above name this person by.",
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "today": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "today",
+                    "attendance",
+                    "contributions",
+                    "people"
+                  ],
+                  "type": "object"
+                },
+                "fieldNames": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "profile",
+                          "metric",
+                          "record"
+                        ],
+                        "type": "string"
+                      },
+                      "names": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "language": {
+                              "type": "string"
+                            },
+                            "text": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "language",
+                            "text"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "field",
+                      "names"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "logo": {
+                  "type": "string"
+                },
+                "metrics": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                            "type": "number"
+                          },
+                          "currency": {
+                            "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                            "pattern": "^[A-Z]{3}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ],
+                        "type": "object"
+                      },
+                      "basis": {
+                        "enum": [
+                          "expected",
+                          "reported"
+                        ],
+                        "type": "string"
+                      },
+                      "metric": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "period": {
+                        "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                        "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "metric",
+                      "period",
+                      "basis"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "ownership": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "kinds": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "founder",
+                              "employee",
+                              "investor",
+                              "option_pool",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "shares": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "shares"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rounds": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "date": {
+                            "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                            "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                            "type": "string"
+                          },
+                          "kinds": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "enum": [
+                                    "founder",
+                                    "employee",
+                                    "investor",
+                                    "option_pool",
+                                    "other"
+                                  ],
+                                  "type": "string"
+                                },
+                                "shares": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "shares"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "kinds"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "asOf",
+                    "kinds",
+                    "rounds"
+                  ],
+                  "type": "object"
+                },
+                "profile": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "bankAccount": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "brandName": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "capital": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "amount": {
+                          "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                          "type": "number"
+                        },
+                        "currency": {
+                          "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                          "pattern": "^[A-Z]{3}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "type": "object"
+                    },
+                    "description": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "employeeCount": {
+                      "type": "number"
+                    },
+                    "fax": {
+                      "type": "string"
+                    },
+                    "fiscalYearEnd": {
+                      "type": "string"
+                    },
+                    "foundedDate": {
+                      "type": "string"
+                    },
+                    "jurisdiction": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "legalAttributes": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "language": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "label",
+                          "value"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "name": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "officeAddress": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "representative": {
+                      "type": "string"
+                    },
+                    "slogan": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "text"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "website": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "records": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "amount": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                            "type": "number"
+                          },
+                          "currency": {
+                            "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                            "pattern": "^[A-Z]{3}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ],
+                        "type": "object"
+                      },
+                      "attributes": {
+                        "items": {
+                          "additionalProperties": false,
+                          "description": "One detail of a record: a value, or an amount when it is money.",
+                          "properties": {
+                            "amount": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "amount": {
+                                  "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                                  "type": "number"
+                                },
+                                "currency": {
+                                  "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                                  "pattern": "^[A-Z]{3}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "amount",
+                                "currency"
+                              ],
+                              "type": "object"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "category": {
+                        "type": "string"
+                      },
+                      "committed": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "amount": {
+                            "description": "The amount in the currency's own unit, e.g. 500000000 for ₩500,000,000 or 10.5 for $10.50.",
+                            "type": "number"
+                          },
+                          "currency": {
+                            "description": "ISO 4217 currency code, e.g. KRW or USD.",
+                            "pattern": "^[A-Z]{3}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "currency"
+                        ],
+                        "type": "object"
+                      },
+                      "date": {
+                        "description": "When something happened, as precisely as known: YYYY, YYYY-H1, YYYY-Q3, YYYY-MM or YYYY-MM-DD.",
+                        "pattern": "^\\d{4}(-(H[12]|Q[1-4]|(0[1-9]|1[0-2])(-\\d{2})?))?$",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "in_progress",
+                          "completed"
+                        ],
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "category",
+                      "title",
+                      "attributes"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "profile",
+                "metrics",
+                "records"
+              ],
+              "type": "object"
+            },
+            "documents": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "category_code": {
+                    "type": "string"
+                  },
+                  "document_date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "extension": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "summary": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "summary",
+                  "category_code",
+                  "document_date",
+                  "status",
+                  "extension"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "viewer": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "categories",
+            "documents",
+            "company",
+            "viewer",
+            "canDownload"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "person_list",
       "description": "Everyone who works here, with their exact name, email and mention, and what the company directory holds about them: their job title, their organization, who they report to, and when they started. Call this when somebody asks who a person is or who works here, and when a person hint was refused with a list of candidates to choose between. Do not call it to turn a fragment into a name before another call: person hints take the fragment as it was written and the server resolves it, so a name given partly or by a given name alone is already enough. requesterID names which of them is asking. A nextCursor in the result means more people match than this page holds: read the next page before concluding that somebody is not here.",
       "estimatedLatency": "low",
@@ -30583,7 +34852,7 @@
         "state": "ok"
       },
       "canonicalName": "dataroom_link_add",
-      "description": "Company dataroom: Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.",
+      "description": "Company dataroom: Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns the address to send as url and a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -30679,10 +34948,14 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
+          },
+          "url": {
+            "type": "string"
           }
         },
         "required": [
           "linkID",
+          "url",
           "accessCode"
         ],
         "type": "object"
@@ -30712,10 +34985,14 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "type": "string"
+            },
+            "url": {
+              "type": "string"
             }
           },
           "required": [
             "linkID",
+            "url",
             "accessCode"
           ],
           "type": "object"

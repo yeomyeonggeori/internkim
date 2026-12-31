@@ -32,6 +32,7 @@ import { taskReportToolDefinitions } from './task-report';
 import { leaveWorkingDaysToolDefinitions } from './leave-working-days';
 import { attendanceWorkStatusToolDefinitions } from './work-status';
 import { currencyToolDefinitions } from './currency';
+import { dataRoomShownToolDefinitions } from './data-room-shown';
 import {
   taskLabelGetInputSchema,
   taskLabelGetResultSchema,
@@ -2233,6 +2234,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...leaveWorkingDaysToolDefinitions,
   ...attendanceWorkStatusToolDefinitions,
   ...currencyToolDefinitions,
+  ...dataRoomShownToolDefinitions,
   ...peopleToolDefinitions,
   ...calendarToolDefinitions,
   ...calendarSubscriptionToolDefinitions,

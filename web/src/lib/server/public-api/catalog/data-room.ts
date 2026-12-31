@@ -55,7 +55,7 @@ const dataRoomTool = companyRecordTool('dataroom', 'data_room', 'Company dataroo
 
 export const dataRoomToolDefinitions: CapabilityToolDefinition[] = [
 	dataRoomTool('dataroom_links_get', 'Read your share links. Administrators can also see links created by other employees. Access codes are never returned again.', dataRoomLinksGetInputSchema, dataRoomLinksSchema),
-	dataRoomTool('dataroom_link_add', 'Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.', dataRoomLinkInputSchema, dataRoomLinkCreatedSchema, CapabilitySideEffect.ExternalSend),
+	dataRoomTool('dataroom_link_add', 'Create a code-protected share link that reads as one circle, within your own permissions. Every category follows the circle and creator permissions. Lifetime defaults to three days and cannot exceed seven days. Returns the address to send as url and a newly generated six digit code once. Recipients must acknowledge the confidentiality notice.', dataRoomLinkInputSchema, dataRoomLinkCreatedSchema, CapabilitySideEffect.ExternalSend),
 	dataRoomTool('dataroom_link_delete', 'Revoke a link created by you, or any company link if you are an administrator. Existing guest sessions lose access immediately; downloaded files cannot be recalled.', dataRoomLinkRevokeSchema, recordSavedSchema, CapabilitySideEffect.Destructive),
 	{
 		name: 'company_document_classify', namespace: 'company', answeredBy: CapabilityAnsweredBy.Company,
