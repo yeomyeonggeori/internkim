@@ -9,7 +9,8 @@ import { memberAccessTokenOf } from '../../../src/lib/server/member-request';
 const credentials = {
 	projectURL: 'https://example.supabase.co',
 	serviceRoleKey: 'service-role',
-	signingKey: '{"kty":"oct","k":"c2VjcmV0"}'
+	signingKey: '{"kty":"oct","k":"c2VjcmV0"}',
+	publishableKey: 'publishable-key'
 };
 
 function asking(authorization?: string): Request {

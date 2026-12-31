@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { callingMember } from '../../../src/lib/server/member-request';
 import { toolCalledByMember } from '../../../src/lib/server/public-api/tool-call';
 import { recordTokenFor, resetJWKSCacheForTests } from '../../../src/lib/server/record-token';
@@ -361,6 +361,37 @@ describe('callingMember avoids redundant network roundtrips', () => {
 		expect(member.tokenName).toBe('cli-token');
 		expect(requests).toHaveLength(1);
 		expect(requests[0].path).toBe('/rest/v1/credential');
+	});
+
+	test('reads the record for a connected app with a session of its own, which names no app', async () => {
+		const accountID = '11111111-1111-1111-1111-111111111111';
+		const now = Math.floor(Date.now() / 1000);
+		const connectedToken = await new SignJWT({ role: 'authenticated', email: 'sample@example.com', client_id: 'oauth-mcp-client' })
+			.setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+			.setIssuer(`${projectURL}/auth/v1`)
+			.setSubject(accountID)
+			.setAudience('authenticated')
+			.setIssuedAt(now)
+			.setExpirationTime(now + 3600)
+			.sign(secret);
+		withMockFetch((url) => {
+			if (url.pathname === '/rest/v1/credential') return Response.json({ permission: 'read' });
+			if (url.pathname === '/auth/v1/user') return Response.json({ id: accountID, email: 'sample@example.com' });
+			if (url.pathname === '/rest/v1/member') {
+				return Response.json({ id: '22222222-2222-2222-2222-222222222222', company_id: companyRow.id, email: 'sample@example.com', company: companyRow });
+			}
+			throw new Error(`unexpected request ${url.pathname}`);
+		});
+
+		const member = await callingMember(
+			new Request('https://space.example.test/api/v1/mcp', { headers: { Authorization: `Bearer ${connectedToken}` } }),
+			environment
+		);
+
+		expect(member).toMatchObject({ permission: 'read', isConnectedClient: true, tokenName: '' });
+		const claims = decodeJwt(member.accessToken);
+		expect(claims.sub).toBe(accountID);
+		expect(claims.client_id).toBeUndefined();
 	});
 
 	test('verifies OAuth connected-app tokens live against GoTrue so revoked grants fail closed with 401', async () => {

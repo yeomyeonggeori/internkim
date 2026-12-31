@@ -14,12 +14,13 @@ import {
 	TokenOwnerHasLeft,
 	type MemberCredentials,
 	type PersonalAccessTokenSession,
+	type PlaneCredentials,
 	type SigningCredentials,
 } from './control-plane';
 import { theAppAddressOf } from './company-host-redirect';
 import type { Environment } from './agent-request';
 import { recordCompanyColumns, type RecordCompany } from './public-api/record/company';
-import { verifiedAccountToken } from './record-token';
+import { recordTokenFor, verifiedAccountToken } from './record-token';
 
 export type CallingMember = {
 	accessToken: string;
@@ -49,20 +50,40 @@ type ResolvedMemberCall = MemberCall & {
 
 async function resolveMemberCall(
 	request: Request,
-	credentials: SigningCredentials,
+	credentials: PlaneCredentials,
 ): Promise<ResolvedMemberCall> {
 	const presented = presentedTokenOf(request);
-	if (!isPersonalAccessToken(presented)) {
-		return {
-			accessToken: presented,
-			permission: await permissionOfSession(credentials, presented),
-			tokenName: '',
-			isConnectedClient: isConnectedAppToken(presented),
-			memberID: null,
-			resolvedMember: null,
-		};
-	}
+	const clientID = connectedClientIDOf(presented);
+	if (clientID) return callOfConnectedApp(credentials, clientID, presented);
+	if (isPersonalAccessToken(presented)) return callOfPersonalAccessToken(credentials, presented);
+	return {
+		accessToken: presented,
+		permission: fullPublicAPIPermission,
+		tokenName: '',
+		isConnectedClient: false,
+		memberID: null,
+		resolvedMember: null,
+	};
+}
 
+async function callOfConnectedApp(
+	credentials: PlaneCredentials,
+	clientID: string,
+	presented: string,
+): Promise<ResolvedMemberCall> {
+	const { accountID, email } = await verifiedSignedInAccount(credentials, presented);
+	const { accessToken } = await recordTokenFor(credentials.signingKey, credentials.projectURL, { userID: accountID, email });
+	return {
+		accessToken,
+		permission: await connectedAppPermissionFor(controlPlane(credentials), accountID, clientID),
+		tokenName: '',
+		isConnectedClient: true,
+		memberID: null,
+		resolvedMember: null,
+	};
+}
+
+async function callOfPersonalAccessToken(credentials: PlaneCredentials, presented: string): Promise<ResolvedMemberCall> {
 	const session = await sessionOfTokenOrRefusal(credentials, presented);
 	if (!session) error(401, 'that key belongs to nobody');
 	return {
@@ -79,7 +100,7 @@ async function resolveMemberCall(
 
 export async function memberAccessTokenOf(
 	request: Request,
-	credentials: SigningCredentials,
+	credentials: PlaneCredentials,
 ): Promise<MemberCall> {
 	const { accessToken, permission, tokenName, isConnectedClient, memberID } = await resolveMemberCall(request, credentials);
 	return { accessToken, permission, tokenName, isConnectedClient, memberID };
@@ -92,8 +113,8 @@ function presentedTokenOf(request: Request): string {
 	return presented;
 }
 
-export async function signedInAccessTokenOf(request: Request, credentials: SigningCredentials): Promise<string> {
-	if (isConnectedAppToken(presentedTokenOf(request))) {
+export async function signedInAccessTokenOf(request: Request, credentials: PlaneCredentials): Promise<string> {
+	if (connectedClientIDOf(presentedTokenOf(request))) {
 		error(403, 'sign in to administer the company; a token granted to another application does not');
 	}
 	const { accessToken, tokenName } = await memberAccessTokenOf(request, credentials);
@@ -101,27 +122,14 @@ export async function signedInAccessTokenOf(request: Request, credentials: Signi
 	return accessToken;
 }
 
-type ConnectedApp = { accountID: string; clientID: string };
-
-export function isConnectedAppToken(accessToken: string): boolean {
-	return connectedAppOf(accessToken) !== null;
-}
-
-function connectedAppOf(accessToken: string): ConnectedApp | null {
+function connectedClientIDOf(accessToken: string): string | null {
 	try {
-		const { sub, client_id } = decodeJwt(accessToken);
-		if (typeof client_id !== 'string' || typeof sub !== 'string') return null;
-		return { accountID: sub, clientID: client_id };
+		const { client_id } = decodeJwt(accessToken);
+		return typeof client_id === 'string' && client_id ? client_id : null;
 	} catch (failure) {
 		if (failure instanceof errors.JWTInvalid) return null;
 		throw failure;
 	}
-}
-
-async function permissionOfSession(credentials: SigningCredentials, accessToken: string): Promise<PublicAPIPermission> {
-	const app = connectedAppOf(accessToken);
-	if (!app) return fullPublicAPIPermission;
-	return connectedAppPermissionFor(controlPlane(credentials), app.accountID, app.clientID);
 }
 
 export function refuseUnlessTheCallerWrites(member: Pick<CallingMember, 'permission'>): void {
