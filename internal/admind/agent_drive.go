@@ -40,10 +40,7 @@ func (service *Service) handleAgentMessage(responseWriter http.ResponseWriter, r
 		http.Error(responseWriter, "message is required", http.StatusBadRequest)
 		return
 	}
-	conversationID := strings.TrimSpace(payload.ConversationID)
-	if conversationID == "" {
-		conversationID = "dm:api:" + actor.Actor.PersonID + ":" + randomHex(8)
-	}
+	conversationID := conversationOf(actor, firstNonEmpty(strings.TrimSpace(payload.ConversationID), randomHex(8)))
 	messageID := firstNonEmpty(strings.TrimSpace(payload.MessageID), "api_"+randomHex(12))
 	event := agentInboundEvent{
 		ConversationID: conversationID,
@@ -73,6 +70,14 @@ func (service *Service) handleAgentMessage(responseWriter http.ResponseWriter, r
 	})
 }
 
+func conversationOf(actor publicToolGatewayActor, named string) string {
+	own := "dm:" + agentAPIPlatform + ":" + actor.Actor.PersonID + ":"
+	if strings.HasPrefix(named, own) {
+		return named
+	}
+	return own + named
+}
+
 func (service *Service) callAwaitingAgentMessage(ctx context.Context, actor publicToolGatewayActor, event agentInboundEvent) (capabilities.AwaitedCall, error) {
 	place := capabilities.ReplyPlace{
 		RequesterPersonID: actor.Actor.PersonID,
@@ -95,7 +100,7 @@ func (service *Service) handleAgentReplies(responseWriter http.ResponseWriter, r
 		return
 	}
 	var replies json.RawMessage
-	path := "/agent/api/replies?conversationID=" + url.QueryEscape(conversationID)
+	path := "/agent/api/replies?conversationID=" + url.QueryEscape(conversationOf(actor, conversationID))
 	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodGet, path, nil, &replies); errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusBadGateway)
 		return

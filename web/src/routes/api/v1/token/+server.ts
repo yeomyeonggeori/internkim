@@ -24,8 +24,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	if (!asked || typeof asked !== 'object') error(400, 'this call carried a body that is not a json object');
 
 	const namedByTheCaller = typeof asked.name === 'string' ? asked.name.trim() : '';
-	const name =
-		namedByTheCaller || nextUnusedName(await personalAccessTokens(member.record, member.memberID));
+	const held = await personalAccessTokens(member.record, member.memberID);
+	const name = namedByTheCaller || nextUnusedName(held);
 
 	const permission =
 		asked.permission === undefined ? member.permission : publicAPIPermissionOf(asked.permission);
@@ -34,7 +34,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	const lifetimeDays = tokenLifetimeDaysOf(asked.expiresInDays);
 	if (!lifetimeDays) error(400, `a token lives a whole number of days, from 1 to ${longestTokenLifetimeDays}`);
 
-	const refused = issueRefusal({ ...member, isConnectedApp: isConnectedAppToken(member.accessToken) }, name, permission);
+	const refused = issueRefusal({ ...member, isConnectedApp: isConnectedAppToken(member.accessToken) }, name, permission, held);
 	if (refused) error(refused.status, refused.message);
 
 	const now = new Date();
@@ -50,7 +50,7 @@ export const DELETE: RequestHandler = async ({ request, url, platform }) => {
 	const member = await callingMember(request, environmentOf(platform));
 
 	const name = (url.searchParams.get('name') ?? '').trim();
-	const refused = revocationRefusal(member, name);
+	const refused = revocationRefusal(member, name, await personalAccessTokens(member.record, member.memberID));
 	if (refused) error(refused.status, refused.message);
 
 	if (!(await forgetPersonalAccessToken(member.record, member.memberID, name))) {

@@ -23,37 +23,54 @@ describe('making a token', () => {
 	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedApp: false };
 
 	test('is allowed at or below the rung the caller holds', () => {
-		expect(issueRefusal(caller, 'phone', 'write')).toBeNull();
-		expect(issueRefusal(caller, 'phone', 'read')).toBeNull();
+		expect(issueRefusal(caller, 'phone', 'write', [])).toBeNull();
+		expect(issueRefusal(caller, 'phone', 'read', [])).toBeNull();
 	});
 
 	test('is refused above the caller’s rung', () => {
-		expect(issueRefusal(caller, 'phone', 'delete')?.status).toBe(403);
+		expect(issueRefusal(caller, 'phone', 'delete', [])?.status).toBe(403);
 	});
 
 	test('is refused when it would replace the token making the call', () => {
-		expect(issueRefusal(caller, 'laptop', 'write')?.status).toBe(409);
+		expect(issueRefusal(caller, 'laptop', 'write', [])?.status).toBe(409);
 	});
 
 	test('is refused when the name is longer than the store keeps', () => {
-		expect(issueRefusal(caller, 'x'.repeat(65), 'write')?.status).toBe(400);
+		expect(issueRefusal(caller, 'x'.repeat(65), 'write', [])?.status).toBe(400);
 	});
 
 	test('lets a session, which holds no token name, use any name', () => {
-		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedApp: false }, '', 'delete')).toBeNull();
+		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedApp: false }, '', 'delete', [])).toBeNull();
 	});
 
 	test('is refused to a connected app when the token would delete after the connection ends', () => {
 		const app = { permission: 'delete' as const, tokenName: '', isConnectedApp: true };
-		expect(issueRefusal(app, 'phone', 'delete')?.status).toBe(403);
-		expect(issueRefusal(app, 'phone', 'write')).toBeNull();
+		expect(issueRefusal(app, 'phone', 'delete', [])?.status).toBe(403);
+		expect(issueRefusal(app, 'phone', 'write', [])).toBeNull();
+	});
+});
+
+describe('a name another token holds', () => {
+	const reader = { permission: 'read' as const, tokenName: 'laptop', isConnectedApp: false };
+	const held = [{ name: 'server', permission: 'delete' as const }, { name: 'phone', permission: 'read' as const }];
+
+	test('is neither replaced nor revoked by a token that may do less', () => {
+		expect(issueRefusal(reader, 'server', 'read', held)?.status).toBe(403);
+		expect(revocationRefusal(reader, 'server', held)?.status).toBe(403);
+	});
+
+	test('is replaced and revoked by a token that may do as much', () => {
+		expect(issueRefusal(reader, 'phone', 'read', held)).toBeNull();
+		expect(revocationRefusal(reader, 'phone', held)).toBeNull();
 	});
 });
 
 describe('revoking a token', () => {
+	const caller = { permission: 'write' as const, tokenName: 'laptop' };
+
 	test('names the token, and never the one making the call', () => {
-		expect(revocationRefusal({ tokenName: 'laptop' }, '')?.status).toBe(400);
-		expect(revocationRefusal({ tokenName: 'laptop' }, 'laptop')?.status).toBe(409);
-		expect(revocationRefusal({ tokenName: 'laptop' }, 'phone')).toBeNull();
+		expect(revocationRefusal(caller, '', [])?.status).toBe(400);
+		expect(revocationRefusal(caller, 'laptop', [])?.status).toBe(409);
+		expect(revocationRefusal(caller, 'phone', [])).toBeNull();
 	});
 });

@@ -525,7 +525,7 @@ export async function servePublicAPIFile(
 	const home = await personalHomeOf(dispatch, uploaded);
 	if (!home) return { status: 409, body: { error: 'this address has no home in the workspace' } };
 
-	const path = `${home}/${apiInboxDirectory}/${uploaded.filename}`;
+	const path = `${home}/${apiInboxDirectory}/${leafNameOf(uploaded.object)}/${uploaded.filename}`;
 	const written = await dispatch.transfer.writeUploadIntoWorkspace(uploaded, path).catch((failure: unknown) => {
 		if (failure instanceof TransferFailed) return failure;
 		throw failure;

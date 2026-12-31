@@ -64,7 +64,8 @@ replacement has to answer before the token it replaces goes away.
 2. Call something with the new token and see it answer.
 3. `DELETE /v1/token?name=<old>` with the new token.
 
-Naming the presented token in either call answers `409`.
+Naming the presented token in either call answers `409`. A token that may do
+more than the caller is neither replaced nor revoked: naming it answers `403`.
 ## Authentication [#authentication]
 
 Every other endpoint takes the token as a bearer header:

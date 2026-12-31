@@ -4,11 +4,32 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
+
+func TestAConversationOverTheAgentAPIIsTheCallersOwn(t *testing.T) {
+	var askedAbout []string
+	blueclaw := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		askedAbout = append(askedAbout, request.URL.Query().Get("conversationID"))
+		_, _ = writer.Write([]byte("{}"))
+	}))
+	defer blueclaw.Close()
+	service := &Service{Configuration: Configuration{BlueclawBaseURL: blueclaw.URL}}
+	sample := publicToolGatewayActor{Actor: capabilities.ActorContext{PersonID: "person-1", Scopes: []string{capabilities.PublicPermissionWrite}}}
+
+	for _, named := range []string{"test", "dm:api:person-1:test", "dm:api:person-2:test"} {
+		service.handleAgentReplies(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/v1/agent/replies?conversationID="+named, nil), sample)
+	}
+
+	expected := []string{"dm:api:person-1:test", "dm:api:person-1:test", "dm:api:person-1:dm:api:person-2:test"}
+	if !slices.Equal(askedAbout, expected) {
+		t.Fatalf("replies were read from %v, expected %v", askedAbout, expected)
+	}
+}
 
 func TestOnlyATokenThatMayDeleteApprovesADeletionOverTheAgentAPI(t *testing.T) {
 	for permission, expectedStatus := range map[string]int{capabilities.PublicPermissionWrite: http.StatusForbidden, capabilities.PublicPermissionDelete: http.StatusOK} {
