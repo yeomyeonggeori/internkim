@@ -29,6 +29,14 @@ var (
 	ErrTakeOverUnderway  = errors.New("this box is restoring the company's newest backup")
 )
 
+type ClaimedPart string
+
+const (
+	ServesTheCompany   ClaimedPart = "serves"
+	FollowsTheHolder   ClaimedPart = "follows"
+	RestoresTheCompany ClaimedPart = "restores"
+)
+
 type Places struct {
 	StateDirectoryPath        string
 	PairingPageListenAddress  string
@@ -364,31 +372,49 @@ func companyModelKey(session Session, keyring Keyring) (string, error) {
 	return keyring.OpenModelKey(*session.SealedModelKey, session.Configuration.Company.ID)
 }
 
-func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKey string, modelKey string, promptForModelKey func() (string, error)) (bool, error) {
+func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKey string, modelKey string, promptForModelKey func() (string, error)) (ClaimedPart, error) {
 	identity, errorValue := LoadOrCreateIdentity(identityPathIn(daemon.Places.StateDirectoryPath))
 	if errorValue != nil {
-		return false, errorValue
+		return "", errorValue
 	}
 	if errorValue := daemon.Client.Claim(ctx, identity, connectionKey); errorValue != nil {
-		return false, errorValue
+		return "", errorValue
 	}
 	session, isClaimed, errorValue := daemon.Client.Session(ctx, identity, daemon.PackageVersion, nil)
 	if errorValue != nil {
-		return false, errorValue
+		return "", errorValue
 	}
 	if !isClaimed {
-		return false, fmt.Errorf("the central plane accepted the connection file and then gave this computer no company")
+		return "", fmt.Errorf("the central plane accepted the connection file and then gave this computer no company")
 	}
 	if errorValue := daemon.forgetAnEarlierCompany(ctx, session.Configuration.Company.ID, session.Configuration.Company.Name); errorValue != nil {
-		return false, errorValue
+		return "", errorValue
 	}
 	if errorValue := rememberAppURL(daemon.Places.StateDirectoryPath, session.Configuration.AppURL); errorValue != nil {
-		return false, errorValue
+		return "", errorValue
 	}
+	part, errorValue := daemon.partGivenBy(session)
+	if errorValue != nil || part != ServesTheCompany {
+		return part, errorValue
+	}
+	return part, daemon.installFor(session, modelKey, promptForModelKey)
+}
+
+func (daemon Daemon) partGivenBy(session Session) (ClaimedPart, error) {
 	if !session.HoldsTheCompany {
-		return false, nil
+		return FollowsTheHolder, nil
 	}
-	return true, daemon.installFor(session, modelKey, promptForModelKey)
+	if !session.KeepsBackups {
+		return ServesTheCompany, nil
+	}
+	held, errorValue := daemon.companiesHeld()
+	if errorValue != nil {
+		return "", fmt.Errorf("asking whether this computer already runs %s: %w", session.Configuration.Company.Name, errorValue)
+	}
+	if daemon.runs(held, session.Configuration.Company.ID) {
+		return ServesTheCompany, nil
+	}
+	return RestoresTheCompany, nil
 }
 
 func askNobodyForAModelKey() (string, error) {

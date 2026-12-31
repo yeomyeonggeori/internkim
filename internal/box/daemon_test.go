@@ -541,13 +541,13 @@ func TestAConnectionFileThatJoinsAServedCompanyStandsByAndInstallsNothing(t *tes
 	recorded := &installs{}
 	daemon, places := daemonFor(t, plane, recorded)
 
-	holdsTheCompany, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
+	part, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
-	if holdsTheCompany || len(recorded.requests) != 0 {
-		t.Fatalf("holds the company = %v, installs = %d; a follower starts no second copy of the company beside the box that holds it", holdsTheCompany, len(recorded.requests))
+	if part != FollowsTheHolder || len(recorded.requests) != 0 {
+		t.Fatalf("this computer %s the company, installs = %d; a follower starts no second copy of the company beside the box that holds it", part, len(recorded.requests))
 	}
 	if installed := installedCompanyIn(places.StateDirectoryPath); installed != "" {
 		t.Fatalf("a follower is marked as having installed %q", installed)
@@ -555,6 +555,46 @@ func TestAConnectionFileThatJoinsAServedCompanyStandsByAndInstallsNothing(t *tes
 
 	writeConnectionFile(t, places.ConnectionFilePath, sampleConnectionDocument(t))
 	runSteps(t, daemon, 1)
+}
+
+func TestAConnectionFileForACompanyThatKeepsABackupLeavesItToTheBoxServiceToBringBack(t *testing.T) {
+	plane := &fakePlane{accessToken: "file.session.token", keepsBackups: true}
+	recorded := &installs{}
+	daemon, places := daemonFor(t, plane, recorded)
+	tookOver := 0
+	daemon.TakeOver = func(context.Context, Session, Keyring) error {
+		tookOver++
+		return ErrTakeOverUnderway
+	}
+
+	part, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if part != RestoresTheCompany || len(recorded.requests) != 0 || installedCompanyIn(places.StateDirectoryPath) != "" {
+		t.Fatalf("this computer %s the company, installs = %d, marked as running %q; a company that keeps a backup is never started empty", part, len(recorded.requests), installedCompanyIn(places.StateDirectoryPath))
+	}
+
+	runSteps(t, daemon, 1)
+	if tookOver != 1 || len(recorded.requests) != 0 {
+		t.Fatalf("the box service took over %d times and installed %d times", tookOver, len(recorded.requests))
+	}
+}
+
+func TestAConnectionFileOnTheComputerThatRunsTheCompanyInstallsInPlaceThoughItKeepsABackup(t *testing.T) {
+	plane := &fakePlane{accessToken: "file.session.token", keepsBackups: true}
+	recorded := &installs{}
+	daemon, _ := daemonFor(t, plane, recorded)
+	daemon.CompaniesHeld = holding(sampleCompanyID, sampleCompanyID)
+
+	part, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	if part != ServesTheCompany || len(recorded.requests) != 1 || recorded.requests[0].ModelKey != "sk-or-v1-typed" {
+		t.Fatalf("this computer %s the company, installed %+v", part, recorded.requests)
+	}
 }
 
 func TestAConnectionFileAsksForTheModelKeyOnlyThroughTheInstall(t *testing.T) {

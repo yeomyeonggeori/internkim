@@ -467,20 +467,30 @@ func waitForACompany() error {
 
 func installByClaiming(connection companyhost.Connection, modelKey string) error {
 	daemon := boxDaemon(connection.AppURL)
-	holdsTheCompany, errorValue := daemon.InstallWithConnectionFile(context.Background(), connection.AgentKey, modelKey, promptForModelKey)
+	part, errorValue := daemon.InstallWithConnectionFile(context.Background(), connection.AgentKey, modelKey, promptForModelKey)
 	if errorValue != nil {
 		return errorValue
 	}
 	if errorValue := companyhost.KeepTheBoxSessionFresh(thisComputer{}, os.Stdout); errorValue != nil {
 		return errorValue
 	}
-	if holdsTheCompany {
-		fmt.Printf("\nServer ready. Open %s/settings/setup and choose Check connection.\n", connection.AppURL)
-	} else {
-		fmt.Printf("\nThis computer follows %s beside the box that holds it.\n", connection.Company.Name)
-	}
+	fmt.Printf("\n%s\n", whatThisComputerDoesNow(part, connection, modelKey != ""))
 	fmt.Printf("The connection file is spent: this computer now proves itself with its own key, and %s keeps it signed in.\n", blueclaw.BoxServiceName)
 	return nil
+}
+
+func whatThisComputerDoesNow(part box.ClaimedPart, connection companyhost.Connection, isGivenAModelKey bool) string {
+	switch part {
+	case box.FollowsTheHolder:
+		return fmt.Sprintf("This computer follows %s beside the box that holds it.", connection.Company.Name)
+	case box.RestoresTheCompany:
+		restoring := fmt.Sprintf("%s keeps a backup, so this computer brings the company back from it in the background. %s/settings/setup says when it is ready, and whether an administrator has to unseal the company key first.", connection.Company.Name, connection.AppURL)
+		if isGivenAModelKey {
+			restoring += " The OpenRouter key you gave was not kept: the company's own comes back with it."
+		}
+		return restoring
+	}
+	return fmt.Sprintf("Server ready. Open %s/settings/setup and choose Check connection.", connection.AppURL)
 }
 
 func promptForModelKey() (string, error) {
