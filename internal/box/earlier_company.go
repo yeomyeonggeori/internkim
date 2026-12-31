@@ -21,7 +21,7 @@ func (daemon Daemon) forgetAnEarlierCompany(ctx context.Context, companyID, comp
 	if errorValue != nil {
 		return fmt.Errorf("asking whose data this computer holds before it serves %s: %w", companyName, errorValue)
 	}
-	if daemon.installedCompany() == companyID || held.Current == companyID {
+	if daemon.runs(held, companyID) {
 		return daemon.forgetOtherCompanyDirectories(held, companyID, companyName)
 	}
 	others, errorValue := daemon.companiesOtherThan(held, companyID)
@@ -39,6 +39,10 @@ func (daemon Daemon) forgetAnEarlierCompany(ctx context.Context, companyID, comp
 		return errorValue
 	}
 	return daemon.forgetTheEarlierCompanyHere()
+}
+
+func (daemon Daemon) runs(held companyhost.CompaniesHeld, companyID string) bool {
+	return daemon.installedCompany() == companyID || held.Current == companyID
 }
 
 func (daemon Daemon) takeOverIsUnderway() bool {
