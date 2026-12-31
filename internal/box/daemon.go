@@ -190,14 +190,13 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 		return announceInterval, nil
 	}
 	if !session.HoldsTheCompany {
-		daemon.releaseTheLease()
-		daemon.watchTheHolder(ctx, identity)
-		wait, errorValue := daemon.standBy(ctx, session)
-		if errorValue != nil {
-			return wait, errorValue
+		if errorValue := daemon.stopServing(fmt.Sprintf("another box serves %s now", session.Configuration.Company.Name)); errorValue != nil {
+			return 0, errorValue
 		}
+		daemon.watchTheHolder(ctx, identity)
+		daemon.standBy(ctx, session)
 		daemon.followTheHolder(ctx, session, keyring, identity)
-		return wait, nil
+		return daemon.untilNextCheck(session), nil
 	}
 	daemon.endTheHolderWatch()
 	daemon.stopFollowingTheHolder()
@@ -273,13 +272,11 @@ func (daemon Daemon) sayWhoHandsTheCompanyKey(session Session) {
 	log.Printf("%s connected this box; it waits for another of the company's boxes to hand it the company key", name)
 }
 
-func (daemon Daemon) standBy(ctx context.Context, session Session) (time.Duration, error) {
+func (daemon Daemon) standBy(ctx context.Context, session Session) {
 	daemon.followTheRelease(session)
 	if daemon.StartWorking != nil {
 		daemon.StartWorking(ctx, session)
 	}
-	reason := fmt.Sprintf("another box serves %s now", session.Configuration.Company.Name)
-	return daemon.untilNextCheck(session), daemon.stopServing(reason)
 }
 
 func (daemon Daemon) stopServing(reason string) error {
