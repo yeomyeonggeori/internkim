@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"sync/atomic"
+
+	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 )
 
 const largestRequestBytes = 8 << 20
@@ -126,7 +128,7 @@ func (server *Server) embedInTurn(ctx context.Context, texts []string) ([]embedd
 }
 
 func (server *Server) noticeALostEngine(engine Engine, failure error) {
-	if errors.Is(failure, ErrInputRefused) {
+	if errors.Is(failure, litertlm.ErrInputRefused) {
 		return
 	}
 	if _, errorValue := engine.Embed(trialText); errorValue == nil {
@@ -140,7 +142,7 @@ func (server *Server) noticeALostEngine(engine Engine, failure error) {
 
 func statusOf(failure error) int {
 	switch {
-	case errors.Is(failure, ErrInputRefused):
+	case errors.Is(failure, litertlm.ErrInputRefused):
 		return http.StatusBadRequest
 	case errors.Is(failure, context.Canceled), errors.Is(failure, context.DeadlineExceeded):
 		return http.StatusServiceUnavailable

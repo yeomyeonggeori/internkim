@@ -98,6 +98,7 @@ export type ChannelMessage = {
 	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
+	isWordsOnlyAnswer?: boolean;
 	failureCause?: FailureCause;
 	isTemporary?: boolean;
 	interaction?: ChannelInteraction;

@@ -1,6 +1,10 @@
 package blueclaw
 
-import "path"
+import (
+	"path"
+
+	"github.com/yeomyeonggeori/internkim/internal/modelladder"
+)
 
 type HostAsset struct {
 	Name       string
@@ -34,6 +38,12 @@ func HostAssets() []HostAsset {
 			"Cohere-Transcribe-2-GGUF/cohere-transcribe-2.0-nano-q8_0.gguf",
 			"c2df7d2113cb12d230e04153ffc3610284f69d5eeb7b7f9735492ce5ef039fbe", 544394400),
 	}
+}
+
+func WordsModelAsset() HostAsset {
+	return huggingFaceAsset(modelladder.WordsModel, "words", "litert-community/gemma-4-E2B-it-litert-lm", "c6a1202a829ddd234650c1adaebfa7215c935c8b",
+		"gemma-4-E2B-it.litertlm",
+		"3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", 2481831936)
 }
 
 func HostAssetsFor(purpose string) []HostAsset {

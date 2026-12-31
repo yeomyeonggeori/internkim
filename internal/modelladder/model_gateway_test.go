@@ -183,6 +183,9 @@ func TestTheLadderReachesTheModelRouteWithTheServiceTokenAndNamesTheRequester(t 
 	if rung := document.Decision; rung.Endpoint != "http://127.0.0.1:18093/api/alpha/decisions" || rung.APIKeyPath != "/run/service-token" || rung.RequesterEmailHeader != RequesterEmailHeader {
 		t.Fatalf("decisions go through the same route, got %+v", rung)
 	}
+	if rung := document.WordsOnly; rung == nil || rung.Endpoint != "http://127.0.0.1:18097/v1" || rung.Model != WordsModel || rung.APIKeyPath != "" {
+		t.Fatalf("a member the gateway refuses is answered by this computer, got %+v", rung)
+	}
 }
 
 func TestALadderOnACentralPlaneWithoutAModelRouteIsRefused(t *testing.T) {
@@ -200,6 +203,9 @@ func TestAComputerWithNoCentralPlaneCallsOpenRouterWithTheCompanyKey(t *testing.
 		if rung.Endpoint != Endpoint || rung.APIKeyPath != "/run/example-key" || rung.RequesterEmailHeader != "" {
 			t.Fatalf("a computer with no central plane reached %+v", rung)
 		}
+	}
+	if document.WordsOnly != nil {
+		t.Fatalf("nobody limits this company's members, and it named %+v", document.WordsOnly)
 	}
 }
 

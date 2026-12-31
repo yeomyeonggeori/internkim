@@ -1268,7 +1268,10 @@
 		attachments.length === 1 && attachments[0].kind === 'video' && attachments[0].source && !attachments[0].isUploading
 			? attachments[0]
 			: undefined}
-	{#if message.isError}
+	{#if message.isWordsOnlyAnswer}
+		<AgentErrorBubble text={text.wordsOnlyAnswer} cause={message.failureCause} {presentation} />
+	{/if}
+	{#if message.isError && !message.isWordsOnlyAnswer}
 		<AgentErrorBubble text={bodyText} isRawReason={message.isRawError === true} cause={message.failureCause} {presentation}>
 			{@render bodyTime(message)}
 		</AgentErrorBubble>

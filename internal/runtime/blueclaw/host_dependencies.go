@@ -480,6 +480,7 @@ func HostProgramsThePackageShips() []string {
 	return []string{
 		CapabilitydName,
 		EmbeddingServerProgramName,
+		WordsServerProgramName,
 		AdmindName,
 		MaildName,
 		BlueclawName,

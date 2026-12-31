@@ -16,7 +16,7 @@ const (
 
 var (
 	gpuDeviceGroups   = []string{"video", "render"}
-	accountsUsingAGPU = []string{EmbeddingUserName, SpeechUserName}
+	accountsUsingAGPU = []string{EmbeddingUserName, SpeechUserName, WordsUserName}
 )
 
 // CompanyHostServiceAccount is one unprivileged account the bundle runs a
@@ -39,6 +39,7 @@ func CompanyHostServiceAccounts(layout CompanyHostLayout) []CompanyHostServiceAc
 		{EmbeddingUserName, "internkim embedding server", ""},
 		{HostAssetsUserName, "internkim host asset store", ""},
 		{SpeechUserName, "internkim speech server", ""},
+		{WordsUserName, "internkim words server", ""},
 		{CompanyHostDatabaseUser, "internkim database", ""},
 		{CompanyHostCacheUser, "internkim cache", ""},
 	}

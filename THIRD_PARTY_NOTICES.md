@@ -63,6 +63,15 @@ first start from https://huggingface.co/audio-cpp/audio.cpp-gguf, pinned in
   passes the model on must pass those restrictions on with it.
 - Cohere Transcribe 2.0 Nano, by Cohere, under the Apache License 2.0.
 
+## Words model
+
+The package does not carry Google's Gemma 4 E2B. The host downloads it in
+LiteRT-LM's format from
+https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm, which its
+model card licenses under Apache-2.0, the first time a member reaches their
+usage limit. `internal/runtime/blueclaw/host_assets.go` pins it by commit and
+checksum.
+
 ## Database
 
 The company host package carries PostgreSQL 17.12 (PostgreSQL License,

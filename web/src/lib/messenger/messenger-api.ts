@@ -90,6 +90,7 @@ export type MessengerPost = {
 	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
+	isWordsOnlyAnswer?: boolean;
 	failureCause?: FailureCause;
 	isTemporary?: boolean;
 	lastReplyAt?: string;
@@ -216,6 +217,7 @@ export function asPost(message: PersonalMessage): MessengerPost {
 		isCheckpoint: message.isCheckpoint,
 		isError: message.isFailure === true,
 		isRawError: message.isRawFailure === true,
+		isWordsOnlyAnswer: message.isWordsOnlyAnswer === true,
 		failureCause: failureCauseOf(message.failureCause),
 		isTemporary: message.isTemporary,
 		lastReplyAt: message.lastReplyAt

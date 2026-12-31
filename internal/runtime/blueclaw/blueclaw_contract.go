@@ -18,6 +18,10 @@ const (
 	SpeechUserName                       = "internkim-speech"
 	SpeechServerProgramName              = "audiocpp_server"
 	SpeechListenAddress                  = "127.0.0.1:18096"
+	WordsServiceName                     = "internkim-words"
+	WordsUserName                        = "internkim-words"
+	WordsServerProgramName               = "internkim-words"
+	WordsListenAddress                   = modelladder.WordsModelAddress
 	HostAssetsServiceName                = "internkim-host-assets"
 	HostAssetsUserName                   = "internkim-assets"
 	AdmindServiceName                    = "internkim-admind"

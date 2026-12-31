@@ -194,6 +194,14 @@ func (layout CompanyHostLayout) HostAssetStorePath() string {
 	return layout.DownloadCachePath + "/host-assets"
 }
 
+func (layout CompanyHostLayout) WordsModelStorePath() string {
+	return layout.DownloadCachePath + "/words-model"
+}
+
+func (layout CompanyHostLayout) WordsCachePath() string {
+	return layout.DownloadCachePath + "/words"
+}
+
 func (layout CompanyHostLayout) EmbeddingModelPath() string {
 	return layout.LibraryRoot + "/models/" + embeddingModelFileName
 }

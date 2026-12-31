@@ -143,5 +143,6 @@ func requesterNamingLanguageModelDocument(endpoint string, keyPath string) Docum
 		}
 	}
 	document.Decision.RequesterEmailHeader = RequesterEmailHeader
+	document.WordsOnly = &Rung{Endpoint: "http://" + WordsModelAddress + "/v1", Model: WordsModel}
 	return document
 }

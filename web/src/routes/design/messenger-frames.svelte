@@ -207,6 +207,12 @@
 					<AgentErrorBubble text={text.sampleAdministratorErrorReason} isRawReason cause="administrator" />
 				</Message.Content>
 			</Message.Root>
+			<Message.Root>
+				{@render avatar(agent)}
+				<Message.Content>
+					<AgentErrorBubble text={channel.wordsOnlyAnswer} cause="usage_limit" />
+				</Message.Content>
+			</Message.Root>
 			{/snippet}
 		</DesignFrame>
 

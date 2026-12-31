@@ -235,6 +235,7 @@ func packagedGoPrograms() []packagedGoProgram {
 		{Name: blueclaw.CompanyPackageName, Package: "./cmd/internkim-host", Mode: 0o755},
 		{Name: blueclaw.CapabilitydName, Package: "./cmd/internkim-capabilityd", Mode: 0o755},
 		{Name: blueclaw.EmbeddingServerProgramName, Package: "./cmd/internkim-embedding", Mode: 0o755},
+		{Name: blueclaw.WordsServerProgramName, Package: "./cmd/internkim-words", Mode: 0o755},
 		{Name: blueclaw.AdmindName, Package: "./cmd/internkim-admind", Mode: 0o755},
 		{Name: blueclaw.MaildName, Package: "./cmd/internkim-maild", Mode: 0o755},
 		{Name: blueclaw.BlueclawName, ModuleRoot: blueclaw.BlueclawSubmodulePath, Package: "./cmd/blueclaw", Mode: 0o755},

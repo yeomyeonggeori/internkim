@@ -68,7 +68,13 @@ type Document struct {
 	Tiers     map[string][]Rung `json:"tiers"`
 	Embedding Rung              `json:"embedding"`
 	Decision  Rung              `json:"decision"`
+	WordsOnly *Rung             `json:"wordsOnly,omitempty"`
 }
+
+const (
+	WordsModelAddress = "127.0.0.1:18097"
+	WordsModel        = "gemma-4-e2b-it"
+)
 
 // OpenRouter serves decision-only models on its alpha decisions route, not on
 // chat completions. github.com/OpenRouterTeam/go-sdk decisions.go

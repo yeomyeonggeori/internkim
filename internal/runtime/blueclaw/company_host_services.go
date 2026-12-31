@@ -139,6 +139,7 @@ func CompanyHostServices(layout CompanyHostLayout) []CompanyHostService {
 		companyHostEmbeddingService(layout),
 		companyHostAssetsService(layout),
 		companyHostSpeechService(layout),
+		companyHostWordsService(layout),
 		companyHostCapabilityService(layout),
 		companyHostAgentService(layout),
 		companyHostAdminService(layout),
@@ -310,6 +311,23 @@ func companyHostSpeechService(layout CompanyHostLayout) CompanyHostService {
 		},
 		Account:               SpeechUserName,
 		RestartAfterSeconds:   5,
+		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
+	}
+}
+
+func companyHostWordsService(layout CompanyHostLayout) CompanyHostService {
+	return CompanyHostService{
+		Name:        WordsServiceName,
+		Description: "internkim Words Server",
+		Command: []string{
+			layout.BinaryPath(WordsServerProgramName),
+			"-listen", WordsListenAddress,
+			"-library", layout.EmbeddingRuntimePath(),
+			"-store", layout.WordsModelStorePath(),
+			"-cache", layout.WordsCachePath(),
+		},
+		Account:               WordsUserName,
+		RestartAfterSeconds:   30,
 		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
 	}
 }

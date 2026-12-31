@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 )
 
 type scriptedEngine struct {
@@ -148,7 +150,7 @@ func TestTheServerIsLostOnlyWhenTheEngineEmbedsNothingAnyMore(t *testing.T) {
 		isLost bool
 	}{
 		"a refused text": {
-			answer: func(string) ([]float32, error) { return nil, fmt.Errorf("%w: too odd", ErrInputRefused) },
+			answer: func(string) ([]float32, error) { return nil, fmt.Errorf("%w: too odd", litertlm.ErrInputRefused) },
 			status: http.StatusBadRequest,
 		},
 		"one text the engine fails on": {
