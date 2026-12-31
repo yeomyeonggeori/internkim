@@ -86,7 +86,7 @@ MCP 인증이 없는 클라이언트는 계정 설정에서 발급한 개인 액
    있는 모든 도구가 같습니다.
 
 ```bash
-curl --fail --upload-file report.pdf \
+curl --fail --globoff --upload-file report.pdf \
   --header "x-metadata: <값>" --header "Content-Type: application/pdf" "<uploadURL>"
 ```
 

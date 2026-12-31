@@ -90,7 +90,7 @@ Ask your coding agent to mail or message a file, and it does this itself:
    with that field.
 
 ```bash
-curl --fail --upload-file report.pdf \
+curl --fail --globoff --upload-file report.pdf \
   --header "x-metadata: <value>" --header "Content-Type: application/pdf" "<uploadURL>"
 ```
 
