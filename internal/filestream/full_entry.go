@@ -24,7 +24,7 @@ type fullEntryInFlight struct {
 }
 
 type fullEntryKept struct {
-	content    offsite.KeptContent
+	content    keptFiles
 	errorValue error
 }
 
@@ -61,9 +61,8 @@ func (state *following) startFullEntry(ctx context.Context) error {
 	follower := state.Follower
 	log.Printf("keeping the whole tree as file journal entry %d while changes go on being kept", inFlight.sequence)
 	go func() {
-		content, errorValue := follower.keepContent(uploader, func(output io.Writer, snapshots hostbackup.Snapshotter) error {
-			_, errorValue := hostbackup.WriteFiles(output, present, snapshots)
-			return errorValue
+		content, errorValue := follower.keepFiles(uploader, func(output io.Writer, snapshots hostbackup.Snapshotter) (hostbackup.FilesReport, error) {
+			return hostbackup.WriteFiles(output, present, snapshots)
 		})
 		inFlight.kept <- fullEntryKept{content: content, errorValue: errorValue}
 	}()
@@ -108,6 +107,7 @@ func (state *following) landFullEntry(ctx context.Context, kept fullEntryKept) e
 		CreatedAt: inFlight.startedAt,
 		IsFull:    true,
 		Roles:     state.roles(),
+		Names:     kept.content.names,
 		Chunks:    kept.content.Chunks,
 		Size:      kept.content.Size,
 		SHA256:    kept.content.SHA256,

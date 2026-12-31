@@ -193,7 +193,7 @@ func (state *following) keepChanges(ctx context.Context, gathered map[string]Cha
 	takenAt := time.Now()
 	for _, name := range names {
 		change := gathered[name]
-		information, errorValue := os.Lstat(change.filePath())
+		information, errorValue := change.lstat()
 		if errors.Is(errorValue, fs.ErrNotExist) {
 			removed = append(removed, name)
 			continue
@@ -211,9 +211,8 @@ func (state *following) keepChanges(ctx context.Context, gathered map[string]Cha
 	if len(present) == 0 && len(removed) == 0 {
 		return nil
 	}
-	if errorValue := state.keepChangeEntry(ctx, removed, func(output io.Writer, snapshots hostbackup.Snapshotter) error {
-		_, errorValue := hostbackup.WriteEntries(output, present, snapshots)
-		return errorValue
+	if errorValue := state.keepChangeEntry(ctx, removed, func(output io.Writer, snapshots hostbackup.Snapshotter) (hostbackup.FilesReport, error) {
+		return hostbackup.WriteEntries(output, present, snapshots)
 	}); errorValue != nil {
 		return errorValue
 	}
@@ -235,15 +234,26 @@ func withEachDatabaseWhole(gathered map[string]Change) map[string]Change {
 	return whole
 }
 
-func (follower Follower) keepContent(uploader *offsite.Snapshot, write func(io.Writer, hostbackup.Snapshotter) error) (offsite.KeptContent, error) {
+type archiveWriter func(io.Writer, hostbackup.Snapshotter) (hostbackup.FilesReport, error)
+
+type keptFiles struct {
+	offsite.KeptContent
+	names []hostbackup.ArchivedName
+}
+
+func (follower Follower) keepFiles(uploader *offsite.Snapshot, write archiveWriter) (keptFiles, error) {
 	scratchPath, errorValue := os.MkdirTemp(follower.ScratchDirectoryPath, "file-journal-")
 	if errorValue != nil {
-		return offsite.KeptContent{}, errorValue
+		return keptFiles{}, errorValue
 	}
 	defer os.RemoveAll(scratchPath)
-	return uploader.KeepContent(func(output io.Writer) error {
-		return write(output, hostbackup.SQLiteSnapshots{ScratchDirectoryPath: scratchPath})
+	names := []hostbackup.ArchivedName{}
+	content, errorValue := uploader.KeepContent(func(output io.Writer) error {
+		written, errorValue := write(output, hostbackup.SQLiteSnapshots{ScratchDirectoryPath: scratchPath})
+		names = append(names, written.Names...)
+		return errorValue
 	})
+	return keptFiles{KeptContent: content, names: names}, errorValue
 }
 
 func (follower Follower) roles() []string {
@@ -254,15 +264,15 @@ func (follower Follower) roles() []string {
 	return roles
 }
 
-func (state *following) keepChangeEntry(ctx context.Context, removed []string, write func(io.Writer, hostbackup.Snapshotter) error) error {
-	kept, errorValue := state.keepContent(state.uploader, write)
+func (state *following) keepChangeEntry(ctx context.Context, removed []string, write archiveWriter) error {
+	kept, errorValue := state.keepFiles(state.uploader, write)
 	if errorValue != nil {
 		return fmt.Errorf("keeping the company's changed files: %w", errorValue)
 	}
-	if len(removed) == 0 && kept.SHA256 == state.lastChange {
+	if len(removed) == 0 && (len(kept.names) == 0 || kept.SHA256 == state.lastChange) {
 		return nil
 	}
-	entry := Entry{Version: entryVersion, Sequence: state.next, CreatedAt: time.Now().UTC(), Roles: state.roles(), Removed: removed, Chunks: kept.Chunks, Size: kept.Size, SHA256: kept.SHA256}
+	entry := Entry{Version: entryVersion, Sequence: state.next, CreatedAt: time.Now().UTC(), Roles: state.roles(), Names: kept.names, Removed: removed, Chunks: kept.Chunks, Size: kept.Size, SHA256: kept.SHA256}
 	if errorValue := state.Journal.Keep(ctx, entry); errorValue != nil {
 		return errorValue
 	}

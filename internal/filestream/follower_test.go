@@ -20,7 +20,10 @@ import (
 	"github.com/yeomyeonggeori/internkim/internal/offsite"
 )
 
-const companyID = "00000000-0000-4000-8000-0000000000c1"
+const (
+	companyID        = "00000000-0000-4000-8000-0000000000c1"
+	hostSessionToken = "host.session.token"
+)
 
 type keptObjects struct {
 	mutex       sync.Mutex
@@ -70,6 +73,10 @@ func (kept *keptObjects) waitIfThisChunkIsHeld(request *http.Request) {
 func (kept *keptObjects) serve(t *testing.T) offsite.Store {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Authorization") != "Bearer "+hostSessionToken {
+			http.Error(writer, "another program on this computer asked", http.StatusUnauthorized)
+			return
+		}
 		kept.waitIfThisChunkIsHeld(request)
 		kept.mutex.Lock()
 		defer kept.mutex.Unlock()
@@ -104,7 +111,7 @@ func (kept *keptObjects) serve(t *testing.T) offsite.Store {
 		}
 	}))
 	t.Cleanup(server.Close)
-	return offsite.Store{ProjectURL: server.URL, PublishableKey: "publishable", AccessToken: func() (string, error) { return "host.session.token", nil }}
+	return offsite.Store{ProjectURL: server.URL, PublishableKey: "publishable", AccessToken: func() (string, error) { return hostSessionToken, nil }}
 }
 
 func (kept *keptObjects) list(writer http.ResponseWriter, request *http.Request) {

@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 type FileRoot struct {
@@ -20,7 +21,17 @@ type FileRoot struct {
 	KeptByThisBox []string
 }
 
+type ArchivedName struct {
+	Name       string `json:"name"`
+	ModifiedAt int64  `json:"modifiedAt"`
+}
+
+func ModifiedAtSecond(information fs.FileInfo) int64 {
+	return information.ModTime().Round(time.Second).Unix()
+}
+
 type FilesReport struct {
+	Names    []ArchivedName
 	Files    int
 	Bytes    int64
 	Warnings []string
@@ -148,6 +159,7 @@ func (writer *fileTreeWriter) writeHeader(information fs.FileInfo, archivedName 
 		return errorValue
 	}
 	header.Name = archivedName
+	writer.report.Names = append(writer.report.Names, ArchivedName{Name: strings.TrimSuffix(archivedName, "/"), ModifiedAt: ModifiedAtSecond(information)})
 	return writer.tarWriter.WriteHeader(header)
 }
 
