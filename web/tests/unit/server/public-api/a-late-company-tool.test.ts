@@ -18,6 +18,7 @@ const member: CallingMember = {
 	tokenName: '',
 	isConnectedClient: true,
 	connectionID: null,
+	isAgentSession: false,
 	recordChanged: new Set()
 };
 

@@ -19,7 +19,7 @@ type HeldToken = { name: string; permission: PublicAPIPermission };
 
 export type TokenHolder = { permission: PublicAPIPermission; tokenName: string };
 
-export type TokenMaker = TokenHolder & { isConnectedClient: boolean; connectionID: string | null };
+export type TokenMaker = TokenHolder & { isConnectedClient: boolean; isAgentSession: boolean; connectionID: string | null };
 
 function isAConnectedApp(caller: TokenMaker): boolean {
 	return caller.isConnectedClient && caller.tokenName === '';
@@ -36,6 +36,7 @@ export function issueRefusal(
 	permission: PublicAPIPermission,
 	held: HeldToken[]
 ): TokenRefusal | null {
+	if (caller.isAgentSession) return { status: 403, message: 'the person makes their own tokens; the agent acting for them may not' };
 	if (name.length > longestTokenName) return { status: 400, message: 'that name is too long for a token' };
 	if (name === caller.tokenName && name !== '') {
 		return { status: 409, message: 'that name belongs to the token making this call' };

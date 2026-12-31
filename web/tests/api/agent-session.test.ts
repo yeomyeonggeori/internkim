@@ -8,6 +8,8 @@ import {
 	sessionForPlatformIdentity,
 } from '../../src/lib/server/control-plane';
 import { connectMessengerAccount } from '../../src/lib/server/member-credential';
+import { callingMember } from '../../src/lib/server/member-request';
+import { toolCalledByMember } from '../../src/lib/server/public-api/tool-call';
 import { claimABoxWithItsSession, releaseTheClaimedBox, type ClaimedBoxWithSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
@@ -91,6 +93,20 @@ test('an agent acts as the member who spoke on its own platform', async () => {
 		.from('attendance')
 		.insert({ member_id: speakerID, kind: 'clock_in' });
 	expect(writeError).toBeNull();
+});
+
+test('an agent acting for a member does not answer the call it holds', async () => {
+	const session = await sessionForPlatformIdentity(credentials, ourBox.session.accessToken, 'buzz', `speaker-${stamp}`);
+	const environment = { SUPABASE_URL: projectURL, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_JWT_SIGNING_KEY: signingKey };
+	const request = new Request('https://example.test/api/v1/tools', { headers: { Authorization: `Bearer ${session.accessToken}` } });
+
+	const member = await callingMember(request, environment);
+	const answered = await toolCalledByMember({ environment, appAddress: 'https://example.test' }, member, 'host_run_approve', {
+		input: { taskRunID: 'run-1', holdID: 'hold-1', decision: 'approve' }
+	});
+
+	expect(member.isAgentSession).toBe(true);
+	expect(answered.status).toBe(403);
 });
 
 test('an agent cannot act for somebody at another company', async () => {

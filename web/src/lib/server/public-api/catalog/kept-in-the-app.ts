@@ -1,3 +1,7 @@
+export const toolsThePersonCallsThemself: Record<string, string> = {
+  host_run_approve: 'A call the agent holds is approved or rejected by the person who asked for the run, and this session is the agent acting for them.',
+};
+
 export const toolsKeptInTheApp: Record<string, string> = {
   person_consent_add: 'A person reads the terms and agrees to them on the screen that shows them.',
   person_account_delete: 'It ends the account for good, so the person confirms it in the app they signed in to.',
