@@ -20,6 +20,11 @@ type directoryDirectMessageRequest struct {
 	Message        string              `json:"message"`
 	Attachments    []json.RawMessage   `json:"attachments"`
 	Thread         directMessageThread `json:"thread"`
+	SendID         string              `json:"sendID"`
+}
+
+func (payload directoryDirectMessageRequest) isMoreThanText() bool {
+	return len(payload.Attachments) > 0 || payload.Thread.RootMessageID != "" || payload.SendID != ""
 }
 
 type directMessageThread struct {
@@ -75,7 +80,7 @@ func (service *Service) handleDirectoryDirectMessage(responseWriter http.Respons
 	}
 
 	var sent directoryDirectMessageResponse
-	if len(payload.Attachments) > 0 || payload.Thread.RootMessageID != "" {
+	if payload.isMoreThanText() {
 		sent, errorValue = service.sendIntoDirectConversation(request.Context(), senderSecretHex, recipientPubkeyHex, payload)
 	} else {
 		errorValue = service.sendDirectMessageText(request.Context(), senderSecretHex, recipientPubkeyHex, message, &sent)

@@ -152,7 +152,7 @@ export const channelToolDefinitions: CapabilityToolDefinition[] = [
     `Rename a channel, make it open or private, or both. Its members stay; a channel made private is hidden from everyone not already in it. ${ownersOrChannelAdministrators} ${asTheRequester}`,
     channelUpdateInputSchema, ResourceMutationEffect.Updated, CapabilitySideEffect.ExternalWrite),
   channelTool(ChannelToolName.Delete,
-    `Permanently delete a channel for everyone in it. ${ownersOnly} ${asTheRequester} This action is irreversible.`,
+    `Permanently delete a channel for everyone in it. Only an owner of the channel may do this; an archived channel may also be deleted by a company administrator. ${asTheRequester} This action is irreversible.`,
     channelHintInputSchema, ResourceMutationEffect.Deleted, CapabilitySideEffect.Destructive),
   channelTool(ChannelToolName.Archive,
     `Archive a channel the requester is in: it leaves everyone's channel list and keeps its messages, and channel_restore brings it back. Use this, never channel_delete, when asked to archive, put away or close a channel. ${ownersOrAdministrators} ${asTheRequester}`,

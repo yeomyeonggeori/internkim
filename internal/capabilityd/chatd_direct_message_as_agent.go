@@ -25,7 +25,7 @@ func (service Service) postChatdDirectMessageAsTheAgent(ctx context.Context, req
 		return "", failure, true
 	}
 	var posted chatdMessagePostResponse
-	postRequest := chatdMessagePostRequest{ThreadID: threadID, Message: input.Message, Attachments: attachments}
+	postRequest := chatdMessagePostRequest{ThreadID: threadID, Message: input.Message, Attachments: attachments, SendID: input.SendID}
 	if errorValue := service.chatdRequest(ctx, "message.post", postRequest, &posted); errorValue != nil {
 		return "", platformDMFailureForError("message_send", "operation_failed", errorValue, false), true
 	}

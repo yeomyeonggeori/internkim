@@ -70,6 +70,17 @@ describe('the public read-only MCP resource', () => {
 		}
 	});
 
+	test("answers no question for the requester over the agent's own session", async () => {
+		const client = await anMCPClient('delete');
+		try {
+			const result = await client.callTool({ name: 'message_question_answer', arguments: { messageID: 'question', optionHint: 'approve' } });
+			expect(result.isError).toBe(true);
+			expect(result.structuredContent).toEqual({ message: 'no tool here goes by message_question_answer' });
+		} finally {
+			await client.close();
+		}
+	});
+
 	test('keeps screenshot review available on the existing workspace endpoint', async () => {
 		const client = await anMCPClient('read');
 		try {

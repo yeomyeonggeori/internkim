@@ -78,6 +78,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "message_send", Handler: Service.invokePlatformMessageTool},
 	{ToolName: "message_update", Handler: Service.invokePlatformMessageTool},
 	{ToolName: "message_delete", Handler: Service.invokePlatformMessageTool},
+	{ToolName: messageQuestionAnswerToolName, Handler: Service.invokeMessageQuestionAnswerTool},
+	{ToolName: messageAttachmentDownloadToolName, Handler: Service.invokeMessageAttachmentDownloadTool},
 	{ToolName: messageReactionAddToolName, Handler: Service.invokeMessageReactionTool},
 	{ToolName: messageReactionDeleteToolName, Handler: Service.invokeMessageReactionTool},
 	{ToolName: conversationHideToolName, Handler: Service.invokeConversationVisibilityTool},

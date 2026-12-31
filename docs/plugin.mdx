@@ -58,10 +58,15 @@ to a channel goes out under the agent's name unless the call sets `sender` to
 `requester`, which posts it under yours. A direct message to a colleague goes out
 under your name unless `sender` is `agent`.
 
+In a channel, `mentionHints` names the people a message notifies, and
+`isEveryoneMentioned` notifies the whole channel. Name `agent` there, with
+`sender` `requester`, to call the agent into a channel it is in.
+
 The agent answers in the thread under your message. Give `replyToMessageID` one
 of the messages there to go on with the same work, or to answer a question the
-agent asked. Approving a deletion that way takes the delete rung, which is also
-what makes the deleting tools appear in your coding agent. You choose it when
+agent asked. `message_question_answer` answers a question that has buttons by
+choosing one of them. Approving a deletion either way takes the delete rung,
+which is also what makes the deleting tools appear in your coding agent. You choose it when
 you connect, or later under connected apps in settings
 ([Permissions](/api#permissions)).
 
@@ -76,6 +81,10 @@ When the work needs a file, where the file is decides how to hand it over:
 
 `attachments` is read on the company's computer, so a path on yours is refused
 there, and the refusal names `file_upload`.
+
+A `message_send` whose connection dropped can be repeated safely when it carried
+a `sendID`, an ID your coding agent makes up. Within a day, the same call with
+the same `sendID` answers the message already sent.
 
 ## Send a file from your computer [#send-a-file]
 
@@ -96,6 +105,10 @@ curl --fail --globoff --upload-file report.pdf \
 
 Only you can read or send what you uploaded, and it is deleted after a day. One
 upload can go to several tools in that time. An email carries 25 MB in all.
+
+The other way round, `message_attachment_download` answers a `downloadURL` for
+each file in a message you can read. Anyone who has the address can read the
+file for an hour.
 
 Every search from here reads with your account, channels included, so it shows
 what the messenger shows you: the rooms you are in and the open ones. Asked

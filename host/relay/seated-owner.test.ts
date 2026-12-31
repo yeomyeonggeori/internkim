@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test';
-import { seatedOwnerMuter, seatedOwnerOf, type SeatedOwnerMuting } from './seated-owner';
+import { seatedOwnerDoor, seatedOwnerMuter, seatedOwnerOf, type SeatedOwner, type SeatedOwnerMuting } from './seated-owner';
 
 const seated = { conversationID: 'channel-1', externalID: 'npub-admin' };
 
@@ -17,6 +17,27 @@ describe('the owner a channel owner add seated', () => {
 	test('is nobody when the call named no channel or no person', () => {
 		expect(seatedOwnerOf({ externalID: 'npub-admin' }, { status: 200, body: { newToChannel: true } })).toBeNull();
 		expect(seatedOwnerOf({ conversationID: 'channel-1' }, { status: 200, body: { newToChannel: true } })).toBeNull();
+	});
+});
+
+describe('the door a tool names a seated owner at', () => {
+	function doorThatRecords() {
+		const muted: SeatedOwner[] = [];
+		return { muted, tell: seatedOwnerDoor(async (owner) => void muted.push(owner)) };
+	}
+
+	test('has the channel muted for that person', async () => {
+		const { muted, tell } = doorThatRecords();
+
+		expect((await tell(seated)).status).toBe(200);
+		expect(muted).toEqual([seated]);
+	});
+
+	test('refuses a telling that names no channel or no person', async () => {
+		const { muted, tell } = doorThatRecords();
+
+		for (const offered of [null, { externalID: 'npub-admin' }, { conversationID: 'channel-1' }]) expect((await tell(offered)).status).toBe(400);
+		expect(muted).toEqual([]);
 	});
 });
 

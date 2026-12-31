@@ -112,14 +112,34 @@ export async function prepareMedia(
 	const mediaURL = text(body, 'mediaURL');
 	const digest = digestInURL(mediaURL);
 	if (!digest) return refused(400, `${mediaURL} names no blob by its digest`);
-	return dependencies.asks.ask(keyOf('media', memberID, mediaURL), async (progress) => {
-		const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
-		const permitted = await source('bytes=0-0');
-		if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
-		await permitted.body?.cancel();
-		const contentType = text(body, 'contentType') || defaultContentType;
-		return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }), isMessengerAttachment: true }, progress);
-	});
+	const contentType = text(body, 'contentType') || defaultContentType;
+	return dependencies.asks.ask(keyOf('media', memberID, mediaURL), (progress) =>
+		openedMedia(dependencies, actor, { mediaURL, digest, contentType }, progress)
+	);
+}
+
+export async function openMessengerAttachment(
+	dependencies: FileTransferDependencies,
+	actor: ActorCredential,
+	mediaURL: string,
+	contentType = defaultContentType
+): Promise<OpenedCopy> {
+	const digest = digestInURL(mediaURL);
+	if (!digest) throw new TransferFailed(400, `${mediaURL} names no blob by its digest`);
+	return openedMedia(dependencies, actor, { mediaURL, digest, contentType });
+}
+
+async function openedMedia(
+	dependencies: FileTransferDependencies,
+	actor: ActorCredential,
+	{ mediaURL, digest, contentType }: { mediaURL: string; digest: string; contentType: string },
+	progress?: TransferProgress
+): Promise<OpenedCopy> {
+	const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
+	const permitted = await source('bytes=0-0');
+	if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
+	await permitted.body?.cancel();
+	return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }), isMessengerAttachment: true }, progress);
 }
 
 export async function prepareWorkspaceFile(

@@ -19,6 +19,7 @@ type directoryDirectMessageRequest struct {
 	Message        string                    `json:"message"`
 	Attachments    []keptMessengerAttachment `json:"attachments,omitempty"`
 	Thread         messageThread             `json:"thread,omitzero"`
+	SendID         string                    `json:"sendID,omitempty"`
 }
 
 type chatdDirectMessagePostResponse struct {
@@ -64,6 +65,7 @@ func (service Service) invokeChatdMessageToTheAgent(ctx context.Context, request
 		Message:     input.Message,
 		Attachments: attachments,
 		Thread:      input.Thread,
+		SendID:      input.SendID,
 	})
 	if hasFailure {
 		return platformDMErrorResponse(request.ToolName, failure), nil
@@ -125,6 +127,7 @@ func (service Service) postChatdDirectMessage(ctx context.Context, request capab
 			Message:        input.Message,
 			Attachments:    attachments,
 			Thread:         input.Thread,
+			SendID:         input.SendID,
 		})
 	}
 	return service.postChatdDirectMessageAsTheAgent(ctx, request, recipient, input, attachments)

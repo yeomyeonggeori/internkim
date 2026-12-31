@@ -187,6 +187,22 @@ that would write as the requester where a question waits for them is refused
 unless the requester made it directly with a token that may run what the
 question asks about (`internal/capabilityd/message_awaited_call.go`).
 
+`mentionHints` and `isEveryoneMentioned` write the same mentions the messenger
+screen does, and only in a channel. Each hint climbs the resolver ladder, with
+`agent` standing for the company's agent, and a call naming somebody outside the
+channel sends nothing and says who. The agent cannot mention itself in the
+requester's name, which would start another run of it. An edit keeps the
+mentions of the message unless it names its own. `sendID` makes a send safe to
+repeat: for a day, chatd answers the same person, conversation and ID with the
+message already there.
+
+`message_question_answer` presses one option of a question the agent asked the
+caller, and passes the same gate as an answer in words. It answers only a call
+the requester made directly, so no run of the agent reaches it.
+`message_attachment_download` opens the files of one message with the
+requester's own messenger credential and answers an address good for an hour.
+Neither is offered to the agent.
+
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the
 directory knows, or a channel. A hidden conversation and a direct conversation
@@ -211,6 +227,10 @@ refuse a non-owner here exactly as they do on the screen. `channelHint` is the
 exact channel ID or the channel's current name, and `personHint` names a
 company member; both climb the resolver ladder and ask when a name is
 ambiguous. Deleting a channel and handing it over wait for approval.
+`channel_delete` looks among the requester's channels and the archived ones they
+may manage: an owner deletes either, and a company administrator deletes any
+archived one. An owner `channel_owner_add` brings into a channel they were not
+in starts with it muted.
 
 `channel_list` asks chatd for the requester's own conversations and for the
 open channels they could join, and answers both in name order, each marked by

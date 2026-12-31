@@ -111,6 +111,8 @@ export enum MessageToolName {
   Send = 'message_send',
   Update = 'message_update',
   Delete = 'message_delete',
+  QuestionAnswer = 'message_question_answer',
+  AttachmentDownload = 'message_attachment_download',
   ReactionAdd = 'message_reaction_add',
   ReactionDelete = 'message_reaction_delete',
   ConversationHide = 'conversation_hide',
@@ -796,6 +798,9 @@ const messageSendObjectSchema = z.strictObject({
   personHints: z.array(z.string().min(1)).max(50).describe(describePersonHints('Direct-message recipients for one fan-out send')).optional(),
   replyToMessageID: resourceIDSchema.describe('Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.').optional(),
   attachments: attachmentsSchema.describe(`Files to send with the message, each named ${attachedFileNaming}. Use this to deliver an original file, such as an inbound image, to the target.`).optional(),
+  mentionHints: z.array(z.string().min(1)).max(50).describe(`${describePersonHints('People in the channel to notify')} Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.`).optional(),
+  isEveryoneMentioned: z.boolean().describe('Notify everyone in the channel, as @everyone does.').optional(),
+  sendID: z.string().trim().min(1).max(200).describe('An ID of your own for this send. The same call repeated with it within a day answers the message already sent and sends nothing.').optional(),
   reason: z.string().describe('Reason shown to the approver.').optional(),
   sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent sends a direct message to a person under the agent's name, only when the requester says it should come from the agent; being asked to send a message is not that, so omit sender.").optional(),
 });
@@ -811,6 +816,8 @@ const messageUpdateObjectSchema = z.strictObject({
   newText: z.string().describe('Text that replaces oldText. Empty string removes the span.').optional(),
   text: z.string().min(1).regex(/\S/, 'text must contain a non-whitespace character.').describe('The whole new text of the message, replacing everything it said. Give this instead of oldText and newText when the message is rewritten rather than corrected in one place.').optional(),
   attachments: attachmentsSchema.describe(`Files to add to the edited message, each named ${attachedFileNaming}. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.`).optional(),
+  mentionHints: z.array(z.string().min(1)).max(50).describe('Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.').optional(),
+  isEveryoneMentioned: z.boolean().describe('Notify everyone in the channel.').optional(),
 });
 
 export const messageUpdateInputSchema = messageUpdateObjectSchema
@@ -826,6 +833,38 @@ export const messageDeleteInputSchema = z.strictObject({
 });
 
 export const messageDeleteInputIntentSchema = messageDeleteInputSchema.partial();
+
+export const messageQuestionAnswerInputSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('Exact message ID of the question, from message_search.'),
+  optionHint: z.string().trim().min(1).describe('The key of the option to choose, or its label exactly as the question shows it.'),
+  fields: z.array(z.strictObject({
+    name: z.string().min(1).describe('The name of the field.'),
+    values: z.array(z.string()).max(50).describe('One text, or every choice picked in a field that offers choices.'),
+  })).max(50).describe('What the requester fills in on a question that has fields. A field left out keeps what the question shows.').optional(),
+});
+
+export const messageQuestionAnswerResultSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('The message that carries the answer.'),
+  questionMessageID: resourceIDSchema,
+  conversationID: resourceIDSchema,
+  optionKey: z.string().min(1),
+  optionLabel: z.string(),
+});
+
+export const messageAttachmentDownloadInputSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('Exact message ID from message_search.'),
+  fileName: z.string().trim().min(1).describe('The exact name of one file in the message. Omit for every file in it.').optional(),
+});
+
+export const messageAttachmentDownloadResultSchema = z.strictObject({
+  messageID: resourceIDSchema,
+  attachments: z.array(z.strictObject({
+    fileName: z.string().min(1),
+    contentType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative(),
+    downloadURL: z.string().min(1).describe('Where to GET the file, without a token, for one hour.'),
+  })).min(1),
+});
 
 export const messageReactionInputSchema = z.strictObject({
   messageID: resourceIDSchema.describe('Exact message ID from message_search.'),
@@ -1625,7 +1664,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'platform_message',
     policyResource: 'tool:message_send',
     description: 'Send a message to a direct message, channel, or the current conversation. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.',
-    version: '3',
+    version: '4',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageSendInputSchema,
     inputIntentSchema: messageSendInputIntentSchema,
@@ -1650,7 +1689,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'platform_message',
     policyResource: 'tool:message_update',
     description: 'Change a message the assistant or the requester wrote. To correct it, pass oldText, one exact span copied verbatim from a message_search preview or from the message you sent, and newText; the rest stays untouched, and oldText must appear exactly once or the call fails without changing anything and returns the message as it currently reads, so retry with a span copied from that. To rewrite it, pass text, which replaces the whole message; read it in full first with message_search messageIDs. This is the tool for every correction to something you already posted: when the user points out a mistake, fix that message instead of posting a correction as a new one. It runs immediately without asking the user to confirm. attachments uploads workspace files into the edited message; pass it alone to add a file, such as an inbound image original, without changing the text.',
-    version: '3',
+    version: '4',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageUpdateInputSchema,
     inputIntentSchema: messageUpdateInputIntentSchema,
@@ -1688,6 +1727,45 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     },
     sideEffect: CapabilitySideEffect.Destructive,
     completionEvidence: { mode: 'success', action: 'delete_message', targetKind: 'message' },
+  },
+  {
+    name: MessageToolName.QuestionAnswer,
+    namespace: 'message',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'platform_message',
+    policyResource: 'tool:message_question_answer',
+    description: "Answer a question the agent put to the requester by choosing one of its options, as pressing the button in the messenger does: an approval it waits for, or a choice. Only the requester's own unanswered questions are answered, and only with what the requester decided. An option the question does not offer sends nothing and lists the options and their fields. A question that waits to run a call needs the permission that call needs, so approving a deletion takes a connection that may delete. To answer in words instead, use message_send with replyToMessageID.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: messageQuestionAnswerInputSchema,
+    inputIntentSchema: messageQuestionAnswerInputSchema.partial(),
+    result: {
+      schema: messageQuestionAnswerResultSchema,
+      effects: [{
+        objectType: 'message',
+        effect: ResourceMutationEffect.Sent,
+        resultField: 'messageID',
+        effectIdentity: ResourceEffectIdentity.ID,
+      }],
+    },
+    sideEffect: CapabilitySideEffect.ExternalSend,
+    idempotency: { supported: true, required: false, scope: 'operation' },
+  },
+  {
+    name: MessageToolName.AttachmentDownload,
+    namespace: 'message',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'platform_message',
+    policyResource: 'tool:message_attachment_download',
+    description: 'Download the files attached to a message the requester can read. Answers a downloadURL for each, which anyone holding it can GET for one hour, so do not post it anywhere.',
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.High,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: messageAttachmentDownloadInputSchema,
+    inputIntentSchema: messageAttachmentDownloadInputSchema.partial(),
+    result: { schema: messageAttachmentDownloadResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
   },
   {
     name: MessageToolName.ReactionAdd,

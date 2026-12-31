@@ -42,28 +42,46 @@ func (service Service) postChatdMessageAsRequester(ctx context.Context, request 
 	if refusal, isRefused := service.refusalToAnswerForTheRequester(ctx, request, place); isRefused {
 		return refusal, nil
 	}
+	fields := map[string]any{"conversationID": channelID, "body": input.Message}
+	if !input.mentions().isEmpty() {
+		mentions, refusal, isRefused := service.mentionsIn(ctx, request, channelID, input.mentions())
+		if isRefused {
+			return refusal, nil
+		}
+		fields["mentions"] = mentions
+	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheRequester)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	var sent requesterMessageSent
-	fields := map[string]any{"conversationID": channelID, "body": input.Message}
 	if len(attachments) > 0 {
 		fields["attachments"] = attachments
 	}
 	if place.isNamed() {
 		fields["parentID"] = place.RootMessageID
 	}
-	if errorValue := service.askChatdAsTheRequester(ctx, "requester.message.send", requesterPubkeyHex, fields, &sent); errorValue != nil {
-		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("post_create", "platform_unavailable", errorValue)), nil
+	if input.SendID != "" {
+		fields["sendID"] = input.SendID
 	}
-	if strings.TrimSpace(sent.ID) == "" {
-		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("post_create_failed", "post_create", "chatd did not return a message ID")), nil
+	messageID, failure, hasFailure := service.sendAsTheRequester(ctx, requesterPubkeyHex, fields)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
 	return platformToolSuccessResponse(request.ToolName, "sent", platformMessageSendResult{
-		MessageIDs:     []string{sent.ID},
+		MessageIDs:     []string{messageID},
 		DeliveryStatus: "sent",
 	})
+}
+
+func (service Service) sendAsTheRequester(ctx context.Context, requesterPubkeyHex string, fields map[string]any) (string, platformToolFailure, bool) {
+	var sent requesterMessageSent
+	if errorValue := service.askChatdAsTheRequester(ctx, "requester.message.send", requesterPubkeyHex, fields, &sent); errorValue != nil {
+		return "", platformToolFailureForError("post_create", "platform_unavailable", errorValue), true
+	}
+	if strings.TrimSpace(sent.ID) == "" {
+		return "", platformToolStaticFailure("post_create_failed", "post_create", "chatd did not return a message ID"), true
+	}
+	return sent.ID, platformToolFailure{}, false
 }
 
 func (service Service) channelPostedAsTheRequester(ctx context.Context, request capabilities.ToolInvokeRequest, requesterPubkeyHex string, target platformMessageDeliveryTarget) (string, capabilities.ToolInvokeResponse, bool) {

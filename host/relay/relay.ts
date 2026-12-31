@@ -15,7 +15,7 @@ import {
 	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
-import { lenderAt, lentSourcesPath, servedLentSource, serveFileSending } from './file-sends';
+import { lenderAt, lentSourcesPath, messengerAttachmentPath, servedLentSource, serveFileSending, serveMessengerAttachment } from './file-sends';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
 import { HeldAsks } from './held-asks';
@@ -78,7 +78,7 @@ import {
 } from './attachment-naming';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
-import { seatedOwnerMuter } from './seated-owner';
+import { seatedOwnerDoor, seatedOwnerMuter, seatedOwnersPath } from './seated-owner';
 import { blockedSendRefuser } from './blocked-send';
 import { asAHostService, carriesTheHostServiceToken, hostServiceToken } from './host-service-token';
 import { BrowserHandoffs, handoffsPath } from './browser-handoff';
@@ -351,6 +351,15 @@ const blockCounterparts = new LookupCache<Set<string>>(
 	{ ttlMilliseconds: 5_000, maxEntries: 1024 }
 );
 
+const muteSeatedOwner = seatedOwnerMuter({
+	memberIDOf,
+	muteFor: async (memberID: string, conversationID: string) => {
+		await askTheRecord('POST', '/api/agent/conversation-mute', { memberID, conversationID });
+	}
+});
+
+const muteTheSeatedOwnerNamed = seatedOwnerDoor(muteSeatedOwner);
+
 const dispatch = {
 	messageArrived: tellBrowsers,
 	conversationRead: (memberID: string, body: Record<string, unknown>) => readClearing.read(memberID, body),
@@ -401,12 +410,7 @@ const dispatch = {
 	serveBrowserHandoff: (capability: string, body: Record<string, unknown>, memberID: string) =>
 		browserHandoffs.serve(capability, body, memberID),
 	serveBrowserScreen: (capability: string, memberID: string) => watchedScreens.serve(capability, memberID),
-	muteSeatedOwner: seatedOwnerMuter({
-		memberIDOf,
-		muteFor: async (memberID: string, conversationID: string) => {
-			await askTheRecord('POST', '/api/agent/conversation-mute', { memberID, conversationID });
-		}
-	}),
+	muteSeatedOwner,
 	blockedSendRefusal: blockedSendRefuser({
 		counterpartsOf: (memberID: string) => blockCounterparts.get(memberID),
 		askChatd: (capability: string, body: Record<string, unknown>) =>
@@ -779,8 +783,10 @@ Bun.serve({
 		const offered = await request.json().catch(() => null);
 		const sent = await serveFileSending(fileTransfer, pathname, offered);
 		if (sent) return sent;
+		if (pathname === messengerAttachmentPath) return serveMessengerAttachment(fileTransfer, offered);
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
+		if (pathname === seatedOwnersPath) return muteTheSeatedOwnerNamed(offered);
 		if (pathname === typingPath) return tellTyping(offered);
 		if (pathname === changesPath) return tellChange(offered);
 		if (pathname === withdrawalsPath) return tellWithdrawal(offered);

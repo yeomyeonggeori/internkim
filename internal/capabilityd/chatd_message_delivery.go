@@ -21,6 +21,8 @@ type chatdMessagePostRequest struct {
 	ChannelName string                    `json:"channelName,omitempty"`
 	Message     string                    `json:"message"`
 	Attachments []keptMessengerAttachment `json:"attachments,omitempty"`
+	Mentions    *messageMentions          `json:"mentions,omitempty"`
+	SendID      string                    `json:"sendID,omitempty"`
 }
 
 type chatdMessagePostResponse struct {
@@ -45,6 +47,7 @@ func (service Service) invokeChatdPlatformMessageSend(ctx context.Context, reque
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	input.SendID = sendIDOfTheRequester(request.Context, input.SendID)
 	if isPostedAsTheRequester(input) {
 		return service.postChatdMessageAsRequester(ctx, request, input)
 	}
@@ -62,11 +65,16 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 	if isRefused {
 		return refusal, nil
 	}
+	postRequest, refusal, isRefused = service.withPeopleMentioned(ctx, request, input, postRequest)
+	if isRefused {
+		return refusal, nil
+	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheAgent)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
 	postRequest.Message = strings.TrimSpace(input.Message)
+	postRequest.SendID = input.SendID
 	postRequest.Attachments = attachments
 	var response chatdMessagePostResponse
 	if errorValue := service.chatdRequest(ctx, "message.post", postRequest, &response); errorValue != nil {
@@ -79,6 +87,22 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 		MessageIDs:     []string{response.MessageID},
 		DeliveryStatus: "sent",
 	})
+}
+
+func (service Service) withPeopleMentioned(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput, postRequest chatdMessagePostRequest) (chatdMessagePostRequest, capabilities.ToolInvokeResponse, bool) {
+	if input.mentions().isEmpty() {
+		return postRequest, capabilities.ToolInvokeResponse{}, false
+	}
+	if postRequest.ThreadID == "" && postRequest.ChannelID == "" {
+		channelID, refusal, isRefused := service.channelTheAgentAnswersIn(ctx, request, input.DeliveryTarget)
+		if isRefused {
+			return postRequest, refusal, true
+		}
+		postRequest.ChannelID, postRequest.ChannelName = channelID, ""
+	}
+	mentions, refusal, isRefused := service.mentionsIn(ctx, request, firstNonEmpty(postRequest.ChannelID, buzzReplyTargetChannel(postRequest.ThreadID)), input.mentions())
+	postRequest.Mentions = &mentions
+	return postRequest, refusal, isRefused
 }
 
 func (service Service) agentPostTarget(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (chatdMessagePostRequest, capabilities.ToolInvokeResponse, bool) {
@@ -186,12 +210,31 @@ func (service Service) chatdRequest(ctx context.Context, capabilityName string, 
 		return errorValue
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return fmt.Errorf("chatd %s answered %d: %s", capabilityName, response.StatusCode, strings.TrimSpace(string(body)))
+		return chatdRefusalOf(capabilityName, response.StatusCode, body)
 	}
 	if responseValue == nil {
 		return nil
 	}
 	return json.Unmarshal(body, responseValue)
+}
+
+type chatdRefusal struct {
+	CapabilityName string
+	StatusCode     int
+	Body           string
+	Reason         string
+}
+
+func (refusal chatdRefusal) Error() string {
+	return fmt.Sprintf("chatd %s answered %d: %s", refusal.CapabilityName, refusal.StatusCode, refusal.Body)
+}
+
+func chatdRefusalOf(capabilityName string, statusCode int, body []byte) chatdRefusal {
+	var named struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.Unmarshal(body, &named)
+	return chatdRefusal{CapabilityName: capabilityName, StatusCode: statusCode, Body: strings.TrimSpace(string(body)), Reason: named.Reason}
 }
 
 // chatd deletes a message as the person who wrote it, which it has been able to
@@ -238,10 +281,6 @@ func deletionStoppedFailure(messageID string, errorValue error, deleted []string
 // that is the only edit the platform itself has.
 func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageUpdateInput) (capabilities.ToolInvokeResponse, error) {
 	messageID := strings.TrimSpace(input.MessageID)
-	if input.OldText == nil && input.Text == nil && len(input.Attachments) == 0 {
-		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("invalid_input", "input_decode",
-			"pass text to rewrite the message, oldText with the exact current span and newText with its replacement, or attachments to add files without changing the text")), nil
-	}
 	editedText, failure, hasFailure := service.editedMessageText(ctx, request.Context, messageID, input)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
@@ -250,15 +289,19 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	if isRefused {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	mentions, response, isRefused := service.mentionsAfterTheEdit(ctx, request, messageID, input)
+	if isRefused {
+		return response, nil
+	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheAgent)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	change.Mentions = mentions
 	change.MessageID = messageID
 	change.Message = editedText
 	change.Attachments = attachments
-	var response map[string]any
-	if errorValue := service.chatdRequest(ctx, "message.edit", change, &response); errorValue != nil {
+	if errorValue := service.chatdRequest(ctx, "message.edit", change, nil); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("message_update", "platform_unavailable", errorValue)), nil
 	}
 	return platformToolSuccessResponse(request.ToolName, "updated", map[string]any{
@@ -266,6 +309,21 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 		"deliveryStatus": "updated",
 		"messageUpdated": true,
 	})
+}
+
+func (service Service) mentionsAfterTheEdit(ctx context.Context, request capabilities.ToolInvokeRequest, messageID string, input platformMessageUpdateInput) (*messageMentions, capabilities.ToolInvokeResponse, bool) {
+	if !input.namesWhoIsMentioned() {
+		return nil, capabilities.ToolInvokeResponse{}, false
+	}
+	if input.mentions().isEmpty() {
+		return &messageMentions{ExternalIDs: []string{}}, capabilities.ToolInvokeResponse{}, false
+	}
+	message, failure, hasFailure := service.messageNamed(ctx, request.Context, messageID)
+	if hasFailure {
+		return nil, platformToolErrorResponse(request.ToolName, failure), true
+	}
+	mentions, response, isRefused := service.mentionsIn(ctx, request, strings.TrimSpace(message.ChannelID), input.mentions())
+	return &mentions, response, isRefused
 }
 
 func (service Service) editedMessageText(ctx context.Context, toolContext capabilities.ToolInvokeContext, messageID string, input platformMessageUpdateInput) (string, platformToolFailure, bool) {
@@ -290,6 +348,7 @@ type chatdMessageChange struct {
 	RequesterPubkeyHex string                    `json:"requesterPubkeyHex,omitempty"`
 	ReadAsRequester    bool                      `json:"readAsRequester"`
 	Attachments        []keptMessengerAttachment `json:"attachments,omitempty"`
+	Mentions           *messageMentions          `json:"mentions,omitempty"`
 }
 
 func (service Service) messageChangeAskedBy(ctx context.Context, request capabilities.ToolInvokeRequest) (chatdMessageChange, platformToolFailure, bool) {
