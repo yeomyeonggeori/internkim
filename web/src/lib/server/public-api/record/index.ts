@@ -3,7 +3,7 @@ import { attendanceAdd, attendanceChangesPageGet, attendanceDelete, attendanceLi
 import { currentAttendance } from './current-attendance';
 import { teamAttendance, legacyTeamAttendance } from './team-attendance';
 import { exchangeRatesOf } from '$lib/server/configured-exchange-rates';
-import { recordContextOf, type PeopleRead, type RecordCompany, type RecordContext, type ToolPlace } from './company';
+import { recordContextOf, type PeopleRead, type RecordCompany, type RecordContext, type ToolBearer, type ToolPlace } from './company';
 import type { TaskChangeAnnouncer } from './task-change';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import {
@@ -21,6 +21,7 @@ import {
 	companySettingsUpdate
 } from './company-tools';
 import { companyImageUpload } from './service-files';
+import { companyInvoiceList, companyTopUpGet } from './billing-tools';
 import { companyCreditsGet } from './company-credits';
 import { companyFileStorageGet } from './company-file-storage';
 import { fileUpload } from './file-upload';
@@ -79,8 +80,11 @@ import {
 	conversationMute,
 	conversationUnmute,
 	notificationSettingsGet,
-	notificationSettingsSet
+	notificationSettingsSet,
+	notificationTestSend
 } from './notification-tools';
+import { hostComputerDelete, hostComputerList, hostComputerUpdate } from './host-computer-tools';
+import { personConnectedAppDelete, personConnectedAppList, personTokenDelete, personTokenList } from './person-access-tools';
 import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
 import { speechSettingsGetInputSchema, speechSettingsSetInputSchema } from '../catalog/speech';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
@@ -141,7 +145,10 @@ import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscriptio
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
+import { companyInvoiceListInputSchema, companyTopUpGetInputSchema } from '../catalog/billing';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
+import { hostComputerDeleteInputSchema, hostComputerListInputSchema, hostComputerUpdateInputSchema } from '../catalog/host-computer';
+import { personConnectedAppDeleteInputSchema, personConnectedAppListInputSchema, personTokenDeleteInputSchema, personTokenListInputSchema } from '../catalog/person-access';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { fileUploadInputSchema } from '../catalog/file-upload';
 import { mailConnectionUpdateInputSchema } from '../catalog/mail';
@@ -155,7 +162,7 @@ import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
 import { dataRoomCategorySetInputSchema, dataRoomFieldNameSetInputSchema, dataRoomFieldSetInputSchema, dataRoomGetInputSchema, dataRoomLinksGetInputSchema, dataRoomPublicationUpdateInputSchema } from '../catalog/data-room';
 import { dataRoomLinkInputSchema, dataRoomLinkRevokeSchema } from '$lib/data-room/links';
-import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema } from '../catalog/notifications';
+import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema, notificationTestSendInputSchema } from '../catalog/notifications';
 import { channelOrderGetInputSchema, channelOrderSetInputSchema, channelPinInputSchema } from '../catalog/channel-order';
 import { personConsentAddInputSchema, personConsentGetInputSchema } from '../catalog/consent';
 import { personAccountDeleteInputSchema } from '../catalog/person-account';
@@ -166,6 +173,7 @@ import { inputOfTheCall, parsedToolInput } from '../tool-input';
 type CallCarried = {
 	files: CarriedFile[];
 	place?: ToolPlace;
+	bearer?: ToolBearer;
 	announceTaskChange?: TaskChangeAnnouncer;
 	announceAttendance?: AttendanceAnnouncer;
 };
@@ -259,6 +267,11 @@ function placeTheAppAnswersAt(name: string, place: ToolPlace | undefined): ToolP
 	return place;
 }
 
+function theBearerOf(name: string, bearer: ToolBearer | undefined): ToolBearer {
+	if (!bearer) throw new Error(`${name} answers by what the caller holds, and this call did not say`);
+	return bearer;
+}
+
 const toolsOverTheRecord: Record<string, RecordTool> = {
 	task_add: recordTool(taskAddInputSchema, everyone, (context, input, { announceTaskChange }) => taskAdd(context, input, announceTaskChange)),
 	task_update: recordTool(taskUpdateInputSchema, everyone, (context, input, { announceTaskChange }) => taskUpdate(context, input, announceTaskChange)),
@@ -282,10 +295,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 		calendarSubscriptionAdd(context, placeTheAppAnswersAt('calendar_subscription_add', place))),
 	calendar_subscription_delete: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionDelete(context)),
 	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input), undefined, true),
-	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input), undefined, true),
+	person_update: recordTool(personUpdateInputSchema, everyone, (context, input, { bearer }) => personUpdate(context, input, bearer), undefined, true),
 	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
 	person_picture_set: recordTool(personPictureSetInputSchema, nobody, (context, input, { place }) => personPictureSet(context, input, place?.environment ?? {})),
-	person_invite: recordTool(personInviteInputSchema, requester, (context, input) => personInvite(context, input)),
+	person_invite: recordTool(personInviteInputSchema, requester, (context, input, { bearer }) => personInvite(context, input, bearer)),
 	person_withdraw: recordTool(personWithdrawInputSchema, everyone, (context, input) => personWithdraw(context, input), personTarget),
 	person_password_reset: recordTool(personPasswordResetInputSchema, everyone, (context, input) => personPasswordReset(context, input), personTarget),
 	team_list: recordTool(teamListInputSchema, everyone, (context) => teamList(context), undefined, true),
@@ -376,6 +389,8 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	dataroom_publication_update: recordTool(dataRoomPublicationUpdateInputSchema, nobody, (context, input) => companyDataRoomPublicationUpdate(context, input)),
 	notification_settings_get: recordTool(notificationSettingsGetInputSchema, requester, (context) => notificationSettingsGet(context)),
 	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, requester, (context, input) => notificationSettingsSet(context, input)),
+	notification_test_send: recordTool(notificationTestSendInputSchema, nobody, (_context, _input, { bearer, place }) =>
+		notificationTestSend(theBearerOf('notification_test_send', bearer), placeTheAppAnswersAt('notification_test_send', place))),
 	conversation_mute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationMute(context, input)),
 	speech_settings_get: recordTool(speechSettingsGetInputSchema, nobody, (context) => speechSettingsGet(context)),
 	speech_settings_set: recordTool(speechSettingsSetInputSchema, nobody, (context, input) => speechSettingsSet(context, input)),
@@ -388,6 +403,21 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	conversation_block_list: recordTool(conversationBlockListInputSchema, everyone, (context, input) => conversationBlockList(context, input)),
 	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
 	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),
+	person_token_list: recordTool(personTokenListInputSchema, nobody, (context, input, { bearer }) =>
+		personTokenList(context, input, theBearerOf('person_token_list', bearer))),
+	person_token_delete: recordTool(personTokenDeleteInputSchema, nobody, (context, input, { bearer }) =>
+		personTokenDelete(context, input, theBearerOf('person_token_delete', bearer))),
+	person_connected_app_list: recordTool(personConnectedAppListInputSchema, nobody, (context, input, { bearer, place }) =>
+		personConnectedAppList(context, input, theBearerOf('person_connected_app_list', bearer), placeTheAppAnswersAt('person_connected_app_list', place))),
+	person_connected_app_delete: recordTool(personConnectedAppDeleteInputSchema, nobody, (context, input, { bearer, place }) =>
+		personConnectedAppDelete(context, input, theBearerOf('person_connected_app_delete', bearer), placeTheAppAnswersAt('person_connected_app_delete', place))),
+	host_computer_list: recordTool(hostComputerListInputSchema, nobody, (context) => hostComputerList(context)),
+	host_computer_update: recordTool(hostComputerUpdateInputSchema, nobody, (context, input) => hostComputerUpdate(context, input)),
+	host_computer_delete: recordTool(hostComputerDeleteInputSchema, nobody, (context, input) => hostComputerDelete(context, input)),
+	company_invoice_list: recordTool(companyInvoiceListInputSchema, nobody, (context, input, { place }) =>
+		companyInvoiceList(context, input, placeTheAppAnswersAt('company_invoice_list', place))),
+	company_top_up_get: recordTool(companyTopUpGetInputSchema, nobody, (context, _input, { place }) =>
+		companyTopUpGet(context, placeTheAppAnswersAt('company_top_up_get', place))),
 	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
@@ -485,7 +515,8 @@ export async function runToolOverTheRecord(
 	place?: ToolPlace,
 	announceTaskChange?: TaskChangeAnnouncer,
 	announceAttendance?: AttendanceAnnouncer,
-	resolvedCompany?: RecordCompany
+	resolvedCompany?: RecordCompany,
+	bearer?: ToolBearer
 ): Promise<ToolAnswer> {
 	const tool = toolsOverTheRecord[name];
 	if (!tool) return { status: 404, body: { error: `no tool here goes by ${name}` } };
@@ -503,7 +534,7 @@ export async function runToolOverTheRecord(
 				includeTeams === true,
 				resolvedCompany
 			);
-		const result = await run({ caller, context }, { files, place, announceTaskChange, announceAttendance });
+		const result = await run({ caller, context }, { files, place, bearer, announceTaskChange, announceAttendance });
 		noteWhereTheAnswerLeftItsContract(name, result);
 		return { status: 200, body: { tool: name, result } };
 	} catch (refusal) {

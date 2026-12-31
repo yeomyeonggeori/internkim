@@ -11,14 +11,16 @@ import {
 } from '$lib/server/control-plane';
 import { removeMemberAsAdministrator, resetPasswordAsAdministrator } from '$lib/server/member-administration';
 import { personName } from '$lib/person-name';
+import { reachesPermission } from '$lib/public-api-permission';
 import {
+	WorkspaceEmploymentStatus,
 	type DirectoryPerson,
 	type PersonInviteResult,
 	type PersonListResult,
 	type PersonPasswordResetResult,
 	type PersonWithdrawResult
 } from '../catalog/people';
-import type { RecordContext } from './company';
+import type { RecordContext, ToolBearer } from './company';
 import {
 	handleOf,
 	mentionOf,
@@ -132,13 +134,30 @@ function personInTeams(teamIDs: Set<string> | undefined): (person: RecordPerson)
 	return (person) => teamIDs.has(person.teamID);
 }
 
+function makesAnAdministrator(person: RecordPerson, input: PersonUpdateInput): boolean {
+	if (input.isAdmin === true && !person.isAdmin) return true;
+	const isBroughtBack =
+		input.employmentStatus === WorkspaceEmploymentStatus.Active && person.employmentStatus !== WorkspaceEmploymentStatus.Active;
+	return isBroughtBack && person.isAdmin && input.isAdmin !== false;
+}
+
+function refuseUnlessTheCallerRaisesAdministrators(bearer: ToolBearer | undefined): void {
+	if (bearer && reachesPermission(bearer.permission, 'delete')) return;
+	throw new AccessRefused('this token may not make anybody an administrator, which takes one that may delete', 'administrator_needs_delete');
+}
+
 export async function personUpdate(
 	context: RecordContext,
-	input: PersonUpdateInput
+	input: PersonUpdateInput,
+	bearer?: ToolBearer
 ): Promise<DirectoryPerson> {
 	if (!input.personHint?.trim()) throw new InputRefused('a directory change names the person it changes');
 
 	const person = personOfHint(context.people, input.personHint);
+	if (makesAnAdministrator(person, input)) {
+		refuseUnlessTheRequesterAdministers(context, 'sets isAdmin or brings an administrator back');
+		refuseUnlessTheCallerRaisesAdministrators(bearer);
+	}
 	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const homes = homesOfPersonUpdate(input, {
 		teamID: input.teamHint === undefined ? undefined : teamIDOfHint(teams, input.teamHint),
@@ -189,7 +208,8 @@ async function personAddedAt(context: RecordContext, email: string, name: string
 
 export async function personInvite(
 	context: RecordContext,
-	input: PersonInviteInput
+	input: PersonInviteInput,
+	bearer?: ToolBearer
 ): Promise<PersonInviteResult> {
 	const email = (input.email ?? '').trim().toLowerCase();
 	if (!email.includes('@')) throw new InputRefused('an invitation names the address they sign in with');
@@ -198,6 +218,7 @@ export async function personInvite(
 	refuseUnlessTheRequesterAdministers(context, 'invites people');
 
 	const personID = await personAddedAt(context, email, name);
+	if ((await personWrittenBack(context, personID)).isAdmin) refuseUnlessTheCallerRaisesAdministrators(bearer);
 	const invitation = await invitationOf(context, personID);
 	await writeTheOrganizationHomeOfANewPerson(context, personID, input);
 

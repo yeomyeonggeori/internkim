@@ -26,6 +26,7 @@ class AttendanceEmptyFixture extends AttendanceLoadingFixture {
 		if (tool === 'company_holiday_list') {
 			return this.reply(route, this.holidays, { count: 0, year: null, holidays: [] });
 		}
+		if (tool === 'person_token_list') return route.fulfill({ json: { result: { tokens: [], totalCount: 0 } } });
 		if ((tool === 'attendance_team_dashboard_get' || tool === 'attendance_team_page_get') &&
 			((input.pageKind === 'teams' && this.emptyTeams) ||
 				(input.pageKind === 'members' && Boolean(input.searchText || input.locationFilter)))) {
@@ -180,7 +181,6 @@ for (const width of everyScreen) {
 		const fixture = new AttendanceEmptyFixture();
 		fixture.holidays.fail = true;
 		await fixture.install(page);
-		await page.route('**/api/v1/tokens', route => route.fulfill({ json: { tokens: [] } }));
 		await page.goto('/example-co/settings/attendance');
 		const holidays = page.getByRole('region', { name: '회사 지정 휴일', exact: true });
 		const editor = page.getByRole('dialog', { name: '회사 휴일 추가', exact: true });

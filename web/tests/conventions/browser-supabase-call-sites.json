@@ -1,9 +1,5 @@
 {
- "record": {
-  "src/lib/notifications/self-test.ts": {
-   "functions.invoke('notify-test')": 1
-  }
- },
+ "record": {},
  "allowed": {
   "auth": {
    "src/lib/cached-read.svelte.ts": {
@@ -22,10 +18,7 @@
    },
    "src/lib/connected-apps.ts": {
     "auth.oauth.getAuthorizationDetails": 1,
-    "auth.getSession": 1,
-    "auth.oauth": 1,
-    "auth.oauth.listGrants": 1,
-    "auth.oauth.revokeGrant": 1
+    "auth.oauth": 1
    },
    "src/lib/host-bridge.ts": {
     "auth.getSession": 1,
@@ -39,9 +32,6 @@
     "auth.onAuthStateChange": 1
    },
    "src/lib/native-shell/desktop-control.ts": {
-    "auth.getSession": 1
-   },
-   "src/lib/notifications/self-test.ts": {
     "auth.getSession": 1
    },
    "src/lib/organization/invite-member.ts": {

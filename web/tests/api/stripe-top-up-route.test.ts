@@ -4,6 +4,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { localDatabaseURL } from '../../../supabase/scripts/local-database-url';
 import { addMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { requestOfAScheduledJob } from '../support/a-scheduled-job';
+import { whileAnswering } from '../support/stand-in-service';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 mock.module('$env/dynamic/private', () => ({
@@ -21,7 +22,7 @@ const plane = {
 	SUPABASE_JWT_SIGNING_KEY: signingKey
 };
 const billing = { ...plane, STRIPE_SECRET_KEY: 'sk_test_unused' };
-const configured = { ...billing, STRIPE_TOP_UP_RATES: '{"krw": 2}' };
+const configured = { ...billing, STRIPE_TOP_UP_RATES: '{"krw": 2, "usd": 3}' };
 const client = controlPlane({ projectURL, serviceRoleKey });
 const slug = `top-up-route-${Date.now()}`;
 
@@ -86,6 +87,35 @@ async function charging(topUpID: string | undefined, job?: string): Promise<Requ
 	return await requestOfAScheduledJob('https://intern.example.test/api/stripe/top-up', { top_up_id: topUpID }, job);
 }
 
+function settingTheTopUp(setting: { enabled: boolean; thresholdCredits: number; amount: number }): Promise<RouteAnswer> {
+	return answerOf(settingsRoute.PUT, asking('top-up/settings', 'PUT', `Bearer ${adminToken}`, setting));
+}
+
+async function keptSetting(): Promise<unknown> {
+	const { data } = await client
+		.from('company_credit_top_up_setting')
+		.select('enabled, threshold_credits, amount')
+		.eq('company_id', companyID)
+		.maybeSingle();
+	return data;
+}
+
+async function theCompanyIsSubscribedTo(subscriptionID: string | null): Promise<void> {
+	const { error } = await client.from('company').update({ stripe_subscription_id: subscriptionID }).eq('id', companyID);
+	if (error) throw new Error(error.message);
+}
+
+async function whileTheCompanyPaysIn(currency: string, work: () => Promise<void>): Promise<void> {
+	await theCompanyIsSubscribedTo(`sub_${slug}`);
+	const stripe = (request: Request) =>
+		new URL(request.url).hostname === 'api.stripe.com' ? Response.json({ currency, default_payment_method: 'pm_sample' }) : undefined;
+	try {
+		await whileAnswering(stripe, work);
+	} finally {
+		await theCompanyIsSubscribedTo(null);
+	}
+}
+
 async function pendingTopUpOfTheCompany(): Promise<string> {
 	const database = new SQL(localDatabaseURL);
 	const [row] = await database`insert into public.company_credit_top_up (company_id) values (${companyID}) returning id`;
@@ -98,7 +128,6 @@ describe('the credit top-up setting', () => {
 		const setting = { enabled: true, thresholdCredits: 1500, amount: 10000 };
 		expect((await answerOf(settingsRoute.PUT, asking('top-up/settings', 'PUT', '', setting))).status).toBe(401);
 		expect((await answerOf(settingsRoute.PUT, asking('top-up/settings', 'PUT', `Bearer ${colleagueToken}`, setting))).status).toBe(403);
-		expect((await answerOf(settingsRoute.GET, asking('top-up/settings', 'GET', `Bearer ${colleagueToken}`))).status).toBe(403);
 	});
 
 	test('refuses a setting without a positive threshold and amount', async () => {
@@ -108,12 +137,29 @@ describe('the credit top-up setting', () => {
 		expect(answer.status).toBe(400);
 	});
 
-	test('reads back what the administrator set', async () => {
-		const setting = { enabled: true, thresholdCredits: 1500, amount: 30000 };
-		expect((await answerOf(settingsRoute.PUT, asking('top-up/settings', 'PUT', `Bearer ${adminToken}`, setting))).status).toBe(200);
-		expect(await answerOf(settingsRoute.GET, asking('top-up/settings', 'GET', `Bearer ${adminToken}`))).toEqual({
-			status: 200,
-			body: { setting, currency: null, offers: [], latestTopUp: null }
+	test('offers a company without a subscription no amount to set', async () => {
+		expect((await settingTheTopUp({ enabled: true, thresholdCredits: 1500, amount: 30000 })).status).toBe(400);
+		expect(await keptSetting()).toBeNull();
+	});
+
+	test('takes only the amounts offered in the currency the company pays in', async () => {
+		await whileTheCompanyPaysIn('krw', async () => {
+			for (const amount of [1, 9999, 10001, 5000, 100000000]) {
+				expect((await settingTheTopUp({ enabled: true, thresholdCredits: 1500, amount })).status).toBe(400);
+			}
+			expect(await keptSetting()).toBeNull();
+
+			expect((await settingTheTopUp({ enabled: true, thresholdCredits: 1500, amount: 30000 })).status).toBe(200);
+			expect(await keptSetting()).toEqual({ enabled: true, threshold_credits: 1500, amount: 30000 });
+		});
+	});
+
+	test('is turned off at the amount it stands at, even once that is offered no more', async () => {
+		await whileTheCompanyPaysIn('usd', async () => {
+			expect((await settingTheTopUp({ enabled: true, thresholdCredits: 1500, amount: 30000 })).status).toBe(400);
+			expect((await settingTheTopUp({ enabled: false, thresholdCredits: 1500, amount: 31000 })).status).toBe(400);
+			expect((await settingTheTopUp({ enabled: false, thresholdCredits: 1500, amount: 30000 })).status).toBe(200);
+			expect(await keptSetting()).toEqual({ enabled: false, threshold_credits: 1500, amount: 30000 });
 		});
 	});
 });
@@ -136,11 +182,9 @@ describe('the credit top-up charge', () => {
 			status: 200,
 			body: { outcome: 'failed' }
 		});
-		const settings = await answerOf(settingsRoute.GET, asking('top-up/settings', 'GET', `Bearer ${adminToken}`));
-		expect(settings.body).toMatchObject({
-			setting: { enabled: false },
-			latestTopUp: { status: 'failed', failure: 'the company has no Stripe subscription' }
-		});
+		expect(await keptSetting()).toMatchObject({ enabled: false });
+		const { data: topUp } = await client.from('company_credit_top_up').select('status, failure').eq('id', topUpID).single();
+		expect(topUp).toEqual({ status: 'failed', failure: 'the company has no Stripe subscription' });
 	});
 
 	test('leaves a settled top-up alone', async () => {

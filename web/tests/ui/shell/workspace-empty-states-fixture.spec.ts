@@ -47,7 +47,6 @@ class EmptyWorkspaceFixture extends WorkspaceLoadingFixture {
 async function prepareAdmin(page: Page, fixture: EmptyWorkspaceFixture) {
 	await prepareWorkspaceLoading(page, fixture);
 	await page.route('http://127.0.0.1:56801/auth/v1/user', route => route.fulfill({ json: { id: '10000000-0000-4000-8000-000000000001', email: 'member@example.com' } }));
-	await page.route('**/api/v1/tokens', route => route.fulfill({ json: { tokens: [] } }));
 }
 
 async function capture(page: Page, scene: string, state: string) {

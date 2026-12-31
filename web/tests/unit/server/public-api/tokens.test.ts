@@ -20,7 +20,7 @@ describe('the rungs of the ladder', () => {
 });
 
 describe('making a token', () => {
-	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedApp: false };
+	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedClient: true, connectionID: null };
 
 	test('is allowed at or below the rung the caller holds', () => {
 		expect(issueRefusal(caller, 'phone', 'write', [])).toBeNull();
@@ -40,18 +40,23 @@ describe('making a token', () => {
 	});
 
 	test('lets a session, which holds no token name, use any name', () => {
-		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedApp: false }, '', 'delete', [])).toBeNull();
+		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedClient: false, connectionID: null }, '', 'delete', [])).toBeNull();
 	});
 
-	test('is refused to a connected app when the token would delete after the connection ends', () => {
-		const app = { permission: 'delete' as const, tokenName: '', isConnectedApp: true };
+	const app = { permission: 'delete' as const, tokenName: '', isConnectedClient: true, connectionID: 'connection-1' };
+
+	test('is refused to a connected app when the token would delete', () => {
 		expect(issueRefusal(app, 'phone', 'delete', [])?.status).toBe(403);
 		expect(issueRefusal(app, 'phone', 'write', [])).toBeNull();
+	});
+
+	test('is refused to an app whose permission nobody chose, since nothing would end the token with the app', () => {
+		expect(issueRefusal({ ...app, permission: 'read', connectionID: null }, 'phone', 'read', [])?.status).toBe(403);
 	});
 });
 
 describe('a name another token holds', () => {
-	const reader = { permission: 'read' as const, tokenName: 'laptop', isConnectedApp: false };
+	const reader = { permission: 'read' as const, tokenName: 'laptop', isConnectedClient: true, connectionID: null };
 	const held = [{ name: 'server', permission: 'delete' as const }, { name: 'phone', permission: 'read' as const }];
 
 	test('is neither replaced nor revoked by a token that may do less', () => {

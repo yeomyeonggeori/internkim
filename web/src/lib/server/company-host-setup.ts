@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { companyComputerName, hostConfigurationSchema, type HostConfiguration, type HostSetupStatus } from '$lib/company/host-setup';
 import { issueAgentKey } from './control-plane';
 import { callingMember, type CallingMember } from './member-request';
@@ -25,15 +26,17 @@ export async function companyHostSetupStatus(member: CallingMember): Promise<Hos
 	const company = await member.caller.from('company').select('id, name, slug')
 		.eq('id', member.companyID).single<HostConfiguration['company']>();
 	if (company.error) error(502, company.error.message);
-	const computer = await member.record.from('agent').select('last_seen_at, revoked_at')
-		.eq('company_id', member.companyID).eq('name', companyComputerName)
-		.maybeSingle<{ last_seen_at: string | null; revoked_at: string | null }>();
-	if (computer.error) error(502, computer.error.message);
-	return {
-		company: company.data,
-		hasConfiguration: Boolean(computer.data),
-		lastSeenAt: computer.data?.last_seen_at ?? null
-	};
+	return { company: company.data, ...(await hostConnectionOf(member.record, member.companyID)) };
+}
+
+export type HostConnection = Pick<HostSetupStatus, 'hasConfiguration' | 'lastSeenAt'>;
+
+export async function hostConnectionOf(record: SupabaseClient, companyID: string): Promise<HostConnection> {
+	const computer = await record.from('agent').select('last_seen_at')
+		.eq('company_id', companyID).eq('name', companyComputerName)
+		.maybeSingle<{ last_seen_at: string | null }>();
+	if (computer.error) throw new Error(`the connection of company ${companyID}: ${computer.error.message}`);
+	return { hasConfiguration: Boolean(computer.data), lastSeenAt: computer.data?.last_seen_at ?? null };
 }
 
 export async function createHostConfiguration(

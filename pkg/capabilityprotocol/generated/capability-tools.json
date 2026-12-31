@@ -27377,6 +27377,576 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_token_list",
+      "description": "List the requester's own personal access tokens, the keys scripts and other programs call this API with: each one's name, what it may do, when it expires and when it was last used. A token's value is shown once, where it is made in the app's settings, and nothing reads it again.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous person_token_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum tokens to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_token_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_token_list",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more tokens match.",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "expiresAt": {
+                  "type": "string"
+                },
+                "isMakingThisCall": {
+                  "type": "boolean"
+                },
+                "lastUsedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When a call last carried it, to the minute. Null when none has."
+                },
+                "madeThroughClientID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The clientID of the connected app it was made through, which ends it when that app is disconnected. Null when the person made it in the app."
+                },
+                "permission": {
+                  "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                  "enum": [
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "type": "string"
+                },
+                "tokenName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tokenName",
+                "permission",
+                "expiresAt",
+                "lastUsedAt",
+                "madeThroughClientID",
+                "isMakingThisCall"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many tokens match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_token_list",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more tokens match.",
+              "type": "string"
+            },
+            "tokens": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "expiresAt": {
+                    "type": "string"
+                  },
+                  "isMakingThisCall": {
+                    "type": "boolean"
+                  },
+                  "lastUsedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When a call last carried it, to the minute. Null when none has."
+                  },
+                  "madeThroughClientID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The clientID of the connected app it was made through, which ends it when that app is disconnected. Null when the person made it in the app."
+                  },
+                  "permission": {
+                    "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                    "enum": [
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "type": "string"
+                  },
+                  "tokenName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tokenName",
+                  "permission",
+                  "expiresAt",
+                  "lastUsedAt",
+                  "madeThroughClientID",
+                  "isMakingThisCall"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "totalCount": {
+              "description": "How many tokens match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "tokens",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_token_delete",
+      "description": "Revoke one of the requester's own personal access tokens: whatever calls with it is refused from the next call on. The token making this call is refused, since it cannot revoke itself. A revoked token does not come back; the person makes another in the app's settings.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "description": "The exact name of the token, as person_token_list answers it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "description": "The exact name of the token, as person_token_list answers it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tokenName"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_token_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_token_delete",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tokenName"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_token_delete",
+      "privacyClass": "user_preference",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "personal_access_token",
+            "resultField": "tokenName"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "tokenName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tokenName"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_connected_app_list",
+      "description": "List the apps the requester connected to their own account by signing in and allowing them, such as a coding agent: each one's name, what it may do and when it was allowed. The person raises or lowers what an app may do in the app's settings.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous person_connected_app_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum apps to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_connected_app_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_connected_app_list",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clientID": {
+                  "type": "string"
+                },
+                "grantedAt": {
+                  "description": "When the person allowed it.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The name the app registered itself under. Two connections of one app share it.",
+                  "type": "string"
+                },
+                "permission": {
+                  "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                  "enum": [
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "clientID",
+                "name",
+                "permission",
+                "grantedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more apps match.",
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many apps match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apps",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_connected_app_list",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "apps": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "clientID": {
+                    "type": "string"
+                  },
+                  "grantedAt": {
+                    "description": "When the person allowed it.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The name the app registered itself under. Two connections of one app share it.",
+                    "type": "string"
+                  },
+                  "permission": {
+                    "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                    "enum": [
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "clientID",
+                  "name",
+                  "permission",
+                  "grantedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more apps match.",
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many apps match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "apps",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_connected_app_delete",
+      "description": "Disconnect one app from the requester's own account: its next call is refused, and so is every personal access token made through it. Disconnecting the app that makes this call ends its own access. The person connects an app again by signing in from it.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "appHint": {
+            "description": "The connected app to disconnect: its exact clientID, or its CURRENT name as person_connected_app_list answers it. A name two connections share is refused with both to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "appHint": {
+            "description": "The connected app to disconnect: its exact clientID, or its CURRENT name as person_connected_app_list answers it. A name two connections share is refused with both to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_connected_app_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_connected_app_delete",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "clientID": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_connected_app_delete",
+      "privacyClass": "user_preference",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "connected_app",
+            "resultField": "clientID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "clientID": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "clientID",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "company",
       "availability": {
         "state": "ok"
@@ -54274,6 +54844,550 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "company_invoice_list",
+      "description": "List what the company was billed, newest invoice first: the date, what it was for, the amount, whether it was paid or refunded, and the address of its receipt. The first page also says what seats added since the last invoice have cost and are not billed yet. Every amount is in the currency's smallest unit: won for krw, cents for usd. Only an administrator reads it. A subscription bought in an app store is billed by that store and has no invoice here.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous company_invoice_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum invoices to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_invoice_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "company_invoice_list",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "invoices": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "issuedAt": {
+                  "type": "string"
+                },
+                "receiptURL": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "paid",
+                    "partially_refunded",
+                    "refunded",
+                    "open",
+                    "void"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "issuedAt",
+                "description",
+                "amount",
+                "currency",
+                "status",
+                "receiptURL"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page, of older invoices. Absent when no more remain.",
+            "type": "string"
+          },
+          "unbilledSeats": {
+            "additionalProperties": false,
+            "description": "What seats added in the middle of a period have cost so far, which the next invoice carries. Only on the first page.",
+            "properties": {
+              "amount": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "currency": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "invoices"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_invoice_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "invoices": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "issuedAt": {
+                    "type": "string"
+                  },
+                  "receiptURL": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "paid",
+                      "partially_refunded",
+                      "refunded",
+                      "open",
+                      "void"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "issuedAt",
+                  "description",
+                  "amount",
+                  "currency",
+                  "status",
+                  "receiptURL"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page, of older invoices. Absent when no more remain.",
+              "type": "string"
+            },
+            "unbilledSeats": {
+              "additionalProperties": false,
+              "description": "What seats added in the middle of a period have cost so far, which the next invoice carries. Only on the first page.",
+              "properties": {
+                "amount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "currency": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "invoices"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "company_top_up_get",
+      "description": "Read the company's automatic credit top-up: whether it is on, how few credits set it off, what it charges the saved card, the amounts it may be set to, and how the latest one went. Every amount is in the currency's smallest unit: won for krw, cents for usd. Only an administrator reads it, and only in the app's billing settings is it changed, since that agrees to later charges.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "company_top_up_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "company_top_up_get",
+      "namespace": "company",
+      "namespaceSummary": "The company's own record: its profile and settings, holidays, metrics over time, milestones and assets, and a data room of registered documents searchable by question.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The currency of the subscription. Null when the company holds none that is billed by card."
+          },
+          "latestTopUp": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "failure": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "settledAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "status": {
+                    "enum": [
+                      "pending",
+                      "paid",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "failure",
+                  "createdAt",
+                  "settledAt"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offers": {
+            "description": "The amounts a top-up may charge, and the credits each buys. Empty when none is sold in this currency.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "credits": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "amount",
+                "credits"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "description": "What one top-up charges the saved card.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "thresholdCredits": {
+                    "description": "A top-up is charged when the company has fewer credits left than this.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "thresholdCredits",
+                  "amount"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when an administrator never set one, which means no top-up is charged."
+          }
+        },
+        "required": [
+          "setting",
+          "currency",
+          "offers",
+          "latestTopUp"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:company_top_up_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The currency of the subscription. Null when the company holds none that is billed by card."
+            },
+            "latestTopUp": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "failure": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "settledAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "paid",
+                        "failed"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "failure",
+                    "createdAt",
+                    "settledAt"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "offers": {
+              "description": "The amounts a top-up may charge, and the credits each buys. Empty when none is sold in this currency.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "amount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "credits": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "amount",
+                  "credits"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "setting": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amount": {
+                      "description": "What one top-up charges the saved card.",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "thresholdCredits": {
+                      "description": "A top-up is charged when the company has fewer credits left than this.",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "thresholdCredits",
+                    "amount"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Null when an administrator never set one, which means no top-up is charged."
+            }
+          },
+          "required": [
+            "setting",
+            "currency",
+            "offers",
+            "latestTopUp"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "company_file_storage_get",
       "description": "What the company keeps in file storage until it is deleted and how much it may keep: the bytes kept, when they were last counted, the capacity for messenger attachments, and, once a subscription has ended, when it ended and when the kept attachments leave storage. Only an administrator reads it.",
       "estimatedLatency": "low",
@@ -55792,6 +56906,77 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "notification_test_send",
+      "description": "Send a test notification to the requester's own devices, to check that notifications reach them. Its wording is fixed and says that it is a test; it reaches nobody else.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "notification_test_send",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "notification_test_send",
+      "namespace": "notification",
+      "namespaceSummary": "What the requester is told about, and which conversations are muted.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "reachedCount": {
+            "description": "How many of the requester's devices took it. Zero when no device of theirs has notifications turned on.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reachedCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:notification_test_send",
+      "privacyClass": "user_notification",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "reachedCount": {
+              "description": "How many of the requester's devices took it. Zero when no device of theirs has notifications turned on.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "reachedCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
       "timeoutSecond": 300,
       "version": "1",
       "worksOffline": false
@@ -59530,6 +60715,970 @@
           },
           "required": [
             "stoppedRunCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_computer_list",
+      "description": "List the company's own computers, the ones its agent and messenger run on: where each stands, whether it is ready to carry the company and when it last reported in, with the newest backup and what pays for the AI models. Only an administrator reads it. host_version_get says which release they run.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_computer_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_computer_list",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "companyDataShare": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How much of what the company keeps it holds, from 0 to 1. Null when it has not said."
+                },
+                "computerID": {
+                  "type": "string"
+                },
+                "isCloudKim": {
+                  "description": "True for the computer hosted for the company, which is started and removed only in the app.",
+                  "type": "boolean"
+                },
+                "lastSeenAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When it last reported in. Null when it never has."
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The name the computer gives itself on its network."
+                },
+                "shortID": {
+                  "description": "The last characters of computerID, which the app's settings show beside the name.",
+                  "type": "string"
+                },
+                "site": {
+                  "description": "Where it stands, such as a room or an office. Computers that share power and an internet line carry the same one, so that a copy of the company is kept somewhere else too. Empty when nobody said.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "ready: it can carry the company. getting_ready: it is still copying what the company keeps. waiting_for_company_key: it was not given the key that opens what the company keeps.",
+                  "enum": [
+                    "ready",
+                    "getting_ready",
+                    "waiting_for_company_key"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "computerID",
+                "name",
+                "shortID",
+                "site",
+                "state",
+                "lastSeenAt",
+                "companyDataShare",
+                "isCloudKim"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "connectionFile": {
+            "additionalProperties": false,
+            "description": "The file that connects a computer the company set up itself, made and downloaded only in the app.",
+            "properties": {
+              "isIssued": {
+                "type": "boolean"
+              },
+              "lastSeenAt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a computer set up with it last reported in."
+              }
+            },
+            "required": [
+              "isIssued",
+              "lastSeenAt"
+            ],
+            "type": "object"
+          },
+          "modelsPaidBy": {
+            "description": "What pays for the AI models: the subscription's credits, the company's own key, or nothing, which stops the agent. unknown until the computer says.",
+            "enum": [
+              "subscription",
+              "company_key",
+              "nothing",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "newestBackupAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the newest backup kept outside these computers was made. Null when there is none."
+          }
+        },
+        "required": [
+          "computers",
+          "newestBackupAt",
+          "modelsPaidBy",
+          "connectionFile"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_computer_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "computers": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "companyDataShare": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How much of what the company keeps it holds, from 0 to 1. Null when it has not said."
+                  },
+                  "computerID": {
+                    "type": "string"
+                  },
+                  "isCloudKim": {
+                    "description": "True for the computer hosted for the company, which is started and removed only in the app.",
+                    "type": "boolean"
+                  },
+                  "lastSeenAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When it last reported in. Null when it never has."
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The name the computer gives itself on its network."
+                  },
+                  "shortID": {
+                    "description": "The last characters of computerID, which the app's settings show beside the name.",
+                    "type": "string"
+                  },
+                  "site": {
+                    "description": "Where it stands, such as a room or an office. Computers that share power and an internet line carry the same one, so that a copy of the company is kept somewhere else too. Empty when nobody said.",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "ready: it can carry the company. getting_ready: it is still copying what the company keeps. waiting_for_company_key: it was not given the key that opens what the company keeps.",
+                    "enum": [
+                      "ready",
+                      "getting_ready",
+                      "waiting_for_company_key"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "computerID",
+                  "name",
+                  "shortID",
+                  "site",
+                  "state",
+                  "lastSeenAt",
+                  "companyDataShare",
+                  "isCloudKim"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "connectionFile": {
+              "additionalProperties": false,
+              "description": "The file that connects a computer the company set up itself, made and downloaded only in the app.",
+              "properties": {
+                "isIssued": {
+                  "type": "boolean"
+                },
+                "lastSeenAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When a computer set up with it last reported in."
+                }
+              },
+              "required": [
+                "isIssued",
+                "lastSeenAt"
+              ],
+              "type": "object"
+            },
+            "modelsPaidBy": {
+              "description": "What pays for the AI models: the subscription's credits, the company's own key, or nothing, which stops the agent. unknown until the computer says.",
+              "enum": [
+                "subscription",
+                "company_key",
+                "nothing",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "newestBackupAt": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When the newest backup kept outside these computers was made. Null when there is none."
+            }
+          },
+          "required": [
+            "computers",
+            "newestBackupAt",
+            "modelsPaidBy",
+            "connectionFile"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_computer_update",
+      "description": "Change where one of the company's computers is said to stand. Nothing on the computer changes. Only an administrator may.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computerHint": {
+            "description": "The computer to act on: its exact computerID or shortID, or its CURRENT name or site as host_computer_list answers it. One that several computers share is refused with them to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "site": {
+            "description": "Where it stands now. An empty string clears it.",
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computerHint": {
+            "description": "The computer to act on: its exact computerID or shortID, or its CURRENT name or site as host_computer_list answers it. One that several computers share is refused with them to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "site": {
+            "description": "Where it stands now. An empty string clears it.",
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "computerHint",
+          "site"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_computer_update",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_computer_update",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "companyDataShare": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How much of what the company keeps it holds, from 0 to 1. Null when it has not said."
+          },
+          "computerID": {
+            "type": "string"
+          },
+          "isCloudKim": {
+            "description": "True for the computer hosted for the company, which is started and removed only in the app.",
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it last reported in. Null when it never has."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the computer gives itself on its network."
+          },
+          "shortID": {
+            "description": "The last characters of computerID, which the app's settings show beside the name.",
+            "type": "string"
+          },
+          "site": {
+            "description": "Where it stands, such as a room or an office. Computers that share power and an internet line carry the same one, so that a copy of the company is kept somewhere else too. Empty when nobody said.",
+            "type": "string"
+          },
+          "state": {
+            "description": "ready: it can carry the company. getting_ready: it is still copying what the company keeps. waiting_for_company_key: it was not given the key that opens what the company keeps.",
+            "enum": [
+              "ready",
+              "getting_ready",
+              "waiting_for_company_key"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "computerID",
+          "name",
+          "shortID",
+          "site",
+          "state",
+          "lastSeenAt",
+          "companyDataShare",
+          "isCloudKim"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_computer_update",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "computer",
+            "resultField": "computerID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "companyDataShare": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How much of what the company keeps it holds, from 0 to 1. Null when it has not said."
+            },
+            "computerID": {
+              "type": "string"
+            },
+            "isCloudKim": {
+              "description": "True for the computer hosted for the company, which is started and removed only in the app.",
+              "type": "boolean"
+            },
+            "lastSeenAt": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When it last reported in. Null when it never has."
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name the computer gives itself on its network."
+            },
+            "shortID": {
+              "description": "The last characters of computerID, which the app's settings show beside the name.",
+              "type": "string"
+            },
+            "site": {
+              "description": "Where it stands, such as a room or an office. Computers that share power and an internet line carry the same one, so that a copy of the company is kept somewhere else too. Empty when nobody said.",
+              "type": "string"
+            },
+            "state": {
+              "description": "ready: it can carry the company. getting_ready: it is still copying what the company keeps. waiting_for_company_key: it was not given the key that opens what the company keeps.",
+              "enum": [
+                "ready",
+                "getting_ready",
+                "waiting_for_company_key"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "computerID",
+            "name",
+            "shortID",
+            "site",
+            "state",
+            "lastSeenAt",
+            "companyDataShare",
+            "isCloudKim"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_computer_delete",
+      "description": "Disconnect one of the company's computers. It belongs to no company from then on, and connecting it again takes the code it shows, read by somebody beside it. One that no other can take over from is refused unless stopsTheAgent is true, because the agent and the messenger stop without it. The computer hosted in the cloud is removed only in the app. Only an administrator may.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computerHint": {
+            "description": "The computer to act on: its exact computerID or shortID, or its CURRENT name or site as host_computer_list answers it. One that several computers share is refused with them to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "stopsTheAgent": {
+            "description": "True only when the requester was told that no other computer can carry the company, so the agent and the messenger stop, and wants this one disconnected all the same.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computerHint": {
+            "description": "The computer to act on: its exact computerID or shortID, or its CURRENT name or site as host_computer_list answers it. One that several computers share is refused with them to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "stopsTheAgent": {
+            "description": "True only when the requester was told that no other computer can carry the company, so the agent and the messenger stop, and wants this one disconnected all the same.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "computerHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_computer_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_computer_delete",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "computerID": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remainingCount": {
+            "description": "How many computers the company still has.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "computerID",
+          "name",
+          "remainingCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_computer_delete",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "computer",
+            "resultField": "computerID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "computerID": {
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "remainingCount": {
+              "description": "How many computers the company still has.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "computerID",
+            "name",
+            "remainingCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_handoff_list",
+      "description": "List the hand-overs waiting for the requester: steps the agent stopped at because only they may take them, such as a sign-in, a password or a permission. Each says what to do, until when, and the page to do it on. It answers the requester's own and nobody else's, and never a password, a code or a picture of the screen.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_handoff_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_handoff_list",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "canBeMarkedDone": {
+                  "description": "Whether host_handoff_update takes done for it. A step taken on pageURL ends there.",
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "description": "When it ends by itself, undone.",
+                  "type": "string"
+                },
+                "handoffID": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "What is waiting. browser: a step on a web page the agent has open. desktop: a step in an app or a browser window on the requester's own computer. secret: a password or key to type on a page of the app. connection: a sign-in to another service.",
+                  "enum": [
+                    "browser",
+                    "desktop",
+                    "secret",
+                    "connection"
+                  ],
+                  "type": "string"
+                },
+                "pageURL": {
+                  "description": "The page of the app where the requester does the step, after signing in.",
+                  "type": "string"
+                },
+                "step": {
+                  "description": "What the agent asks the requester to do.",
+                  "type": "string"
+                },
+                "subject": {
+                  "description": "What it is about: the site, the app, the secret or the service. Empty when the agent named none.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "handoffID",
+                "kind",
+                "step",
+                "subject",
+                "expiresAt",
+                "pageURL",
+                "canBeMarkedDone"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "handoffs"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_handoff_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "handoffs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "canBeMarkedDone": {
+                    "description": "Whether host_handoff_update takes done for it. A step taken on pageURL ends there.",
+                    "type": "boolean"
+                  },
+                  "expiresAt": {
+                    "description": "When it ends by itself, undone.",
+                    "type": "string"
+                  },
+                  "handoffID": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "What is waiting. browser: a step on a web page the agent has open. desktop: a step in an app or a browser window on the requester's own computer. secret: a password or key to type on a page of the app. connection: a sign-in to another service.",
+                    "enum": [
+                      "browser",
+                      "desktop",
+                      "secret",
+                      "connection"
+                    ],
+                    "type": "string"
+                  },
+                  "pageURL": {
+                    "description": "The page of the app where the requester does the step, after signing in.",
+                    "type": "string"
+                  },
+                  "step": {
+                    "description": "What the agent asks the requester to do.",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "description": "What it is about: the site, the app, the secret or the service. Empty when the agent named none.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "handoffID",
+                  "kind",
+                  "step",
+                  "subject",
+                  "expiresAt",
+                  "pageURL",
+                  "canBeMarkedDone"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "handoffs"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_handoff_update",
+      "description": "End one hand-over waiting for the requester, so the agent goes on: say they finished a step on their own computer, or give up any of them. A sign-in, a secret or a connection is finished only on its own page. Only the person it waits for may, and saying done for a step nobody took misleads the agent.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "description": "The exact ID of the hand-over, from host_handoff_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "outcome": {
+            "description": "done: the requester says they finished the step, taken only where canBeMarkedDone is true. abandoned: they will not do it, and the agent goes on without it.",
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "description": "The exact ID of the hand-over, from host_handoff_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "outcome": {
+            "description": "done: the requester says they finished the step, taken only where canBeMarkedDone is true. abandoned: they will not do it, and the agent goes on without it.",
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoffID",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_handoff_update",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_handoff_update",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoffID",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_handoff_update",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "handoff",
+            "resultField": "handoffID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "handoffID": {
+              "type": "string"
+            },
+            "outcome": {
+              "enum": [
+                "done",
+                "abandoned"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "handoffID",
+            "outcome"
           ],
           "type": "object"
         }

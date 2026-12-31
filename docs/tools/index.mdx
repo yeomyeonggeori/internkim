@@ -130,6 +130,11 @@ not run, and the call waits up to fifteen minutes. After you hand it back, the
 agent reads the page you left before it does anything else. On a computer where
 the agent uses other apps, its own labelled cursor shows where it acts.
 
+A client connected to your account finds the steps waiting for you with
+`host_handoff_list`, each with the page to do it on. `host_handoff_update` gives
+one up, or says a step on your own computer is done. A sign-in in the agent's
+browser, a password and a connection are finished on their page alone.
+
 <Callout>
 A held call is persisted to the task ledger as `approval.hold_opened`, so an
 approval survives a daemon restart. Approving replays the recorded call

@@ -46,12 +46,16 @@ token holds, and a token may never mint one that reaches further than itself.
 `name` may be left out, and the token is called `pat-1`, `pat-2`, and so on by
 the first ordinal the member does not already hold.
 
+A token made through a [connected app](#mcp) belongs to that connection. It may
+do no more than the app may when a call carries it, and disconnecting the app
+revokes it, along with every token made with it.
+
 A token expires 90 days after it is made, or after `expiresInDays`, a whole
 number from 1 to 365. Calling with an expired token answers `401`, and making
 another by the same name renews it.
 
 `GET /v1/tokens` lists the names, rungs, expiry and last use of the tokens the
-member holds, and is the only
+member holds, with the app each was made through, and is the only
 plural path: `POST /v1/token` makes one and `DELETE /v1/token?name=<name>`
 revokes one, because each acts on exactly one token.
 
@@ -116,7 +120,9 @@ write, or read, write and delete. An app nobody chose a rung for reads. What an
 app with the delete rung removes is gone without a second question. Connected
 apps in settings lists each app with its rung, where the person changes it or
 disconnects the app, and the next call is held to that. An app cannot change its
-own rung, or make a token that deletes, which would outlive the connection.
+own rung or make a token that deletes. A token it does make, such as the API key
+of a mail script, ends with the connection, and an app nobody chose a rung for
+makes none.
 
 Anyone can register a client under any name, so the consent screen also shows
 where the access goes. A client on your own computer returns to `localhost` or
@@ -140,11 +146,13 @@ Connecting the company computer is not open to a client.
 routes that claim a box, invite or remove members, and choose a connected app's
 rung refuse both an app's token and an `ik_` token: only the person's own
 session reaches them. The tools for the same acts are held to the token's rung
-instead. `person_invite` takes a write token. `person_withdraw`,
-`person_password_reset` and `person_message_delete` are destructive, so they
-take the delete rung, and an administrator. What the connection file is for is
-in the [Quickstart](/quickstart), and the install runs on that computer, so
-nothing here performs it.
+instead. `person_invite` takes a write token for an ordinary colleague. Making
+somebody an administrator takes the delete rung, whether `person_update` raises
+them or `person_invite` brings back somebody who was one. `person_withdraw`,
+`person_password_reset`, `person_message_delete` and `host_computer_delete` are
+destructive, so they take the delete rung, and an administrator. What the
+connection file is for is in the [Quickstart](/quickstart), and the install runs
+on that computer, so nothing here performs it.
 
 Until the account belongs to a company, every tool call answers `403` naming
 that as what is missing, and the same client succeeds once it does.
@@ -254,6 +262,11 @@ screens used to call. The few kept in the app are listed with their reasons in
 `web/src/lib/server/public-api/catalog/kept-in-the-app.ts`, and calling one
 answers `tool_out_of_reach` with that reason.
 
+An administrator's client reads the company's billing with
+`company_invoice_list` and `company_top_up_get`. Subscribing, the payment portal
+and the automatic top-up are changed only in the app's billing settings, because
+each agrees to a charge.
+
 ## Sending email with a Resend SDK [#resend]
 
 `POST /emails`, `POST /emails/batch` and `GET /emails/{id}` take and answer
@@ -326,7 +339,9 @@ the model comes back as OpenRouter gave it.
 
 `DELETE /v1/token?name=<name>` forgets the token by that name, and the next
 call carrying it is refused. A token cannot revoke itself; revoke it with
-whichever token replaced it.
+whichever token replaced it. `person_token_delete` revokes one by the same rule,
+and `person_connected_app_delete` disconnects an app with every token made
+through it.
 
 ## The served reference [#the-served-reference]
 

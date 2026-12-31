@@ -23,10 +23,13 @@
 	const title = $derived(box.isCloudKim ? text.cloudKim : (box.hostName ?? text.foundBox));
 	const shortName = $derived(shortBoxName(box.publicKey));
 	const hasRowsOfItsOwn = $derived(list.step === 'connected' && !box.isCloudKim);
+	const disconnectDescription = $derived(
+		list.stopsTheAgent(box) ? `${text.disconnectDescription} ${text.disconnectStopsTheAgent}` : text.disconnectDescription
+	);
 	const removal = $derived(
 		box.isCloudKim
 			? { action: text.cloudKimRemove, title: text.cloudKimRemoveTitle, description: text.cloudKimRemoveDescription }
-			: { action: text.disconnect, title: text.disconnectTitle, description: text.disconnectDescription }
+			: { action: text.disconnect, title: text.disconnectTitle, description: disconnectDescription }
 	);
 	const facts = $derived([list.statusOf(box), hasRowsOfItsOwn ? '' : box.site].filter((fact) => fact !== ''));
 

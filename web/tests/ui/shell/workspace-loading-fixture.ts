@@ -56,6 +56,8 @@ export class WorkspaceLoadingFixture {
 		if (name === 'host_run_content_request') return askForDevRunContent(this.runs, String(input.taskRunID));
 		if (name === 'host_run_content_decide') return decideOnDevRunContent(this.runs, String(input.taskRunID), String(input.readerPersonID), input.isShared === true);
 		if (name === 'notification_settings_get') return { categories: [], mutedConversationIDs: [] };
+		if (name === 'person_token_list') return { tokens: [], totalCount: 0 };
+		if (name === 'person_connected_app_list') return { apps: [], totalCount: 0 };
 		return {};
 	}
 

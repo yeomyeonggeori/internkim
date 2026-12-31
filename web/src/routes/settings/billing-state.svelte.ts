@@ -10,7 +10,8 @@ export class BillingState {
 	private hasPayerChangeFailed = $state(false);
 
 	readonly credits = $derived(companyCreditsRead.value);
-	readonly invoices = $derived(companyInvoicesRead.value);
+	readonly invoices = $derived(companyInvoicesRead.value?.invoices);
+	readonly unbilledSeats = $derived(companyInvoicesRead.value?.unbilledSeats);
 	readonly fileStorage = $derived(companyFileStorageRead.value);
 	readonly isPayerChangeWaiting = $derived(boxesRead.value?.isPayerChangeWaiting ?? (this.hasPayerChangeFailed ? null : undefined));
 

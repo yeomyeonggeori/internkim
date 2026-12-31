@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
 	fullPublicAPIPermission,
+	lesserPermission,
 	publicAPIPermissionOf,
 	unchosenConnectedAppPermission,
 	type PublicAPIPermission,
@@ -556,6 +557,7 @@ function storedTokenPermission(stored: unknown): PublicAPIPermission {
 export type PersonalAccessTokenSession = MemberSession & {
 	permission: PublicAPIPermission;
 	tokenName: string;
+	connectionID: string | null;
 	companyID: string;
 	email: string | null;
 	hasAccount: boolean;
@@ -566,7 +568,15 @@ export type PersonalAccessToken = {
 	permission: PublicAPIPermission;
 	expiresAt: string;
 	lastUsedAt: string | null;
+	madeThroughClientID: string | null;
 };
+
+type TokenConnection = { name: string; permission: unknown };
+
+function permissionWithinItsConnection(stored: unknown, connection: TokenConnection | null): PublicAPIPermission {
+	const permission = storedTokenPermission(stored);
+	return connection ? lesserPermission(permission, storedTokenPermission(connection.permission)) : permission;
+}
 
 const tokenSettingsSchema = z.object({
 	expiresAt: z.iso.datetime({ offset: true }),
@@ -588,6 +598,7 @@ export async function issuePersonalAccessToken(
 	permission: PublicAPIPermission = fullPublicAPIPermission,
 	lifetimeDays: number = defaultTokenLifetimeDays,
 	now: Date = new Date(),
+	connectionID: string | null = null,
 ): Promise<string> {
 	const apiKey =
 		personalAccessTokenPrefix +
@@ -603,6 +614,7 @@ export async function issuePersonalAccessToken(
 				name,
 				external_id: await hashOf(apiKey),
 				permission,
+				issued_by: connectionID,
 				settings: { expiresAt: expiryAfter(lifetimeDays, now) },
 			},
 			{ onConflict: 'member_id,kind,name' },
@@ -614,18 +626,20 @@ export async function issuePersonalAccessToken(
 export async function personalAccessTokens(client: SupabaseClient, memberID: string): Promise<PersonalAccessToken[]> {
 	const { data, error } = await client
 		.from('credential')
-		.select('name, permission, settings')
+		.select('name, permission, settings, connection:issued_by(name, permission)')
 		.eq('member_id', memberID)
 		.eq('kind', personalAccessTokenCredentialKind)
-		.order('name');
+		.order('name')
+		.returns<{ name: string; permission: unknown; settings: unknown; connection: TokenConnection | null }[]>();
 	if (error) throw new Error(`personal access tokens: ${error.message}`);
 	return (data ?? []).map((row) => {
 		const settings = storedTokenSettings(row.settings);
 		return {
-			name: row.name as string,
-			permission: storedTokenPermission(row.permission),
+			name: row.name,
+			permission: permissionWithinItsConnection(row.permission, row.connection),
 			expiresAt: settings.expiresAt,
 			lastUsedAt: settings.lastUsedAt ?? null,
+			madeThroughClientID: row.connection?.name ?? null,
 		};
 	});
 }
@@ -668,6 +682,8 @@ type PersonalAccessTokenRow = {
 	permission: unknown;
 	name: string | null;
 	settings: unknown;
+	issued_by: string | null;
+	connection: TokenConnection | null;
 	member: {
 		company_id: string;
 		user_id: string | null;
@@ -687,7 +703,9 @@ export async function sessionForPersonalAccessToken(
 	const client = controlPlane(credentials);
 	const { data, error } = await client
 		.from('credential')
-		.select('id, member_id, permission, name, settings, member(company_id, user_id, email, can_read_the_company)')
+		.select(
+			'id, member_id, permission, name, settings, issued_by, connection:issued_by(name, permission), member(company_id, user_id, email, can_read_the_company)',
+		)
 		.eq('kind', personalAccessTokenCredentialKind)
 		.eq('external_id', await hashOf(apiKey))
 		.maybeSingle<PersonalAccessTokenRow>();
@@ -707,8 +725,9 @@ export async function sessionForPersonalAccessToken(
 	return {
 		memberID: data.member_id,
 		...token,
-		permission: storedTokenPermission(data.permission),
+		permission: permissionWithinItsConnection(data.permission, data.connection),
 		tokenName: typeof data.name === 'string' ? data.name : '',
+		connectionID: data.issued_by,
 		companyID: data.member.company_id,
 		email: data.member.email,
 		hasAccount: data.member.user_id !== null,
@@ -758,20 +777,25 @@ export async function forgetConnectedAppPermission(
 	if (error) throw new Error(`connected app ${clientID}: ${error.message}`);
 }
 
-export async function connectedAppPermissionFor(
+export type AppConnection = { connectionID: string | null; permission: PublicAPIPermission };
+
+export async function appConnectionFor(
 	client: SupabaseClient,
 	accountID: string,
 	clientID: string,
-): Promise<PublicAPIPermission> {
+): Promise<AppConnection> {
 	const { data, error } = await client
 		.from('credential')
-		.select('permission, member!inner(user_id)')
+		.select('id, permission, member!inner(user_id)')
 		.eq('kind', connectedAppCredentialKind)
 		.eq('name', clientID)
 		.eq('member.user_id', accountID)
-		.maybeSingle<{ permission: unknown }>();
+		.maybeSingle<{ id: string; permission: unknown }>();
 	if (error) throw new Error(`connected app ${clientID}: ${error.message}`);
-	return publicAPIPermissionOf(data?.permission) ?? unchosenConnectedAppPermission;
+	return {
+		connectionID: data?.id ?? null,
+		permission: publicAPIPermissionOf(data?.permission) ?? unchosenConnectedAppPermission,
+	};
 }
 
 export async function connectedAppPermissionsOf(

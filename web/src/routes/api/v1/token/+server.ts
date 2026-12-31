@@ -1,11 +1,7 @@
 import { environmentOf } from '$lib/server/agent-request';
 import { callingMember } from '$lib/server/member-request';
-import {
-	forgetPersonalAccessToken,
-	issuePersonalAccessToken,
-	personalAccessTokens,
-} from '$lib/server/control-plane';
-import { issueRefusal, nextUnusedName, revocationRefusal } from '$lib/server/public-api/tokens';
+import { issuePersonalAccessToken, personalAccessTokens } from '$lib/server/control-plane';
+import { issueRefusal, nextUnusedName, revokedUnlessRefused } from '$lib/server/public-api/tokens';
 import { publicAPIPermissionOf } from '$lib/public-api-permission';
 import { expiryAfter, longestTokenLifetimeDays, tokenLifetimeDaysOf } from '$lib/token-lifetime';
 import { error, json } from '@sveltejs/kit';
@@ -34,7 +30,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 	const lifetimeDays = tokenLifetimeDaysOf(asked.expiresInDays);
 	if (!lifetimeDays) error(400, `a token lives a whole number of days, from 1 to ${longestTokenLifetimeDays}`);
 
-	const refused = issueRefusal({ ...member, isConnectedApp: member.isConnectedClient && !member.tokenName }, name, permission, held);
+	const refused = issueRefusal(member, name, permission, held);
 	if (refused) error(refused.status, refused.message);
 
 	const now = new Date();
@@ -42,7 +38,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		name,
 		permission,
 		expiresAt: expiryAfter(lifetimeDays, now),
-		token: await issuePersonalAccessToken(member.record, member.memberID, name, permission, lifetimeDays, now),
+		token: await issuePersonalAccessToken(member.record, member.memberID, name, permission, lifetimeDays, now, member.connectionID),
 	});
 };
 
@@ -50,11 +46,7 @@ export const DELETE: RequestHandler = async ({ request, url, platform }) => {
 	const member = await callingMember(request, environmentOf(platform));
 
 	const name = (url.searchParams.get('name') ?? '').trim();
-	const refused = revocationRefusal(member, name, await personalAccessTokens(member.record, member.memberID));
+	const refused = await revokedUnlessRefused(member.record, member.memberID, member, name);
 	if (refused) error(refused.status, refused.message);
-
-	if (!(await forgetPersonalAccessToken(member.record, member.memberID, name))) {
-		error(404, 'no token of yours goes by that');
-	}
 	return json({ forgotten: name });
 };

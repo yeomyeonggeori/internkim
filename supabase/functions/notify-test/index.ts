@@ -1,7 +1,8 @@
-import { askedObject, json, refuse, serveRefusals } from '../_shared/http.ts';
+import { json, refuse, serveRefusals } from '../_shared/http.ts';
 import { callingMember } from '../_shared/member-caller.ts';
+import { localeOfMember } from '../_shared/member-locale.ts';
 import { pushToMemberDevices } from '../_shared/push-to-member-devices.ts';
-import { selfTestNotification, type SelfTest } from '../_shared/self-test-notification.ts';
+import { selfTestNotification } from '../_shared/self-test-notification.ts';
 import { pushKeysFromVault, reachesSomeDevice } from '../_shared/push-keys.ts';
 
 Deno.serve(
@@ -11,11 +12,10 @@ Deno.serve(
 		const pushKeys = await pushKeysFromVault(record);
 		if (!reachesSomeDevice(pushKeys)) refuse(503, 'this deployment holds no push keys, so it cannot send notifications yet');
 
-		const asked = (await askedObject(request)) as SelfTest;
 		const { reached, pruned } = await pushToMemberDevices(
 			caller,
 			memberID,
-			selfTestNotification(asked),
+			selfTestNotification(await localeOfMember(record, memberID)),
 			pushKeys,
 			Math.floor(Date.now() / 1000)
 		);

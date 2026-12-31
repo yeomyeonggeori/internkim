@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const companyInvoiceSchema = z.object({
+export const companyInvoiceSchema = z.strictObject({
 	id: z.string(),
 	issuedAt: z.string(),
 	description: z.string(),
@@ -11,5 +11,3 @@ export const companyInvoiceSchema = z.object({
 });
 
 export type CompanyInvoice = z.infer<typeof companyInvoiceSchema>;
-
-export const companyInvoicesSchema = z.object({ invoices: z.array(companyInvoiceSchema) });

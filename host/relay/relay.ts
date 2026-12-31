@@ -85,7 +85,7 @@ import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerDoor, seatedOwnerMuter, seatedOwnersPath } from './seated-owner';
 import { blockedSendRefuser } from './blocked-send';
 import { asAHostService, carriesTheHostServiceToken, hostServiceToken } from './host-service-token';
-import { BrowserHandoffs, handoffsPath } from './browser-handoff';
+import { BrowserHandoffs, handoffEndingPath, handoffsPath, waitingHandoffsPath } from './browser-handoff';
 import { BrowserScreens, type AskAboutBrowser } from './browser-screens';
 import { LocalScreens, localScreensPath } from './local-screens';
 import { WatchedScreens } from './watched-screens';
@@ -798,6 +798,8 @@ Bun.serve({
 		if (handed) return handed;
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
+		if (pathname === waitingHandoffsPath) return servedResponse(browserHandoffs.waitingFor(offered));
+		if (pathname === handoffEndingPath) return servedResponse(await browserHandoffs.endAsAsked(offered));
 		if (pathname === seatedOwnersPath) return muteTheSeatedOwnerNamed(offered);
 		if (pathname === requestedReadPath) return servedResponse(await serveRequestedRead(requestedReads, offered));
 		if (pathname === typingPath) return tellTyping(offered);

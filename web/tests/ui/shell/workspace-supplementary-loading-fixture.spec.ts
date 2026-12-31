@@ -17,6 +17,7 @@ class SupplementaryFixture extends WorkspaceLoadingFixture {
 		if (name === 'host_version_get') return { installedVersion: 'v2026.10.06.000001', channel: 'stable', updateMethod: 'apt', isUpdateAvailable: false };
 		if (name === 'dataroom_get') return { categories, fields: [], publicDocumentIDs: [], canManage: false };
 		if (name === 'company_document_list') return { count: documents.length, documents };
+		if (name === 'person_token_list') return { tokens: [{ tokenName: 'fixture-review-token', permission: 'read', expiresAt: '2027-01-01T00:00:00Z', lastUsedAt: null, madeThroughClientID: null, isMakingThisCall: false }], totalCount: 1 };
 		return super.tool(name, input);
 	}
 	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
@@ -35,7 +36,6 @@ async function prepare(page: Page, fixture: SupplementaryFixture) {
 		const status = fixture.statuses.get(name) ?? 200;
 		await route.fulfill({ status, json: status >= 400 ? { error: 'Fixture read refused', message: 'Fixture read refused' } : json });
 	}
-	await page.route('**/api/v1/tokens', route => reply(route, 'tokens', { tokens: [{ name: 'fixture-review-token', permission: 'read', expiresAt: '2027-01-01T00:00:00Z', lastUsedAt: null }] }));
 	await page.route('**/api/company/host-setup', route => reply(route, 'host-setup', { company: { id: companyID, name: '예시 회사', slug: 'example-co' }, hasConfiguration: true, lastSeenAt: '2026-10-06T03:00:00Z' }));
 	await page.route('**/api/company/box', route => route.fulfill({ json: { connected: null, empty: [] } }));
 	await page.route('**/api/member/push-device', route => route.fulfill({ json: { serverKey: '', isServerKeyVaulted: false, hasClaimedDevice: false } }));
@@ -44,7 +44,6 @@ async function prepare(page: Page, fixture: SupplementaryFixture) {
 		const path = new URL(route.request().url()).pathname;
 		if (path === '/rest/v1/member' && !fixture.isAdmin) return route.fulfill({ json: { id: '10000000-0000-4000-8000-000000000001', company_id: companyID, is_admin: false, name: '이샘플', company: { slug: 'example-co', locale: 'ko' } } });
 		if (path === '/auth/v1/passkeys') return reply(route, 'passkeys', [{ id: 'fixture-passkey', friendly_name: 'Sample computer', created_at: '2026-01-01T00:00:00Z', last_used_at: null }]);
-		if (path === '/auth/v1/user/oauth/grants') return reply(route, 'grants', []);
 		if (path === '/auth/v1/oauth/authorizations/fixture-authorization') return reply(route, 'oauth', { authorization_id: 'fixture-authorization', client: { id: 'fixture-client', name: 'Sample reporting app', uri: 'http://localhost:8080', logo_uri: null }, user: { id: 'sample', email: 'member@example.com' }, redirect_uri: 'http://localhost:8080/callback', scope: 'openid', expires_at: '2026-10-06T04:00:00Z' });
 		if (path === '/storage/v1/object/sign/asset/loading/sample.md') return route.fulfill({ contentType: 'text/plain', body: '# Fixture preview\n\n검토용 예시 문서입니다.\n\n- 준비한 사항\n- 다음에 확인할 사항' });
 		return route.fallback();
@@ -53,7 +52,7 @@ async function prepare(page: Page, fixture: SupplementaryFixture) {
 
 type Scene = { name: string; path: string; gates: string[]; ready: string; action?: (page: Page) => Promise<void>; focus?: (page: Page) => Promise<void> };
 const scenes: Scene[] = [
-	{ name: 'settings-security', path: '/example-co/settings/security', gates: ['tokens'], ready: 'text=fixture-review-token', focus: async page => { await page.getByText('개인 액세스 토큰', { exact: true }).scrollIntoViewIfNeeded(); } },
+	{ name: 'settings-security', path: '/example-co/settings/security', gates: ['person_token_list'], ready: 'text=fixture-review-token', focus: async page => { await page.getByText('개인 액세스 토큰', { exact: true }).scrollIntoViewIfNeeded(); } },
 	{ name: 'settings-setup', path: '/example-co/settings/setup', gates: ['host-setup'], ready: 'text=예시 회사' },
 	{ name: 'settings-members', path: '/example-co/settings/setup', gates: ['person_list'], ready: 'text=member1@example.com', focus: async page => { await page.getByRole('button', { name: '구성원 초대', exact: true }).scrollIntoViewIfNeeded(); } },
 	{ name: 'data-room', path: '/example-co/data-room', gates: ['dataroom_get', 'company_document_list'], ready: 'button:has-text("회사 소개")' },
@@ -190,7 +189,7 @@ test('security and public data-room first-read failures do not masquerade as emp
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const fixture = new SupplementaryFixture();
 	fixture.isAdmin = false;
-	fixture.statuses.set('tokens', 503);
+	fixture.refused.add('person_token_list');
 	fixture.statuses.set('public-data-room', 503);
 	await prepare(page, fixture);
 	await page.goto('/example-co/settings/security');

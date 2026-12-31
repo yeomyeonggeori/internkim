@@ -6,6 +6,7 @@ import {
 	member1ID,
 	member3Email
 } from '../support/central-test-utils';
+import type { CompanyInvoicePage } from '../../../src/lib/company/billing-contract';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 import { insideTheAndroidApp, insideTheIPhoneApp, insideTheMacApp } from '../support/iphone-app';
 import { phoneWidth } from '../support/screen-widths';
@@ -57,22 +58,24 @@ async function expectTheHostSettings(page: Page): Promise<void> {
 }
 
 async function answerOneRefundedInvoice(page: Page): Promise<void> {
-	await page.route('**/api/stripe/invoices', (route) =>
-		route.fulfill({
-			json: {
-				invoices: [
-					{
-						id: 'in_sample_refunded',
-						issuedAt: '2026-10-05T00:00:00.000Z',
-						description: '2 × 샘플 구독',
-						amount: 40000,
-						currency: 'krw',
-						status: 'refunded',
-						receiptURL: 'https://invoice.example.test/in_sample_refunded'
-					}
-				]
+	await answerInvoices(page, {
+		invoices: [
+			{
+				id: 'in_sample_refunded',
+				issuedAt: '2026-10-05T00:00:00.000Z',
+				description: '2 × 샘플 구독',
+				amount: 40000,
+				currency: 'krw',
+				status: 'refunded',
+				receiptURL: 'https://invoice.example.test/in_sample_refunded'
 			}
-		})
+		]
+	});
+}
+
+async function answerInvoices(page: Page, result: CompanyInvoicePage): Promise<void> {
+	await page.route('**/api/v1/tools/company_invoice_list/invoke', (route) =>
+		route.fulfill({ json: { tool: 'company_invoice_list', result } })
 	);
 }
 
@@ -179,14 +182,22 @@ test('an administrator turns the automatic top-up on and off, and cancelling sav
 	const saved: unknown[] = [];
 	await subscribeTheCompanyWithUsage();
 	await page.route('**/api/stripe/top-up/settings', (route) => {
-		if (route.request().method() === 'PUT') {
-			saved.push(route.request().postDataJSON());
-			return route.fulfill({ json: {} });
-		}
-		return route.fulfill({
-			json: { setting: null, currency: 'krw', offers: [{ amount: 10000, credits: 6000 }, { amount: 30000, credits: 18000 }] }
-		});
+		saved.push(route.request().postDataJSON());
+		return route.fulfill({ json: {} });
 	});
+	await page.route('**/api/v1/tools/company_top_up_get/invoke', (route) =>
+		route.fulfill({
+			json: {
+				tool: 'company_top_up_get',
+				result: {
+					setting: null,
+					currency: 'krw',
+					offers: [{ amount: 10000, credits: 6000 }, { amount: 30000, credits: 18000 }],
+					latestTopUp: null
+				}
+			}
+		})
+	);
 	await openBilling(page);
 	const credits = block(page, '회사 크레딧');
 	const dialog = page.getByRole('dialog', { name: '자동 충전', exact: true });
@@ -214,8 +225,8 @@ test('an administrator turns the automatic top-up on and off, and cancelling sav
 
 test('what could not be read says so in its own block and leaves the others alone', async ({ page }) => {
 	await subscribeTheCompanyWithUsage();
-	for (const refused of ['**/api/stripe/invoices', '**/api/stripe/top-up/settings', '**/api/v1/tools/company_file_storage_get/invoke']) {
-		await page.route(refused, (route) => route.fulfill({ status: 503, json: { message: 'refused by the test' } }));
+	for (const refused of ['company_invoice_list', 'company_top_up_get', 'company_file_storage_get']) {
+		await page.route(`**/api/v1/tools/${refused}/invoke`, (route) => route.fulfill({ status: 503, json: { message: 'refused by the test' } }));
 	}
 	await openBilling(page);
 	await expect(block(page, '회사 크레딧').getByText('자동 충전 설정을 불러오지 못했습니다.', { exact: true })).toBeVisible();
@@ -226,14 +237,14 @@ test('what could not be read says so in its own block and leaves the others alon
 
 test('an administrator of a subscribed company is told what members who joined partway add to the next payment', async ({ page }) => {
 	await subscribeTheCompanyWithUsage();
-	await page.route('**/api/stripe/unbilled', (route) => route.fulfill({ json: { amount: 28500, currency: 'krw' } }));
+	await answerInvoices(page, { invoices: [], unbilledSeats: { amount: 28500, currency: 'krw' } });
 	await openBilling(page);
 	await expect(page.getByText(/중간에 들어온 팀원 몫 ₩28,500은 다음 결제일에 함께 청구됩니다\. 그 전에 해지하면 구독이 끝날 때 청구됩니다\./)).toBeVisible();
 });
 
 test('an administrator of a subscribed company with nothing waiting to be billed is told nothing about it', async ({ page }) => {
 	await subscribeTheCompanyWithUsage();
-	await page.route('**/api/stripe/unbilled', (route) => route.fulfill({ json: { amount: 0, currency: null } }));
+	await answerInvoices(page, { invoices: [], unbilledSeats: { amount: 0, currency: null } });
 	await openBilling(page);
 	await expect(page.getByRole('button', { name: '결제 관리' })).toBeVisible();
 	await expect(page.getByText(/중간에 들어온 팀원 몫/)).toHaveCount(0);

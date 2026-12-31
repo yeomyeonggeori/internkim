@@ -279,6 +279,51 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"nextRunAt":"2026-09-21T00:00:00Z"`)
 			},
 		},
+		"host_handoff_list": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"handoffs":[{"handoffID":"handoff-1","kind":"desktop","step":"allow screen recording","subject":"Finder","expiresAt":"2026-12-31T03:00:00.000Z","pageURL":"https://intern.example.com/handoff/handoff-1","canBeMarkedDone":true}]}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"handoffID":"handoff-1"`)
+			},
+		},
+		"host_handoff_update": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"handoffID":"handoff-1","outcome":"done"}`)},
+			input:   `{"handoffID":"handoff-1","outcome":"done"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"outcome":"done"`)
+			},
+		},
+		"host_computer_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_list","result":{"computers":[{"computerID":"computer-1","name":"sample-office","shortID":"c3d4","site":"본사","state":"ready","lastSeenAt":"2026-12-30T00:00:00Z","companyDataShare":1,"isCloudKim":false}],"newestBackupAt":null,"modelsPaidBy":"subscription","connectionFile":{"isIssued":true,"lastSeenAt":null}}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"state":"ready"`)
+			},
+		},
+		"host_computer_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_update","result":{"computerID":"computer-1","name":"sample-office","shortID":"c3d4","site":"본사","state":"ready","lastSeenAt":"2026-12-30T00:00:00Z","companyDataShare":1,"isCloudKim":false}}`)},
+			input:   `{"computerHint":"sample-office","site":"본사"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"site":"본사"`)
+			},
+		},
+		"host_computer_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_delete","result":{"computerID":"computer-1","name":"sample-office","remainingCount":1}}`)},
+			input:   `{"computerHint":"sample-office"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"remainingCount":1`)
+			},
+		},
 		"host_run_content_request": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{
@@ -904,6 +949,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"myCreditsUsed":2300`)
 			},
 		},
+		"company_invoice_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_invoice_list","result":{"invoices":[{"id":"in_1","issuedAt":"2026-12-05T00:00:00.000Z","description":"2 × InternKim seat","amount":40000,"currency":"krw","status":"paid","receiptURL":null}],"unbilledSeats":{"amount":0,"currency":null}}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"status":"paid"`)
+			},
+		},
+		"company_top_up_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_top_up_get","result":{"setting":{"enabled":true,"thresholdCredits":3000,"amount":30000},"currency":"krw","offers":[{"amount":30000,"credits":18000}],"latestTopUp":null}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"thresholdCredits":3000`)
+			},
+		},
 		"company_file_storage_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_file_storage_get","result":{"keptBytes":1200,"countedAt":"2026-12-05T00:00:00.000Z","capacityBytes":100000000000,"subscriptionEndedAt":"","keptUntil":""}}`)},
@@ -1208,6 +1271,51 @@ func gateCases() map[string]catalogGateCase {
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `"hasConsented":true`)
+			},
+		},
+		"notification_test_send": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"notification_test_send","result":{"reachedCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"reachedCount":1`)
+			},
+		},
+		"person_token_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_token_list","result":{"tokens":[{"tokenName":"sample report","permission":"read","expiresAt":"2027-03-01T00:00:00Z","lastUsedAt":null,"madeThroughClientID":null,"isMakingThisCall":false}],"totalCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"tokenName":"sample report"`)
+			},
+		},
+		"person_token_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_token_delete","result":{"tokenName":"sample report"}}`)},
+			input:   `{"tokenName":"sample report"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"tokenName":"sample report"`)
+			},
+		},
+		"person_connected_app_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_connected_app_list","result":{"apps":[{"clientID":"client-1","name":"Sample app","grantedAt":"2026-12-01T00:00:00Z","permission":"read"}],"totalCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"clientID":"client-1"`)
+			},
+		},
+		"person_connected_app_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_connected_app_delete","result":{"clientID":"client-1","name":"Sample app"}}`)},
+			input:   `{"appHint":"Sample app"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"clientID":"client-1"`)
 			},
 		},
 		"person_account_delete": {

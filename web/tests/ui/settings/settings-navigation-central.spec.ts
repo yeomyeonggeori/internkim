@@ -57,12 +57,12 @@ test('the developer and usage addresses open the pages that hold their cards', a
 });
 
 test('a section read ahead on entering settings opens without waiting for its request', async ({ page }) => {
-	const tokensReadAhead = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/tokens', { timeout: 20000 });
+	const tokensReadAhead = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/tools/person_token_list/invoke', { timeout: 20000 });
 	await signInToTheCentralPlane(page, settingsPath, member3Email);
 	await expect(page).toHaveURL(new RegExp(`${settingsPath}/profile$`), { timeout: 20000 });
 	await tokensReadAhead;
 
-	await page.route('**/api/v1/tokens', () => {});
+	await page.route('**/api/v1/tools/person_token_list/invoke', () => {});
 	await settingsMenu(page).getByRole('link', { name: '로그인·보안', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: '로그인·보안' })).toBeVisible();
 	await expect(page.getByText('아직 만든 토큰이 없습니다.', { exact: true })).toBeVisible();

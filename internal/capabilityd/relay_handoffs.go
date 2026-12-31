@@ -127,5 +127,9 @@ func (service Service) handoffStatusAtTheRelay(ctx context.Context, handoffID st
 }
 
 func (service Service) relayHandoffsURL() string {
-	return strings.TrimRight(service.Configuration.WithDefaults().RelayBaseURL, "/") + relayHandoffsPath
+	return service.relayBaseURL() + relayHandoffsPath
+}
+
+func (service Service) relayBaseURL() string {
+	return strings.TrimRight(service.Configuration.WithDefaults().RelayBaseURL, "/")
 }

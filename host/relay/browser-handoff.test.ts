@@ -468,3 +468,106 @@ describe('BrowserHandoffs', () => {
 		handoffs.close();
 	});
 });
+
+describe('the hand-overs a member is asked about outside their page', () => {
+	const signIn = { place: 'requester', signInOrigin: 'https://portal.example.com' };
+	const secret = {
+		place: 'secret',
+		requirement: { name: 'SAMPLE_API_KEY', purpose: 'read the sample ledger', bindingKind: 'plugin', bindingTarget: 'sample', plainFields: [], secretFields: ['value'] }
+	};
+	const redirect = {
+		place: 'redirect',
+		redirect: { plugin: 'sample', server: 'ledger', host: 'ledger.example.com', scopes: ['read'], authorizationURL: 'https://ledger.example.com/authorize?state=kept' }
+	};
+	const desktop = { place: 'desktop', app: 'Finder' };
+
+	async function openedAs(handoffID: string, place: Record<string, unknown>, isClaimed = true) {
+		const ended: EndedHandoff[] = [];
+		const { handoffs } = handoffsFixture({ whenEnded: (handoff) => ended.push(handoff) });
+		expect((await handoffs.register({ ...registration(), signInOrigin: '', ...place, handoffID })).status).toBe(201);
+		if (isClaimed) await handoffs.claim(handoffID, requester.email, claimingSessionID);
+		return { handoffs, ended };
+	}
+
+	test.each([
+		['browser', signIn, 'https://portal.example.com', false],
+		['desktop', { ...signIn, isWindowed: true }, 'https://portal.example.com', true],
+		['browser', { ...signIn, isTakenOver: true }, 'https://portal.example.com', true],
+		['desktop', desktop, 'Finder', true],
+		['secret', secret, 'SAMPLE_API_KEY', false],
+		['connection', redirect, 'ledger', false]
+	])('a %s step says what it is about, where to take it and nothing secret', async (kind, place, subject, canBeMarkedDone) => {
+		const { handoffs } = await openedAs('handoff-1', place);
+
+		const { status, body } = handoffs.waitingFor({ requesterEmail: 'Sample@Example.com' });
+
+		expect(status).toBe(200);
+		expect(body).toEqual({
+			handoffs: [
+				{
+					handoffID: 'handoff-1',
+					kind,
+					step: 'sign in to the vendor portal',
+					subject,
+					expiresAt: expect.any(String),
+					pageURL: 'https://intern.example.com/handoff/handoff-1',
+					canBeMarkedDone
+				}
+			]
+		});
+		expect(JSON.stringify(body)).not.toContain('authorize?');
+	});
+
+	test('nobody else is told of it, and one nobody opened yet is not listed', async () => {
+		const { handoffs } = await openedAs('handoff-1', desktop);
+		expect(handoffs.waitingFor({ requesterEmail: stranger.email }).body).toEqual({ handoffs: [] });
+		expect(handoffs.waitingFor({}).status).toBe(400);
+
+		const unclaimed = await openedAs('handoff-2', desktop, false);
+		expect(unclaimed.handoffs.waitingFor({ requesterEmail: requester.email }).body).toEqual({ handoffs: [] });
+	});
+
+	test('nobody else ends it, by its id or without one', async () => {
+		const { handoffs, ended } = await openedAs('handoff-1', desktop);
+
+		for (const asked of [
+			{ handoffID: 'handoff-1', requesterEmail: stranger.email, outcome: 'done' },
+			{ handoffID: 'handoff-1', requesterEmail: stranger.email, outcome: 'abandoned' },
+			{ handoffID: 'handoff-1', outcome: 'abandoned' },
+			{ requesterEmail: requester.email, outcome: 'abandoned' }
+		]) {
+			expect((await handoffs.endAsAsked(asked)).status).toBe(404);
+		}
+		expect(ended).toEqual([]);
+		expect(handoffs.statusOf('handoff-1').body).toMatchObject({ status: 'open' });
+	});
+
+	test('a step on the requester’s own computer ends done, and the turn waiting on it goes on', async () => {
+		const { handoffs, ended } = await openedAs('handoff-1', desktop);
+
+		expect(await handoffs.endAsAsked({ handoffID: 'handoff-1', requesterEmail: requester.email, outcome: 'done' })).toEqual({
+			status: 200,
+			body: { handoffID: 'handoff-1', outcome: 'done' }
+		});
+		expect(ended).toEqual([{ handoffID: 'handoff-1', sessionID: claimingSessionID }]);
+		expect(handoffs.statusOf('handoff-1').body).toMatchObject({ status: 'done' });
+		expect((await handoffs.endAsAsked({ handoffID: 'handoff-1', requesterEmail: requester.email, outcome: 'done' })).status).toBe(404);
+	});
+
+	test.each([['sign-in', signIn], ['secret', secret], ['connection', redirect]])(
+		'a %s is finished on its page alone, and may be given up from anywhere',
+		async (_name, place) => {
+			const { handoffs, ended } = await openedAs('handoff-1', place);
+			const asked = { handoffID: 'handoff-1', requesterEmail: requester.email };
+
+			const refused = await handoffs.endAsAsked({ ...asked, outcome: 'done' });
+			expect(refused.status).toBe(409);
+			expect(JSON.stringify(refused.body)).toContain('https://intern.example.com/handoff/handoff-1');
+			expect((await handoffs.endAsAsked({ ...asked, outcome: 'expired' })).status).toBe(400);
+			expect(ended).toEqual([]);
+
+			expect((await handoffs.endAsAsked({ ...asked, outcome: 'abandoned' })).status).toBe(200);
+			expect(handoffs.statusOf('handoff-1').body).toMatchObject({ status: 'abandoned' });
+		}
+	);
+});

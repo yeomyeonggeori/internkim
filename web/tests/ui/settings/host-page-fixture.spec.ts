@@ -60,6 +60,7 @@ class HostPageFixture extends WorkspaceLoadingFixture {
 	};
 
 	tool(name: string, input: Record<string, unknown>): unknown {
+		if (name === 'host_computer_update') return this.placeTheBoxes(String(input.site));
 		if (name !== 'host_version_get') return super.tool(name, input);
 		return {
 			installedVersion: '0.0.7',
@@ -86,8 +87,9 @@ class HostPageFixture extends WorkspaceLoadingFixture {
 		this.boxes = { ...this.boxes, boxes: this.boxes.boxes.filter((box) => !box.isCloudKim), offersCloudKim: true };
 	}
 
-	placeTheBoxes(site: string): void {
+	placeTheBoxes(site: string): Record<string, unknown> {
 		this.boxes = { ...this.boxes, boxes: this.boxes.boxes.map((box) => ({ ...box, site })) };
+		return { site };
 	}
 
 	joinTheWifi(requestID: string): void {
@@ -106,9 +108,7 @@ async function answerForTheBoxes(page: Page, fixture: HostPageFixture): Promise<
 	await page.route('**/api/company/box', (route) => {
 		const method = route.request().method();
 		if (method === 'GET') return route.fulfill({ json: { ...fixture.boxes, empty: fixture.waiting } });
-		const { site }: { site?: string } = route.request().postDataJSON();
 		if (method === 'POST') fixture.connectTheNewBox();
-		if (method === 'PUT' && site !== undefined) fixture.placeTheBoxes(site);
 		return route.fulfill({ json: fixture.boxes });
 	});
 	await page.route('**/api/company/cloud-kim', (route) => {

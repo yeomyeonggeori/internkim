@@ -1,19 +1,11 @@
 import type { Notification } from './push-to-member-devices.ts';
+import type { Locale } from './member-locale.ts';
 
-export type SelfTest = { title?: unknown; body?: unknown };
+const wording: Record<Locale, { title: string; body: string }> = {
+	ko: { title: '알림 테스트', body: '이 기기로 알림이 도착합니다.' },
+	en: { title: 'Notification test', body: 'Notifications arrive on this device.' }
+};
 
-const longestLine = 200;
-const fallbackTitle = 'internkim';
-
-export function selfTestNotification(asked: SelfTest): Notification {
-	return {
-		title: line(asked.title) || fallbackTitle,
-		body: line(asked.body),
-		openPath: '/settings',
-		tag: 'notification-self-test'
-	};
-}
-
-function line(offered: unknown): string {
-	return typeof offered === 'string' ? offered.trim().slice(0, longestLine) : '';
+export function selfTestNotification(locale: Locale): Notification {
+	return { ...wording[locale], openPath: '/settings', tag: 'notification-self-test' };
 }

@@ -26,7 +26,7 @@
 {#if billing.hasLoadFailed}<PageNotice icon={TriangleAlertIcon} title={text.loadFailed} />{/if}
 
 {#if credits}
-	<BillingPlanCard {credits} isPayerChangeWaiting={billing.isPayerChangeWaiting} />
+	<BillingPlanCard {credits} isPayerChangeWaiting={billing.isPayerChangeWaiting} unbilledSeats={billing.unbilledSeats} />
 	{#if credits.paidBy === 'subscription' || isSubscriptionPaying(credits.subscriptionStatus)}
 		<BillingCreditsCard {credits} />
 		<BillingMemberUsageCard {credits} onchange={() => billing.reload()} />

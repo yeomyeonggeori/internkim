@@ -22,11 +22,14 @@ import { taskInvitationToolDefinitions } from './task-invitation';
 import { calendarSubscriptionToolDefinitions } from './calendar-subscription';
 import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
+import { hostComputerToolDefinitions } from './host-computer';
+import { hostHandoffToolDefinitions } from './host-handoff';
 import { channelToolDefinitions } from './channel';
 import { conversationToolDefinitions } from './conversation';
 import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
+import { personAccessToolDefinitions } from './person-access';
 import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
 import { taskReportToolDefinitions } from './task-report';
@@ -62,6 +65,7 @@ import { secretToolDefinitions } from './secret';
 import { pluginToolDefinitions } from './plugin';
 import { reportAndBlockToolDefinitions } from './reports-and-blocks';
 import { connectionToolDefinitions } from './connection';
+import { billingToolDefinitions } from './billing';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import { fileUploadToolDefinitions } from './file-upload';
@@ -2269,6 +2273,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,
   ...personAccountToolDefinitions,
+  ...personAccessToolDefinitions,
   ...webToolDefinitions,
   ...fileToolDefinitions,
   ...browserToolDefinitions,
@@ -2286,6 +2291,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...reportAndBlockToolDefinitions,
   ...connectionToolDefinitions,
   ...creditsToolDefinitions,
+  ...billingToolDefinitions,
   ...fileStorageToolDefinitions,
   ...fileUploadToolDefinitions,
   ...workspaceFileToolDefinitions,
@@ -2294,6 +2300,8 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...speechToolDefinitions,
   ...mailToolDefinitions,
   ...hostToolDefinitions,
+  ...hostComputerToolDefinitions,
+  ...hostHandoffToolDefinitions,
   ...personaToolDefinitions,
   ...personaLearningToolDefinitions,
 ];

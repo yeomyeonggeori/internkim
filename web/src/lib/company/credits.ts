@@ -1,27 +1,14 @@
 import { z } from 'zod';
 import { invokeTool, memberAccessToken } from '$lib/public-api-call';
+import { companyInvoicePageSchema, creditTopUpSchema, type CompanyInvoicePage, type CreditTopUp, type CreditTopUpSetting } from './billing-contract';
 import { saveCompanySettings } from './company-settings';
 import { companyCreditsResultSchema } from './credits-contract';
-import { companyInvoicesSchema, type CompanyInvoice } from './invoice-contract';
 
 export type CompanyCredits = z.infer<typeof companyCreditsResultSchema>;
 
-export type CreditTopUpSetting = { enabled: boolean; thresholdCredits: number; amount: number };
-
-const topUpAnswer = z.object({
-	setting: z.object({ enabled: z.boolean(), thresholdCredits: z.number(), amount: z.number() }).nullable(),
-	currency: z.string().nullable(),
-	offers: z.array(z.object({ amount: z.number(), credits: z.number() }))
-});
-
-export type CreditTopUpOffer = { amount: number; credits: number };
-export type CreditTopUp = { setting: CreditTopUpSetting | null; currency: string | null; offers: CreditTopUpOffer[] };
-
 const checkoutAnswer = z.object({ url: z.url() });
 
-const unbilledSeatsAnswer = z.object({ amount: z.number(), currency: z.string().nullable() });
-
-export type UnbilledSeatCharges = z.infer<typeof unbilledSeatsAnswer>;
+const invoicesShown = 24;
 
 export async function companyCredits(): Promise<CompanyCredits> {
 	return companyCreditsResultSchema.parse(await invokeTool<unknown>('company_credits_get', {}));
@@ -45,7 +32,7 @@ async function askBilling(path: string, init: RequestInit = {}): Promise<unknown
 }
 
 export async function creditTopUp(): Promise<CreditTopUp> {
-	return topUpAnswer.parse(await askBilling('/api/stripe/top-up/settings'));
+	return creditTopUpSchema.parse(await invokeTool<unknown>('company_top_up_get', {}));
 }
 
 export async function saveCreditTopUpSetting(setting: CreditTopUpSetting): Promise<void> {
@@ -56,12 +43,8 @@ export async function subscriptionCheckoutURL(returnPath?: string): Promise<stri
 	return checkoutAnswer.parse(await askBilling('/api/stripe/checkout', { method: 'POST', body: JSON.stringify({ returnPath }) })).url;
 }
 
-export async function companyInvoices(): Promise<CompanyInvoice[]> {
-	return companyInvoicesSchema.parse(await askBilling('/api/stripe/invoices')).invoices;
-}
-
-export async function unbilledSeatCharges(): Promise<UnbilledSeatCharges> {
-	return unbilledSeatsAnswer.parse(await askBilling('/api/stripe/unbilled'));
+export async function companyInvoices(): Promise<CompanyInvoicePage> {
+	return companyInvoicePageSchema.parse(await invokeTool<unknown>('company_invoice_list', { limit: invoicesShown }));
 }
 
 export async function billingPortalURL(): Promise<string> {

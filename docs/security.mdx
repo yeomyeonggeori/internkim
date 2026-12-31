@@ -154,7 +154,8 @@ kept only in its memory, so the agent and the relay never hold one.
 A personal access token (`ik_`) is shown once, and only its SHA-256 digest is
 kept. It carries a read, write or delete scope no higher than its issuer's,
 expires within 365 days, stops working when its owner leaves the company, and
-is revoked by deleting it. Sessions are JSON Web Tokens signed by the web app
+is revoked by deleting it. One made through a connected app may do no more than
+that app and ends when the app is disconnected. Sessions are JSON Web Tokens signed by the web app
 that last one hour. The Supabase service key is read only in server routes and
 edge functions.
 
