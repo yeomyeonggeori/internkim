@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Spinner } from '$lib/components/ui/spinner';
+	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import MonitorIcon from '@lucide/svelte/icons/monitor';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
@@ -24,6 +25,7 @@
 	let { open = $bindable(false), list }: { open?: boolean; list: BoxList } = $props();
 
 	const text = createPageText(hostSetupText);
+	const isMobile = new IsMobile();
 
 	let network = $state<ConnectNetworkTab>('wifi');
 	let rawStep = $state<ConnectModalStep>('guide');
@@ -110,16 +112,6 @@
 		rawStep = 'guide';
 	}
 
-	function openCodeEntry() {
-		searchTimedOut = false;
-		rawStep = 'not-found';
-	}
-
-	function cancelModal() {
-		list.verified = null;
-		open = false;
-	}
-
 	function cancelVerification() {
 		list.verified = null;
 	}
@@ -129,6 +121,12 @@
 	<span class="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
 		{n}
 	</span>
+{/snippet}
+
+{#snippet photo()}
+	<div class="overflow-hidden rounded-lg border bg-muted/50">
+		<img src={kimMiniPhoto} alt={text.connectModalPhotoAlt} class="aspect-[16/9] w-full object-contain p-3" />
+	</div>
 {/snippet}
 
 {#snippet waitingRows()}
@@ -147,8 +145,8 @@
 {/snippet}
 
 {#snippet verification(verified: VerifiedBoxAnswer)}
-	<div class="grid gap-3 rounded-lg border p-4">
-		<div class="grid gap-1">
+	<div class="flex flex-wrap items-center gap-3 rounded-lg border p-4">
+		<div class="grid min-w-0 flex-[1_1_260px] gap-1">
 			<p class="font-medium">{text.confirmBox.replace('{company}', verified.companyName)}</p>
 			<p class="text-[13px] text-muted-foreground">
 				{verified.hostName ?? text.foundBox} · <code class="font-mono text-xs">{shortBoxName(verified.publicKey)}</code>
@@ -159,14 +157,14 @@
 				<p class="text-[13px] text-muted-foreground">{text.confirmAddOrReplace}</p>
 			{/if}
 		</div>
-		<div class="flex flex-wrap justify-end gap-2">
-			<Button variant="outline" onclick={cancelVerification} disabled={isBusy}>{text.cancel}</Button>
+		<div class={['ml-auto flex flex-wrap justify-end gap-2 max-sm:basis-full', list.isServed && 'max-sm:flex-col-reverse']}>
+			<Button variant="outline" class="max-sm:h-10 max-sm:flex-auto" onclick={cancelVerification} disabled={isBusy}>{text.cancel}</Button>
 			{#if list.isServed}
-				<Button variant="outline" onclick={() => void list.confirm('replace')} disabled={isBusy}>
+				<Button variant="outline" class="max-sm:h-10 max-sm:flex-auto" onclick={() => void list.confirm('replace')} disabled={isBusy}>
 					{text.confirmReplace}
 				</Button>
 			{/if}
-			<Button onclick={() => void list.confirm('add')} disabled={isBusy}>
+			<Button class="max-sm:h-10 max-sm:flex-auto" onclick={() => void list.confirm('add')} disabled={isBusy}>
 				{list.connectingKey === verified.publicKey
 					? text.connecting
 					: list.isServed
@@ -188,9 +186,7 @@
 
 		{#if effectiveStep === 'guide'}
 			<div class="grid gap-4">
-				<div class="overflow-hidden rounded-lg border bg-muted/50">
-					<img src={kimMiniPhoto} alt={text.connectModalPhotoAlt} class="aspect-[16/9] w-full object-contain p-3" />
-				</div>
+				{@render photo()}
 
 				<div role="tablist" aria-label={text.connectModalTitle} class="grid grid-cols-2 rounded-lg bg-muted p-1">
 					<button
@@ -264,33 +260,23 @@
 				</div>
 			</div>
 
-			<Dialog.Footer class="sm:items-center sm:justify-between">
-				<Button variant="link" class="h-auto px-0 text-muted-foreground hover:text-foreground sm:mr-auto" onclick={openCodeEntry}>
-					{text.connectModalCodeLink}
-				</Button>
-				<div class="flex flex-col-reverse gap-2 sm:flex-row">
-					<Button variant="outline" onclick={cancelModal}>{text.cancel}</Button>
-					<Button onclick={startSearch}>{text.connectModalFind}</Button>
-				</div>
+			<Dialog.Footer>
+				<Button size="lg" onclick={startSearch}>{text.connectModalFind}</Button>
 			</Dialog.Footer>
 		{:else if effectiveStep === 'searching'}
-			<div role="status" class="flex flex-col items-center gap-3 rounded-lg border bg-muted/40 px-4 py-10 text-center">
-				<Spinner class="size-6" />
-				<p class="font-medium">{text.connectModalSearching}</p>
-				<p class="max-w-xs text-[13px] leading-5 text-muted-foreground text-pretty">{text.connectModalSearchingHint}</p>
+			<div class="grid gap-4">
+				{@render photo()}
+				<div role="status" class="grid justify-items-center gap-1.5 pb-3 text-center">
+					<p class="flex items-center gap-2 font-medium"><Spinner />{text.connectModalSearching}</p>
+					<p class="text-[13px] leading-5 text-muted-foreground text-balance">{text.connectModalSearchingHint}</p>
+				</div>
 			</div>
-
-			<Dialog.Footer class="sm:items-center sm:justify-between">
-				<Button variant="link" class="h-auto px-0 text-muted-foreground hover:text-foreground sm:mr-auto" onclick={openCodeEntry}>
-					{text.connectModalCodeLink}
-				</Button>
-				<Button variant="outline" onclick={goToGuide}>{text.connectModalBack}</Button>
-			</Dialog.Footer>
 		{:else if effectiveStep === 'found'}
 			<div class="grid gap-3">
 				{#if list.verified}
 					{@render verification(list.verified)}
 				{:else if waiting.length > 0}
+					{@render photo()}
 					{@render waitingRows()}
 				{:else}
 					<div class="flex items-start gap-3 rounded-lg border bg-muted/40 p-3.5 text-[13px] leading-5 text-muted-foreground">
@@ -303,17 +289,13 @@
 				{/if}
 			</div>
 
-			<Dialog.Footer class="sm:items-center sm:justify-between">
-				<Button variant="link" class="h-auto px-0 text-muted-foreground hover:text-foreground sm:mr-auto" onclick={openCodeEntry}>
-					{text.connectModalCodeLink}
-				</Button>
-				<div class="flex flex-col-reverse gap-2 sm:flex-row">
-					<Button variant="outline" onclick={goToGuide} disabled={isBusy}>{text.connectModalBack}</Button>
-					{#if !list.verified}
-						<Button variant="outline" onclick={startSearch} disabled={isBusy}>{text.connectModalSearchAgain}</Button>
-					{/if}
+			{#if !list.verified}
+				<div class="flex justify-center sm:justify-end">
+					<Button variant={isMobile.current ? 'link' : 'outline'} class="max-sm:text-muted-foreground" onclick={startSearch} disabled={isBusy}>
+						{text.connectModalSearchAgain}
+					</Button>
 				</div>
-			</Dialog.Footer>
+			{/if}
 		{:else}
 			<div class="grid gap-3">
 				<div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-sm">
@@ -344,10 +326,8 @@
 			</div>
 
 			<Dialog.Footer class="sm:items-center sm:justify-between">
-				<Button variant="link" class="h-auto px-0 text-muted-foreground hover:text-foreground sm:mr-auto" onclick={goToGuide}>
-					{text.connectModalShowGuide}
-				</Button>
-				<Button onclick={startSearch} disabled={isBusy}>{text.connectModalSearchAgain}</Button>
+				<Button variant="link" class="h-auto text-muted-foreground hover:text-foreground sm:mr-auto sm:px-0" onclick={goToGuide}>{text.connectModalShowGuide}</Button>
+				<Button size="lg" onclick={startSearch} disabled={isBusy}>{text.connectModalSearchAgain}</Button>
 			</Dialog.Footer>
 		{/if}
 	</Dialog.Content>

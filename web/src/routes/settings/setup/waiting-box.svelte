@@ -100,7 +100,7 @@
 		</RowLine>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if codePage}
-				<Button variant="outline" href={codePage} target="_blank" rel="noreferrer" onpointerdown={waitForItsCode} onclick={waitForItsCode} bind:ref={codePageLink}>
+				<Button class="max-sm:h-10 max-sm:w-full" href={codePage} target="_blank" rel="noreferrer" onpointerdown={waitForItsCode} onclick={waitForItsCode} bind:ref={codePageLink}>
 					{text.showCode}
 				</Button>
 			{/if}
@@ -114,7 +114,7 @@
 					bind:ref={codeField}
 					bind:value={typedCode}
 				/>
-				<Button type="submit" aria-label="{isConnecting ? text.connecting : text.confirmConnect} {shortName}" disabled={isBusy}>
+				<Button type="submit" variant={codePage ? 'outline' : 'default'} aria-label="{isConnecting ? text.connecting : text.confirmConnect} {shortName}" disabled={isBusy}>
 					{isConnecting ? text.connecting : text.confirmConnect}
 				</Button>
 			</div>

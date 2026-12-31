@@ -245,16 +245,41 @@ test('a waiting box is connected beside the first after its code and a question'
 	await expect(dialog.getByRole('tab', { name: 'Wi-Fi', selected: true })).toBeVisible();
 	await expect(dialog.getByRole('tab', { name: '유선', exact: true })).toBeVisible();
 	await dialog.getByRole('button', { name: '김미니 찾기', exact: true }).click();
+	await expect(dialog.getByRole('button', { name: '다시 찾기', exact: true })).toBeVisible();
 	await dialog.getByRole('button', { name: '연결하기 …e5f6', exact: true }).click();
 	await dialog.getByLabel('연결 코드 …e5f6', { exact: true }).fill('ABCD-EFGH');
 	await dialog.getByRole('button', { name: '연결 …e5f6', exact: true }).click();
 	await expect(dialog.getByText('이 김미니를 예시 회사에 연결할까요?', { exact: true })).toBeVisible();
+	await dialog.getByRole('button', { name: '취소', exact: true }).first().click();
+	await dialog.getByRole('button', { name: '연결하기 …e5f6', exact: true }).click();
+	await dialog.getByLabel('연결 코드 …e5f6', { exact: true }).fill('ABCD-EFGH');
+	await dialog.getByRole('button', { name: '연결 …e5f6', exact: true }).click();
 	await dialog.getByRole('button', { name: '추가로 연결', exact: true }).click();
 
 	await expect(dialog).toBeHidden();
 	await expect(computers.getByRole('group', { name: '…e5f6' }).getByText('준비 중', { exact: true })).toBeVisible();
 	await expect(computers.getByRole('button', { name: '연결 해제 …c3d4', exact: true })).toBeVisible();
 	await expect(computers.getByRole('button', { name: '연결 해제 …e5f6', exact: true })).toBeVisible();
+});
+
+test.describe('in English on a phone', () => {
+	test.use({ locale: 'en-US', viewport: { width: 375, height: 667 } });
+
+	test('the three answers to a second box each keep their whole label', async ({ page }) => {
+		await openHostPage(page);
+		await page.getByRole('button', { name: /Connect KimMini/ }).click({ timeout: 20000 });
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('button', { name: 'Find KimMini', exact: true }).click();
+		await dialog.getByRole('button', { name: /…e5f6/ }).click();
+		await dialog.getByRole('textbox').fill('ABCD-EFGH');
+		await dialog.getByRole('button', { name: /…e5f6/ }).click();
+
+		for (const name of ['Cancel', 'Replace with this KimMini', 'Add it']) {
+			const answer = dialog.getByRole('button', { name, exact: true }).first();
+			await expect(answer).toBeVisible();
+			expect(await answer.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
+		}
+	});
 });
 
 test('a Cloud Kim is created after a word on who can reach the company key, and removed', async ({ page }) => {
