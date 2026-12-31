@@ -25,6 +25,9 @@ func (daemon Daemon) resetIfAsked(ctx context.Context, identity Identity) error 
 		return nil
 	}
 	log.Printf("%s asks for this box to be reset; releasing it from its company", daemon.Places.ResetRequestPath)
+	if errorValue := WithdrawHeldData(daemon.Places.StateDirectoryPath); errorValue != nil {
+		return errorValue
+	}
 	if errorValue := ForgetInstalledCompany(daemon.Places.StateDirectoryPath); errorValue != nil {
 		return errorValue
 	}

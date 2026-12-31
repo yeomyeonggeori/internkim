@@ -44,6 +44,18 @@ func ReplaceLink(path, target string) error {
 	return syncDirectory(filepath.Dir(path))
 }
 
+// Remove leaves no file at path that a power cut could bring back.
+func Remove(path string) error {
+	if errorValue := os.Remove(path); errorValue != nil && !errors.Is(errorValue, os.ErrNotExist) {
+		return errorValue
+	}
+	errorValue := syncDirectory(filepath.Dir(path))
+	if errors.Is(errorValue, os.ErrNotExist) {
+		return nil
+	}
+	return errorValue
+}
+
 func fill(file *os.File, document []byte, mode os.FileMode) error {
 	if errorValue := file.Chmod(mode); errorValue != nil {
 		return errorValue

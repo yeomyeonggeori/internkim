@@ -26,6 +26,7 @@ type RestoreRequest struct {
 	PromoteTheLiveCopyInto func(dataDirectoryPath string) error
 	FileJournal            FileJournal
 	ReleaseTheFollower     func() error
+	BeforeOverwriting      func() error
 	BeforeStarting         func(companyID string) error
 	OnceServing            func(companyID string) error
 	Now                    time.Time
@@ -86,6 +87,11 @@ func restoreWhileLocked(platform companyHostPlatform, request RestoreRequest, ba
 	fmt.Fprintln(progress, "3/6 Stopping the services…")
 	if errorValue := stopTheHost(platform, machine, progress); errorValue != nil {
 		return RestoreResult{}, errorValue
+	}
+	if request.BeforeOverwriting != nil {
+		if errorValue := request.BeforeOverwriting(); errorValue != nil {
+			return RestoreResult{}, errorValue
+		}
 	}
 	fmt.Fprintln(progress, "4/6 Restoring the files and the people's accounts…")
 	extracted, unresolved, errorValue := restoreTheFiles(platform, source, machine, request, progress)
