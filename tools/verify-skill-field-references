@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a skill body names a field its referenced tools do not carry.
+"""Fail when a skill body names a field that no tool it references or names carries.
 
 The model-facing schemas are strict, so a call carrying a field the descriptor
 dropped is rejected before dispatch and costs a recovery turn on every task.
@@ -230,6 +230,10 @@ def named_fields(skill_document: pathlib.Path, global_field_names: set[str]) -> 
     return backticked_fields | json_fenced_field_names(skill_document)
 
 
+def named_tools(skill_document: pathlib.Path, vocabulary: dict[str, set[str]]) -> set[str]:
+    return {token for token in BACKTICKED.findall(skill_document.read_text()) if token in vocabulary}
+
+
 def main() -> int:
     vocabulary = tool_vocabulary()
     described = [tool for tool, found in vocabulary.items() if found]
@@ -255,11 +259,12 @@ def main() -> int:
                 unchecked.append(f"{skill} references {' '.join(unresolved) or 'no tool'}")
                 continue
             checked += 1
-            carried = set().union(*(vocabulary[name] for name in references))
+            spoken_of = named_tools(skill_document, vocabulary).union(references)
+            carried = set().union(*(vocabulary[name] for name in spoken_of))
             carried |= bundled_words(skill_document)
             carried |= frontmatter_key_names(skill_document)
             for field in sorted(named_fields(skill_document, global_field_names) - carried):
-                unknown.append(f"{skill} names {field}, which {' '.join(references)} do not carry")
+                unknown.append(f"{skill} names {field}, which {' '.join(sorted(spoken_of))} do not carry")
     if checked == 0:
         print("no skill was checked, so this check is reading the wrong place", file=sys.stderr)
         return 1
