@@ -19,7 +19,7 @@ export function readDataRoomDocuments(scope: string): Promise<DataRoomDocument[]
 
 export function readDataRoomCompany(scope: string): Promise<DataRoomCompany> {
 	return dataRoomReads.company.start(scope, () =>
-		invokeTool('dataroom_company_get', {}).then(companyOfAnswer)
+		invokeTool('dataroom_company_get', { includeActivity: true }).then(companyOfAnswer)
 	);
 }
 
