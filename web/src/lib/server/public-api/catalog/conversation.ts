@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CapabilityAnsweredBy, CapabilityEstimatedLatency, CapabilitySideEffect } from './protocol';
+import { ChannelVisibility, describeChannelVisibility } from './channel';
 import type { CapabilityToolDefinition } from './definition';
 
 export enum ConversationToolName {
@@ -14,6 +15,7 @@ export enum ListedConversationKind {
 }
 
 export const conversationListInputSchema = z.strictObject({
+  includeHidden: z.boolean().describe('true also lists the conversations the requester hid, and those with somebody who has left the company, which can only be read.').optional(),
   limit: z.number().int().min(1).max(100).describe('Maximum conversations to return. Defaults to 30.').optional(),
   cursor: z.string().describe('Pagination cursor from a previous conversation_list result. Omit on the first call.').optional(),
 });
@@ -22,7 +24,11 @@ const listedConversationSchema = z.strictObject({
   conversationID: z.string().min(1),
   kind: z.enum(ListedConversationKind),
   name: z.string(),
-  personID: z.string().min(1).describe('The colleague on the other side. Present only for kind person.').optional(),
+  personID: z.string().min(1).describe('The colleague on the other side. Present only for kind person, and absent there when they have left the company.').optional(),
+  visibility: z.enum(ChannelVisibility).describe(`${describeChannelVisibility} Present only for kind channel.`).optional(),
+  description: z.string().describe('What the channel is for.').optional(),
+  unreadCount: z.number().int().nonnegative().describe('How many messages from others are unread. A long backlog is not counted to its end, so there may be more.').optional(),
+  isHidden: z.boolean().describe('true for one the requester hid. conversation_reveal shows it again.').optional(),
   lastMessageAt: z.string().describe('When the newest message arrived, as an ISO 8601 time. Absent for a conversation without one.').optional(),
 });
 

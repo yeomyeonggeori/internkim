@@ -95,6 +95,7 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		directRoom     = "00000000-0000-0000-0000-0000000000b5"
 		circleRoom     = "00000000-0000-0000-0000-0000000000b6"
 		callRoom       = "00000000-0000-0000-0000-0000000000b7"
+		neverJoined    = "00000000-0000-0000-0000-0000000000b8"
 	)
 	agentKey := derivedKey(t, buzzidentity.AgentSubject)
 	askerKey := derivedKey(t, "asker")
@@ -105,6 +106,7 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 	holdRoom(t, relay, directRoom, "dm", "private", "now()", "")
 	holdRoomOpenedBy(t, relay, circleRoom, "private", agentKey)
 	holdRoom(t, relay, callRoom, "stream", "private", "now()", "")
+	holdRoom(t, relay, neverJoined, "stream", "open", "2026-01-01", "")
 	if _, errorValue := relay.Exec("UPDATE channels SET ttl_seconds = 3600 WHERE id = $1", callRoom); errorValue != nil {
 		t.Fatalf("make the call room expire on its own: %v", errorValue)
 	}
@@ -116,6 +118,9 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		t.Fatalf("raise the asker to owner: %v", errorValue)
 	}
 	seatInRoom(t, relay, othersArchived, askerKey, false)
+	if _, errorValue := relay.Exec("UPDATE channels SET description = '지난 분기 행사' WHERE id = $1", ownedArchived); errorValue != nil {
+		t.Fatalf("describe the owned channel: %v", errorValue)
+	}
 	signerKey := derivedKey(t, "signer")
 	if _, errorValue := relay.Exec(`INSERT INTO events (id, pubkey, kind, tags, created_at, channel_id) VALUES
 ('\x01', decode($1, 'hex'), 9002, jsonb_build_array(jsonb_build_array('archived', 'true'), jsonb_build_array('requested_by', $2::text)), now(), $3),
@@ -130,14 +135,20 @@ func TestArchivedChannelsAreReadWithWhoArchivedThemAndWhetherTheAskerOwnsThem(t 
 		t.Fatalf("read the archived channels: %v", errorValue)
 	}
 
-	if len(rows) != 2 || rows[0].Channel.ID != ownedArchived || rows[1].Channel.ID != othersArchived {
+	if len(rows) != 3 || rows[0].Channel.ID != ownedArchived || rows[1].Channel.ID != othersArchived || rows[2].Channel.ID != neverJoined {
 		t.Fatalf("only archived stream channels that are neither a circle's nor one that expires on its own are listed, newest first, got %+v", rows)
 	}
 	if !rows[0].IsOwnedByAsker || !rows[0].Channel.IsPrivate || rows[0].ArchivedByPubkey != askerKey {
 		t.Fatalf("the owned channel names its owner, its privacy and who archived it, got %+v", rows[0])
 	}
-	if rows[1].IsOwnedByAsker || rows[1].ArchivedByPubkey != signerKey {
+	if !rows[0].Channel.IsMember || rows[0].Channel.Description != "지난 분기 행사" {
+		t.Fatalf("the owned channel says the asker is in it and what it was for, got %+v", rows[0])
+	}
+	if rows[1].IsOwnedByAsker || !rows[1].Channel.IsMember || rows[1].ArchivedByPubkey != signerKey {
 		t.Fatalf("a channel the asker only sits in is not theirs, and an archiving that names nobody was done by its signer, got %+v", rows[1])
+	}
+	if rows[2].IsOwnedByAsker || rows[2].Channel.IsMember {
+		t.Fatalf("a channel the asker was never in holds no seat of theirs, got %+v", rows[2])
 	}
 }
 

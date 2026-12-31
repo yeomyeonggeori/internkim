@@ -4,9 +4,23 @@ import (
 	"strings"
 )
 
+const (
+	channelOpen    = "open"
+	channelPrivate = "private"
+)
+
 type chatdChannel struct {
-	ChannelID string `json:"channelID"`
-	Name      string `json:"name"`
+	ChannelID   string `json:"channelID"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Visibility  string `json:"visibility,omitempty"`
+}
+
+func visibilityOf(isPrivate bool) string {
+	if isPrivate {
+		return channelPrivate
+	}
+	return channelOpen
 }
 
 func (channel chatdChannel) hintIdentifiers() []string { return []string{channel.ChannelID} }

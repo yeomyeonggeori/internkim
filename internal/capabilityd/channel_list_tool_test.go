@@ -97,6 +97,25 @@ func TestChannelsAreListedAsTheRequesterSeesThem(t *testing.T) {
 	}
 }
 
+func TestArchivedChannelsAreListedOnRequestAsAdmindAnswersThemForTheRequester(t *testing.T) {
+	archive := answeringPerCall(answeringTheChannelArchive)
+	reaches := reachingTheMessengerAsTheRequester()
+	reaches[admindOverTheSocket] = archive
+	service := serviceReaching(t, reaches)
+
+	without := listChannels(t, service, `{}`)
+	with := listChannels(t, service, `{"includeArchived":true}`)
+
+	if len(archive.asked) != 1 || without.TotalCount != 2 || with.TotalCount != 3 {
+		t.Fatalf("expected the archive read only on request, got %d reads, %d and %d channels", len(archive.asked), without.TotalCount, with.TotalCount)
+	}
+	for _, channel := range with.Channels {
+		if isArchived := channel.ArchivedAt != ""; isArchived != (channel.ChannelID == "channel-7") {
+			t.Fatalf("expected only the archived channel to say when it was archived, got %+v", with.Channels)
+		}
+	}
+}
+
 func TestAChannelCursorNoResultGaveIsRefused(t *testing.T) {
 	chatd := answeringPerCall(answeringManyChannelsAsTheRequester)
 

@@ -543,7 +543,7 @@ func gateCases() map[string]catalogGateCase {
 			input:   `{}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `{"conversationID":"channel-1","kind":"channel","name":"전사-공지"}`)
+				expectResultHolds(t, answered, `{"conversationID":"channel-1","kind":"channel","name":"전사-공지","visibility":"open"}`)
 				expectResultHolds(t, answered, `"totalCount":1`)
 			},
 		},
@@ -553,9 +553,18 @@ func gateCases() map[string]catalogGateCase {
 			input:   `{}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `{"channelID":"channel-2","name":"open-room","isMember":false}`)
-				expectResultHolds(t, answered, `{"channelID":"channel-1","name":"전사-공지","isMember":true}`)
+				expectResultHolds(t, answered, `{"channelID":"channel-2","name":"open-room","isMember":false,"visibility":"open"}`)
+				expectResultHolds(t, answered, `{"channelID":"channel-1","name":"전사-공지","isMember":true,"visibility":"open"}`)
 				expectResultHolds(t, answered, `"totalCount":2`)
+			},
+		},
+		"channel_get": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{"channelHint":"전사-공지"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"isMember":true,"ownRole":"member"`)
 			},
 		},
 		"channel_add": {

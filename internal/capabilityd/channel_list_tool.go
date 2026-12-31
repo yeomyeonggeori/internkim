@@ -20,8 +20,9 @@ const (
 )
 
 type channelListInput struct {
-	Limit  int    `json:"limit"`
-	Cursor string `json:"cursor"`
+	Limit           int    `json:"limit"`
+	Cursor          string `json:"cursor"`
+	IncludeArchived bool   `json:"includeArchived"`
 }
 
 type channelListPosition struct {
@@ -30,9 +31,13 @@ type channelListPosition struct {
 }
 
 type listedChannel struct {
-	ChannelID string `json:"channelID"`
-	Name      string `json:"name"`
-	IsMember  bool   `json:"isMember"`
+	ChannelID      string `json:"channelID"`
+	Name           string `json:"name"`
+	IsMember       bool   `json:"isMember"`
+	Visibility     string `json:"visibility,omitempty"`
+	Description    string `json:"description,omitempty"`
+	ArchivedAt     string `json:"archivedAt,omitempty"`
+	ArchivedByName string `json:"archivedByName,omitempty"`
 }
 
 type channelListResult struct {
@@ -57,14 +62,18 @@ func (service Service) invokeChannelListTool(ctx context.Context, request capabi
 	if errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("channel_list", "platform_unavailable", errorValue)), nil
 	}
+	if input.IncludeArchived {
+		archived, errorValue := service.archivedChannelsShownTo(ctx, request.Context.RequesterEmail)
+		if errorValue != nil {
+			return platformToolErrorResponse(request.ToolName, platformToolFailureForError("channel_list", "archived_channels_unavailable", errorValue)), nil
+		}
+		channels = inNameOrder(append(channels, archived...))
+	}
 	return platformToolSuccessResponse(request.ToolName, "ok", pageOfChannels(channels, after, input.Limit))
 }
 
 func (service Service) channelsTheRequesterSees(ctx context.Context, requesterPubkeyHex string) ([]listedChannel, error) {
-	openChannels := make(chan chatdChannelsAnswer, 1)
-	go func() {
-		openChannels <- service.openChannelsTheRequesterSees(ctx, requesterPubkeyHex)
-	}()
+	openChannels := service.openChannelsAsked(ctx, requesterPubkeyHex)
 	joined := service.channelsTheRequesterIsIn(ctx, requesterPubkeyHex)
 	open := <-openChannels
 	if joined.errorValue != nil {
@@ -81,12 +90,17 @@ type chatdChannelsAnswer struct {
 	errorValue error
 }
 
+func (service Service) openChannelsAsked(ctx context.Context, requesterPubkeyHex string) <-chan chatdChannelsAnswer {
+	openChannels := make(chan chatdChannelsAnswer, 1)
+	go func() {
+		openChannels <- service.openChannelsTheRequesterSees(ctx, requesterPubkeyHex)
+	}()
+	return openChannels
+}
+
 func (service Service) channelsTheRequesterIsIn(ctx context.Context, requesterPubkeyHex string) chatdChannelsAnswer {
-	var conversations struct {
-		Conversations []requesterConversation `json:"conversations"`
-	}
-	errorValue := service.askChatdAsTheRequester(ctx, "requester.conversations.list", requesterPubkeyHex, map[string]any{}, &conversations)
-	return chatdChannelsAnswer{channels: groupChannels(conversations.Conversations), errorValue: errorValue}
+	answered, errorValue := service.requesterConversations(ctx, requesterPubkeyHex)
+	return chatdChannelsAnswer{channels: groupChannels(answered.Conversations), errorValue: errorValue}
 }
 
 func (service Service) openChannelsTheRequesterSees(ctx context.Context, requesterPubkeyHex string) chatdChannelsAnswer {
@@ -101,16 +115,30 @@ func mergedChannels(joined []chatdChannel, open []chatdChannel) []listedChannel 
 	channels := []listedChannel{}
 	isListed := map[string]bool{}
 	for _, channel := range joined {
-		channels = append(channels, listedChannel{ChannelID: channel.ChannelID, Name: channel.Name, IsMember: true})
+		channels = append(channels, listedChannelOf(channel, true))
 		isListed[channel.ChannelID] = true
 	}
 	for _, channel := range open {
 		if isListed[channel.ChannelID] {
 			continue
 		}
-		channels = append(channels, listedChannel{ChannelID: channel.ChannelID, Name: channel.Name})
+		channels = append(channels, listedChannelOf(channel, false))
 		isListed[channel.ChannelID] = true
 	}
+	return inNameOrder(channels)
+}
+
+func listedChannelOf(channel chatdChannel, isMember bool) listedChannel {
+	return listedChannel{
+		ChannelID:   channel.ChannelID,
+		Name:        channel.Name,
+		IsMember:    isMember,
+		Visibility:  channel.Visibility,
+		Description: channel.Description,
+	}
+}
+
+func inNameOrder(channels []listedChannel) []listedChannel {
 	sort.Slice(channels, func(left, right int) bool {
 		return channelListPositionOf(channels[left]).isBefore(channelListPositionOf(channels[right]))
 	})

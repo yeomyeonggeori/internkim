@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -27,8 +28,9 @@ const (
 )
 
 type conversationListInput struct {
-	Limit  int    `json:"limit"`
-	Cursor string `json:"cursor"`
+	Limit         int    `json:"limit"`
+	Cursor        string `json:"cursor"`
+	IncludeHidden bool   `json:"includeHidden"`
 }
 
 type listedConversation struct {
@@ -36,6 +38,10 @@ type listedConversation struct {
 	Kind           string `json:"kind"`
 	Name           string `json:"name"`
 	PersonID       string `json:"personID,omitempty"`
+	Visibility     string `json:"visibility,omitempty"`
+	Description    string `json:"description,omitempty"`
+	UnreadCount    *int   `json:"unreadCount,omitempty"`
+	IsHidden       bool   `json:"isHidden,omitempty"`
 	LastMessageAt  string `json:"lastMessageAt,omitempty"`
 
 	lastMessageTime time.Time
@@ -64,15 +70,8 @@ func (service Service) invokeConversationListTool(ctx context.Context, request c
 	if isRefused {
 		return response, nil
 	}
-	directory := make(chan directoryAnswer, 1)
-	go func() {
-		people, errorValue := service.directoryPeople(ctx)
-		directory <- directoryAnswer{people: people, errorValue: errorValue}
-	}()
-	var answered struct {
-		Conversations []requesterConversation `json:"conversations"`
-	}
-	conversationsError := service.askChatdAsTheRequester(ctx, "requester.conversations.list", requesterPubkeyHex, map[string]any{}, &answered)
+	directory := service.directoryAsked(ctx)
+	answered, conversationsError := service.requesterConversations(ctx, requesterPubkeyHex)
 	people := <-directory
 	if conversationsError != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("conversation_list", "platform_unavailable", conversationsError)), nil
@@ -80,19 +79,31 @@ func (service Service) invokeConversationListTool(ctx context.Context, request c
 	if people.errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("conversation_list", "directory_unavailable", people.errorValue)), nil
 	}
-	conversations := addressableConversations(answered.Conversations, requesterPubkeyHex, people.people, service.companyMessenger())
+	conversations := listedConversations(answered.Conversations, requesterPubkeyHex, people.people, service.companyMessenger())
+	if !input.IncludeHidden {
+		conversations = slices.DeleteFunc(conversations, listedConversation.isOutOfReach)
+	}
 	return platformToolSuccessResponse(request.ToolName, "ok", pageOfConversations(conversations, after, input.Limit))
 }
 
-func addressableConversations(conversations []requesterConversation, requesterPubkeyHex string, people []directoryPerson, messenger string) []listedConversation {
+func (conversation listedConversation) isOutOfReach() bool {
+	return conversation.IsHidden || conversation.isWithSomebodyWhoLeft()
+}
+
+func (conversation listedConversation) isWithSomebodyWhoLeft() bool {
+	return conversation.Kind == listedConversationPerson && conversation.PersonID == ""
+}
+
+func listedConversations(conversations []requesterConversation, requesterPubkeyHex string, people []directoryPerson, messenger string) []listedConversation {
 	listed := []listedConversation{}
 	for _, conversation := range conversations {
-		if conversation.IsHidden {
+		entry, isListed := listedConversationOf(conversation, requesterPubkeyHex, people, messenger)
+		if !isListed {
 			continue
 		}
-		entry, isAddressable := addressableConversation(conversation, requesterPubkeyHex, people, messenger)
-		if !isAddressable {
-			continue
+		entry.IsHidden = conversation.IsHidden
+		if conversation.Unread != nil {
+			entry.UnreadCount = &conversation.Unread.Value
 		}
 		listed = append(listed, withLastMessageTime(entry, conversation.LastMessageAt))
 	}
@@ -102,10 +113,12 @@ func addressableConversations(conversations []requesterConversation, requesterPu
 	return listed
 }
 
-func addressableConversation(conversation requesterConversation, requesterPubkeyHex string, people []directoryPerson, messenger string) (listedConversation, bool) {
+func listedConversationOf(conversation requesterConversation, requesterPubkeyHex string, people []directoryPerson, messenger string) (listedConversation, bool) {
 	entry := listedConversation{ConversationID: conversation.ID, Name: conversation.Name}
 	if conversation.Kind != "dm" {
 		entry.Kind = listedConversationChannel
+		entry.Visibility = visibilityOf(conversation.IsPrivate)
+		entry.Description = conversation.Description
 		return entry, true
 	}
 	counterparts := counterpartsOf(conversation.ParticipantExternalIDs, requesterPubkeyHex)
@@ -117,11 +130,11 @@ func addressableConversation(conversation requesterConversation, requesterPubkey
 		entry.Name = agentname.Primary
 		return entry, true
 	}
+	entry.Kind = listedConversationPerson
 	person, isKnown := personWithMessengerAccount(people, messenger, counterparts[0])
 	if !isKnown {
-		return listedConversation{}, false
+		return entry, true
 	}
-	entry.Kind = listedConversationPerson
 	entry.PersonID = person.MemberID
 	if name := strings.TrimSpace(person.Name); name != "" {
 		entry.Name = name

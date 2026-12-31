@@ -23,8 +23,13 @@ const channelArchiveAdmindPath = "/agent/api/buzz-channel-archive"
 const channelArchiveRefusalLimit = 512
 
 type archivedChannelListed struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	IsPrivate      bool   `json:"isPrivate"`
+	IsMember       bool   `json:"isMember"`
+	ArchivedByName string `json:"archivedByName"`
+	ArchivedAt     string `json:"archivedAt"`
 }
 
 func (service Service) invokeChannelArchiveTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -77,6 +82,32 @@ func (service Service) channelArchivedOrLive(ctx context.Context, request capabi
 }
 
 func (service Service) archivedChannels(ctx context.Context, requesterEmail string) ([]chatdChannel, error) {
+	archived, errorValue := service.archivedChannelsListed(ctx, requesterEmail)
+	channels := make([]chatdChannel, 0, len(archived))
+	for _, listed := range archived {
+		channels = append(channels, chatdChannel{ChannelID: listed.ID, Name: listed.Name})
+	}
+	return channels, errorValue
+}
+
+func (service Service) archivedChannelsShownTo(ctx context.Context, requesterEmail string) ([]listedChannel, error) {
+	archived, errorValue := service.archivedChannelsListed(ctx, requesterEmail)
+	channels := make([]listedChannel, 0, len(archived))
+	for _, listed := range archived {
+		channels = append(channels, listedChannel{
+			ChannelID:      listed.ID,
+			Name:           listed.Name,
+			IsMember:       listed.IsMember,
+			Visibility:     visibilityOf(listed.IsPrivate),
+			Description:    listed.Description,
+			ArchivedAt:     listed.ArchivedAt,
+			ArchivedByName: listed.ArchivedByName,
+		})
+	}
+	return channels, errorValue
+}
+
+func (service Service) archivedChannelsListed(ctx context.Context, requesterEmail string) ([]archivedChannelListed, error) {
 	answer, errorValue := service.askAdmindAboutChannelArchive(ctx, http.MethodGet, requesterEmail, nil)
 	if errorValue != nil {
 		return nil, errorValue
@@ -84,14 +115,8 @@ func (service Service) archivedChannels(ctx context.Context, requesterEmail stri
 	var answered struct {
 		Channels []archivedChannelListed `json:"channels"`
 	}
-	if errorValue := json.Unmarshal(answer, &answered); errorValue != nil {
-		return nil, errorValue
-	}
-	channels := make([]chatdChannel, 0, len(answered.Channels))
-	for _, listed := range answered.Channels {
-		channels = append(channels, chatdChannel{ChannelID: listed.ID, Name: listed.Name})
-	}
-	return channels, nil
+	errorValue = json.Unmarshal(answer, &answered)
+	return answered.Channels, errorValue
 }
 
 func (service Service) askAdmindAboutChannelArchive(ctx context.Context, method string, requesterEmail string, body []byte) ([]byte, error) {

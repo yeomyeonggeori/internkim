@@ -102,6 +102,7 @@ describe('canonical capability tools', () => {
       'channel_add',
       'channel_archive',
       'channel_delete',
+      'channel_get',
       'channel_join',
       'channel_leave',
       'channel_list',

@@ -23867,6 +23867,10 @@
             "description": "Pagination cursor from a previous conversation_list result. Omit on the first call.",
             "type": "string"
           },
+          "includeHidden": {
+            "description": "true also lists the conversations the requester hid, and those with somebody who has left the company, which can only be read.",
+            "type": "boolean"
+          },
           "limit": {
             "description": "Maximum conversations to return. Defaults to 30.",
             "maximum": 100,
@@ -23895,6 +23899,14 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "description": {
+                  "description": "What the channel is for.",
+                  "type": "string"
+                },
+                "isHidden": {
+                  "description": "true for one the requester hid. conversation_reveal shows it again.",
+                  "type": "boolean"
+                },
                 "kind": {
                   "enum": [
                     "agent",
@@ -23911,8 +23923,22 @@
                   "type": "string"
                 },
                 "personID": {
-                  "description": "The colleague on the other side. Present only for kind person.",
+                  "description": "The colleague on the other side. Present only for kind person, and absent there when they have left the company.",
                   "minLength": 1,
+                  "type": "string"
+                },
+                "unreadCount": {
+                  "description": "How many messages from others are unread. A long backlog is not counted to its end, so there may be more.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "visibility": {
+                  "description": "open is found and joined by anyone in the company; private only by being added. Present only for kind channel.",
+                  "enum": [
+                    "open",
+                    "private"
+                  ],
                   "type": "string"
                 }
               },
@@ -23960,6 +23986,14 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What the channel is for.",
+                    "type": "string"
+                  },
+                  "isHidden": {
+                    "description": "true for one the requester hid. conversation_reveal shows it again.",
+                    "type": "boolean"
+                  },
                   "kind": {
                     "enum": [
                       "agent",
@@ -23976,8 +24010,22 @@
                     "type": "string"
                   },
                   "personID": {
-                    "description": "The colleague on the other side. Present only for kind person.",
+                    "description": "The colleague on the other side. Present only for kind person, and absent there when they have left the company.",
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "unreadCount": {
+                    "description": "How many messages from others are unread. A long backlog is not counted to its end, so there may be more.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "visibility": {
+                    "description": "open is found and joined by anyone in the company; private only by being added. Present only for kind channel.",
+                    "enum": [
+                      "open",
+                      "private"
+                    ],
                     "type": "string"
                   }
                 },
@@ -24035,6 +24083,10 @@
             "description": "Pagination cursor from a previous channel_list result. Omit on the first call.",
             "type": "string"
           },
+          "includeArchived": {
+            "description": "true also lists archived channels: every one to an administrator, to others those they own.",
+            "type": "boolean"
+          },
           "limit": {
             "description": "Maximum channels to return. Defaults to 50.",
             "maximum": 100,
@@ -24059,15 +24111,35 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "archivedAt": {
+                  "description": "When it was archived, as an ISO 8601 time. Absent for a channel in use.",
+                  "type": "string"
+                },
+                "archivedByName": {
+                  "description": "Who archived it.",
+                  "type": "string"
+                },
                 "channelID": {
                   "minLength": 1,
                   "type": "string"
                 },
+                "description": {
+                  "description": "What the channel is for.",
+                  "type": "string"
+                },
                 "isMember": {
-                  "description": "Whether the requester is in the channel. One they are not in is open for them to join.",
+                  "description": "Whether the requester is in the channel. One they are not in is open for them to join, unless it is archived.",
                   "type": "boolean"
                 },
                 "name": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "description": "open is found and joined by anyone in the company; private only by being added.",
+                  "enum": [
+                    "open",
+                    "private"
+                  ],
                   "type": "string"
                 }
               },
@@ -24111,15 +24183,35 @@
               "items": {
                 "additionalProperties": false,
                 "properties": {
+                  "archivedAt": {
+                    "description": "When it was archived, as an ISO 8601 time. Absent for a channel in use.",
+                    "type": "string"
+                  },
+                  "archivedByName": {
+                    "description": "Who archived it.",
+                    "type": "string"
+                  },
                   "channelID": {
                     "minLength": 1,
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What the channel is for.",
+                    "type": "string"
+                  },
                   "isMember": {
-                    "description": "Whether the requester is in the channel. One they are not in is open for them to join.",
+                    "description": "Whether the requester is in the channel. One they are not in is open for them to join, unless it is archived.",
                     "type": "boolean"
                   },
                   "name": {
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "description": "open is found and joined by anyone in the company; private only by being added.",
+                    "enum": [
+                      "open",
+                      "private"
+                    ],
                     "type": "string"
                   }
                 },
@@ -24146,6 +24238,236 @@
           "required": [
             "channels",
             "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "channel_get",
+      "description": "Who is in one channel the requester can see, who owns it, what the requester's own role is, what the channel is for, and which circle it belongs to.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "channel_get",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "channel_get",
+      "namespace": "channel",
+      "namespaceSummary": "Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "circle": {
+            "additionalProperties": false,
+            "description": "The circle whose channel this is. Its members are the circle's, and channel_member_add and channel_member_delete do not change them.",
+            "properties": {
+              "circleID": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "circleID"
+            ],
+            "type": "object"
+          },
+          "description": {
+            "description": "What the channel is for.",
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "members": {
+            "description": "Everyone in the channel, owners first. Absent when the requester is not in it.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "description": "Absent for the agent, and for an account no current member holds.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "owner",
+                    "admin",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownRole": {
+            "description": "The requester's own role. Absent when they are not in the channel.",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "description": "open is found and joined by anyone in the company; private only by being added.",
+            "enum": [
+              "open",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelID",
+          "name",
+          "visibility",
+          "isMember"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:channel_get",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "channelID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "circle": {
+              "additionalProperties": false,
+              "description": "The circle whose channel this is. Its members are the circle's, and channel_member_add and channel_member_delete do not change them.",
+              "properties": {
+                "circleID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "circleID"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "description": "What the channel is for.",
+              "type": "string"
+            },
+            "isMember": {
+              "type": "boolean"
+            },
+            "members": {
+              "description": "Everyone in the channel, owners first. Absent when the requester is not in it.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "description": "Absent for the agent, and for an account no current member holds.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "member"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "role"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ownRole": {
+              "description": "The requester's own role. Absent when they are not in the channel.",
+              "enum": [
+                "owner",
+                "admin",
+                "member"
+              ],
+              "type": "string"
+            },
+            "visibility": {
+              "description": "open is found and joined by anyone in the company; private only by being added.",
+              "enum": [
+                "open",
+                "private"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "channelID",
+            "name",
+            "visibility",
+            "isMember"
           ],
           "type": "object"
         }

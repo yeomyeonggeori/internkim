@@ -51,21 +51,11 @@ func (service Service) channelMentionedIn(ctx context.Context, request capabilit
 	if errorValue != nil {
 		return requesterConversation{}, platformToolErrorResponse(request.ToolName, platformToolFailureForError("mention_resolve", "platform_unavailable", errorValue)), true
 	}
-	for _, conversation := range conversations {
-		if conversation.ID == channelID && conversation.Kind != "dm" {
-			return conversation, capabilities.ToolInvokeResponse{}, false
-		}
+	if conversation, isTheirs := conversations.withID(channelID); isTheirs && conversation.Kind != "dm" {
+		return conversation, capabilities.ToolInvokeResponse{}, false
 	}
 	return requesterConversation{}, mentionRefusedResponse(request.ToolName, "mention_outside_channel",
 		"people are mentioned only in a channel the requester is in; a direct message already reaches the person it is sent to. Nothing was sent"), true
-}
-
-func (service Service) requesterConversations(ctx context.Context, requesterPubkeyHex string) ([]requesterConversation, error) {
-	var answered struct {
-		Conversations []requesterConversation `json:"conversations"`
-	}
-	errorValue := service.askChatdAsTheRequester(ctx, "requester.conversations.list", requesterPubkeyHex, map[string]any{}, &answered)
-	return answered.Conversations, errorValue
 }
 
 func (service Service) peopleMentioned(ctx context.Context, request capabilities.ToolInvokeRequest, asked mentionsAsked) ([]messengerPerson, capabilities.ToolInvokeResponse, bool) {

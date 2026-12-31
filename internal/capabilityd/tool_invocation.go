@@ -86,6 +86,7 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: conversationRevealToolName, Handler: Service.invokeConversationVisibilityTool},
 	{ToolName: conversationListToolName, Handler: Service.invokeConversationListTool},
 	{ToolName: channelListToolName, Handler: Service.invokeChannelListTool},
+	{ToolName: channelGetToolName, Handler: Service.invokeChannelGetTool},
 	{ToolName: channelAddToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelJoinToolName, Handler: Service.invokeChannelTool},
 	{ToolName: channelLeaveToolName, Handler: Service.invokeChannelTool},

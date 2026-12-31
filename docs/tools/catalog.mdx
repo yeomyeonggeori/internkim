@@ -225,8 +225,9 @@ Neither is offered to the agent.
 
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the
-directory knows, or a channel. A hidden conversation and a direct conversation
-with several people or with someone who left are not listed.
+directory knows, or a channel. `includeHidden` adds the ones the requester hid
+and those with someone who left. A direct conversation with several people is
+not listed.
 
 `sender` says whose name a message goes out under. Left out, a channel message
 or a reply in the current conversation goes out under the agent's name, and a
@@ -255,7 +256,10 @@ in starts with it muted.
 `channel_list` asks chatd for the requester's own conversations and for the
 open channels they could join, and answers both in name order, each marked by
 whether the requester is in it. It pages by `cursor`, 50 at a time by default
-and 100 at most.
+and 100 at most. `includeArchived` adds the archived channels, all of them for an
+administrator and for anyone else the ones they own. `channel_get` answers the
+members of one channel with their roles, and the circle whose channel it is. It
+names the members only to someone in the channel.
 
 ## Teams [#team]
 
