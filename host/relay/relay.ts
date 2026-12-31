@@ -16,6 +16,7 @@ import {
 	type WorkspaceFile
 } from './file-transfer';
 import { lenderAt, lentSourcesPath, messengerAttachmentPath, servedLentSource, serveFileSending, serveMessengerAttachment } from './file-sends';
+import { serveToolFile } from './tool-files';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
 import { HeldAsks } from './held-asks';
@@ -791,6 +792,8 @@ Bun.serve({
 		const sent = await serveFileSending(fileTransfer, pathname, offered);
 		if (sent) return sent;
 		if (pathname === messengerAttachmentPath) return serveMessengerAttachment(fileTransfer, offered);
+		const handed = await serveToolFile(fileTransfer, pathname, offered);
+		if (handed) return handed;
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === seatedOwnersPath) return muteTheSeatedOwnerNamed(offered);

@@ -487,7 +487,9 @@ when another write could carry the same time.
 The call is held until the copy is ready and then answers its address. After a
 second it answers `pending` with the bytes copied so far, and the browser asks
 again. An ask for a copy being made for the same member joins it, so a dropped
-connection loses nothing. A copy that fails answers the reason.
+connection loses nothing. A copy that fails answers the reason. The tools
+`file_download` and `mail_attachment_download` make the same copies and hold a
+call for up to 50 seconds, so most files are answered in one.
 
 To send one, the browser uploads it into its member's `upload/` prefix with a
 resumable upload of its own, then calls `person.media.upload` or
@@ -497,7 +499,8 @@ address, spools it to disk while hashing it and puts it in the messenger's
 media store, and the message is then sent naming what came back. For the Files
 screen, the relay streams it to admind, which has Blueclaw write it as the
 member's POSIX identity, numbered when the folder already holds that name, and
-the upload is deleted. An upload the messenger kept
+the upload is deleted. The tool `file_add` has a file written the same way, and
+an upload it adds stays its day. An upload the messenger kept
 unchanged becomes its copy, so whoever it was sent to opens it without waiting.
 A kind of file the messenger does not take is refused, and the sender is told.
 

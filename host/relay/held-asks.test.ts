@@ -62,6 +62,17 @@ describe('asking for a copy', () => {
 		expect(await asks.ask('film', async () => ({}))).toMatchObject({ status: 200 });
 	});
 
+	test('one that fails between two asks tells the second why, and the third starts over', async () => {
+		const asks = new HeldAsks(holdMilliseconds);
+		const upload = workInHand();
+		await asks.ask('upload', upload.work, 60_000);
+		upload.fail(new Error('the disk is full'));
+		await Bun.sleep(1);
+
+		expect(await asks.ask('upload', upload.work, 60_000)).toEqual({ status: 502, body: { error: 'the disk is full' } });
+		expect(await asks.ask('upload', async () => ({ file: 'report.pdf' }), 60_000)).toMatchObject({ status: 200 });
+	});
+
 	test('one remembered answers the same to an ask that comes after it settled', async () => {
 		const asks = new HeldAsks(holdMilliseconds);
 		const upload = workInHand();

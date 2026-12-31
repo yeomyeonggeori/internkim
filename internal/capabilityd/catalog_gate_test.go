@@ -1435,6 +1435,39 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"attachment":"company-1/person/member-1/upload/file-1"`)
 			},
 		},
+		"file_list": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answeringPerCall(func(request *http.Request) (int, string) {
+				if request.URL.Path == "/files/api/roots" {
+					return http.StatusOK, `{"roots":[{"id":"personal","label":"개인","agentPath":"/workspace/private/people/member-1","kind":"personal"}]}`
+				}
+				return http.StatusOK, `{"path":"/workspace/private/people/member-1","entries":[{"name":"보고서.pdf","agentPath":"/workspace/private/people/member-1/보고서.pdf","isDirectory":false,"size":12,"modifiedAt":"2026-12-31T00:00:00Z"}]}`
+			})},
+			input: `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"folderPath":"/workspace/private/people/member-1"`)
+				expectResultHolds(t, answered, `"path":"/workspace/private/people/member-1/보고서.pdf"`)
+			},
+		},
+		"file_download": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"transfer":{"state":"ready","address":"https://example.test/storage/v1/object/sign/asset/company-1/file/copy-1?token=signed","sizeBytes":12}}`)},
+			input:   `{"path":"/workspace/private/people/member-1/보고서.pdf"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"fileName":"보고서.pdf","isReady":true,"downloadURL":"https://example.test/`)
+			},
+		},
+		"file_add": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"transfer":{"state":"ready","file":{"path":"/workspace/private/people/member-1/보고서 (2).pdf","sizeBytes":12}}}`)},
+			input:   `{"attachments":["company-1/person/member-1/upload/file-1"],"folderPath":"/workspace/private/people/member-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"isAdded":true,"path":"/workspace/private/people/member-1/보고서 (2).pdf"`)
+			},
+		},
 		"company_image_upload": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_image_upload","result":{"storagePath":"company-1/dataroom/C/CR/seal.2026-10-04.document-1.png","uploadURL":"https://example.test/storage/v1/object/upload/sign/asset/company-1/dataroom/C/CR/seal.2026-10-04.document-1.png?token=signed"}}`)},

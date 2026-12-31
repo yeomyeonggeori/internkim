@@ -6,6 +6,7 @@ import {
 	prepareWorkspaceFile,
 	numberedUnlessFree,
 	takeUploadIntoMessenger,
+	takeFileIntoWorkspace,
 	takeUploadIntoWorkspace,
 	type FileTransferDependencies
 } from './file-transfer';
@@ -57,7 +58,7 @@ function dependencies(overrides: Partial<FileTransferDependencies> = {}) {
 
 type StoreCall = { method: string; url: string; body?: string };
 
-function storeTakingUploads(): StoreCall[] {
+function storeTakingUploads(filename?: string): StoreCall[] {
 	const calls: StoreCall[] = [];
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input);
@@ -71,7 +72,7 @@ function storeTakingUploads(): StoreCall[] {
 		const signed = url.split('/storage/v1/object/sign/asset/')[1];
 		if (signed !== undefined) return Response.json({ signedURL: `/object/sign/asset/${signed}?token=t` });
 		if (method === 'DELETE' || /\/object\/(move|copy)$/.test(url)) return Response.json([]);
-		if (url.includes('/storage/v1/object/info/') && url.includes('/upload/')) return Response.json({ size: 12 });
+		if (url.includes('/storage/v1/object/info/') && url.includes('/upload/')) return Response.json({ size: 12, metadata: { filename } });
 		return new Response('unexpected', { status: 599 });
 	}) as typeof fetch;
 	return calls;
@@ -353,13 +354,17 @@ describe('taking an upload the browser put in the store', () => {
 		const { values } = dependencies();
 
 		const intoTheWorkspace = await takeUploadIntoWorkspace(values, 'member-2', 'other@example.test', { object, directoryPath: home, filename: 'copied.pdf' });
+		const byATool = await takeFileIntoWorkspace(values, 'other@example.test', { path: object, directoryPath: home });
 		const intoTheMessenger = await takeUploadIntoMessenger(values, 'member-2', actor, 'other@example.test', { object, filename: 'clip.mp4' });
 
-		expect([intoTheWorkspace.status, intoTheMessenger.status]).toEqual([404, 404]);
+		expect([intoTheWorkspace.status, byATool.status, intoTheMessenger.status]).toEqual([404, 404, 404]);
 	});
 
-	test('into the workspace, writes it under the leaf of the name it came with, numbered when that is taken', async () => {
-		storeTakingUploads();
+	test.each([
+		['by the Files screen', (values: FileTransferDependencies) => takeUploadIntoWorkspace(values, 'member-1', 'sample@example.test', { object, directoryPath: `${home}/`, filename: '../report.pdf' })],
+		['by a tool', (values: FileTransferDependencies) => takeFileIntoWorkspace(values, 'sample@example.test', { path: object, directoryPath: `${home}/` })]
+	])('into the workspace %s, writes it under the leaf of the name it came with, numbered when that is taken', async (_taker, take) => {
+		storeTakingUploads('../report.pdf');
 		const written: string[] = [];
 		const { values } = dependencies({
 			listWorkspaceDirectory: async () => ({ status: 200, body: { entries: [{ name: 'report.pdf' }] } }),
@@ -369,7 +374,7 @@ describe('taking an upload the browser put in the store', () => {
 			}
 		});
 
-		const answer = await takeUploadIntoWorkspace(values, 'member-1', 'sample@example.test', { object, directoryPath: `${home}/`, filename: '../report.pdf' });
+		const answer = await take(values);
 
 		const path = `${home}/report (2).pdf`;
 		expect(answer).toEqual({ status: 200, body: { transfer: { state: 'ready', file: { path, sizeBytes: 12 } } } });
@@ -416,6 +421,12 @@ describe('an upload the company computer failed to take', () => {
 			'the workspace',
 			(values: FileTransferDependencies) =>
 				takeUploadIntoWorkspace(values, 'member-1', 'sample@example.test', { ...asked, directoryPath: '/workspace/private/people/person-1' }),
+			{ writeWorkspaceFile: async () => ({ status: 502, body: { error: 'the disk is full' } }) }
+		],
+		[
+			'the workspace for a tool',
+			(values: FileTransferDependencies) =>
+				takeFileIntoWorkspace(values, 'sample@example.test', { path: object, directoryPath: '/workspace/private/people/person-1' }),
 			{ writeWorkspaceFile: async () => ({ status: 502, body: { error: 'the disk is full' } }) }
 		]
 	])('by %s stays in the store for another try', async (_taker, take, failing) => {

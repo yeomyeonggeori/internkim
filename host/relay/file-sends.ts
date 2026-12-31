@@ -16,7 +16,7 @@ const refusalKindByStatus: Record<number, string | undefined> = {
 	413: 'too_large'
 };
 
-function refusalKindOf(status: number, path: string): string | undefined {
+export function refusalKindOf(status: number, path: string): string | undefined {
 	if (status === 404 && referenceOf(path) === 'upload' && !digestInURL(path)) return 'upload_gone';
 	return refusalKindByStatus[status];
 }

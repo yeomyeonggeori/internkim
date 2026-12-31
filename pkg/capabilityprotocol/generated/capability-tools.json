@@ -54376,7 +54376,7 @@
         "state": "ok"
       },
       "canonicalName": "file_upload",
-      "description": "Upload files that are on the computer you run on, so that a tool taking attachments can carry them: an email, a message, an import, a web page. This API cannot read a path on your computer. Give the file names, PUT each file's bytes to its uploadURL with the headers answered and the file's own Content-Type, as curl --globoff --upload-file does, then name each answered attachment in the attachments of the tool that sends it. Only the requester can read or send an uploaded file, and it is deleted after a day; a file to keep goes to the data room with company_document_upload.",
+      "description": "Upload files that are on the computer you run on, so that a tool taking attachments can carry them: an email, a message, an import, a web page. This API cannot read a path on your computer. Give the file names, PUT each file's bytes to its uploadURL with the headers answered and the file's own Content-Type, as curl --globoff --upload-file does, then name each answered attachment in the attachments of the tool that sends it. Only the requester can read or send an uploaded file, and it is deleted after a day; a file to keep goes to the requester's workspace with file_add, or to the data room with company_document_upload.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -54428,7 +54428,7 @@
       "modelVisible": false,
       "name": "file_upload",
       "namespace": "file",
-      "namespaceSummary": "Files on a caller's own computer, uploaded so that a tool's attachments can carry them.",
+      "namespaceSummary": "The requester's files: the folders of their workspace on the company's computer, and uploads from a caller's own computer that a tool's attachments can carry.",
       "outputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -54546,6 +54546,467 @@
           },
           "required": [
             "uploads"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "file_list",
+      "description": "List the files and folders in one folder of the requester's workspace, starting from their home folder. The workspace is the disk of the company's computer where the requester and the agent working for them keep files. What the requester's own account there may not open is refused. Company documents everyone reads are in the data room instead: company_document_list.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous file_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "folderPath": {
+            "description": "The folder to list, by the exact path a file_list result gave it. Omit it for the requester's own home folder.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum files and folders to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "file_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "file_list",
+      "namespace": "file",
+      "namespaceSummary": "The requester's files: the folders of their workspace on the company's computer, and uploads from a caller's own computer that a tool's attachments can carry.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "description": "Folders first, then files, each by name. A folder that does not exist answers none, as an empty one does.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entryCount": {
+                  "description": "How many files and folders a folder holds, when that is known.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "isFolder": {
+                  "type": "boolean"
+                },
+                "modifiedAt": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "description": "What names it to file_download, to file_list when it is a folder, and in the attachments of a tool that sends files.",
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "isFolder",
+                "sizeBytes",
+                "modifiedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "folderPath": {
+            "description": "The folder that was listed.",
+            "type": "string"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more files or folders match.",
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many files and folders match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folderPath",
+          "files",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:file_list",
+      "privacyClass": "workspace_document",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "description": "Folders first, then files, each by name. A folder that does not exist answers none, as an empty one does.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "entryCount": {
+                    "description": "How many files and folders a folder holds, when that is known.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "isFolder": {
+                    "type": "boolean"
+                  },
+                  "modifiedAt": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "description": "What names it to file_download, to file_list when it is a folder, and in the attachments of a tool that sends files.",
+                    "type": "string"
+                  },
+                  "sizeBytes": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "path",
+                  "isFolder",
+                  "sizeBytes",
+                  "modifiedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "folderPath": {
+              "description": "The folder that was listed.",
+              "type": "string"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more files or folders match.",
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many files and folders match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "folderPath",
+            "files",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "file_download",
+      "description": "Download one file of the requester's workspace, such as one file_list lists or image_generate saved: the answer is an address that opens it for one hour, never the bytes. Most files are answered in one call. One that needs longer answers isReady false: call again with the same input. The workspace is the disk of the company's computer where the requester and the agent working for them keep files. What the requester's own account there may not open is refused.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "description": "The file, by the exact path a file_list result or another tool gave it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "file_download",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "file_download",
+      "namespace": "file",
+      "namespaceSummary": "The requester's files: the folders of their workspace on the company's computer, and uploads from a caller's own computer that a tool's attachments can carry.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "copiedBytes": {
+            "description": "How much is copied so far, while isReady is false.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "downloadURL": {
+            "description": "Where to GET the bytes, with no other credential, for one hour. Anyone holding it can read the file, so do not post it. Present once isReady is true.",
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "isReady": {
+            "description": "False only while a file too large for one call is still being copied. Call again with the same input until it is true.",
+            "type": "boolean"
+          },
+          "sizeBytes": {
+            "description": "The size of the file. 0 while it is not known yet.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fileName",
+          "isReady",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:file_download",
+      "privacyClass": "workspace_document",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "copiedBytes": {
+              "description": "How much is copied so far, while isReady is false.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "downloadURL": {
+              "description": "Where to GET the bytes, with no other credential, for one hour. Anyone holding it can read the file, so do not post it. Present once isReady is true.",
+              "type": "string"
+            },
+            "fileName": {
+              "type": "string"
+            },
+            "isReady": {
+              "description": "False only while a file too large for one call is still being copied. Call again with the same input until it is true.",
+              "type": "boolean"
+            },
+            "sizeBytes": {
+              "description": "The size of the file. 0 while it is not known yet.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "fileName",
+            "isReady",
+            "sizeBytes"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "file_add",
+      "description": "Add one file to a folder of the requester's workspace, where it stays and the agent can work on it. For a file on your own computer, call file_upload and PUT its bytes first, then name the attachment it answered here. Nothing is overwritten: a name already taken gets a number. Most files are added in one call. One that needs longer answers isAdded false: call again with the same input. The same file added to the same folder again within ten minutes answers the first one, so a retry makes no second copy. The workspace is the disk of the company's computer where the requester and the agent working for them keep files. What the requester's own account there may not open is refused.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "description": "The one file to add, named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          },
+          "folderPath": {
+            "description": "The folder to put it in, by the path a file_list result gave it. One that is not there yet is made. Omit it for the requester's own home folder.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "description": "The one file to add, named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1,
+            "minItems": 1,
+            "type": "array"
+          },
+          "folderPath": {
+            "description": "The folder to put it in, by the path a file_list result gave it. One that is not there yet is made. Omit it for the requester's own home folder.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "file_add",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "file_add",
+      "namespace": "file",
+      "namespaceSummary": "The requester's files: the folders of their workspace on the company's computer, and uploads from a caller's own computer that a tool's attachments can carry.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "copiedBytes": {
+            "description": "How much is written so far, while isAdded is false.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "isAdded": {
+            "description": "False only while a file too large for one call is still being written. Call again with the same input until it is true.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Where the file is, which may be a numbered name when the folder already held that one. Present once isAdded is true.",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "description": "The size of the file. 0 while it is not known yet.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "isAdded",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:file_add",
+      "privacyClass": "workspace_document",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "path",
+            "objectType": "file",
+            "resultField": "path",
+            "when": {
+              "equals": true,
+              "resultField": "isAdded"
+            }
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "copiedBytes": {
+              "description": "How much is written so far, while isAdded is false.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "isAdded": {
+              "description": "False only while a file too large for one call is still being written. Call again with the same input until it is true.",
+              "type": "boolean"
+            },
+            "path": {
+              "description": "Where the file is, which may be a numbered name when the folder already held that one. Present once isAdded is true.",
+              "type": "string"
+            },
+            "sizeBytes": {
+              "description": "The size of the file. 0 while it is not known yet.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "isAdded",
+            "sizeBytes"
           ],
           "type": "object"
         }

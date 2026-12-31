@@ -334,6 +334,23 @@ async function warmUp(): Promise<void> {
 	workspaceWrites.length = 0;
 }
 
+type ToolFileAnswer = {
+	status: number;
+	kind?: string;
+	file?: string;
+	transfer?: { state: string; address?: string; sizeBytes?: number; file?: { path: string; sizeBytes: number } };
+};
+
+async function handedToATool(path: string, member: Member, asked: Record<string, string>): Promise<ToolFileAnswer> {
+	const response = await fetch(`http://127.0.0.1:${arrivalsPort}${path}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ requester: member.email, ...asked })
+	});
+	const answered = { status: response.status, ...((await response.json()) as Omit<ToolFileAnswer, 'status'>) };
+	return answered.transfer?.state === 'pending' ? handedToATool(path, member, asked) : answered;
+}
+
 afterAll(async () => {
 	clearInterval(residentSampler);
 	relay?.kill();
@@ -527,6 +544,35 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		expect(await pathsListedTo(colleague, companyID)).not.toContain(path);
 	}, transferTimeout);
 
+	test('a workspace file and a mail attachment asked for by a tool are answered as addresses that save under their own names', async () => {
+		const digest = await notesKept(50_000, 4);
+
+		const notes = await handedToATool('/files/download', owner, { path: `${owner.workspaceHome}/notes.bin` });
+		const attachment = await handedToATool('/files/mail-attachment', owner, { mailbox: 'INBOX', messageUID: '42', partID: '2', filename: '견적서.png' });
+
+		const [notesAddress = '', attachmentAddress = ''] = [notes.transfer?.address, attachment.transfer?.address];
+		expect((await readAt(notesAddress)).digest).toBe(digest);
+		expect((await readAt(attachmentAddress)).digest).toBe(new Bun.CryptoHasher('sha256').update(mailPart).digest('hex'));
+		expect((await fetch(notesAddress)).headers.get('content-disposition')).toContain('notes.bin');
+		expect((await fetch(attachmentAddress)).headers.get('content-disposition')).toContain(encodeURIComponent('견적서.png'));
+	}, transferTimeout);
+
+	test('a tool hands nobody a colleague\'s workspace file, and adds nothing to a colleague\'s folder', async () => {
+		await notesKept(50_000, 5);
+		workspaceWrites.length = 0;
+		const notes = `${owner.workspaceHome}/notes.bin`;
+		const object = await uploadedBy(colleague, new Blob([chunkAt(2)]), 'application/octet-stream', 'planted.bin');
+
+		const read = await handedToATool('/files/download', colleague, { path: notes });
+		const planted = await handedToATool('/files/workspace', colleague, { path: object, directoryPath: owner.workspaceHome });
+		const copied = await handedToATool('/files/workspace', colleague, { path: notes, directoryPath: colleague.workspaceHome });
+
+		expect(read).toMatchObject({ status: 403, kind: 'not_allowed', file: notes });
+		expect(planted).toMatchObject({ status: 403, kind: 'not_allowed', file: object });
+		expect(copied).toMatchObject({ status: 403, kind: 'not_allowed', file: notes });
+		expect(workspaceWrites).toEqual([]);
+	}, transferTimeout);
+
 	test('a file sent with a message goes from the browser to the store, then on to the messenger, unchanged', async () => {
 		chatdUploads.length = 0;
 		const object = await uploadedBy(owner, await fileTheBrowserPicked(), 'video/mp4');
@@ -560,6 +606,19 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 		]);
 	}, transferTimeout);
 
+	test('an upload a tool adds to a folder lands there unchanged, written as the owner', async () => {
+		const notes = chunkAt(3);
+		const object = await uploadedBy(owner, new Blob([notes]), 'application/octet-stream', '../film.mov');
+		workspaceWrites.length = 0;
+
+		const added = await handedToATool('/files/workspace', owner, { path: object, directoryPath: owner.workspaceHome });
+
+		const path = `${owner.workspaceHome}/film (2).mov`;
+		const digest = new Bun.CryptoHasher('sha256').update(notes).digest('hex');
+		expect(added.transfer?.file).toEqual({ path, sizeBytes: notes.byteLength });
+		expect(workspaceWrites).toEqual([{ path, requester: owner.email, digest, sizeBytes: notes.byteLength }]);
+	}, transferTimeout);
+
 	test('an upload another member put in the store cannot be taken by somebody else', async () => {
 		const object = await uploadedBy(owner, new Blob([chunkAt(1)]), 'application/octet-stream');
 		workspaceWrites.length = 0;
@@ -573,7 +632,10 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 			body: { object, filename: 'taken.bin', contentType: 'application/octet-stream' }
 		}).catch((thrown: unknown) => thrown);
 
+		const byATool = await handedToATool('/files/workspace', colleague, { path: object, directoryPath: colleague.workspaceHome });
+
 		expect(intoTheirWorkspace).toMatchObject({ status: 404 });
+		expect(byATool).toMatchObject({ status: 404, kind: 'upload_gone', file: object });
 		expect(intoTheMessenger).toMatchObject({ status: 404 });
 		expect(workspaceWrites).toEqual([]);
 	}, transferTimeout);

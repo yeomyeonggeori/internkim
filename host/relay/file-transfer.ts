@@ -321,6 +321,23 @@ export async function takeUploadIntoWorkspace(
 	return dependencies.asks.ask(keyOf('workspace upload', memberID, object), take, uploadRememberedMilliseconds);
 }
 
+export async function takeFileIntoWorkspace(
+	dependencies: FileTransferDependencies,
+	requesterEmail: string,
+	body: Record<string, unknown>
+): Promise<Answered> {
+	const path = text(body, 'path');
+	const directoryPath = text(body, 'directoryPath').replace(/\/+$/, '');
+	if (!path || !directoryPath.startsWith('/')) return refused(400, 'a file is taken into the workspace by its path, into a directory');
+	const take = async (progress: TransferProgress) => {
+		const file = await fileToSend(dependencies, requesterEmail, path);
+		const name = await nameFreeIn(dependencies, requesterEmail, directoryPath, leafNameOfASentFile(file.filename));
+		const write = { requester: requesterEmail, path: `${directoryPath}/${name}` };
+		return { file: await writtenFrom(dependencies, write, file.source, file.sizeBytes, progress) };
+	};
+	return dependencies.asks.ask(keyOf('workspace file', requesterEmail, path, directoryPath), take, uploadRememberedMilliseconds);
+}
+
 async function nameFreeIn(
 	dependencies: FileTransferDependencies,
 	requesterEmail: string,

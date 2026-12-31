@@ -397,6 +397,25 @@ an attachment. Reading an image the agent already has is the `read` tool's work.
 The handler lives in `internal/capabilityd/web_tool.go` and uses OpenRouter's
 web search. Domain allowlists, language, and location narrow the query.
 
+## Files [#file]
+
+<ToolCatalog namespace="file" />
+
+The requester's workspace folders, for a caller outside the company's computer.
+The computer opens every path as the requester's own Linux user, so
+[ownership and mode bits](/tools/workspace#identity) decide what is listed, read
+and written, and a refusal is the kernel's.
+
+`file_upload` takes the bytes into the company's store and `file_add` puts them
+in a folder. They are two calls because the upload is answered before any byte
+arrives, and only the second reaches the computer that can say whether this
+person may write there. `file_add` numbers a name already taken and overwrites
+nothing.
+
+Most files are answered in one call, which is held for up to 50 seconds. A copy
+that needs longer answers `isReady` or `isAdded` false with the bytes copied so
+far, and the same call again joins it.
+
 ## Reading files and attachments [#document]
 
 The model reads with one built-in tool, `read`: a workspace path or an
