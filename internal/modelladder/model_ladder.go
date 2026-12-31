@@ -19,7 +19,6 @@ const (
 )
 
 var DegradedModels = []string{
-	"meta/muse-ember-1.1:free",
 	"meta/muse-ember",
 	"~z-ai/glm-flash-latest",
 	"~google/gemini-hydrogen-latest",
