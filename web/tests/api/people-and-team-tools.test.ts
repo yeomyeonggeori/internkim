@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { createClient } from '@supabase/supabase-js';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
+import type { PublicAPIPermission } from '../../src/lib/public-api-permission';
 import { heldToTheContract } from './tool-answers';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
 
@@ -60,6 +61,19 @@ afterAll(async () => {
 
 async function asAdmin(name: string, input: Record<string, unknown> = {}) {
 	return heldToTheContract(name, await runToolOverTheRecord(admin, client, adminID, name, input, now, leavesTaskLabelsUndecided));
+}
+
+async function asAdminHolding(permission: PublicAPIPermission, name: string, input: Record<string, unknown>) {
+	const bearer = { accessToken: '', permission, tokenName: 'laptop' };
+	return heldToTheContract(
+		name,
+		await runToolOverTheRecord(admin, client, adminID, name, input, now, leavesTaskLabelsUndecided, [], undefined, undefined, undefined, undefined, bearer)
+	);
+}
+
+async function administrates(memberID: string): Promise<boolean> {
+	const { data } = await client.from('member').select('is_admin').eq('id', memberID).single<{ is_admin: boolean }>();
+	return data?.is_admin ?? false;
 }
 
 async function asSample(name: string, input: Record<string, unknown> = {}) {
@@ -224,6 +238,22 @@ describe('a directory entry written through the two homes it lives in', () => {
 		const refusal = refusalOf(await asSample('person_update', { personHint: sampleID, isAdmin: true }));
 		expect(refusal.status).toBe(403);
 		expect(refusal.error).toContain('isAdmin');
+	}, networkHookTimeout);
+
+	test('lets a token make an administrator only when it may delete', async () => {
+		const raisedID = await addMember(client, companyID, `${slug}-raised@example.test`);
+		const raising = { personHint: raisedID, isAdmin: true };
+
+		for (const permission of ['read', 'write'] as const) {
+			const refusal = refusalOf(await asAdminHolding(permission, 'person_update', raising));
+			expect(refusal).toMatchObject({ status: 403, errorCode: 'administrator_needs_delete' });
+		}
+		expect(refusalOf(await asAdmin('person_update', raising)).errorCode).toBe('administrator_needs_delete');
+		expect(await administrates(raisedID)).toBe(false);
+
+		expect(resultOf(await asAdminHolding('delete', 'person_update', raising)).isAdmin).toBe(true);
+		expect(resultOf(await asAdminHolding('write', 'person_update', { ...raising, jobTitle: '편집장' })).isAdmin).toBe(true);
+		expect(resultOf(await asAdminHolding('write', 'person_update', { personHint: raisedID, isAdmin: false })).isAdmin).toBe(false);
 	}, networkHookTimeout);
 
 	test('asks which person when a name reaches more than one', async () => {
@@ -400,6 +430,27 @@ describe('withdrawing somebody through the same function as the members page', (
 		expect(invited).toMatchObject({ personID: returningID, employmentStatus: 'invited' });
 		const listed = resultOf(await asAdmin('person_list', { searchText: returningAddress }));
 		expect((listed.people as { personID: string }[]).map((person) => person.personID)).toEqual([returningID]);
+	}, networkHookTimeout);
+
+	test('brings an administrator back only for a token that may delete', async () => {
+		const address = `${slug}-returning-admin@example.test`;
+		const returningID = await addMember(client, companyID, address, { isAdmin: true });
+		await client.from('member').update({ name: '이예시', status: 'withdrawn' }).eq('id', returningID);
+		const inviting = { email: address, name: '이예시' };
+
+		expect(refusalOf(await asAdminHolding('write', 'person_invite', inviting))).toMatchObject({
+			status: 403,
+			errorCode: 'administrator_needs_delete'
+		});
+		const { data: refused } = await client.from('member').select('status').eq('id', returningID).single();
+		expect(refused!.status).toBe('withdrawn');
+
+		expect(resultOf(await asAdminHolding('delete', 'person_invite', inviting)).personID).toBe(returningID);
+	}, networkHookTimeout);
+
+	test('invites a colleague for a token that may write', async () => {
+		const invited = resultOf(await asAdminHolding('write', 'person_invite', { email: `${slug}-ordinary@example.test`, name: '박샘플' }));
+		expect(await administrates(String(invited.personID))).toBe(false);
 	}, networkHookTimeout);
 
 	test('deletes a mistaken address outright when asked to purge', async () => {

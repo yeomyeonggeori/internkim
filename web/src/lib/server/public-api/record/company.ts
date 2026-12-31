@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Environment } from '$lib/server/agent-request';
 import { localeOf, type Locale } from '$lib/i18n/locale';
+import type { PublicAPIPermission } from '$lib/public-api-permission';
 import { isValidTimeZone, timeZoneOfPerson } from '$lib/time';
 import { labelsOfVocabulary, type CompanyLabels } from './labels';
 import {
@@ -57,6 +58,12 @@ export type ToolPlace = {
 	environment: Environment;
 	appAddress: string;
 	backgroundWork?: (work: Promise<unknown>) => void;
+};
+
+export type ToolBearer = {
+	accessToken: string;
+	permission: PublicAPIPermission;
+	tokenName: string;
 };
 
 export type PeopleRead = 'everyone' | 'requester' | 'nobody' | { personIDs: string[] };

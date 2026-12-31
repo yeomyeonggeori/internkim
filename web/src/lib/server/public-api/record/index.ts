@@ -3,7 +3,7 @@ import { attendanceAdd, attendanceChangesPageGet, attendanceDelete, attendanceLi
 import { currentAttendance } from './current-attendance';
 import { teamAttendance, legacyTeamAttendance } from './team-attendance';
 import { exchangeRatesOf } from '$lib/server/configured-exchange-rates';
-import { recordContextOf, type PeopleRead, type RecordCompany, type RecordContext, type ToolPlace } from './company';
+import { recordContextOf, type PeopleRead, type RecordCompany, type RecordContext, type ToolBearer, type ToolPlace } from './company';
 import type { TaskChangeAnnouncer } from './task-change';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import {
@@ -166,6 +166,7 @@ import { inputOfTheCall, parsedToolInput } from '../tool-input';
 type CallCarried = {
 	files: CarriedFile[];
 	place?: ToolPlace;
+	bearer?: ToolBearer;
 	announceTaskChange?: TaskChangeAnnouncer;
 	announceAttendance?: AttendanceAnnouncer;
 };
@@ -282,10 +283,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 		calendarSubscriptionAdd(context, placeTheAppAnswersAt('calendar_subscription_add', place))),
 	calendar_subscription_delete: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionDelete(context)),
 	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input), undefined, true),
-	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input), undefined, true),
+	person_update: recordTool(personUpdateInputSchema, everyone, (context, input, { bearer }) => personUpdate(context, input, bearer), undefined, true),
 	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
 	person_picture_set: recordTool(personPictureSetInputSchema, nobody, (context, input, { place }) => personPictureSet(context, input, place?.environment ?? {})),
-	person_invite: recordTool(personInviteInputSchema, requester, (context, input) => personInvite(context, input)),
+	person_invite: recordTool(personInviteInputSchema, requester, (context, input, { bearer }) => personInvite(context, input, bearer)),
 	person_withdraw: recordTool(personWithdrawInputSchema, everyone, (context, input) => personWithdraw(context, input), personTarget),
 	person_password_reset: recordTool(personPasswordResetInputSchema, everyone, (context, input) => personPasswordReset(context, input), personTarget),
 	team_list: recordTool(teamListInputSchema, everyone, (context) => teamList(context), undefined, true),
@@ -485,7 +486,8 @@ export async function runToolOverTheRecord(
 	place?: ToolPlace,
 	announceTaskChange?: TaskChangeAnnouncer,
 	announceAttendance?: AttendanceAnnouncer,
-	resolvedCompany?: RecordCompany
+	resolvedCompany?: RecordCompany,
+	bearer?: ToolBearer
 ): Promise<ToolAnswer> {
 	const tool = toolsOverTheRecord[name];
 	if (!tool) return { status: 404, body: { error: `no tool here goes by ${name}` } };
@@ -503,7 +505,7 @@ export async function runToolOverTheRecord(
 				includeTeams === true,
 				resolvedCompany
 			);
-		const result = await run({ caller, context }, { files, place, announceTaskChange, announceAttendance });
+		const result = await run({ caller, context }, { files, place, bearer, announceTaskChange, announceAttendance });
 		noteWhereTheAnswerLeftItsContract(name, result);
 		return { status: 200, body: { tool: name, result } };
 	} catch (refusal) {

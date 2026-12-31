@@ -146,7 +146,8 @@ async function toolAnswered(
 				place,
 				taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 				attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
-				member.company
+				member.company,
+				member
 			);
 	await tellWhatTheRecordChanged(place, member);
 	if (answered.status < 300) await tellTheCompanyWhatItMirrorsChanged(environment, member, name);
