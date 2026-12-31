@@ -109,6 +109,7 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: "mail_message_search", Handler: Service.invokeMailTool},
 	{ToolName: "mail_message_read", Handler: Service.invokeMailTool},
 	{ToolName: "mail_attachment_read", Handler: Service.invokeMailTool},
+	{ToolName: mailAttachmentDownloadToolName, Handler: Service.invokeMailAttachmentDownloadTool},
 	{ToolName: "mail_message_send", Handler: Service.invokeMailTool},
 	{ToolName: "mail_message_move", Handler: Service.invokeMailTool},
 	{ToolName: "mail_message_mark", Handler: Service.invokeMailTool},

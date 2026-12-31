@@ -76,7 +76,10 @@ export type MailAccountAsWritten = {
 };
 
 export function asShown(account: MailAccount | null): MailAccountAsShown | null {
-	if (!account) return null;
+	return account ? shownMailAccount(account) : null;
+}
+
+export function shownMailAccount(account: MailAccount): MailAccountAsShown {
 	return {
 		email: account.Email,
 		fromAddress: account.FromAddress,

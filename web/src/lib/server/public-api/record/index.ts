@@ -24,6 +24,7 @@ import { companyImageUpload } from './service-files';
 import { companyCreditsGet } from './company-credits';
 import { companyFileStorageGet } from './company-file-storage';
 import { fileUpload } from './file-upload';
+import { mailConnectionUpdate } from './mail-connection-tools';
 import { crmActivityList, crmActivitySave } from './crm-activity-tools';
 import {
 	crmContactAdd,
@@ -142,6 +143,7 @@ import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchem
 import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { fileUploadInputSchema } from '../catalog/file-upload';
+import { mailConnectionUpdateInputSchema } from '../catalog/mail';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
 import { pluginDeleteInputSchema, pluginListInputSchema, pluginServerGetInputSchema, pluginSetInputSchema } from '../catalog/plugin';
@@ -316,6 +318,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	company_info_get: recordTool(companyInfoGetInputSchema, nobody, (context, input) => companyInfoGet(context, input)),
 	company_info_set: recordTool(companyInfoSetInputSchema, everyone, (context, input) => companyInfoSet(context, input)),
 	file_upload: recordTool(fileUploadInputSchema, nobody, fileUpload),
+	mail_connection_update: recordTool(mailConnectionUpdateInputSchema, nobody, mailConnectionUpdate),
 	company_image_upload: recordTool(companyImageUploadInputSchema, nobody, (context, input) => companyImageUpload(context, input)),
 	company_holiday_list: recordTool(companyHolidayListInputSchema, nobody, (context, input) => companyHolidayList(context, input)),
 	company_holiday_add: recordTool(companyHolidayAddInputSchema, nobody, (context, input) => companyHolidayAdd(context, input)),

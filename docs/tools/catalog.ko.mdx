@@ -300,7 +300,14 @@ chatd에 요청자로서 묻고, 둘을 이름 순으로 합쳐 각각 요청자
 <ToolCatalog namespace="mail" language="ko" />
 
 메일은 회사 컴퓨터가 답합니다. 호출마다 요청자 본인의 메일 계정을 읽으므로 그곳에 메일
-비밀번호가 저장되지 않습니다.
+비밀번호가 저장되지 않습니다. `mail_attachment_download`는 첨부의 크기와 상관없이
+잠깐 쓸 수 있는 주소를 답하고, `mail_attachment_read`는 25 MiB까지 바이트를
+답합니다.
+
+`mail_connection_status`는 `checkSignIn`을 주면 두 메일 서버에 실제로 로그인해
+보고, 거절되면 이유를 말합니다. `mail_connection_update`는 보내는 이름과 기본
+메일함, 보낸 메일함을 바꿉니다. 이 도구는 기록이 답하며 서버와 비밀번호는 받지
+않습니다. 그 둘은 앱의 메일 화면에서 직접 입력합니다.
 
 ## 호스트 [#host]
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/yeomyeonggeori/internkim/internal/mail"
@@ -48,6 +49,38 @@ func TestMailAccountSavePreservesStoredPasswords(t *testing.T) {
 	}
 	if savedAccount.IMAPHost != "imap.changed.example.com" || savedAccount.SMTPHost != "smtp.changed.example.com" {
 		t.Fatalf("hosts were not saved: %#v", savedAccount)
+	}
+}
+
+func displayNameMailIsSentUnder(t *testing.T, service *Service) string {
+	t.Helper()
+	account, found, errorValue := service.readConfiguredMailAccountCached(context.Background(), "admin@example.com")
+	if errorValue != nil || !found {
+		t.Fatalf("read account found=%v error=%v", found, errorValue)
+	}
+	return account.DisplayName
+}
+
+func TestAMailAccountChangedInTheRecordIsReadAgainOnceTheCompanySaysSo(t *testing.T) {
+	plane := startPlaneHoldingMailAccounts(t)
+	service := newMailTestServiceOn(t, plane)
+	saveConfiguredMailTestAccount(t, service)
+	renamed, _, errorValue := service.readConfiguredMailAccountCached(context.Background(), "admin@example.com")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	renamed.DisplayName = "이샘플"
+	if errorValue := newMailTestServiceOn(t, plane).saveMailAccountRecord(context.Background(), renamed); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	if before := displayNameMailIsSentUnder(t, service); before != "" {
+		t.Fatalf("the account held for a minute was expected, got %q", before)
+	}
+	service.handleDirectoryChanged(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/admin/api/directory/changed", nil))
+
+	if after := displayNameMailIsSentUnder(t, service); after != "이샘플" {
+		t.Fatalf("display name = %q", after)
 	}
 }
 

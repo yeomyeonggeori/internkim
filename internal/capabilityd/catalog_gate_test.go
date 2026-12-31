@@ -1468,6 +1468,28 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"isAdded":true,"path":"/workspace/private/people/member-1/보고서 (2).pdf"`)
 			},
 		},
+		"mail_attachment_download": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverHTTP: answering(`{"uid":42,"mailbox":"INBOX","attachments":[{"partID":"2","filename":"견적서.pdf"}]}`),
+				relayOverHTTP:  answering(`{"transfer":{"state":"ready","address":"https://example.test/storage/v1/object/sign/asset/company-1/file/copy-2?token=signed","sizeBytes":26214400}}`),
+			},
+			input: `{"mailbox":"INBOX","messageUID":"42","partID":"2"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"fileName":"견적서.pdf","isReady":true`)
+				expectResultHolds(t, answered, `"sizeBytes":26214400`)
+			},
+		},
+		"mail_connection_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"mail_connection_update","result":{"email":"sample@example.com","fromAddress":"sample@example.com","displayName":"이샘플","imapHost":"imap.example.com","imapPort":993,"imapSecurity":"tls","imapUsername":"sample@example.com","smtpHost":"smtp.example.com","smtpPort":587,"smtpSecurity":"starttls","smtpUsername":"sample@example.com","defaultMailbox":"INBOX","sentMailbox":"Sent","isConfigured":true,"hasIMAPPassword":true,"hasSMTPPassword":true}}`)},
+			input:   `{"displayName":"이샘플"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"displayName":"이샘플"`)
+			},
+		},
 		"company_image_upload": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_image_upload","result":{"storagePath":"company-1/dataroom/C/CR/seal.2026-10-04.document-1.png","uploadURL":"https://example.test/storage/v1/object/upload/sign/asset/company-1/dataroom/C/CR/seal.2026-10-04.document-1.png?token=signed"}}`)},

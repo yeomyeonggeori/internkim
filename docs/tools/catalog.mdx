@@ -329,6 +329,13 @@ Frankfurter, so `asOf` is a banking day and may be before today.
 
 Mail is answered by the company's computer, which reads the requester's own mail
 account for each call, so no mail password is stored there.
+`mail_attachment_download` answers a short-lived address for an attachment of any
+size, and `mail_attachment_read` its bytes up to 25 MiB.
+
+`mail_connection_status` signs in to both mail servers when `checkSignIn` asks
+it to, and says why when one refuses. `mail_connection_update` changes the
+sender name and the default and sent mailboxes. It is answered by the record and
+takes no server or password: those are typed on the mail page in the app.
 
 ## The host [#host]
 

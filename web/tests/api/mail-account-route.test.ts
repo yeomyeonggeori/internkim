@@ -3,7 +3,8 @@ import { x25519 } from '@noble/curves/ed25519.js';
 import { z } from 'zod';
 import { sealedSecretSchema, type SealedSecret } from '../../src/lib/company/box';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
-import { addMember, controlPlane, issuePersonalAccessToken, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
+import { addMember, asMember, controlPlane, issuePersonalAccessToken, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
+import { fullPublicAPIPermission, type PublicAPIPermission } from '../../src/lib/public-api-permission';
 import { imapConnectionOf, mailPasswordPurpose } from '../../src/lib/server/mail-account';
 import { keepMemberCredential } from '../../src/lib/server/member-credential';
 import { mailAccountCredentialKind } from '../../src/lib/server/public-api/catalog/credential';
@@ -11,6 +12,7 @@ import { resealMailAccounts } from '../../scripts/reseal-mail-accounts';
 import { openedBy } from '../unit/company/open-from-box';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
+import { heldToTheContract } from './tool-answers';
 
 const environment = {
 	SUPABASE_URL: projectURL,
@@ -24,6 +26,7 @@ mock.module('$env/dynamic/private', () => ({ env: environment }));
 const { GET: readOwnAccount, PUT: writeOwnAccount } = await import('../../src/routes/api/member/mail-account/+server');
 const { GET: readAccountAsHost } = await import('../../src/routes/api/agent/mail-account/+server');
 const { GET: readAccountsAsHost } = await import('../../src/routes/api/agent/mail-accounts/+server');
+const { toolCalledByMember } = await import('../../src/lib/server/public-api/tool-call');
 
 const networkHookTimeout = 60_000;
 const credentials = { projectURL, serviceRoleKey, signingKey };
@@ -140,6 +143,31 @@ async function refusalOf(attempt: () => Promise<unknown>): Promise<{ status: num
 	throw new Error('the write was accepted');
 }
 
+const carriedToTheCompany: string[] = [];
+
+const companyCalls = {
+	callCompany: async (_companyID: string, { capability }: { capability: string }) => {
+		carriedToTheCompany.push(capability);
+		return { status: 202, body: null };
+	}
+};
+
+async function asSample(name: string, input: Record<string, unknown>, company = boxed, permission: PublicAPIPermission = fullPublicAPIPermission) {
+	const member = {
+		accessToken: company.memberToken,
+		caller: asMember({ projectURL, publishableKey }, company.memberToken),
+		record: client,
+		memberID: company.memberID,
+		companyID: company.companyID,
+		email: `${company.memberID}@example.test`,
+		permission,
+		tokenName: 'laptop',
+		isConnectedClient: true,
+		recordChanged: new Set<never>()
+	};
+	return heldToTheContract(name, await toolCalledByMember({ environment: { COMPANY_CALLS: companyCalls } as never, appAddress: 'https://example.test' }, member, name, { input }));
+}
+
 function sealedOf(offered: unknown): SealedSecret {
 	return sealedSecretSchema.parse(offered);
 }
@@ -246,6 +274,43 @@ describe('a company with a box keeps its mail passwords sealed to it', () => {
 		expect(account.IMAPPassword).toBe('');
 		expect(sealedOf(account.SealedIMAPPassword).recipient).toBe(boxEncryptionKey);
 		expect(listed.map((held) => held.MemberID)).toEqual([boxed.memberID]);
+	});
+});
+
+describe('mail_connection_update', () => {
+	test('changes the names it is given and carries the servers and the sealed passwords over untouched', async () => {
+		const before = JSON.parse(await storedSecretOf(boxed.memberID));
+		carriedToTheCompany.length = 0;
+
+		const answered = await asSample('mail_connection_update', { displayName: '이샘플', sentMailbox: 'Sent Items' });
+
+		expect(answered.status).toBe(200);
+		expect(answered.body).toMatchObject({ result: { displayName: '이샘플', sentMailbox: 'Sent Items', defaultMailbox: before.DefaultMailbox, isConfigured: true } });
+		expect(JSON.stringify(answered.body)).not.toContain('ciphertext');
+		expect(JSON.parse(await storedSecretOf(boxed.memberID))).toEqual({ ...before, DisplayName: '이샘플', SentMailbox: 'Sent Items' });
+		expect(carriedToTheCompany).toEqual(['directory.changed']);
+		expect((await asSample('mail_connection_update', { displayName: '' })).body).toMatchObject({ result: { displayName: '', sentMailbox: 'Sent Items' } });
+	});
+
+	test('takes neither a server, a password nor another person, and changes nothing when offered one', async () => {
+		const before = await storedSecretOf(boxed.memberID);
+
+		for (const field of ['imapHost', 'smtpHost', 'imapPassword', 'smtpPassword', 'memberID', 'personHint']) {
+			expect((await asSample('mail_connection_update', { displayName: '박예시', [field]: 'offered' })).status).toBe(400);
+		}
+		expect((await asSample('mail_connection_update', {})).status).toBe(400);
+		expect(await storedSecretOf(boxed.memberID)).toBe(before);
+	});
+
+	test('is refused to a token that only reads', async () => {
+		const before = await storedSecretOf(boxed.memberID);
+
+		expect((await asSample('mail_connection_update', { displayName: '박예시' }, boxed, 'read')).status).toBe(403);
+		expect(await storedSecretOf(boxed.memberID)).toBe(before);
+	});
+
+	test('says nothing is connected to somebody with no mail account', async () => {
+		expect((await asSample('mail_connection_update', { displayName: '박예시' }, frozen)).body).toMatchObject({ errorCode: 'mail_not_connected' });
 	});
 });
 

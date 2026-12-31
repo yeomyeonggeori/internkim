@@ -290,3 +290,59 @@ func mailToolJSONResponse(document string) *http.Response {
 		Body:       io.NopCloser(strings.NewReader(document)),
 	}
 }
+
+func TestAMailPartTheMessageDoesNotListIsNotAskedFor(t *testing.T) {
+	relay := answering(`{}`)
+	service := serviceReaching(t, map[gateBackend]*standingIn{
+		admindOverHTTP: answering(`{"uid":42,"attachments":[{"partID":"2","filename":"견적서.pdf"}]}`),
+		relayOverHTTP:  relay,
+	})
+
+	answered := fileToolAnswer(t, service, mailAttachmentDownloadToolName, `{"mailbox":"INBOX","messageUID":"42","partID":"3"}`)
+
+	if !answered.IsError || answered.ErrorCode != "not_found" || len(relay.asked) != 0 {
+		t.Fatalf("answered = %+v after asking %+v", answered, relay.asked)
+	}
+}
+
+func TestMailConnectionStatusSignsInOnlyWhenAsked(t *testing.T) {
+	configured := `{"email":"sample@example.com","fromAddress":"","displayName":"","imapHost":"","imapPort":993,"imapSecurity":"","imapUsername":"","smtpHost":"","smtpPort":587,"smtpSecurity":"","smtpUsername":"","defaultMailbox":"INBOX","sentMailbox":"Sent","isConfigured":true,"hasIMAPPassword":true,"hasSMTPPassword":true}`
+	cases := []struct {
+		name       string
+		account    string
+		input      string
+		testStatus int
+		holds      string
+		asks       int
+	}{
+		{"unasked", configured, `{}`, http.StatusOK, `"isConfigured":true`, 1},
+		{"let in", configured, `{"checkSignIn":true}`, http.StatusOK, `"canSignIn":true`, 2},
+		{"refused", configured, `{"checkSignIn":true}`, http.StatusBadGateway, `"signInFailure":"imap connection failed: login refused"`, 2},
+		{"not connected", strings.Replace(configured, `"isConfigured":true`, `"isConfigured":false`, 1), `{"checkSignIn":true}`, http.StatusOK, `"canSignIn":false`, 1},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			admind := answeringPerCall(func(request *http.Request) (int, string) {
+				if request.URL.Path != "/mail/api/account/test" {
+					return http.StatusOK, testCase.account
+				}
+				if testCase.testStatus != http.StatusOK {
+					return testCase.testStatus, "imap connection failed: login refused"
+				}
+				return http.StatusOK, `{"ok":true}`
+			})
+			service := serviceReaching(t, map[gateBackend]*standingIn{admindOverHTTP: admind})
+
+			answered := fileToolAnswer(t, service, "mail_connection_status", testCase.input)
+
+			expectSucceeded(t, answered)
+			expectResultHolds(t, answered, testCase.holds)
+			if len(admind.asked) != testCase.asks {
+				t.Fatalf("asked = %+v", admind.asked)
+			}
+			if testCase.name == "unasked" && strings.Contains(string(answered.Result), "canSignIn") {
+				t.Fatalf("answered = %s", answered.Result)
+			}
+		})
+	}
+}

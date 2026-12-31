@@ -38,7 +38,7 @@ const refusedByTheHostSchema = z.object({ error: z.literal(hostRefusalOfAToolItL
 
 const directoryChangedCapability = 'directory.changed';
 
-const objectTypesTheCompanyMirrors = new Set(['circle', 'person', 'member_block']);
+const objectTypesTheCompanyMirrors = new Set(['circle', 'person', 'member_block', 'mail_account']);
 
 export function descriptorTheTokenReaches(name: string, member: Pick<CallingMember, 'permission'>): ToolDescriptor {
 	const descriptor = toolReachableBy(name, member.permission);
