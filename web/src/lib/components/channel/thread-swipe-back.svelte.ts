@@ -1,6 +1,8 @@
 import {
+	swipeForegroundShadow,
 	swipeSettleMilliseconds,
 	swipeSettleTransition,
+	underlayOffsetPercent,
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
 
@@ -10,8 +12,6 @@ export type ThreadSwipeBackActions = {
 	leave: () => void;
 	disabled: boolean;
 };
-
-const conversationParallaxPercent = 30;
 
 export class ThreadSwipeBack {
 	threadElement = $state<HTMLElement | null>(null);
@@ -23,14 +23,13 @@ export class ThreadSwipeBack {
 	readonly threadStyle = $derived.by((): string | undefined => {
 		const placement = this.#placement;
 		if (!placement) return undefined;
-		return `transform: translateX(${placement.progress * 100}%); transition: ${this.#transitionOf(placement)}; box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);`;
+		return `transform: translateX(${placement.progress * 100}%); transition: ${this.#transitionOf(placement)}; box-shadow: ${swipeForegroundShadow};`;
 	});
 
 	readonly conversationStyle = $derived.by((): string | undefined => {
 		const placement = this.#placement;
 		if (!placement) return undefined;
-		const offsetPercent = -(1 - placement.progress) * conversationParallaxPercent;
-		return `transform: translateX(${offsetPercent}%); transition: ${this.#transitionOf(placement)};`;
+		return `transform: translateX(${underlayOffsetPercent(placement.progress)}%); transition: ${this.#transitionOf(placement)};`;
 	});
 
 	readonly crumbsStyle = $derived.by((): string | undefined => {

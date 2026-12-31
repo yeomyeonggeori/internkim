@@ -722,7 +722,7 @@ html, body {
     flex: 1;
     padding-inline: 4px;
   }
-	[data-app-shell-scroll] {
+	[data-app-page-frame] {
 		padding-left: var(--app-safe-left);
 		padding-right: var(--app-safe-right);
 	}
@@ -928,19 +928,19 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     padding-top: var(--app-safe-top);
   }
 
-  [data-app-shell-scroll] {
+  [data-app-page-frame] {
     --app-safe-top: var(--app-page-top);
   }
 
-  [data-app-shell-scroll][data-more-page] [data-page-header] {
+  [data-app-page-frame][data-more-page] [data-page-header] {
     padding-left: 2.75rem;
   }
 
-  [data-app-shell-scroll][data-more-page] [data-page-header='inset'] {
+  [data-app-page-frame][data-more-page] [data-page-header='inset'] {
     padding-left: 3.5rem;
   }
 
-  [data-app-shell-scroll][data-more-page]:not(:has([data-page-header])) {
+  [data-app-page-frame][data-more-page]:not(:has([data-page-header])) {
     --app-safe-top: calc(var(--app-page-top) + 3.5rem);
   }
 }
@@ -968,13 +968,13 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
 }
 
 @media (max-width: 639px) {
-  [data-app-shell-scroll],
-  :is([data-app-shell-scroll], [data-scrolls-under-status-bar]) :is([data-page-bar], [data-page-scroll]:not([data-page-scroll='bottom'])) {
+  [data-app-page-frame],
+  :is([data-app-page-frame], [data-scrolls-under-status-bar]) :is([data-page-bar], [data-page-scroll]:not([data-page-scroll='bottom'])) {
     padding-top: var(--app-safe-top);
   }
 
-  [data-app-shell-scroll],
-  [data-app-shell-scroll] [data-page-scroll] {
+  [data-app-page-frame],
+  [data-app-page-frame] [data-page-scroll] {
     padding-bottom: var(--app-content-bottom-inset);
   }
 
@@ -982,13 +982,13 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
     padding-bottom: var(--app-safe-bottom);
   }
 
-  [data-app-shell-scroll]:has([data-page-bar], [data-page-scroll]),
-  [data-app-shell-scroll] [data-page-bar] ~ [data-page-scroll]:not([data-page-scroll='bottom']),
-  [data-app-shell-scroll] [data-page-bar] ~ * [data-page-scroll]:not([data-page-scroll='bottom']) {
+  [data-app-page-frame]:has([data-page-bar], [data-page-scroll]),
+  [data-app-page-frame] [data-page-bar] ~ [data-page-scroll]:not([data-page-scroll='bottom']),
+  [data-app-page-frame] [data-page-bar] ~ * [data-page-scroll]:not([data-page-scroll='bottom']) {
     padding-top: 0;
   }
 
-  [data-app-shell-scroll]:has([data-page-scroll]) {
+  [data-app-page-frame]:has([data-page-scroll]) {
     padding-bottom: 0;
   }
 }

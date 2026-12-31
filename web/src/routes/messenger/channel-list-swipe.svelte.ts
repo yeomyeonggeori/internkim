@@ -1,6 +1,8 @@
 import {
+	swipeForegroundShadow,
 	swipeSettleMilliseconds,
 	swipeSettleTransition,
+	underlayOffsetPercent,
 	type FollowFingerSwipeOptions
 } from '$lib/components/follow-finger-swipe';
 import { blurTypingElement } from '$lib/components/channel/keyboard-dismissal';
@@ -11,8 +13,6 @@ export type ChannelListSwipeActions = {
 	leave: () => void;
 	disabled: boolean;
 };
-
-const listParallaxPercent = 30;
 
 export class ChannelListSwipe {
 	containerElement = $state<HTMLElement | null>(null);
@@ -25,15 +25,14 @@ export class ChannelListSwipe {
 		const placement = this.#placement;
 		if (!placement) return undefined;
 		const transition = placement.isSettling ? swipeSettleTransition : 'none';
-		return `transform: translateX(${placement.progress * 100}%); transition: ${transition}; box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);`;
+		return `transform: translateX(${placement.progress * 100}%); transition: ${transition}; box-shadow: ${swipeForegroundShadow};`;
 	});
 
 	readonly listStyle = $derived.by((): string | undefined => {
 		const placement = this.#placement;
 		if (!placement) return undefined;
 		const transition = placement.isSettling ? swipeSettleTransition : 'none';
-		const offsetPercent = -(1 - placement.progress) * listParallaxPercent;
-		return `transform: translateX(${offsetPercent}%); transition: ${transition};`;
+		return `transform: translateX(${underlayOffsetPercent(placement.progress)}%); transition: ${transition};`;
 	});
 
 	swipeOptions(actions: ChannelListSwipeActions): FollowFingerSwipeOptions {

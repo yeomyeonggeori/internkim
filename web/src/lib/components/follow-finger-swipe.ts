@@ -5,6 +5,13 @@ export const swipeSettleMilliseconds = 250;
 export const swipeSettleTiming = `${swipeSettleMilliseconds}ms cubic-bezier(0.2, 0.8, 0.2, 1)`;
 export const swipeSettleTransition = `transform ${swipeSettleTiming}`;
 export const swipeSettleFade = `opacity ${swipeSettleTiming}`;
+export const swipeForegroundShadow = '-8px 0 24px rgb(0 0 0 / 0.12)';
+
+const underlayParallaxPercent = 30;
+
+export function underlayOffsetPercent(progress: number): number {
+	return -(1 - progress) * underlayParallaxPercent;
+}
 
 const commitProgress = 0.5;
 const flickPixelsPerMillisecond = 0.4;
