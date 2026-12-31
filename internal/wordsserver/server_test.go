@@ -140,36 +140,55 @@ func TestQuestionsAreAnsweredOneAtATimeByOneLoadedModel(t *testing.T) {
 	}
 }
 
-func TestTheModelLeavesMemoryOnceNobodyAsksAndComesBackWhenSomebodyDoes(t *testing.T) {
-	engine := &scriptedEngine{complete: echo}
-	server, opened := serverOver(engine)
-	server.UnloadedAfter = 10 * time.Millisecond
+func reasonToStartOver(server *Server, patience time.Duration) string {
+	select {
+	case reason := <-server.Spent():
+		return reason
+	case <-time.After(patience):
+		return ""
+	}
+}
+
+func TestTheProcessIsSpentOnceNobodyAsksAndTakesNoMoreQuestions(t *testing.T) {
+	server, opened := serverOver(&scriptedEngine{complete: echo})
+	server.IdleAfter = 10 * time.Millisecond
 
 	ask(server, hello)
-	for deadline := time.Now().Add(5 * time.Second); engine.closed.Load() == 0; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the model stayed in memory")
-		}
-	}
 
-	if code := ask(server, hello).Code; code != http.StatusOK || opened.Load() != 2 {
+	if reasonToStartOver(server, 5*time.Second) == "" {
+		t.Fatal("the model stayed in memory")
+	}
+	if code := ask(server, hello).Code; code != http.StatusServiceUnavailable || opened.Load() != 1 {
 		t.Fatalf("answered %d after loading %d times", code, opened.Load())
 	}
 }
 
-func TestAModelThatFailedIsLoadedAgainAndOneThatRefusedAQuestionIsKept(t *testing.T) {
+func TestAQuestionKeepsTheProcessFromBeingSpent(t *testing.T) {
+	server, _ := serverOver(&scriptedEngine{complete: echo})
+	server.IdleAfter = 200 * time.Millisecond
+
+	for range 5 {
+		ask(server, hello)
+		if reason := reasonToStartOver(server, 60*time.Millisecond); reason != "" {
+			t.Fatalf("started over between two questions: %s", reason)
+		}
+	}
+}
+
+func TestALostEngineSpendsTheProcessAndARefusedQuestionDoesNot(t *testing.T) {
 	for name, scene := range map[string]struct {
 		failure error
 		code    int
-		closed  int32
+		isSpent bool
 	}{
-		"the GPU was lost":         {errors.New("device lost"), http.StatusInternalServerError, 1},
-		"the question is too long": {fmt.Errorf("%w: too long", litertlm.ErrInputRefused), http.StatusBadRequest, 0},
+		"the GPU was lost":         {errors.New("device lost"), http.StatusInternalServerError, true},
+		"the question is too long": {fmt.Errorf("%w: too long", litertlm.ErrInputRefused), http.StatusBadRequest, false},
 	} {
 		engine := &scriptedEngine{complete: func(Request) (Completion, error) { return Completion{}, scene.failure }}
 		server, _ := serverOver(engine)
-		if code := ask(server, hello).Code; code != scene.code || engine.closed.Load() != scene.closed {
-			t.Errorf("%s: answered %d and closed the model %d times", name, code, engine.closed.Load())
+		code := ask(server, hello).Code
+		if isSpent := reasonToStartOver(server, 20*time.Millisecond) != ""; code != scene.code || isSpent != scene.isSpent {
+			t.Errorf("%s: answered %d and spent %v", name, code, isSpent)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -8,35 +9,34 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/companyhost"
-	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 	"github.com/yeomyeonggeori/internkim/internal/wordsserver"
 )
+
+const longestGoodbye = 10 * time.Second
 
 func main() {
 	listenAddress := flag.String("listen", "", "loopback address to answer on")
 	storePath := flag.String("store", "", "directory the model is downloaded into once somebody needs it")
-	version := flag.String("version", companyhost.PackageVersion, "the host version whose model this keeps")
 	configuration := wordsserver.LiteRTConfiguration{ProcessorCores: runtime.NumCPU()}
+	flag.StringVar(&configuration.Version, "version", companyhost.PackageVersion, "the host version whose model this keeps")
 	flag.StringVar(&configuration.LibraryPath, "library", "", "the LiteRT-LM library to answer with")
 	flag.StringVar(&configuration.CachePath, "cache", "", "directory where LiteRT-LM keeps what it compiled for this computer")
 	flag.Parse()
 	log.SetFlags(0)
-	if *storePath == "" || *version == "" {
+	if *storePath == "" || configuration.Version == "" {
 		fmt.Fprintln(os.Stderr, "The words server keeps its model in the directory -store names, for the host version -version names.")
 		os.Exit(2)
 	}
-	if errorValue := serve(*listenAddress, wordsserver.NewKeptModel(*storePath, *version), configuration); errorValue != nil {
+	if errorValue := serve(*listenAddress, wordsserver.NewKeptModel(*storePath, configuration.Version), configuration); errorValue != nil {
 		fmt.Fprintln(os.Stderr, "The words server stopped: "+errorValue.Error())
 		os.Exit(1)
 	}
 }
 
 func serve(listenAddress string, model *wordsserver.KeptModel, configuration wordsserver.LiteRTConfiguration) error {
-	if errorValue := litertlm.EmptyDirectory(configuration.CachePath); errorValue != nil {
-		return errorValue
-	}
 	open, errorValue := wordsserver.LiteRTOpener(configuration)
 	if errorValue != nil {
 		return errorValue
@@ -49,8 +49,14 @@ func serve(listenAddress string, model *wordsserver.KeptModel, configuration wor
 		return wordsserver.OpenUsable(open, modelPath, log.Printf)
 	}, wordsserver.HasRoomAccordingTo("/proc/meminfo"))
 	answering := make(chan error, 1)
-	go func() { answering <- http.Serve(listener, server.Handler()) }()
+	door := &http.Server{Handler: server.Handler()}
+	go func() { answering <- door.Serve(listener) }()
 	select {
+	case reason := <-server.Spent():
+		log.Printf("starting over: %s", reason)
+		finishing, stopWaiting := context.WithTimeout(context.Background(), longestGoodbye)
+		defer stopWaiting()
+		return door.Shutdown(finishing)
 	case errorValue := <-answering:
 		return errorValue
 	case errorValue := <-model.Stopped():

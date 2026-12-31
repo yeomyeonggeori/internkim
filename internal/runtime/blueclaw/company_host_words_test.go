@@ -14,6 +14,9 @@ func TestTheWordsServerRunsAsItsOwnAccountWithoutTheCompanysSecrets(t *testing.T
 		if !isDeclared || service.Account != WordsUserName {
 			t.Fatalf("%s is declared %v and runs as %q", WordsServiceName, isDeclared, service.Account)
 		}
+		if !service.RestartsEvenOnACleanExit {
+			t.Error("the words server ends itself to give its memory back, and nothing would start it again")
+		}
 		wanted := []string{
 			layout.BinaryPath("internkim-words"),
 			"-listen", "127.0.0.1:18097",

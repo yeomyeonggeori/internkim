@@ -24,6 +24,7 @@ const longestConversationTokens = 8192
 type LiteRTConfiguration struct {
 	LibraryPath    string
 	CachePath      string
+	Version        string
 	ProcessorCores int
 }
 
@@ -35,7 +36,11 @@ func LiteRTOpener(configuration LiteRTConfiguration) (Opener, error) {
 	}
 	library.Library = loaded
 	return func(modelPath string, accelerator litertlm.Accelerator) (Engine, error) {
-		return library.open(configuration, modelPath, accelerator)
+		compiledPath, errorValue := CompiledFor(configuration.CachePath, configuration.Version, modelPath)
+		if errorValue != nil {
+			return nil, errorValue
+		}
+		return library.open(modelPath, compiledPath, configuration.ProcessorCores, accelerator)
 	}, nil
 }
 
@@ -125,7 +130,7 @@ func (library *liteRT) functionsByName() map[string]any {
 	}
 }
 
-func (library *liteRT) open(configuration LiteRTConfiguration, modelPath string, accelerator litertlm.Accelerator) (Engine, error) {
+func (library *liteRT) open(modelPath string, compiledPath string, processorCores int, accelerator litertlm.Accelerator) (Engine, error) {
 	defer library.KeepErrorsOnThisThread()()
 	var settings uintptr
 	if errorValue := library.Check(library.createSettings(modelPath, string(accelerator), 0, 0, &settings)); errorValue != nil {
@@ -134,8 +139,8 @@ func (library *liteRT) open(configuration LiteRTConfiguration, modelPath string,
 	defer library.deleteSettings(settings)
 	if errorValue := errors.Join(
 		library.Check(library.setLongest(settings, longestConversationTokens)),
-		library.Check(library.setThreads(settings, int32(max(1, configuration.ProcessorCores/2)))),
-		library.Check(library.setCachePath(settings, configuration.CachePath)),
+		library.Check(library.setThreads(settings, int32(max(1, processorCores/2)))),
+		library.Check(library.setCachePath(settings, compiledPath)),
 		library.Check(library.countTokens(settings)),
 		library.speculate(settings),
 	); errorValue != nil {
