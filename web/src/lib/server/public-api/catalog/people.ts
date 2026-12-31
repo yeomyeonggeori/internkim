@@ -87,7 +87,6 @@ export const personListResultSchema = z.strictObject({
 const personUpdateObjectSchema = z.strictObject({
   personHint: personHintSchema,
   name: z.string().max(256).describe('The name every screen and every mention shows for them.').optional(),
-  isAdmin: z.boolean().describe('Whether they administer the company. Only an administrator may raise or lower this.').optional(),
   kind: z.enum(MemberKind).describe("What the account stands for: 'human' for somebody who works here, 'other' for anything else such as a test account. Only a human is counted in the headcount or drawn on the organization chart. Only an administrator changes this.").optional(),
   jobTitle: z.string().max(256).describe("Their job title, e.g. 'editor in chief'. An empty string clears it.").optional(),
   teamHint: teamMembershipHintSchema.optional(),
@@ -105,6 +104,13 @@ export const personUpdateInputSchema = personUpdateObjectSchema
   .meta({ minProperties: 2 });
 
 export const personUpdateInputIntentSchema = personUpdateObjectSchema.omit({ personHint: true });
+
+export const personAdministratorUpdateInputSchema = z.strictObject({
+  personHint: personHintSchema,
+  isAdmin: z.boolean().describe('true to make them an administrator, false to take it away.'),
+});
+
+export const personAdministratorUpdateInputIntentSchema = personAdministratorUpdateInputSchema.omit({ personHint: true }).partial();
 
 export const personTimeZoneUpdateInputSchema = z.strictObject({
   timeZone: z.string().trim().min(1).max(64).describe('The IANA name of the zone, such as Asia/Seoul, exactly as the device reports it. A name the database does not know is refused.'),
@@ -245,8 +251,8 @@ export const peopleToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_task',
     policyResource: 'tool:person_update',
-    description: "Change what the company directory holds about one person: their name, their job title, their organization, who they report to, their phone number, the day they started, their last day, whether they administer the company, whether they still work here, and whether the account is a person at all. Only the fields the call names change. A person may correct their own phone number and start date; every other field, and anybody else's, is an administrator's. Ask the requester first before raising or lowering administrator rights or marking somebody departed; both are wide changes somebody has to mean.",
-    version: '2',
+    description: "Change what the company directory holds about one person: their name, their job title, their organization, who they report to, their phone number, the day they started, their last day, whether they still work here, and whether the account is a person at all. Only the fields the call names change. A person may correct their own phone number and start date; every other field, and anybody else's, is an administrator's. Ask the requester first before marking somebody departed, a wide change somebody has to mean. Who administers the company is person_administrator_update.",
+    version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: personUpdateInputSchema,
     inputIntentSchema: personUpdateInputIntentSchema,
@@ -260,6 +266,28 @@ export const peopleToolDefinitions: CapabilityToolDefinition[] = [
       }],
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    name: 'person_administrator_update',
+    namespace: 'person',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'workspace_task',
+    policyResource: 'tool:person_administrator_update',
+    description: 'Make one person an administrator of the company, or take it away. An administrator reads and changes everything the company holds, its people and its billing included. Only an administrator may.',
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    inputSchema: personAdministratorUpdateInputSchema,
+    inputIntentSchema: personAdministratorUpdateInputIntentSchema,
+    result: {
+      schema: directoryPersonSchema,
+      effects: [{
+        objectType: 'person',
+        effect: ResourceMutationEffect.Updated,
+        resultField: 'personID',
+        effectIdentity: ResourceEffectIdentity.ID,
+      }],
+    },
+    sideEffect: CapabilitySideEffect.Destructive,
   },
   {
     name: 'person_invite',

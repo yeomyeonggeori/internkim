@@ -76,7 +76,7 @@ async function named(box: ClaimedBox, hostName: string): Promise<void> {
 
 async function calledBy(caller: Caller, name: string, input: Record<string, unknown>) {
 	const place = { environment: environment, appAddress: 'https://intern.example.test' };
-	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'delete', tokenName: 'laptop' };
+	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'delete', tokenName: 'laptop', isAgentSession: false };
 	return heldToTheContract(
 		name,
 		await runToolOverTheRecord(

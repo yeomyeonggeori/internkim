@@ -147,10 +147,11 @@ routes that claim a box, invite or remove members, and choose a connected app's
 rung refuse both an app's token and an `ik_` token: only the person's own
 session reaches them. The tools for the same acts are held to the token's rung
 instead. `person_invite` takes a write token for an ordinary colleague. Making
-somebody an administrator takes the delete rung, whether `person_update` raises
-them or `person_invite` brings back somebody who was one. `person_withdraw`,
-`person_password_reset`, `person_message_delete` and `host_computer_delete` are
-destructive, so they take the delete rung, and an administrator. What the
+somebody an administrator takes the delete rung, whether
+`person_administrator_update` raises them or `person_invite` brings back somebody
+who was one. `person_withdraw`, `person_password_reset`, `person_message_delete`
+and `host_computer_delete` are destructive, so they take the delete rung, and an
+administrator. What the
 connection file is for is in the [Quickstart](/quickstart), and the install runs
 on that computer, so nothing here performs it.
 

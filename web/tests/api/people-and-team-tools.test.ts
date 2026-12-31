@@ -10,7 +10,7 @@ mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
 }));
 
-const { runToolOverTheRecord } = await import('../../src/lib/server/public-api/record');
+const { runToolOverTheRecord, previewToolOverTheRecord } = await import('../../src/lib/server/public-api/record');
 
 const networkHookTimeout = 60_000;
 const client = controlPlane({ projectURL, serviceRoleKey });
@@ -63,8 +63,8 @@ async function asAdmin(name: string, input: Record<string, unknown> = {}) {
 	return heldToTheContract(name, await runToolOverTheRecord(admin, client, adminID, name, input, now, leavesTaskLabelsUndecided));
 }
 
-async function asAdminHolding(permission: PublicAPIPermission, name: string, input: Record<string, unknown>) {
-	const bearer = { accessToken: '', permission, tokenName: 'laptop' };
+async function asAdminHolding(permission: PublicAPIPermission, name: string, input: Record<string, unknown>, isAgentSession = false) {
+	const bearer = { accessToken: '', permission, tokenName: isAgentSession ? '' : 'laptop', isAgentSession };
 	return heldToTheContract(
 		name,
 		await runToolOverTheRecord(admin, client, adminID, name, input, now, leavesTaskLabelsUndecided, [], undefined, undefined, undefined, undefined, bearer)
@@ -235,25 +235,35 @@ describe('a directory entry written through the two homes it lives in', () => {
 	}, networkHookTimeout);
 
 	test('refuses somebody raising themselves to administer the company', async () => {
-		const refusal = refusalOf(await asSample('person_update', { personHint: sampleID, isAdmin: true }));
-		expect(refusal.status).toBe(403);
-		expect(refusal.error).toContain('isAdmin');
+		const refusal = refusalOf(await asSample('person_administrator_update', { personHint: sampleID, isAdmin: true }));
+		expect(refusal).toMatchObject({ status: 403, errorCode: 'administrator_only' });
+		expect(await administrates(sampleID)).toBe(false);
 	}, networkHookTimeout);
 
-	test('lets a token make an administrator only when it may delete', async () => {
+	test('makes an administrator and takes it away, and changes nothing else about them', async () => {
 		const raisedID = await addMember(client, companyID, `${slug}-raised@example.test`);
-		const raising = { personHint: raisedID, isAdmin: true };
+		await asAdmin('person_update', { personHint: raisedID, jobTitle: '편집장' });
 
-		for (const permission of ['read', 'write'] as const) {
-			const refusal = refusalOf(await asAdminHolding(permission, 'person_update', raising));
-			expect(refusal).toMatchObject({ status: 403, errorCode: 'administrator_needs_delete' });
-		}
-		expect(refusalOf(await asAdmin('person_update', raising)).errorCode).toBe('administrator_needs_delete');
+		expect(resultOf(await asAdmin('person_administrator_update', { personHint: raisedID, isAdmin: true }))).toMatchObject({ isAdmin: true, jobTitle: '편집장' });
+		expect(await administrates(raisedID)).toBe(true);
+
+		expect(resultOf(await asAdmin('person_administrator_update', { personHint: raisedID, isAdmin: false })).isAdmin).toBe(false);
 		expect(await administrates(raisedID)).toBe(false);
+	}, networkHookTimeout);
 
-		expect(resultOf(await asAdminHolding('delete', 'person_update', raising)).isAdmin).toBe(true);
-		expect(resultOf(await asAdminHolding('write', 'person_update', { ...raising, jobTitle: '편집장' })).isAdmin).toBe(true);
-		expect(resultOf(await asAdminHolding('write', 'person_update', { personHint: raisedID, isAdmin: false })).isAdmin).toBe(false);
+	test('shows who the requester is asked to approve before anybody becomes an administrator', async () => {
+		const previewed = await previewToolOverTheRecord(admin, client, adminID, 'person_administrator_update', { personHint: '이샘플', isAdmin: true }, now);
+		expect(previewed).toMatchObject({
+			status: 200,
+			body: { target: { inputField: 'personHint', id: sampleID, title: `이샘플 <${slug}-sample@example.test>` } }
+		});
+		expect(await administrates(sampleID)).toBe(false);
+	}, networkHookTimeout);
+
+	test('does not make an administrator among the other changes to a person', async () => {
+		const refusal = refusalOf(await asAdmin('person_update', { personHint: sampleID, isAdmin: true }));
+		expect(refusal.status).toBe(400);
+		expect(await administrates(sampleID)).toBe(false);
 	}, networkHookTimeout);
 
 	test('asks which person when a name reaches more than one', async () => {
@@ -432,7 +442,7 @@ describe('withdrawing somebody through the same function as the members page', (
 		expect((listed.people as { personID: string }[]).map((person) => person.personID)).toEqual([returningID]);
 	}, networkHookTimeout);
 
-	test('brings an administrator back only for a token that may delete', async () => {
+	test('brings an administrator back only for a token that may delete, and never for the agent', async () => {
 		const address = `${slug}-returning-admin@example.test`;
 		const returningID = await addMember(client, companyID, address, { isAdmin: true });
 		await client.from('member').update({ name: '이예시', status: 'withdrawn' }).eq('id', returningID);
@@ -441,6 +451,10 @@ describe('withdrawing somebody through the same function as the members page', (
 		expect(refusalOf(await asAdminHolding('write', 'person_invite', inviting))).toMatchObject({
 			status: 403,
 			errorCode: 'administrator_needs_delete'
+		});
+		expect(refusalOf(await asAdminHolding('delete', 'person_invite', inviting, true))).toMatchObject({
+			status: 403,
+			errorCode: 'administrator_brought_back_in_the_app'
 		});
 		const { data: refused } = await client.from('member').select('status').eq('id', returningID).single();
 		expect(refused!.status).toBe('withdrawn');

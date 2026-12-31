@@ -2103,6 +2103,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"personID":"person-1"`)
 			},
 		},
+		"person_administrator_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_administrator_update","result":{"personID":"person-1","name":"이샘플","email":"member@example.com","isAdmin":true,"employmentStatus":"active"}}`)},
+			input:   `{"personHint":"member@example.com","isAdmin":true}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"isAdmin":true`)
+			},
+		},
 		"person_time_zone_update": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_time_zone_update","result":{"personID":"person-1","timeZone":"America/New_York"}}`)},

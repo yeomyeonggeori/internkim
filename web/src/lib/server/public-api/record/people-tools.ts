@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { personInviteInputSchema, personListInputSchema, personUpdateInputSchema } from '../catalog/people';
+import type { personAdministratorUpdateInputSchema, personInviteInputSchema, personListInputSchema, personUpdateInputSchema } from '../catalog/people';
 import { WriteNotReadBack } from './tasks';
 import {
 	addMember,
@@ -35,6 +35,8 @@ import { InputRefused, AccessRefused, RecordAlreadyHolds, refusalOfPostgresError
 
 export type PersonUpdateInput = z.infer<typeof personUpdateInputSchema>;
 
+export type PersonAdministratorUpdateInput = z.infer<typeof personAdministratorUpdateInputSchema>;
+
 export type PersonInviteInput = z.infer<typeof personInviteInputSchema>;
 
 export type PersonUpdateHomes = {
@@ -48,7 +50,6 @@ export function homesOfPersonUpdate(
 ): PersonUpdateHomes {
 	const account: Record<string, string | boolean> = {};
 	if (input.name !== undefined) account.name = input.name;
-	if (input.isAdmin !== undefined) account.isAdmin = input.isAdmin;
 	if (input.kind !== undefined) account.kind = input.kind;
 
 	const organization: Record<string, string> = {};
@@ -134,16 +135,18 @@ function personInTeams(teamIDs: Set<string> | undefined): (person: RecordPerson)
 	return (person) => teamIDs.has(person.teamID);
 }
 
-function makesAnAdministrator(person: RecordPerson, input: PersonUpdateInput): boolean {
-	if (input.isAdmin === true && !person.isAdmin) return true;
+function bringsAnAdministratorBack(person: RecordPerson, input: PersonUpdateInput): boolean {
 	const isBroughtBack =
 		input.employmentStatus === WorkspaceEmploymentStatus.Active && person.employmentStatus !== WorkspaceEmploymentStatus.Active;
-	return isBroughtBack && person.isAdmin && input.isAdmin !== false;
+	return isBroughtBack && person.isAdmin;
 }
 
-function refuseUnlessTheCallerRaisesAdministrators(bearer: ToolBearer | undefined): void {
+function refuseUnlessTheCallerBringsAdministratorsBack(bearer: ToolBearer | undefined): void {
+	if (bearer?.isAgentSession) {
+		throw new AccessRefused('they administered the company and would again, so the requester invites them in the app', 'administrator_brought_back_in_the_app');
+	}
 	if (bearer && reachesPermission(bearer.permission, 'delete')) return;
-	throw new AccessRefused('this token may not make anybody an administrator, which takes one that may delete', 'administrator_needs_delete');
+	throw new AccessRefused('they administered the company and would again, which takes a token that may delete', 'administrator_needs_delete');
 }
 
 export async function personUpdate(
@@ -154,9 +157,9 @@ export async function personUpdate(
 	if (!input.personHint?.trim()) throw new InputRefused('a directory change names the person it changes');
 
 	const person = personOfHint(context.people, input.personHint);
-	if (makesAnAdministrator(person, input)) {
-		refuseUnlessTheRequesterAdministers(context, 'sets isAdmin or brings an administrator back');
-		refuseUnlessTheCallerRaisesAdministrators(bearer);
+	if (bringsAnAdministratorBack(person, input)) {
+		refuseUnlessTheRequesterAdministers(context, 'brings an administrator back');
+		refuseUnlessTheCallerBringsAdministratorsBack(bearer);
 	}
 	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	const homes = homesOfPersonUpdate(input, {
@@ -178,6 +181,22 @@ export async function personUpdate(
 	if (error) throw refusalOfPostgresError(error);
 	if (input.employmentStatus !== undefined) await settleSignInOfMember(context.accountDirectory, person.personID);
 
+	return answeredPerson(await personWrittenBack(context, person.personID), context.people, teams, context.locale);
+}
+
+export async function personAdministratorUpdate(
+	context: RecordContext,
+	{ personHint, isAdmin }: PersonAdministratorUpdateInput
+): Promise<DirectoryPerson> {
+	refuseUnlessTheRequesterAdministers(context, 'changes who administers the company');
+	const person = personOfHint(context.people, personHint);
+	const { error } = await context.caller.rpc('person_set', {
+		target_member: person.personID,
+		account_changes: { isAdmin },
+		organization_changes: {}
+	});
+	if (error) throw refusalOfPostgresError(error);
+	const teams = context.teams ?? (await teamsOfCompany(context.caller));
 	return answeredPerson(await personWrittenBack(context, person.personID), context.people, teams, context.locale);
 }
 
@@ -218,7 +237,7 @@ export async function personInvite(
 	refuseUnlessTheRequesterAdministers(context, 'invites people');
 
 	const personID = await personAddedAt(context, email, name);
-	if ((await personWrittenBack(context, personID)).isAdmin) refuseUnlessTheCallerRaisesAdministrators(bearer);
+	if ((await personWrittenBack(context, personID)).isAdmin) refuseUnlessTheCallerBringsAdministratorsBack(bearer);
 	const invitation = await invitationOf(context, personID);
 	await writeTheOrganizationHomeOfANewPerson(context, personID, input);
 

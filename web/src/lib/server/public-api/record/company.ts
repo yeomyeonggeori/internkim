@@ -64,6 +64,7 @@ export type ToolBearer = {
 	accessToken: string;
 	permission: PublicAPIPermission;
 	tokenName: string;
+	isAgentSession: boolean;
 };
 
 export type PeopleRead = 'everyone' | 'requester' | 'nobody' | { personIDs: string[] };

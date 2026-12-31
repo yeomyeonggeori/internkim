@@ -60,7 +60,7 @@ afterAll(async () => {
 
 async function calledBy(caller: Caller, name: string, input: Record<string, unknown>, bearerOf: Partial<ToolBearer> = {}) {
 	const place = { environment: environment, appAddress: 'https://intern.example.test' };
-	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'delete', tokenName: '', ...bearerOf };
+	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'delete', tokenName: '', isAgentSession: false, ...bearerOf };
 	return heldToTheContract(
 		name,
 		await runToolOverTheRecord(

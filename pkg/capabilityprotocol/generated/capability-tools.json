@@ -12684,7 +12684,7 @@
         "state": "ok"
       },
       "canonicalName": "person_update",
-      "description": "Change what the company directory holds about one person: their name, their job title, their organization, who they report to, their phone number, the day they started, their last day, whether they administer the company, whether they still work here, and whether the account is a person at all. Only the fields the call names change. A person may correct their own phone number and start date; every other field, and anybody else's, is an administrator's. Ask the requester first before raising or lowering administrator rights or marking somebody departed; both are wide changes somebody has to mean.",
+      "description": "Change what the company directory holds about one person: their name, their job title, their organization, who they report to, their phone number, the day they started, their last day, whether they still work here, and whether the account is a person at all. Only the fields the call names change. A person may correct their own phone number and start date; every other field, and anybody else's, is an administrator's. Ask the requester first before marking somebody departed, a wide change somebody has to mean. Who administers the company is person_administrator_update.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -12712,10 +12712,6 @@
             "description": "The day they started, in YYYY-MM-DD format. An empty string clears it.",
             "maxLength": 32,
             "type": "string"
-          },
-          "isAdmin": {
-            "description": "Whether they administer the company. Only an administrator may raise or lower this.",
-            "type": "boolean"
           },
           "jobTitle": {
             "description": "Their job title, e.g. 'editor in chief'. An empty string clears it.",
@@ -12775,10 +12771,6 @@
             "description": "The day they started, in YYYY-MM-DD format. An empty string clears it.",
             "maxLength": 32,
             "type": "string"
-          },
-          "isAdmin": {
-            "description": "Whether they administer the company. Only an administrator may raise or lower this.",
-            "type": "boolean"
           },
           "jobTitle": {
             "description": "Their job title, e.g. 'editor in chief'. An empty string clears it.",
@@ -12983,7 +12975,214 @@
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
       "timeoutSecond": 300,
-      "version": "2",
+      "version": "3",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_administrator_update",
+      "description": "Make one person an administrator of the company, or take it away. An administrator reads and changes everything the company holds, its people and its billing included. Only an administrator may.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isAdmin": {
+            "description": "true to make them an administrator, false to take it away.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "isAdmin": {
+            "description": "true to make them an administrator, false to take it away.",
+            "type": "boolean"
+          },
+          "personHint": {
+            "description": "The person to act on: name or job title without honorific or particle, email, @handle, or the personID a tool result showed. A name only one colleague carries resolves; a name several carry fails with the candidates to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "personHint",
+          "isAdmin"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_administrator_update",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "person_administrator_update",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "departureDate": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "employmentStatus": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "hireDate": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "jobTitle": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "human",
+              "other"
+            ],
+            "type": "string"
+          },
+          "mention": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personID": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "supervisorID": {
+            "type": "string"
+          },
+          "supervisorName": {
+            "type": "string"
+          },
+          "teamID": {
+            "type": "string"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personID",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_administrator_update",
+      "privacyClass": "workspace_task",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "person",
+            "resultField": "personID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "departureDate": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "employmentStatus": {
+              "type": "string"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "hireDate": {
+              "type": "string"
+            },
+            "isAdmin": {
+              "type": "boolean"
+            },
+            "jobTitle": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "human",
+                "other"
+              ],
+              "type": "string"
+            },
+            "mention": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "personID": {
+              "type": "string"
+            },
+            "phoneNumber": {
+              "type": "string"
+            },
+            "supervisorID": {
+              "type": "string"
+            },
+            "supervisorName": {
+              "type": "string"
+            },
+            "teamID": {
+              "type": "string"
+            },
+            "teamName": {
+              "type": "string"
+            },
+            "timeZone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "personID",
+            "name",
+            "email"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
       "worksOffline": false
     },
     {
