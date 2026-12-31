@@ -740,6 +740,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"status":"approved"`)
 			},
 		},
+		"attendance_work_status_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"attendance_work_status_get","result":{"period":"week","periodStart":"2026-08-24","periodEnd":"2026-08-30","count":1,"totalCount":1,"people":[{"personID":"p1","person":"이샘플","workedMinutes":1080}]}}`)},
+			input:   `{"period":"week"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"workedMinutes":1080`)
+			},
+		},
 		"attendance_list": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"attendance_list","result":{"scope":"person","personID":"p1","personName":"이샘플","from":"2026-08-02","to":"2026-09-01","serverTime":"2026-09-01T00:02:00Z","backdatedAfterMinutes":4320,"count":1,"totalCount":1,"attendance":[{"eventID":"a1","personID":"p1","person":"이샘플","kind":"clock_in","date":"2026-09-01","time":"09:02","occurredAt":"2026-09-01T00:02:00Z","location":"본사","wasCorrected":false,"originalDate":null,"originalTime":null,"originalOccurredAt":null,"reason":null}]}}`)},

@@ -52,6 +52,10 @@ export function displayNameOf(member: { name: string | null; email: string | nul
 	return member.name?.trim() || (member.email ?? '').split('@')[0];
 }
 
+export function requesterIsAdmin(people: RecordPerson[], requesterID: string): boolean {
+	return people.some((person) => person.personID === requesterID && person.isAdmin);
+}
+
 export function mentionOf(displayName: string): string {
 	const named = displayName.trim();
 	return named ? `@${named}` : '';

@@ -95,7 +95,7 @@ async function readableURLOf(caller: SupabaseClient, path: string | null): Promi
 	return data?.signedUrl ?? null;
 }
 
-function teamViewVisibleTo(rules: Record<string, unknown> | null): boolean {
+export function teamViewVisibleTo(rules: Record<string, unknown> | null): boolean {
 	return rules?.teamViewVisibleToAll !== false;
 }
 

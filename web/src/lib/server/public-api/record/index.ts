@@ -106,6 +106,7 @@ import {
 import { taskAdd, taskDelete, taskGet, taskList, taskBoard, taskRelationshipGet, taskPeriod, taskUpdate, taskVocabularySet } from './task-tools';
 import { taskReportGet } from './task-report';
 import { leaveWorkingDaysGet } from './leave-working-days';
+import { attendanceWorkStatusGet } from './work-status';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -128,6 +129,7 @@ import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDe
 import { taskVocabularySetInputSchema } from '../catalog/labels';
 import { taskReportGetInputSchema } from '../catalog/task-report';
 import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
+import { attendanceWorkStatusGetInputSchema } from '../catalog/work-status';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -219,7 +221,7 @@ function thePersonNamedByIDOrEveryone(input: { personHints?: string[]; scope?: s
 	return 'everyone';
 }
 
-function peopleALeaveBalanceReads(input: z.infer<typeof leaveBalanceInputSchema>): PeopleRead {
+function theRequesterOrEveryone(input: { personHints?: string[]; scope?: string }): PeopleRead {
 	return thePersonNamedByIDOrEveryone(input) === 'requester' ? 'requester' : 'everyone';
 }
 
@@ -281,13 +283,14 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	team_delete: recordTool(teamDeleteInputSchema, nobody, (context, input) => teamDelete(context, input), undefined, true),
 	leave_list: recordTool(leaveListInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveList(context, input)),
 	leave_working_days_get: recordTool(leaveWorkingDaysGetInputSchema, nobody, (context, input) => leaveWorkingDaysGet(context, input)),
-	leave_balance: recordTool(leaveBalanceInputSchema, peopleALeaveBalanceReads, (context, input) => leaveBalance(context, input)),
+	leave_balance: recordTool(leaveBalanceInputSchema, theRequesterOrEveryone, (context, input) => leaveBalance(context, input)),
 	leave_request: recordTool(leaveRequestInputSchema, everyone, (context, input, { announceAttendance }) => leaveRequest(context, input, announceAttendance)),
 	leave_update: recordTool(leaveUpdateInputSchema, everyone, (context, input) => leaveUpdate(context, input)),
 	leave_delete: recordTool(leaveDeleteInputSchema, everyone, (context, input) => leaveDelete(context, input)),
 	leave_decide: recordTool(leaveDecideInputSchema, everyone, (context, input) => leaveDecide(context, input)),
 	leave_grant_set: recordTool(leaveGrantSetInputSchema, everyone, (context, input) => leaveGrantSet(context, input)),
 	leave_return_early: recordTool(leaveReturnEarlyInputSchema, nobody, (context, input, { announceAttendance }) => leaveReturnEarly(context, input, announceAttendance)),
+	attendance_work_status_get: recordTool(attendanceWorkStatusGetInputSchema, theRequesterOrEveryone, (context, input) => attendanceWorkStatusGet(context, input)),
 	attendance_list: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, async (context, input) => legacyAttendanceListResultSchema.parse(await attendanceList(context, input))),
 	attendance_changes_page_get: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, (context, input) => attendanceList(context, input)),
 	attendance_current_get: callerTool(attendanceCurrentGetInputSchema, (caller) => currentAttendance(caller)),

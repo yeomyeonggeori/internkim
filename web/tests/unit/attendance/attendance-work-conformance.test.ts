@@ -6,7 +6,7 @@ import {
 	calculateSupabaseEmployeeWorkStatus,
 	type SupabaseWorkStatusAttendance,
 	type SupabaseWorkStatusLeave
-} from '../../../src/lib/attendance/supabase-work-status';
+} from '../../../src/lib/attendance/employee-work-status';
 import { companyTimeInstant, shiftedDay } from '../../../src/lib/attendance/supabase-work-status-range';
 import { scheduleEndTime } from '../../../src/lib/attendance/work-schedule-window';
 

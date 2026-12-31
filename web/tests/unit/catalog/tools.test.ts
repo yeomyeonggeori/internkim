@@ -92,6 +92,7 @@ describe('canonical capability tools', () => {
       'attendance_update',
       'attendance_work_policy_get',
       'attendance_work_policy_set',
+      'attendance_work_status_get',
       'browser_act',
       'browser_handoff',
       'browser_read',

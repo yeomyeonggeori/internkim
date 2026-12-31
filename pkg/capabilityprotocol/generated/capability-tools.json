@@ -6560,6 +6560,564 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "attendance_work_status_get",
+      "description": "Get the attendance work status of the requester or a colleague over a day, a week or a month: hours worked against the company's work hours, what is left, overtime, night work, and the days they were late or left early. Use this instead of adding up attendance_list. A colleague's is refused to anyone but an administrator when the company keeps the team view to administrators.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous attendance_work_status_get result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "date": {
+            "description": "Any day of that period, as YYYY-MM-DD. Omit it for the one today falls in.",
+            "type": "string"
+          },
+          "includeDays": {
+            "description": "true to answer each day of the period too.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum people to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "period": {
+            "description": "How long a stretch to add up. A week runs Monday to Sunday.",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "personHints": {
+            "description": "Whose hours to read, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Omit it for the requester.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "all for everyone in the company, in place of personHints.",
+            "enum": [
+              "self",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "attendance_work_status_get",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "attendance_work_status_get",
+      "namespace": "attendance",
+      "namespaceSummary": "Clock-ins and clock-outs, and the working hours and leave policy they are judged against.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more people match.",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "days": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "isLate": {
+                        "type": "boolean"
+                      },
+                      "isOnLeave": {
+                        "type": "boolean"
+                      },
+                      "isWorkingDay": {
+                        "description": "false on a holiday and on a day of the week the company does not work.",
+                        "type": "boolean"
+                      },
+                      "leaveMinutes": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "leftEarly": {
+                        "type": "boolean"
+                      },
+                      "missedCoreTime": {
+                        "type": "boolean"
+                      },
+                      "needsReview": {
+                        "description": "true when a clock-in or clock-out is missing, or work overlaps leave, so the figures may be short.",
+                        "type": "boolean"
+                      },
+                      "nightMinutes": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "openShiftMinutes": {
+                        "description": "Time since a clock-in of today that has no clock-out yet. workedMinutes does not hold it; the figures below count it.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "overtimeMinutes": {
+                        "description": "What was worked beyond the target.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "remainingMinutes": {
+                        "description": "What is left to reach the target.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "targetMinutes": {
+                        "description": "What the company's work hours ask for, less approved leave. 0 on a day off, a holiday, and under autonomous work.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "workedMinutes": {
+                        "description": "Time between each clock-in and its clock-out, breaks taken out.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "targetMinutes",
+                      "workedMinutes",
+                      "openShiftMinutes",
+                      "leaveMinutes",
+                      "remainingMinutes",
+                      "overtimeMinutes",
+                      "nightMinutes",
+                      "date",
+                      "isWorkingDay",
+                      "isOnLeave",
+                      "isLate",
+                      "leftEarly",
+                      "missedCoreTime",
+                      "needsReview"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "isWorking": {
+                  "description": "true while a clock-in of the period is still open.",
+                  "type": "boolean"
+                },
+                "lateDayCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "leaveMinutes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "leftEarlyDayCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "missedCoreTimeDayCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "needsReviewDayCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "nightMinutes": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "openShiftMinutes": {
+                  "description": "Time since a clock-in of today that has no clock-out yet. workedMinutes does not hold it; the figures below count it.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "overtimeMinutes": {
+                  "description": "What was worked beyond the target.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "person": {
+                  "type": "string"
+                },
+                "personID": {
+                  "type": "string"
+                },
+                "remainingMinutes": {
+                  "description": "What is left to reach the target.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "targetMinutes": {
+                  "description": "What the company's work hours ask for, less approved leave. 0 on a day off, a holiday, and under autonomous work.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "workMode": {
+                  "enum": [
+                    "autonomous",
+                    "flexible",
+                    "fixed"
+                  ],
+                  "type": "string"
+                },
+                "workedMinutes": {
+                  "description": "Time between each clock-in and its clock-out, breaks taken out.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "targetMinutes",
+                "workedMinutes",
+                "openShiftMinutes",
+                "leaveMinutes",
+                "remainingMinutes",
+                "overtimeMinutes",
+                "nightMinutes",
+                "personID",
+                "person",
+                "workMode",
+                "isWorking",
+                "lateDayCount",
+                "leftEarlyDayCount",
+                "missedCoreTimeDayCount",
+                "needsReviewDayCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many people match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "period",
+          "periodStart",
+          "periodEnd",
+          "people",
+          "count",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:attendance_work_status_get",
+      "privacyClass": "workspace_attendance",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more people match.",
+              "type": "string"
+            },
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "date": {
+                          "type": "string"
+                        },
+                        "isLate": {
+                          "type": "boolean"
+                        },
+                        "isOnLeave": {
+                          "type": "boolean"
+                        },
+                        "isWorkingDay": {
+                          "description": "false on a holiday and on a day of the week the company does not work.",
+                          "type": "boolean"
+                        },
+                        "leaveMinutes": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "leftEarly": {
+                          "type": "boolean"
+                        },
+                        "missedCoreTime": {
+                          "type": "boolean"
+                        },
+                        "needsReview": {
+                          "description": "true when a clock-in or clock-out is missing, or work overlaps leave, so the figures may be short.",
+                          "type": "boolean"
+                        },
+                        "nightMinutes": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "openShiftMinutes": {
+                          "description": "Time since a clock-in of today that has no clock-out yet. workedMinutes does not hold it; the figures below count it.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "overtimeMinutes": {
+                          "description": "What was worked beyond the target.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "remainingMinutes": {
+                          "description": "What is left to reach the target.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "targetMinutes": {
+                          "description": "What the company's work hours ask for, less approved leave. 0 on a day off, a holiday, and under autonomous work.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "workedMinutes": {
+                          "description": "Time between each clock-in and its clock-out, breaks taken out.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "targetMinutes",
+                        "workedMinutes",
+                        "openShiftMinutes",
+                        "leaveMinutes",
+                        "remainingMinutes",
+                        "overtimeMinutes",
+                        "nightMinutes",
+                        "date",
+                        "isWorkingDay",
+                        "isOnLeave",
+                        "isLate",
+                        "leftEarly",
+                        "missedCoreTime",
+                        "needsReview"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "isWorking": {
+                    "description": "true while a clock-in of the period is still open.",
+                    "type": "boolean"
+                  },
+                  "lateDayCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "leaveMinutes": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "leftEarlyDayCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "missedCoreTimeDayCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "needsReviewDayCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "nightMinutes": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "openShiftMinutes": {
+                    "description": "Time since a clock-in of today that has no clock-out yet. workedMinutes does not hold it; the figures below count it.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "overtimeMinutes": {
+                    "description": "What was worked beyond the target.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "person": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "type": "string"
+                  },
+                  "remainingMinutes": {
+                    "description": "What is left to reach the target.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "targetMinutes": {
+                    "description": "What the company's work hours ask for, less approved leave. 0 on a day off, a holiday, and under autonomous work.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "workMode": {
+                    "enum": [
+                      "autonomous",
+                      "flexible",
+                      "fixed"
+                    ],
+                    "type": "string"
+                  },
+                  "workedMinutes": {
+                    "description": "Time between each clock-in and its clock-out, breaks taken out.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "targetMinutes",
+                  "workedMinutes",
+                  "openShiftMinutes",
+                  "leaveMinutes",
+                  "remainingMinutes",
+                  "overtimeMinutes",
+                  "nightMinutes",
+                  "personID",
+                  "person",
+                  "workMode",
+                  "isWorking",
+                  "lateDayCount",
+                  "leftEarlyDayCount",
+                  "missedCoreTimeDayCount",
+                  "needsReviewDayCount"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "period": {
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string"
+            },
+            "periodEnd": {
+              "type": "string"
+            },
+            "periodStart": {
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many people match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "period",
+            "periodStart",
+            "periodEnd",
+            "people",
+            "count",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "person_list",
       "description": "Everyone who works here, with their exact name, email and mention, and what the company directory holds about them: their job title, their organization, who they report to, and when they started. Call this when somebody asks who a person is or who works here, and when a person hint was refused with a list of candidates to choose between. Do not call it to turn a fragment into a name before another call: person hints take the fragment as it was written and the server resolves it, so a name given partly or by a given name alone is already enough. requesterID names which of them is asking. A nextCursor in the result means more people match than this page holds: read the next page before concluding that somebody is not here.",
       "estimatedLatency": "low",

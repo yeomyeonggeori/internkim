@@ -3,7 +3,7 @@ import { holidayDatesBetween } from '$lib/attendance/company-holiday-dates';
 import { companyDaysOff, inDateOrder, nationalDaysOff } from '$lib/server/calendar/holidays';
 import { nagerDateProvider } from '$lib/server/national-holidays';
 import { isPlainDay, shiftDay } from '$lib/time';
-import { InputRefused } from '../refusal';
+import { InputRefused, ServiceUnanswered } from '../refusal';
 import type { RecordCompany } from './company';
 
 const nationalHolidays = nagerDateProvider();
@@ -50,7 +50,10 @@ export function periodBetween(from: string, to: string): PeriodOfDays {
 }
 
 export async function holidayDatesOf(company: RecordCompany, period: PeriodOfDays): Promise<Set<string>> {
-	const daysOff = [...(await nationalDaysOffIn(company, period)), ...companyDaysOffIn(company, period)];
+	const { daysOff, missesNationalHolidays } = await daysOffOf(company, period);
+	if (missesNationalHolidays) {
+		throw new ServiceUnanswered('the source of public holidays did not answer', 'public_holidays_unavailable');
+	}
 	return new Set(daysOff.map((day) => day.date));
 }
 

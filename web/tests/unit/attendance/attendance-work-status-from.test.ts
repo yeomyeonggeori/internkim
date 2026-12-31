@@ -4,7 +4,7 @@ import {
 	attendanceWorkStatusFrom,
 	coveredDaysOf,
 	type SupabaseWorkStatusInputs
-} from '../../../src/lib/attendance/supabase-work-status';
+} from '../../../src/lib/attendance/employee-work-status';
 import { attendanceWorkStatusPairFrom } from '../../../src/routes/attendance/attendance-api';
 
 const timeZone = 'Asia/Seoul';

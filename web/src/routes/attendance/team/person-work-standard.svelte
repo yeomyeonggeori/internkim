@@ -4,7 +4,8 @@
 	import { Button } from '$lib/components/ui/button';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { attendanceText } from '../text';
-	import { supabaseWorkStatusInputs, attendanceWorkStatusFrom } from '$lib/attendance/supabase-work-status';
+	import { attendanceWorkStatusFrom } from '$lib/attendance/employee-work-status';
+	import { supabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
 	import { getWorkStatusState } from '../work-status/work-status-state.svelte';
 	import WorkStandardSummary from '../personal/work-standard-summary.svelte';
 	import type { AttendanceSummary } from '../attendance-context.svelte';

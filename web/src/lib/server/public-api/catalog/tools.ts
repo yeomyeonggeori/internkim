@@ -30,6 +30,7 @@ import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
 import { taskReportToolDefinitions } from './task-report';
 import { leaveWorkingDaysToolDefinitions } from './leave-working-days';
+import { attendanceWorkStatusToolDefinitions } from './work-status';
 import {
   taskLabelGetInputSchema,
   taskLabelGetResultSchema,
@@ -2229,6 +2230,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...taskToolDefinitions,
   ...taskReportToolDefinitions,
   ...leaveWorkingDaysToolDefinitions,
+  ...attendanceWorkStatusToolDefinitions,
   ...peopleToolDefinitions,
   ...calendarToolDefinitions,
   ...calendarSubscriptionToolDefinitions,

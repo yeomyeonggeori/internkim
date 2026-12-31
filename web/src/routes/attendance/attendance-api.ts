@@ -1,6 +1,7 @@
 import { addSupabaseAttendanceEvent, correctSupabaseAttendanceEvents, recordSupabaseAttendance, removeSupabaseAttendanceEvent, supabaseAttendanceSummary } from '$lib/attendance/supabase-attendance';
 import type { AttendanceWriteResult } from '$lib/attendance/attendance-write';
-import { attendanceWorkStatusFrom, rangeCovers, supabaseWorkStatusInputs, type SupabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
+import { attendanceWorkStatusFrom, rangeCovers, type SupabaseWorkStatusInputs } from '$lib/attendance/employee-work-status';
+import { supabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
 import type { AttendanceWorkMode } from '$lib/attendance/work-mode';
 import type { AttendanceKind, AttendanceSummary } from './attendance-context.svelte';
 import type { AttendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';

@@ -12,7 +12,7 @@ import {
 	startWritten
 } from './days';
 import { personName } from '$lib/person-name';
-import { personOfHint } from './people';
+import { personOfHint, requesterIsAdmin } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
 import { descendingPositions, pageOf } from './list-page';
 import {
@@ -188,8 +188,7 @@ function answeredBalance(
 }
 
 function mayReadLeaveOf(context: RecordContext, memberID: string): boolean {
-	if (memberID === context.requesterID) return true;
-	return context.people.some((person) => person.personID === context.requesterID && person.isAdmin);
+	return memberID === context.requesterID || requesterIsAdmin(context.people, context.requesterID);
 }
 
 function leavesOf(context: RecordContext, leaves: LeaveRow[], memberID: string): AnsweredLeave[] {
