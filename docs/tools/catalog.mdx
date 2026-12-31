@@ -33,6 +33,11 @@ title, business, type, owner's name and status, ignoring case and spacing.
 Adding the same title for the same owner twice within ten minutes updates the
 first task and answers with it. No second task is made.
 
+`task_report_get` answers the week's report the report tab draws: each person's
+score, and the distance the company completed by day, type and business. A
+size is worth a distance in kilometres, a completed task counts on the day it
+ended, and one with work under it counts only through that work.
+
 ## People [#person]
 
 <ToolCatalog namespace="person" />
@@ -99,6 +104,11 @@ the entitlement follow from that kind, so the agent names the kind and the
 record decides the rest. Only an administrator may call `leave_decide`, and
 approving is what spends the entitlement.
 
+`leave_working_days_get` counts what a leave would consume before anyone files
+it, and says which dates are left out as holidays or days off. `leave_request`
+counts the same way. In `leave_balance`, `reservedDays` is leave still waiting on
+a decision, which `remainingDays` has not taken away yet.
+
 ## Attendance [#attendance]
 
 <ToolCatalog namespace="attendance" />
@@ -110,7 +120,12 @@ and `attendance_remove` functions, running as the calling member. Days are
 `yyyy-mm-dd`, times are 24-hour `HH:MM` or `HH:MM:SS`, and both are read in
 the time zone of the person the record belongs to, which is the company's unless
 they set their own. `attendance_list` covers the last thirty days unless `from` and
-`to` say otherwise. The authenticated web request carries the user's session
+`to` say otherwise. `attendance_work_status_get` adds the hours up against the
+company's work hours for a day, a week or a month, with breaks, holidays and
+approved leave taken out. A colleague's hours follow the setting that shows
+the team view: when the company keeps it to administrators, everybody else
+reads only their own. `attendance_changes_page_get` tells an administrator who
+wrote or moved a record by hand. The authenticated web request carries the user's session
 JWT; a personal `ik_` token is converted server-side to that member's JWT, so
 the database call remains member-scoped and never writes with the service key.
 For an ordinary self clock, omit `personHint`, `date`, and `time` from
@@ -260,6 +275,10 @@ The company's own ledger and settings: registered documents, recorded metrics,
 records, holidays and company information. Documents registered here are the ones
 the [data room](/data-room) files.
 
+`company_holiday_list` lists the days the company added itself. Naming `from` and
+`to` also answers `daysOff`, every day off in that period with the country's
+public holidays, and `missesNationalHolidays` when their source did not answer.
+
 The company picture goes up the way a seal does: `company_image_upload` with
 `image` `picture` answers a place to PUT it, and `company_settings_update`'s
 `profileImage` keeps it, or takes it down when empty.
@@ -282,6 +301,13 @@ Only administrators write them.
 The archive's categories, what its public page shows, and code-protected links
 that read as one circle. [The data room](/data-room) says how filing and
 sharing work.
+
+## Currencies [#currency]
+
+<ToolCatalog namespace="currency" />
+
+The rates are the reference rates central banks publish, read through
+Frankfurter, so `asOf` is a banking day and may be before today.
 
 ## Mail [#mail]
 
