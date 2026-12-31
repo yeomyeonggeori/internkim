@@ -177,6 +177,15 @@ describe('a directory entry written through the two homes it lives in', () => {
 		expect(resultOf(await asAdmin('person_list')).requesterID).toBe(adminID);
 	}, networkHookTimeout);
 
+	test('says whether the requester linked a messenger account, and only the requester', async () => {
+		await client.from('member').update({ messenger: { buzz: `${slug}-key` } }).eq('id', sampleID);
+
+		expect(resultOf(await asSample('person_list', { limit: 1 })).isRequesterOnMessenger).toBe(true);
+		expect(resultOf(await asAdmin('person_list', { limit: 1 })).isRequesterOnMessenger).toBe(false);
+
+		await client.from('member').update({ messenger: {} }).eq('id', sampleID);
+	}, networkHookTimeout);
+
 	test('keeps an account that is not a person out of the headcount, and only an administrator says so', async () => {
 		const countedBefore = resultOf(await asAdmin('company_info_get')).employeeCount;
 		const refusal = refusalOf(await asSample('person_update', { personHint: sampleID, kind: 'other' }));

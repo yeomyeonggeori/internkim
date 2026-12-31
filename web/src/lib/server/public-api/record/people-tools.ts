@@ -108,6 +108,7 @@ export async function personList(context: RecordContext, input: PersonListInput 
 	const { items, totalCount, nextCursor } = pageOf('person_list', matching, peopleByName, input);
 	return {
 		requesterID: context.requesterID,
+		isRequesterOnMessenger: context.people.some((person) => person.personID === context.requesterID && person.hasMessengerAccount),
 		count: items.length,
 		totalCount,
 		people: items.map((person) => answeredPerson(person, context.people, teams, context.locale)),

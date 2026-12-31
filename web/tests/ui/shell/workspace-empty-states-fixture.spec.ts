@@ -17,7 +17,7 @@ class EmptyWorkspaceFixture extends WorkspaceLoadingFixture {
 		if (name === 'host_version_get') return { installedVersion: 'v2026.10.06.000001', channel: 'stable', updateMethod: 'apt', isUpdateAvailable: false };
 		if (name === 'task_board_get' || name === 'task_list') return { scope: 'all', count: 0, tasks: [], registeredLabels: { businesses: [], types: [], sizes: ['S', 'M', 'L'], statuses: ['requested', 'planned', 'in_progress', 'completed', 'paused', 'rejected', 'stopped'] } };
 		if (this.empty) {
-			if (name === 'person_list') return { requesterID: '10000000-0000-4000-8000-000000000001', people: [], count: 0 };
+			if (name === 'person_list') return { requesterID: '10000000-0000-4000-8000-000000000001', people: [], count: 0, isRequesterOnMessenger: false };
 			if (name === 'team_list') return { teams: [], count: 0 };
 			if (name === 'crm_organization_list') return { organizations: [] };
 			if (name === 'crm_contact_list') return { contacts: [] };

@@ -38,9 +38,6 @@
     "auth.getSession": 3,
     "auth.onAuthStateChange": 1
    },
-   "src/lib/messenger/messenger-directory.ts": {
-    "auth.getSession": 1
-   },
    "src/lib/native-shell/desktop-control.ts": {
     "auth.getSession": 1
    },
@@ -100,7 +97,7 @@
   },
   "messenger": {
    "src/lib/messenger/messenger-directory.ts": {
-    "from('member')": 2,
+    "from('member')": 1,
     "from('contact')": 1
    }
   },

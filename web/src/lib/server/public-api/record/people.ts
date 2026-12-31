@@ -27,6 +27,7 @@ export type RecordPerson = {
 	hireDate: string;
 	departureDate: string;
 	timeZone: string;
+	hasMessengerAccount?: boolean;
 };
 
 type MemberRow = {
@@ -43,10 +44,11 @@ type MemberRow = {
 	joined_at: string | null;
 	departed_on: string | null;
 	timezone: string | null;
+	messenger: Record<string, string> | null;
 };
 
 const directoryColumns =
-	'id, name, email, is_admin, kind, status, job_title, team_id, supervisor_id, phone_number, joined_at, departed_on, timezone';
+	'id, name, email, is_admin, kind, status, job_title, team_id, supervisor_id, phone_number, joined_at, departed_on, timezone, messenger';
 
 export function displayNameOf(member: { name: string | null; email: string | null }): string {
 	return member.name?.trim() || (member.email ?? '').split('@')[0];
@@ -110,7 +112,8 @@ function recordPersonOf(member: MemberRow): RecordPerson {
 		phoneNumber: member.phone_number ?? '',
 		hireDate: member.joined_at ? String(member.joined_at).slice(0, 10) : '',
 		departureDate: member.departed_on ?? '',
-		timeZone: member.timezone ?? ''
+		timeZone: member.timezone ?? '',
+		hasMessengerAccount: Object.values(member.messenger ?? {}).some(Boolean)
 	};
 }
 

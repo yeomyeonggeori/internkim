@@ -11700,6 +11700,10 @@
             "description": "How many people this page holds.",
             "type": "number"
           },
+          "isRequesterOnMessenger": {
+            "description": "Whether the requester has linked their own messenger account, which they do in the app's settings and every message and channel tool needs.",
+            "type": "boolean"
+          },
           "nextCursor": {
             "description": "Cursor for the next page. Absent when no more people match.",
             "type": "string"
@@ -11785,6 +11789,7 @@
         },
         "required": [
           "requesterID",
+          "isRequesterOnMessenger",
           "count",
           "totalCount",
           "people"
@@ -11804,6 +11809,10 @@
             "count": {
               "description": "How many people this page holds.",
               "type": "number"
+            },
+            "isRequesterOnMessenger": {
+              "description": "Whether the requester has linked their own messenger account, which they do in the app's settings and every message and channel tool needs.",
+              "type": "boolean"
             },
             "nextCursor": {
               "description": "Cursor for the next page. Absent when no more people match.",
@@ -11890,6 +11899,7 @@
           },
           "required": [
             "requesterID",
+            "isRequesterOnMessenger",
             "count",
             "totalCount",
             "people"
