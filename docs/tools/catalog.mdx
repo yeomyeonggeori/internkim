@@ -229,6 +229,11 @@ directory knows, or a channel. `includeHidden` adds the ones the requester hid
 and those with someone who left. A direct conversation with several people is
 not listed.
 
+`message_inbox_list` answers only a requester's own call, because the inbox
+holds conversations the agent is not in. `conversation_mark` asks the relay for
+the call the messenger screen makes, so the notifications the conversation left
+on the member's devices are cleared the same way.
+
 `sender` says whose name a message goes out under. Left out, a channel message
 or a reply in the current conversation goes out under the agent's name, and a
 direct message to a person under the requester's. `requester` posts to a channel

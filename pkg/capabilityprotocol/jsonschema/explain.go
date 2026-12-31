@@ -125,6 +125,7 @@ var explainedKeywords = map[string]bool{
 	"items":                true,
 	"maxItems":             true,
 	"maxLength":            true,
+	"maxProperties":        true,
 	"maximum":              true,
 	"minItems":             true,
 	"minLength":            true,
@@ -146,9 +147,17 @@ func boundMismatch(schema map[string]any, document any, path string) string {
 	case []any:
 		return listBoundMismatch(schema, value, path)
 	case map[string]any:
-		if least, hasLeast := countOf(schema, "minProperties"); hasLeast && len(value) < least {
-			return path + " must carry at least " + counted(least, "field") + ", and it carries " + counted(len(value), "field")
-		}
+		return fieldCountMismatch(schema, value, path)
+	}
+	return ""
+}
+
+func fieldCountMismatch(schema map[string]any, value map[string]any, path string) string {
+	if least, hasLeast := countOf(schema, "minProperties"); hasLeast && len(value) < least {
+		return path + " must carry at least " + counted(least, "field") + ", and it carries " + counted(len(value), "field")
+	}
+	if most, hasMost := countOf(schema, "maxProperties"); hasMost && len(value) > most {
+		return path + " must carry at most " + counted(most, "field") + ", and it carries " + counted(len(value), "field")
 	}
 	return ""
 }

@@ -24,7 +24,7 @@ import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
 import { channelToolDefinitions } from './channel';
 import { conversationToolDefinitions } from './conversation';
-import { messageAttachmentSchema, messageDetailFields } from './message-reading';
+import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
@@ -2263,6 +2263,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...attendanceToolDefinitions,
   ...messageToolDefinitions,
   ...conversationToolDefinitions,
+  ...messageReadingToolDefinitions,
   ...channelToolDefinitions,
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,

@@ -91,6 +91,7 @@ func walkKeywords(node any, found map[string]bool) {
 func TestBoundsAreNamedTheWayTheyAreFixed(t *testing.T) {
 	contract := json.RawMessage(`{
 		"type":"object",
+		"maxProperties":2,
 		"properties":{
 			"eventID":{"type":"string","minLength":1},
 			"limit":{"type":"number","minimum":1,"maximum":200},
@@ -103,6 +104,7 @@ func TestBoundsAreNamedTheWayTheyAreFixed(t *testing.T) {
 		`{"limit":500}`:    "input.limit must be at most 200, and it is 500",
 		`{"weeks":[]}`:     "input.weeks must carry at least 1 entry, and it carries 0 entries",
 		`{"code":"12-34"}`: `input.code must match ^[0-9]{4}$, and it is "12-34"`,
+		`{"eventID":"event-1","limit":1,"code":"1234"}`: "input must carry at most 2 fields, and it carries 3 fields",
 	}
 	for given, expected := range forEach {
 		errorValue := ValidateInput(contract, json.RawMessage(given))

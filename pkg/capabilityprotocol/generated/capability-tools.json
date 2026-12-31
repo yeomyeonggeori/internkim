@@ -24067,6 +24067,509 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "message_inbox_list",
+      "description": "The requester's message inbox: what others wrote to them across their conversations, newest first, each with why it is there and whether it is unread. Hidden conversations are left out and muted ones are not. It is answered to the requester's own call and never through the agent. conversation_mark clears what has been read.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor from a previous message_inbox_list result. Repeat every other field as it was.",
+            "type": "string"
+          },
+          "excludeConversationIDs": {
+            "description": "Conversations to leave out, such as the muted ones notification_settings_get names.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum messages to return. Defaults to 30.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unreadOnly": {
+            "description": "true lists only what is still unread.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_inbox_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_inbox_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attachments": {
+                  "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contentType": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "digest": {
+                        "description": "The SHA-256 of the file.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "fileName": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "fileName",
+                      "contentType",
+                      "sizeBytes"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "author": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "personID": {
+                      "description": "Absent for the agent, and for an account no current member holds.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "conversationID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "conversationName": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "description": "Milliseconds since 1970.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "isUnread": {
+                  "type": "boolean"
+                },
+                "messageID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "mention names the requester or everyone, direct is a direct message, thread_reply is the newest reply in a thread they take part in, channel is any other message in a channel they are in.",
+                  "enum": [
+                    "mention",
+                    "direct",
+                    "thread_reply",
+                    "channel"
+                  ],
+                  "type": "string"
+                },
+                "rootMessageID": {
+                  "description": "The first message of the thread it is in. Absent for one outside a thread.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "isUnread",
+                "conversationID",
+                "conversationName",
+                "messageID",
+                "author",
+                "text",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Present only when older messages remain; pass it as cursor to read them.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_inbox_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "items": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attachments": {
+                    "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "contentType": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "digest": {
+                          "description": "The SHA-256 of the file.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "fileName": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sizeBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "fileName",
+                        "contentType",
+                        "sizeBytes"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "author": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "description": "Absent for the agent, and for an account no current member holds.",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "conversationID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "conversationName": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "description": "Milliseconds since 1970.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "isUnread": {
+                    "type": "boolean"
+                  },
+                  "messageID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "mention names the requester or everyone, direct is a direct message, thread_reply is the newest reply in a thread they take part in, channel is any other message in a channel they are in.",
+                    "enum": [
+                      "mention",
+                      "direct",
+                      "thread_reply",
+                      "channel"
+                    ],
+                    "type": "string"
+                  },
+                  "rootMessageID": {
+                    "description": "The first message of the thread it is in. Absent for one outside a thread.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "isUnread",
+                  "conversationID",
+                  "conversationName",
+                  "messageID",
+                  "author",
+                  "text",
+                  "createdAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Present only when older messages remain; pass it as cursor to read them.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_mark",
+      "description": "Mark a conversation as read for the requester, as opening it on their messenger screen does: its unread count goes and so do the notifications it left on their devices. Name it by one of conversationID, channelName and personHint to read all of it, threads included, or give a messageID to read only up to that message. Nobody else is told.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "maxProperties": 1,
+        "minProperties": 1,
+        "properties": {
+          "channelName": {
+            "description": "Exact channel name as the messenger shows it.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "conversationID": {
+            "description": "A conversationID from conversation_list or message_inbox_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "Read only up to this message, in its channel or, for a reply, in its thread.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "personHint": {
+            "description": "The other person in the direct conversation: name or job title without honorific or particle, email, @handle, or the personID a tool result showed.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_mark",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_mark",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversationID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "isRead": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversationID",
+          "isRead"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_mark",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "conversation",
+            "resultField": "conversationID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "conversationID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "isRead": {
+              "const": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "conversationID",
+            "isRead"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_write",
+      "sideEffectClass": "external_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "message_emoji_list",
+      "description": "The company's own emoji, by the names message_reaction_add takes. In the text of a message one is written as :name:.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_emoji_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_emoji_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_emoji_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "emoji": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "emoji"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "channel_list",
       "description": "The channels the requester can see in the company messenger, by exact ID and current name: the ones they are in and the open ones they could join. Call this when a channel's exact name is not known before message_send, message_search or channel_join. A nextCursor means more channels remain; read them before concluding a channel does not exist.",
       "estimatedLatency": "medium",
