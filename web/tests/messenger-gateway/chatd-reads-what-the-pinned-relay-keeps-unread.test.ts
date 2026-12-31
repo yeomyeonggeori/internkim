@@ -86,8 +86,11 @@ test('what is unread shows in the conversations and the inbox, and clears when i
 	});
 	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({ 'an answer in its thread': true, 'a direct message': true });
 
-	const marked = await messenger.markEveryConversationRead(reader);
-	expect(marked.toSorted()).toEqual([channel.id, direct.id].toSorted());
+	expect(await messenger.markConversationsRead(reader, [direct.id])).toEqual([direct.id]);
+	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: exactlyNone });
+	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({ 'an answer in its thread': true });
+
+	expect(await messenger.markConversationsRead(reader)).toEqual([channel.id]);
 	expect(await unreadOfConversations()).toEqual({ [channel.id]: exactlyNone, [direct.id]: exactlyNone });
 	expect(Object.values(await unreadOfInbox())).toEqual([false, false, false, false]);
 	expect(await unreadOfInbox({ isUnreadOnly: true })).toEqual({});
