@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/goreleaser/nfpm/v2"
+
+	"github.com/yeomyeonggeori/internkim/internal/runtime/blueclaw"
 )
 
 func writeLinkedELF(t *testing.T, path string, soname string, needed ...string) {
@@ -108,6 +110,24 @@ func TestEveryFormatAsksForTheLibrariesItsProgramsLinkAndDoNotCarry(t *testing.T
 		if slices.ContainsFunc(depends, func(name string) bool { return strings.Contains(name, "libpq") }) {
 			t.Errorf("the %s package carries libpq.so.5 and still asks the distribution for it: %v", format.Name, depends)
 		}
+	}
+}
+
+func TestOnlyTheSpeechServersGPUModuleMayLinkCUDA(t *testing.T) {
+	tree := t.TempDir()
+	server := filepath.Join(tree, blueclaw.SpeechServerProgramName)
+	writeLinkedELF(t, server, "", "libc.so.6")
+	writeLinkedELF(t, filepath.Join(tree, blueclaw.SpeechServerGPUModuleName), "", "libcudart.so.12", "libc.so.6")
+	packaged := []packagedFile{{SourcePath: tree, Destination: "/opt/internkim/audio.cpp", Mode: 0o755, IsDirectoryTree: true}}
+
+	libraries, errorValue := librariesThePackageNeeds(packaged)
+	if errorValue != nil || len(libraries) != 1 {
+		t.Fatalf("a computer without CUDA is asked for %v: %v", libraries, errorValue)
+	}
+
+	writeLinkedELF(t, server, "", "libcudart.so.12", "libc.so.6")
+	if _, errorValue := librariesThePackageNeeds(packaged); errorValue == nil {
+		t.Fatal("a speech server that starts only where CUDA is installed was packaged")
 	}
 }
 

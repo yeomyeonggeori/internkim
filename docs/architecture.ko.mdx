@@ -276,7 +276,7 @@ Durable Object는 모든 소켓을 WebSocket Hibernation API로 받습니다. �
 | `internkim-maild` | `127.0.0.1:18092` | 호출이 실어 온 계정으로 메일에 답함 | `cmd/internkim-maild/` |
 | `internkim-embedding` | `127.0.0.1:18095` | EmbeddingGemma 2를 컴퓨터의 GPU로 서빙하는 LiteRT-LM. GPU가 없거나 CPU가 더 빠르면 CPU 코어의 절반을 쓰며, 어느 쪽이 빠른지는 켜질 때 직접 잼. 모든 기억과 스킬이 여기서 임베딩되고, 가중치는 패키지가 싣고 있음 | `cmd/internkim-embedding/`, `internal/embeddingserver/` |
 | `internkim-host-assets` | 바깥으로만 연결 | 패키지에 싣지 않는 파일(음성 모델 등)을 호스트의 자산 저장소로 내려받고, 고정된 체크섬과 맞는지 확인한 뒤, 진행 상황을 `status.json`에 씀 | `internal/hostassets/` |
-| `internkim-speech` | `127.0.0.1:18096` | Supertonic 3(글을 말로)과 Cohere Transcribe 2.0 Nano(말을 글로)를 서빙하는 audio.cpp. 두 모델이 자산 저장소에 다 들어오면 시작하고, 모델마다 첫 요청 때 올렸다가 10분 동안 쓰이지 않으면 내림 | `cmd/internkim-host/speech.go` |
+| `internkim-speech` | `127.0.0.1:18096` | Supertonic 3(글을 말로)과 Cohere Transcribe 2.0 Nano(말을 글로)를 서빙하는 audio.cpp. 두 모델이 자산 저장소에 다 들어오면 시작하고, 모델마다 첫 요청 때 올렸다가 10분 동안 쓰이지 않으면 내림. GPU를 찾으면 GPU로 돌림 | `cmd/internkim-host/speech.go` |
 | `internkim-words` | `127.0.0.1:18097` | 작은 모델 Gemma 4 E2B를 서빙하는 LiteRT-LM. 게이트웨이가 멤버 본인의 사용 한도 때문에 호출을 거절했을 때 글로만 답함. 도구가 없고, 메시지를 한 번에 하나씩 처리함. 약 2.5 GB인 모델은 한도에 닿은 멤버가 처음 생길 때 내려받고, 메모리가 2.5 GB 비어 있으면 요청이 왔을 때 올림. 10분 동안 쓰이지 않으면 프로세스를 끝내고 새로 시작해 메모리를 돌려줌 | `cmd/internkim-words/`, `internal/wordsserver/` |
 | 박스 (`internkim-box`) | 회사가 생긴 뒤로는 바깥으로만; 그 전에는 포트 18088에 연결 화면 | 컴퓨터를 회사에 등록하고, 그 신원과 회사 키를 지니며, 회사를 따라가거나 넘겨받음 | `internal/box/` |
 | 에이전트의 저장소 | `DATABASE_URL` | 대화, 실행, 폴리시를 담는 Postgres | `.dependency/blueclaw/migrations/` |

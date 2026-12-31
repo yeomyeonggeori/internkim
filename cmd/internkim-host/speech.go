@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -25,6 +26,8 @@ const (
 	speechModelsPollInterval          = 10 * time.Second
 	speechModelIdleUnloadMilliseconds = 600000
 	speechRequestBodyLimitBytes       = 25 << 20
+	speechDeviceListingLimit          = time.Minute
+	speechBackendWithoutGPU           = "cpu"
 )
 
 type speechServerConfiguration struct {
@@ -53,6 +56,11 @@ type speechVoicePreset struct {
 	VoiceID string `json:"voice_id"`
 }
 
+type speechServerDevice struct {
+	Backend string `json:"backend"`
+	Type    string `json:"type"`
+}
+
 func runSpeech(arguments []string) error {
 	flags := flag.NewFlagSet("speech", flag.ContinueOnError)
 	storePath := flags.String("store", "", "the directory host-assets keeps the speech models in")
@@ -70,7 +78,11 @@ func runSpeech(arguments []string) error {
 	if errorValue != nil {
 		return errorValue
 	}
-	configuration, errorValue := speechServerConfigurationFor(modelPaths, *listenAddress, runtime.GOOS, runtime.NumCPU())
+	backend := speechBackendOf(ctx, *serverPath)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	configuration, errorValue := speechServerConfigurationFor(modelPaths, *listenAddress, backend, runtime.NumCPU())
 	if errorValue != nil {
 		return errorValue
 	}
@@ -114,7 +126,7 @@ func presentSpeechModels(storePath string) (map[string]string, []string) {
 	return modelPaths, missing
 }
 
-func speechServerConfigurationFor(modelPaths map[string]string, listenAddress string, operatingSystem string, threads int) (speechServerConfiguration, error) {
+func speechServerConfigurationFor(modelPaths map[string]string, listenAddress string, backend string, threads int) (speechServerConfiguration, error) {
 	host, portText, errorValue := net.SplitHostPort(listenAddress)
 	if errorValue != nil {
 		return speechServerConfiguration{}, fmt.Errorf("the speech server's address %q is not host:port: %w", listenAddress, errorValue)
@@ -126,7 +138,7 @@ func speechServerConfigurationFor(modelPaths map[string]string, listenAddress st
 	return speechServerConfiguration{
 		Host:                   host,
 		Port:                   port,
-		Backend:                speechBackendFor(operatingSystem),
+		Backend:                backend,
 		Threads:                threads,
 		LazyLoad:               true,
 		IdleUnloadMilliseconds: speechModelIdleUnloadMilliseconds,
@@ -135,11 +147,34 @@ func speechServerConfigurationFor(modelPaths map[string]string, listenAddress st
 	}, nil
 }
 
-func speechBackendFor(operatingSystem string) string {
-	if operatingSystem == "darwin" {
-		return "metal"
+func speechBackendOf(ctx context.Context, serverPath string) string {
+	devices, errorValue := speechServerDevices(ctx, serverPath)
+	if errorValue != nil {
+		log.Printf("speech runs on the CPU, because %s could not list its devices: %v", serverPath, errorValue)
+		return speechBackendWithoutGPU
 	}
-	return "cpu"
+	for _, device := range devices {
+		if device.Type == "gpu" || device.Type == "igpu" {
+			return device.Backend
+		}
+	}
+	return speechBackendWithoutGPU
+}
+
+func speechServerDevices(ctx context.Context, serverPath string) ([]speechServerDevice, error) {
+	ctx, cancel := context.WithTimeout(ctx, speechDeviceListingLimit)
+	defer cancel()
+	command := exec.CommandContext(ctx, serverPath, "--list-devices", "--json")
+	command.Stderr = os.Stderr
+	listing, errorValue := command.Output()
+	if errorValue != nil {
+		return nil, errorValue
+	}
+	var document struct {
+		Devices []speechServerDevice `json:"devices"`
+	}
+	errorValue = json.Unmarshal(listing, &document)
+	return document.Devices, errorValue
 }
 
 func speechServerModelEntries(modelPaths map[string]string) []speechServerModelEntry {

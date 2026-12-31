@@ -17,6 +17,7 @@ const (
 	SpeechServiceName                    = "internkim-speech"
 	SpeechUserName                       = "internkim-speech"
 	SpeechServerProgramName              = "audiocpp_server"
+	SpeechServerGPUModuleName            = "libggml-cuda.so"
 	SpeechListenAddress                  = "127.0.0.1:18096"
 	WordsServiceName                     = "internkim-words"
 	WordsUserName                        = "internkim-words"

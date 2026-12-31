@@ -220,6 +220,17 @@ says `failed` with the reason in `failure`. The store keeps the models of the
 last three versions installed, so an update that changes them can leave it
 holding more than 0.86 GB.
 
+Speech runs on the GPU of a Jetson Orin that has JetPack 6's CUDA libraries
+and of a Mac with Apple silicon, and on the CPU of any other computer. The
+speech service looks for a GPU each time it starts. After installing the
+libraries with `sudo apt install nvidia-jetpack`, restart it and see what it
+finds:
+
+```bash
+sudo systemctl restart internkim-speech
+sudo -u internkim-speech /opt/internkim/audio.cpp/audiocpp_server --list-devices
+```
+
 ## What the computer has [#what-the-computer-has]
 
 The box service `internkim-box` does three things only on a Linux computer

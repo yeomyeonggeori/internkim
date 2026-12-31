@@ -52,7 +52,10 @@ checksum.
 The company host package carries audio.cpp v0.9.8 (Apache License 2.0,
 Copyright 2026 ShugoAI LLC, https://github.com/0xShug0/audio.cpp), built from
 source on Linux by `tools/prepare-audio-server` and taken as the upstream
-release on macOS, with its `LICENSE` file beside its programs on Linux.
+release on macOS, with its `LICENSE` file beside its programs on Linux. The
+arm64 build also carries `libggml-cuda.so`, audio.cpp's own GPU code compiled
+with NVIDIA's CUDA 12.6 Toolkit. It loads the CUDA libraries JetPack installed
+on the computer, and the package carries none of them.
 
 The package does not carry the speech models. The host downloads them on
 first start from https://huggingface.co/audio-cpp/audio.cpp-gguf, pinned in
