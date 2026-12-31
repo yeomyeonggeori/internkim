@@ -221,6 +221,7 @@ describe('targeted record tool queries avoid full-table scans', () => {
 			if (url.pathname.endsWith('/company')) return Response.json(companyRow);
 			if (url.pathname.endsWith('/member')) return Response.json([memberRow('member-1')]);
 			if (url.pathname.endsWith('/rpc/leave_accrue_due')) return Response.json({ granted: 0, restated: 0, skipped_without_hire_date: [] });
+			if (url.pathname.endsWith('/rpc/leave_in_full')) return Response.json([]);
 			if (url.pathname.endsWith('/rpc/member_leave_days') || url.pathname.endsWith('/rpc/member_leave_remaining')) {
 				inFlight.add(url.pathname);
 				maxConcurrentBalanceRPCs = Math.max(maxConcurrentBalanceRPCs, inFlight.size);
@@ -240,7 +241,7 @@ describe('targeted record tool queries avoid full-table scans', () => {
 		expect(answer.body).toMatchObject({
 			result: {
 				scope: 'person',
-				balances: [{ personID: 'member-1', grantedDays: 15, remainingDays: 12, usedDays: 3 }]
+				balances: [{ personID: 'member-1', grantedDays: 15, remainingDays: 12, usedDays: 3, reservedDays: 0 }]
 			}
 		});
 		expect(maxConcurrentBalanceRPCs).toBe(2);

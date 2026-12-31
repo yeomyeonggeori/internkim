@@ -7,6 +7,7 @@ import {
 	myLeaveBalance,
 	timeZoneOfPerson,
 	type RecordLeave,
+	type RecordLeaveBalance,
 	type RecordLeaveList
 } from './attendance-record';
 import type {
@@ -17,6 +18,7 @@ import type {
 	EmployeeLeaveRequest,
 	EmployeeLeaveStatus,
 	EmployeeLeaveSubmission,
+	EmployeeLeaveSummary,
 	EmployeeLeaveUnit
 } from '../../routes/attendance/leave/employee-leave-types';
 import type {
@@ -33,8 +35,7 @@ import {
 import { EmployeeLeaveAPIError } from '../../routes/attendance/leave/employee-leave-api-error';
 import { leaveReplacedByPending } from './leave-replaced-by-pending';
 import { ownLeaveRequests } from './own-leave-changes';
-import { summarizeSupabaseLeave } from './supabase-leave-summary';
-import { workingDaysOfLeaveAsked } from './leave-preview-working-days';
+import type { LeaveWorkingDays } from './leave-working-days';
 import {
 	supabaseLeaveTypeDirectory,
 	withAnnualBalance,
@@ -96,41 +97,39 @@ export async function supabaseEmployeeLeave(
 ): Promise<EmployeeLeavePayload> {
 	const leaveTypesRequest = supabaseLeaveTypeDirectory();
 	const balanceRequest = myLeaveBalance();
-	const ownLeaveRequest = readOwnLeave(leaveTypesRequest).then((ownLeave) => {
-		showRequests(ownLeave.requests);
-		return ownLeave;
+	const ownLeaveRequest = readOwnLeave(leaveTypesRequest).then((requests) => {
+		showRequests(requests);
+		return requests;
 	});
-	const [directory, answeredBalance, { mappedLeave, requests }] = await Promise.all([
+	const [directory, answeredBalance, requests] = await Promise.all([
 		leaveTypesRequest,
 		balanceRequest,
 		ownLeaveRequest
 	]);
 	const balanceOfMine = answeredBalance.balances[0];
 	if (!balanceOfMine) throw new Error('the record answered no balance for the requester');
-	const targetYear = answeredBalance.year;
-	const remainingDays = balanceOfMine.remainingDays;
-	const balance = summarizeSupabaseLeave(
-		mappedLeave.map(({ row, request }) => ({
-			days: row.days,
-			status: row.status,
-			isDeducted: row.is_deducted,
-			localStartDate: request.startDate,
-			localEndDate: request.endDate || request.startDate
-		})),
-		targetYear,
-		remainingDays,
-		directory.yearStart.month,
-		directory.yearStart.day
-	);
+	const summary = leaveSummaryOf(balanceOfMine);
 	return {
-		balanceTrackingMode: balance.trackingMode,
-		leaveTypes: withAnnualBalance(directory.offered, balance.summary),
-		summary: balance.summary,
+		balanceTrackingMode: balanceOfMine.remainingDays === null ? 'unlimited' : 'managed',
+		leaveTypes: withAnnualBalance(directory.offered, summary),
+		summary,
 		requests
 	};
 }
 
-async function readOwnLeave(leaveTypesRequest: Promise<LeaveTypeDirectory>) {
+export function leaveSummaryOf(balance: RecordLeaveBalance | undefined): EmployeeLeaveSummary {
+	return {
+		usedMilliDays: milliDaysOf(balance?.usedDays),
+		reservedMilliDays: milliDaysOf(balance?.reservedDays),
+		availableMilliDays: milliDaysOf(balance?.remainingDays)
+	};
+}
+
+export function milliDaysOf(days: number | null | undefined): number {
+	return Math.round((days ?? 0) * 1000);
+}
+
+async function readOwnLeave(leaveTypesRequest: Promise<LeaveTypeDirectory>): Promise<EmployeeLeaveRequest[]> {
 	const [directory, answeredLeave, members] = await Promise.all([
 		leaveTypesRequest,
 		leaveOf({}),
@@ -141,7 +140,7 @@ async function readOwnLeave(leaveTypesRequest: Promise<LeaveTypeDirectory>) {
 		.filter((row) => row.member_id === members.requesterID)
 		.sort((left, right) => right.starts_at.localeCompare(left.starts_at))
 		.map((row) => ({ row, request: employeeLeaveRequestOfRow(row, timeZone, directory.nameOf) }));
-	return { mappedLeave, requests: ownLeaveRequests(mappedLeave, new Date()) };
+	return ownLeaveRequests(mappedLeave, new Date());
 }
 
 export async function supabaseLeavePreview(request: EmployeeLeavePreviewRequest): Promise<EmployeeLeavePreview> {
@@ -150,7 +149,7 @@ export async function supabaseLeavePreview(request: EmployeeLeavePreviewRequest)
 	const period = leavePreviewPeriod(request);
 	const { workingDates, excludedDates } =
 		request.unit === 'fullDay'
-			? await workingDaysOfLeaveAsked(startDate, endDate)
+			? await askTheRecord<LeaveWorkingDays>('leave_working_days_get', { from: startDate, to: endDate })
 			: { workingDates: [startDate], excludedDates: [] };
 	return {
 		occurrences: workingDates.map((date) => ({ date, ...period })),

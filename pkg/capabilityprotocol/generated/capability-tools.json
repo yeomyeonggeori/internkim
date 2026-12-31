@@ -6412,6 +6412,154 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "leave_working_days_get",
+      "description": "Get how many working days a leave between two dates would consume, before leave_request files it, and which dates it leaves out as holidays or days off. Nothing is filed. It counts whole days: part of a day consumes the 0.5 or 0.25 it is filed as.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "First day of the leave, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day of the leave, itself counted, as YYYY-MM-DD.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "leave_working_days_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "leave_working_days_get",
+      "namespace": "leave",
+      "namespaceSummary": "Leave requests and balances: file, correct, approve, and set yearly entitlements.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "How many days of entitlement a whole-day leave over these dates consumes. leave_request refuses one that consumes none.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "excludedDates": {
+            "description": "The dates that consume nothing, each a holiday or a day of the week the company does not work.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "holiday",
+                    "nonWorkingDay"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "workingDates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "workingDates",
+          "excludedDates"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:leave_working_days_get",
+      "privacyClass": "workspace_leave",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "days": {
+              "description": "How many days of entitlement a whole-day leave over these dates consumes. leave_request refuses one that consumes none.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "excludedDates": {
+              "description": "The dates that consume nothing, each a holiday or a day of the week the company does not work.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "enum": [
+                      "holiday",
+                      "nonWorkingDay"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "date",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "workingDates": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "days",
+            "workingDates",
+            "excludedDates"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "person_list",
       "description": "Everyone who works here, with their exact name, email and mention, and what the company directory holds about them: their job title, their organization, who they report to, and when they started. Call this when somebody asks who a person is or who works here, and when a person hint was refused with a list of candidates to choose between. Do not call it to turn a fragment into a name before another call: person hints take the fragment as it was written and the server resolves it, so a name given partly or by a given name alone is already enough. requesterID names which of them is asking. A nextCursor in the result means more people match than this page holds: read the next page before concluding that somebody is not here.",
       "estimatedLatency": "low",
@@ -10022,7 +10170,7 @@
         "state": "ok"
       },
       "canonicalName": "leave_balance",
-      "description": "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. tracking is unlimited when the company grants no fixed entitlement, and then the day counts are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
+      "description": "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. usedDays is approved leave and reservedDays is leave still waiting on a decision. tracking is unlimited when the company grants no fixed entitlement, and then grantedDays and remainingDays are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -10096,6 +10244,17 @@
                     }
                   ]
                 },
+                "reservedDays": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Leave of that year still waiting on a decision, which remainingDays does not take away yet."
+                },
                 "tracking": {
                   "type": "string"
                 },
@@ -10107,7 +10266,8 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "description": "Approved leave of that year. Under unlimited tracking every kind of leave counts."
                 }
               },
               "required": [
@@ -10116,6 +10276,7 @@
                 "grantedDays",
                 "remainingDays",
                 "usedDays",
+                "reservedDays",
                 "tracking"
               ],
               "type": "object"
@@ -10184,6 +10345,17 @@
                       }
                     ]
                   },
+                  "reservedDays": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Leave of that year still waiting on a decision, which remainingDays does not take away yet."
+                  },
                   "tracking": {
                     "type": "string"
                   },
@@ -10195,7 +10367,8 @@
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Approved leave of that year. Under unlimited tracking every kind of leave counts."
                   }
                 },
                 "required": [
@@ -10204,6 +10377,7 @@
                   "grantedDays",
                   "remainingDays",
                   "usedDays",
+                  "reservedDays",
                   "tracking"
                 ],
                 "type": "object"
@@ -10236,7 +10410,7 @@
       "sideEffect": "read",
       "sideEffectClass": "read",
       "timeoutSecond": 300,
-      "version": "2",
+      "version": "3",
       "worksOffline": false
     },
     {
@@ -11686,6 +11860,17 @@
               }
             ]
           },
+          "reservedDays": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave of that year still waiting on a decision, which remainingDays does not take away yet."
+          },
           "tracking": {
             "type": "string"
           },
@@ -11697,7 +11882,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Approved leave of that year. Under unlimited tracking every kind of leave counts."
           }
         },
         "required": [
@@ -11706,6 +11892,7 @@
           "grantedDays",
           "remainingDays",
           "usedDays",
+          "reservedDays",
           "tracking"
         ],
         "type": "object"
@@ -11753,6 +11940,17 @@
                 }
               ]
             },
+            "reservedDays": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave of that year still waiting on a decision, which remainingDays does not take away yet."
+            },
             "tracking": {
               "type": "string"
             },
@@ -11764,7 +11962,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Approved leave of that year. Under unlimited tracking every kind of leave counts."
             }
           },
           "required": [
@@ -11773,6 +11972,7 @@
             "grantedDays",
             "remainingDays",
             "usedDays",
+            "reservedDays",
             "tracking"
           ],
           "type": "object"

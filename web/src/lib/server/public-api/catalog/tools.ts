@@ -29,6 +29,7 @@ import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
 import { taskReportToolDefinitions } from './task-report';
+import { leaveWorkingDaysToolDefinitions } from './leave-working-days';
 import {
   taskLabelGetInputSchema,
   taskLabelGetResultSchema,
@@ -1355,7 +1356,8 @@ const leaveBalanceEntrySchema = z.strictObject({
   personName: z.string(),
   grantedDays: z.number().nullable(),
   remainingDays: z.number().nullable(),
-  usedDays: z.number().nullable(),
+  usedDays: z.number().nullable().describe('Approved leave of that year. Under unlimited tracking every kind of leave counts.'),
+  reservedDays: z.number().nullable().describe('Leave of that year still waiting on a decision, which remainingDays does not take away yet.'),
   tracking: z.string(),
 });
 
@@ -1978,8 +1980,8 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_leave',
     policyResource: 'tool:leave_balance',
-    description: "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. tracking is unlimited when the company grants no fixed entitlement, and then the day counts are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
-    version: '2',
+    description: "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. usedDays is approved leave and reservedDays is leave still waiting on a decision. tracking is unlimited when the company grants no fixed entitlement, and then grantedDays and remainingDays are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
+    version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: leaveBalanceInputSchema,
     result: { schema: leaveBalanceResultSchema, effects: [] },
@@ -2226,6 +2228,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...scheduleToolDefinitions,
   ...taskToolDefinitions,
   ...taskReportToolDefinitions,
+  ...leaveWorkingDaysToolDefinitions,
   ...peopleToolDefinitions,
   ...calendarToolDefinitions,
   ...calendarSubscriptionToolDefinitions,

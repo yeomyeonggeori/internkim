@@ -217,6 +217,7 @@ describe('canonical capability tools', () => {
       'leave_request',
       'leave_return_early',
       'leave_update',
+      'leave_working_days_get',
       'mail_attachment_read',
       'mail_connection_start',
       'mail_connection_status',

@@ -1,10 +1,20 @@
 import { leaveWorkingDays, type LeaveWorkingDays } from '$lib/attendance/leave-working-days';
 import { storedWorkPolicyRevisions } from '$lib/attendance/stored-work-policy';
 import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '$lib/attendance/work-policy-defaults';
+import type { LeaveWorkingDaysGetInput, LeaveWorkingDaysGetResult } from '../catalog/leave-working-days';
 import { InputRefused } from '../refusal';
 import type { RecordContext } from './company';
 import { companyRowOf, workPolicyRows } from './company-tools';
-import { holidayDatesOf } from './days-off';
+import { holidayDatesOf, periodBetween } from './days-off';
+
+export async function leaveWorkingDaysGet(
+	context: RecordContext,
+	input: LeaveWorkingDaysGetInput
+): Promise<LeaveWorkingDaysGetResult> {
+	const { firstDay, lastDay } = periodBetween(input.from, input.to);
+	const { workingDates, excludedDates } = await workingDaysOfLeave(context, firstDay, lastDay);
+	return { days: workingDates.length, workingDates, excludedDates };
+}
 
 export async function workingDaysOfLeave(
 	context: RecordContext,

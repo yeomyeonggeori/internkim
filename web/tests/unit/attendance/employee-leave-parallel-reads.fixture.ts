@@ -12,7 +12,7 @@ mock.module('../../../src/lib/public-api-call', () => ({
 		if (name === 'attendance_leave_policy_get') { await policyGate; return defaultLeavePolicy(); }
 		if (name === 'leave_balance') return {
 			scope: 'mine', year: 2026, count: 1, balances: [{
-				personID: 'member-one', personName: '이샘플', grantedDays: 15, remainingDays: 15, usedDays: 0, tracking: 'managed'
+				personID: 'member-one', personName: '이샘플', grantedDays: 15, remainingDays: 15, usedDays: 0, reservedDays: 0, tracking: 'managed'
 			}]
 		};
 		if (name === 'leave_list') return { count: 0, leave: [], registeredKinds: [] };

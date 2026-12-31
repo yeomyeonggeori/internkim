@@ -677,6 +677,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"remainingDays":13`)
 			},
 		},
+		"leave_working_days_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"leave_working_days_get","result":{"days":2,"workingDates":["2026-10-02","2026-10-05"],"excludedDates":[{"date":"2026-10-03","reason":"holiday"}]}}`)},
+			input:   `{"from":"2026-10-02","to":"2026-10-05"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"days":2`)
+			},
+		},
 		"leave_grant_set": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"leave_grant_set","result":{"personID":"p1","personName":"이샘플","grantedDays":18,"remainingDays":16,"usedDays":2,"tracking":"managed"}}`)},

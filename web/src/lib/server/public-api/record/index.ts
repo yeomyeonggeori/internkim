@@ -105,6 +105,7 @@ import {
 } from './circle';
 import { taskAdd, taskDelete, taskGet, taskList, taskBoard, taskRelationshipGet, taskPeriod, taskUpdate, taskVocabularySet } from './task-tools';
 import { taskReportGet } from './task-report';
+import { leaveWorkingDaysGet } from './leave-working-days';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -126,6 +127,7 @@ import { Refusal, answerOfRefusal } from '../refusal';
 import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
 import { taskVocabularySetInputSchema } from '../catalog/labels';
 import { taskReportGetInputSchema } from '../catalog/task-report';
+import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -217,6 +219,10 @@ function thePersonNamedByIDOrEveryone(input: { personHints?: string[]; scope?: s
 	return 'everyone';
 }
 
+function peopleALeaveBalanceReads(input: z.infer<typeof leaveBalanceInputSchema>): PeopleRead {
+	return thePersonNamedByIDOrEveryone(input) === 'requester' ? 'requester' : 'everyone';
+}
+
 function peopleAnAttendancePageReads(input: z.infer<typeof attendanceListInputSchema>): PeopleRead {
 	const isTheHandWrittenPage = input.handWrittenOnly === true && input.pageOffset !== undefined;
 	const hasPersonHints = (input.personHints ?? []).some((hint) => hint.trim() !== '');
@@ -274,7 +280,8 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	team_update: recordTool(teamUpdateInputSchema, everyone, (context, input) => teamUpdate(context, input), undefined, true),
 	team_delete: recordTool(teamDeleteInputSchema, nobody, (context, input) => teamDelete(context, input), undefined, true),
 	leave_list: recordTool(leaveListInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveList(context, input)),
-	leave_balance: recordTool(leaveBalanceInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveBalance(context, input)),
+	leave_working_days_get: recordTool(leaveWorkingDaysGetInputSchema, nobody, (context, input) => leaveWorkingDaysGet(context, input)),
+	leave_balance: recordTool(leaveBalanceInputSchema, peopleALeaveBalanceReads, (context, input) => leaveBalance(context, input)),
 	leave_request: recordTool(leaveRequestInputSchema, everyone, (context, input, { announceAttendance }) => leaveRequest(context, input, announceAttendance)),
 	leave_update: recordTool(leaveUpdateInputSchema, everyone, (context, input) => leaveUpdate(context, input)),
 	leave_delete: recordTool(leaveDeleteInputSchema, everyone, (context, input) => leaveDelete(context, input)),

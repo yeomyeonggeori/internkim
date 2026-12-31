@@ -88,6 +88,7 @@ export type RecordLeaveBalance = {
 	grantedDays: number | null;
 	remainingDays: number | null;
 	usedDays: number | null;
+	reservedDays: number | null;
 	tracking: string;
 };
 

@@ -39,6 +39,10 @@ export function holidaysIn(held: StoredHoliday[], { firstDay, lastDay }: PeriodO
 export function periodAsked(from: string | undefined, to: string | undefined): PeriodOfDays | null {
 	if (from === undefined && to === undefined) return null;
 	if (from === undefined || to === undefined) throw new InputRefused('a period names both from and to');
+	return periodBetween(from, to);
+}
+
+export function periodBetween(from: string, to: string): PeriodOfDays {
 	if (!isPlainDay(from) || !isPlainDay(to)) throw new InputRefused('from and to are calendar dates (YYYY-MM-DD)');
 	if (from > to) throw new InputRefused('a period must not end before it begins');
 	if (shiftDay(from, longestPeriodInDays) < to) throw new InputRefused('a period covers at most three years');
