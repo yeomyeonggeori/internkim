@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { attendanceAdd, attendanceDelete, attendanceList, attendanceUpdate } from './attendance-tools';
+import { attendanceAdd, attendanceChangesPageGet, attendanceDelete, attendanceList, attendanceUpdate } from './attendance-tools';
 import { currentAttendance } from './current-attendance';
 import { teamAttendance, legacyTeamAttendance } from './team-attendance';
 import { exchangeRatesOf } from '$lib/server/configured-exchange-rates';
@@ -127,7 +127,7 @@ import { capabilityToolResultSchema, legacyAttendanceListResultSchema } from '..
 import { readWithNullAsAbsent } from '../null-as-absent';
 import { sentencesOfSchemaRefusal } from '../schema-sentences';
 import { Refusal, answerOfRefusal } from '../refusal';
-import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
+import { attendanceAddInputSchema, attendanceChangesPageGetInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
 import { taskVocabularySetInputSchema } from '../catalog/labels';
 import { taskReportGetInputSchema } from '../catalog/task-report';
 import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
@@ -229,10 +229,12 @@ function theRequesterOrEveryone(input: { personHints?: string[]; scope?: string 
 	return thePersonNamedByIDOrEveryone(input) === 'requester' ? 'requester' : 'everyone';
 }
 
+function peopleAnAttendanceChangesPageReads(input: { personHints?: string[] }): PeopleRead {
+	return (input.personHints ?? []).some((hint) => hint.trim() !== '') ? 'everyone' : 'nobody';
+}
+
 function peopleAnAttendancePageReads(input: z.infer<typeof attendanceListInputSchema>): PeopleRead {
-	const isTheHandWrittenPage = input.handWrittenOnly === true && input.pageOffset !== undefined;
-	const hasPersonHints = (input.personHints ?? []).some((hint) => hint.trim() !== '');
-	if (isTheHandWrittenPage && !hasPersonHints) return 'nobody';
+	if (input.handWrittenOnly === true && input.pageOffset !== undefined) return peopleAnAttendanceChangesPageReads(input);
 	return thePersonNamedByIDOrEveryone(input);
 }
 
@@ -296,7 +298,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	leave_return_early: recordTool(leaveReturnEarlyInputSchema, nobody, (context, input, { announceAttendance }) => leaveReturnEarly(context, input, announceAttendance)),
 	attendance_work_status_get: recordTool(attendanceWorkStatusGetInputSchema, theRequesterOrEveryone, (context, input) => attendanceWorkStatusGet(context, input)),
 	attendance_list: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, async (context, input) => legacyAttendanceListResultSchema.parse(await attendanceList(context, input))),
-	attendance_changes_page_get: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, (context, input) => attendanceList(context, input)),
+	attendance_changes_page_get: recordTool(attendanceChangesPageGetInputSchema, peopleAnAttendanceChangesPageReads, (context, input) => attendanceChangesPageGet(context, input)),
 	attendance_current_get: callerTool(attendanceCurrentGetInputSchema, (caller) => currentAttendance(caller)),
 	attendance_team_page_get: callerTool(attendanceTeamPageInputSchema, legacyTeamAttendance),
 	attendance_team_dashboard_get: callerTool(attendanceTeamPageInputSchema, teamAttendance),

@@ -70,7 +70,7 @@
   peopleSearchError = '';
   searchTimer = setTimeout(()=>void loadPeople(query),250);
  }
- async function loadTeamOptions(offset = 0) {try {const page = await invokeTool<AttendanceTeamPage>('attendance_team_page_get',{pageKind:'teams',teamOffset:offset,teamLimit:24});if(disposed) return;teamOptions=page.teams;teamOptionOffset=offset;teamOptionTotal=page.teamTotal;} catch {}}
+ async function loadTeamOptions(offset = 0) {try {const page = await invokeTool<AttendanceTeamPage>('attendance_team_dashboard_get',{pageKind:'teams',teamOffset:offset,teamLimit:24});if(disposed) return;teamOptions=page.teams;teamOptionOffset=offset;teamOptionTotal=page.teamTotal;} catch {}}
  onMount(()=>{if(teamOptions.length === 0 || teamOptionTotal > teamOptions.length) void loadTeamOptions();void loadPeople();return ()=>{disposed=true;peopleSequence++;clearTimeout(searchTimer);};});
 
  let periodOpen = $state(false);

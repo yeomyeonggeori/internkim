@@ -19964,7 +19964,7 @@
         "state": "ok"
       },
       "canonicalName": "attendance_changes_page_get",
-      "description": "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM:SS, both in the company time zone. Without from and to it covers the last thirty days. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
+      "description": "Get a page of the attendance changes made by hand, newest change first: who wrote or moved each clock-in and clock-out, when, why, and the date, time and place it held before. attendance_list answers the same records without who changed them. changedBySource is legacy_subject for a change from before the record kept its author, and then changedByID is the person the record belongs to. Only a company administrator may read it.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -19976,11 +19976,12 @@
         "additionalProperties": false,
         "properties": {
           "changedBySearch": {
+            "description": "Only what was written or changed by somebody whose name or email holds this text.",
             "maxLength": 128,
             "type": "string"
           },
           "cursor": {
-            "description": "Pagination cursor from a previous attendance_list result. Omit on the first call.",
+            "description": "Pagination cursor from a previous attendance_changes_page_get result. Omit on the first call.",
             "minLength": 1,
             "type": "string"
           },
@@ -19989,34 +19990,36 @@
             "type": "string"
           },
           "handWrittenOnly": {
-            "description": "Keep only the records somebody wrote or changed by hand, and drop the ones clocked live. A hand-written record carries the reason it was written, or the moment it was moved from, or both; a live clock carries neither. Use it for \"what has been written by hand this month\" or to review what an administrator entered for somebody. Omit for every record in the window.",
+            "description": "Changes nothing: every record here was written or changed by hand.",
             "type": "boolean"
           },
           "limit": {
-            "description": "Maximum attendance records to return. Defaults to 50.",
+            "description": "Maximum changes to return. Defaults to 50.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
           },
           "pageLimit": {
+            "description": "How many changes a numbered page holds, in place of limit.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
           },
           "pageOffset": {
+            "description": "How many changes to pass over, for a screen of numbered pages. Leave it out when paging with cursor.",
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
           },
           "personHints": {
-            "description": "The people whose attendance to read, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Omit it for the requester's own, which is the usual case. Do not send it together with scope.",
+            "description": "The people whose changed attendance to read, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Omit it for the requester's own, which is the usual case. Do not send it together with scope.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "scope": {
-            "description": "Set to all to read the whole company's attendance. Omit it for the requester's own; name people in personHints instead of listing everyone. Sending both is refused.",
+            "description": "Set to all to read the whole company's changed attendance. Omit it for the requester's own; name people in personHints instead of listing everyone. Sending both is refused.",
             "enum": [
               "self",
               "all"
@@ -20024,15 +20027,18 @@
             "type": "string"
           },
           "selectedChangedByID": {
+            "description": "Only what this person wrote or changed, by personID.",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "type": "string"
           },
           "selectedTeamKey": {
+            "description": "Only people of this team, by the teamKey attendance_team_dashboard_get answers. unassigned is the people in no team.",
             "maxLength": 100,
             "type": "string"
           },
           "teamSearch": {
+            "description": "Only people of a team whose name holds this text.",
             "maxLength": 128,
             "type": "string"
           },
@@ -20240,6 +20246,10 @@
           "from": {
             "type": "string"
           },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more changes match.",
+            "type": "string"
+          },
           "pageLimit": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -20273,6 +20283,7 @@
             "type": "string"
           },
           "totalCount": {
+            "description": "How many changes match the filters across every page.",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20487,6 +20498,10 @@
             "from": {
               "type": "string"
             },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more changes match.",
+              "type": "string"
+            },
             "pageLimit": {
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
@@ -20520,6 +20535,7 @@
               "type": "string"
             },
             "totalCount": {
+              "description": "How many changes match the filters across every page.",
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
               "type": "integer"
@@ -20542,7 +20558,7 @@
       "sideEffect": "read",
       "sideEffectClass": "read",
       "timeoutSecond": 300,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

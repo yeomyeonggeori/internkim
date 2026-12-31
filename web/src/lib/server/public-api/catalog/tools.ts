@@ -1425,6 +1425,22 @@ export const attendanceListInputSchema = z.strictObject({
   cursor: listCursorSchema('attendance_list').optional(),
 });
 
+export const attendanceChangesPageGetInputSchema = z.strictObject({
+  personHints: z.array(z.string()).describe(personHintsDescription('changed attendance')).optional(),
+  scope: z.enum(WorkspaceTaskScope).describe(whoseScopeDescription('changed attendance')).optional(),
+  from: z.string().describe(`Earliest day to include. ${attendanceDayDescription} Omit to start thirty days ago.`).optional(),
+  to: z.string().describe(`Latest day to include. ${attendanceDayDescription} Omit to end today.`).optional(),
+  selectedTeamKey: z.string().max(100).describe('Only people of this team, by the teamKey attendance_team_dashboard_get answers. unassigned is the people in no team.').optional(),
+  teamSearch: z.string().max(128).describe('Only people of a team whose name holds this text.').optional(),
+  selectedChangedByID: z.string().uuid().describe('Only what this person wrote or changed, by personID.').optional(),
+  changedBySearch: z.string().max(128).describe('Only what was written or changed by somebody whose name or email holds this text.').optional(),
+  limit: listLimitSchema('changes').optional(),
+  cursor: listCursorSchema('attendance_changes_page_get').optional(),
+  pageOffset: z.number().int().min(0).describe('How many changes to pass over, for a screen of numbered pages. Leave it out when paging with cursor.').optional(),
+  pageLimit: z.number().int().min(1).max(100).describe('How many changes a numbered page holds, in place of limit.').optional(),
+  handWrittenOnly: z.boolean().describe('Changes nothing: every record here was written or changed by hand.').optional(),
+});
+
 export const attendanceAddInputSchema = z.strictObject({
   personHint: z.string().describe(`${describePersonHint('The person the record belongs to')} Omit for the requester.`).optional(),
   kind: z.enum(WorkspaceAttendanceKind).describe('clock_in for arriving, clock_out for leaving.'),
@@ -1506,7 +1522,8 @@ export const attendanceListResultSchema = z.strictObject({
   backdatedAfterMinutes: z.number().int(),
   count: z.number().int(),
   attendance: z.array(attendanceResultSchema),
-  totalCount: z.number().int().optional(),
+  totalCount: listTotalCountSchema('changes').optional(),
+  nextCursor: listNextCursorSchema('changes').optional(),
   pageOffset: z.number().int().optional(),
   pageLimit: z.number().int().optional(),
 });
@@ -2175,11 +2192,11 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_attendance',
     policyResource: 'tool:attendance_changes_page_get',
-    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM:SS, both in the company time zone. Without from and to it covers the last thirty days. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
-    version: '1',
+    description: "Get a page of the attendance changes made by hand, newest change first: who wrote or moved each clock-in and clock-out, when, why, and the date, time and place it held before. attendance_list answers the same records without who changed them. changedBySource is legacy_subject for a change from before the record kept its author, and then changedByID is the person the record belongs to. Only a company administrator may read it.",
+    version: '2',
     modelVisibility: CapabilityModelVisibility.Hidden,
     estimatedLatency: CapabilityEstimatedLatency.Low,
-    inputSchema: attendanceListInputSchema,
+    inputSchema: attendanceChangesPageGetInputSchema,
     result: { schema: attendanceListResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
   },

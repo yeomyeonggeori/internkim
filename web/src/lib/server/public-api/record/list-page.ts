@@ -49,7 +49,7 @@ export function pageOfFetched<Item>(
 	};
 }
 
-function cursorOfPosition(position: string[]): string {
+export function cursorOfPosition(position: string[]): string {
 	const bytes = new TextEncoder().encode(JSON.stringify(position));
 	return btoa(String.fromCharCode(...bytes));
 }
