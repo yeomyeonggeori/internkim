@@ -65,6 +65,9 @@ import { connectionToolDefinitions } from './connection';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import { fileUploadToolDefinitions } from './file-upload';
+import { workspaceFileToolDefinitions } from './workspace-file';
+import { callAgainUntilReady, downloadableFileResultSchema, downloadAddressLifetime } from './downloadable-file';
+import { personPictureToolDefinitions } from './person-picture';
 import { attachedFileNaming, attachmentsSchema } from './attachments';
 import {
   WorkspaceTaskInitialStatus,
@@ -867,9 +870,7 @@ export const messageAttachmentDownloadInputSchema = z.strictObject({
 
 export const messageAttachmentDownloadResultSchema = z.strictObject({
   messageID: resourceIDSchema,
-  attachments: z.array(messageAttachmentSchema.extend({
-    downloadURL: z.string().min(1).describe('Where to GET the file, without a token, for one hour.'),
-  })).min(1),
+  attachments: z.array(downloadableFileResultSchema.extend(messageAttachmentSchema.pick({ contentType: true, digest: true }).shape)).min(1),
 });
 
 export const messageReactionInputSchema = z.strictObject({
@@ -1785,7 +1786,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'platform_message',
     policyResource: 'tool:message_attachment_download',
-    description: 'Download the files attached to a message the requester can read. Answers a downloadURL for each, which anyone holding it can GET for one hour, so do not post it anywhere.',
+    description: `Download the files attached to a message the requester can read: the answer gives each file an address that opens it for ${downloadAddressLifetime}. ${callAgainUntilReady}`,
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.High,
     modelVisibility: CapabilityModelVisibility.Hidden,
@@ -2287,6 +2288,8 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...creditsToolDefinitions,
   ...fileStorageToolDefinitions,
   ...fileUploadToolDefinitions,
+  ...workspaceFileToolDefinitions,
+  ...personPictureToolDefinitions,
   ...notificationToolDefinitions,
   ...speechToolDefinitions,
   ...mailToolDefinitions,

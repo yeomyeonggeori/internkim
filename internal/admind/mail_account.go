@@ -75,6 +75,12 @@ func (service *Service) evictCachedMailAccount(actorEmail string) {
 	service.mailAccountCacheMutex.Unlock()
 }
 
+func (service *Service) forgetCachedMailAccounts() {
+	service.mailAccountCacheMutex.Lock()
+	clear(service.mailAccountCache)
+	service.mailAccountCacheMutex.Unlock()
+}
+
 func (service *Service) saveMailAccountRecord(ctx context.Context, account mail.Account) error {
 	client := service.centralPlane()
 	if client == nil {

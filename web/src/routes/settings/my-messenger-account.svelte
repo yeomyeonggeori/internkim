@@ -45,6 +45,8 @@
 	async function readWhetherIAmConnected() {
 		try {
 			hasConnected = await messengerConnectionRead.read();
+		} catch {
+			hasConnected = messengerConnectionRead.value ?? false;
 		} finally {
 			isConnectionPending = false;
 		}

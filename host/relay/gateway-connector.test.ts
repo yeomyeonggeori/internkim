@@ -170,6 +170,16 @@ describe('a call from the public API', () => {
 	});
 });
 
+describe('a picture the record asks the messenger to show', () => {
+	test('arriving over a member connection, it is refused whoever the body names', async () => {
+		const picture = { memberID: 'm2', object: 'company-1/person/m2/upload/1f0e' };
+
+		const result = await serveRoutedCall({ ...call, capability: 'person.api.picture', body: picture, memberID: 'm1' }, dispatchAnswering(null));
+
+		expect(result.status).toBe(403);
+	});
+});
+
 describe('a telling the plane sends as the bot', () => {
 	const telling = {
 		kind: 'call' as const,

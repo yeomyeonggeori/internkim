@@ -55,6 +55,11 @@ administrator check is the page's. Deleting what a person wrote in the
 messenger is answered by the company's host, which holds the key each message
 was signed with.
 
+`person_picture_set` changes the requester's own picture from an upload, in the
+messenger first and then in the record, so a messenger that refuses it leaves
+both as they were. It needs a linked messenger account, which
+`isRequesterOnMessenger` in a `person_list` answer reports.
+
 ## Calendar [#calendar]
 
 <ToolCatalog namespace="calendar" />
@@ -220,7 +225,8 @@ message already there.
 caller, and passes the same gate as an answer in words. It answers only a call
 the requester made directly, so no run of the agent reaches it.
 `message_attachment_download` opens the files of one message with the
-requester's own messenger credential and answers an address good for an hour.
+requester's own messenger credential and answers an address for each, as
+[`file_download`](#file) does.
 Neither is offered to the agent.
 
 `conversation_list` reads the requester's conversations through chatd and keeps
@@ -329,6 +335,13 @@ Frankfurter, so `asOf` is a banking day and may be before today.
 
 Mail is answered by the company's computer, which reads the requester's own mail
 account for each call, so no mail password is stored there.
+`mail_attachment_download` answers a short-lived address for an attachment of any
+size, and `mail_attachment_read` its bytes up to 25 MiB.
+
+`mail_connection_status` signs in to both mail servers when `checkSignIn` asks
+it to, and says why when one refuses. `mail_connection_update` changes the
+sender name and the default and sent mailboxes. It is answered by the record and
+takes no server or password: those are typed on the mail page in the app.
 
 ## The host [#host]
 
@@ -396,6 +409,25 @@ an attachment. Reading an image the agent already has is the `read` tool's work.
 
 The handler lives in `internal/capabilityd/web_tool.go` and uses OpenRouter's
 web search. Domain allowlists, language, and location narrow the query.
+
+## Files [#file]
+
+<ToolCatalog namespace="file" />
+
+The requester's workspace folders, for a caller outside the company's computer.
+The computer opens every path as the requester's own Linux user, so
+[ownership and mode bits](/tools/workspace#identity) decide what is listed, read
+and written, and a refusal is the kernel's.
+
+`file_upload` takes the bytes into the company's store and `file_add` puts them
+in a folder. They are two calls because the upload is answered before any byte
+arrives, and only the second reaches the computer that can say whether this
+person may write there. `file_add` numbers a name already taken and overwrites
+nothing.
+
+Most files are answered in one call, which is held for up to 50 seconds. A copy
+that needs longer answers `isReady` or `isAdded` false with the bytes copied so
+far, and the same call again joins it.
 
 ## Reading files and attachments [#document]
 

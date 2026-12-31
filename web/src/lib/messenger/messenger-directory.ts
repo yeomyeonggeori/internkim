@@ -1,3 +1,5 @@
+import { invokeTool } from '$lib/public-api-call';
+import type { PersonListResult } from '$lib/server/public-api/catalog/people';
 import { supabase } from '$lib/supabase';
 import { personName } from '$lib/person-name';
 import type { Locale } from '$lib/i18n/locale.svelte';
@@ -162,15 +164,6 @@ function displayNameOf(member: MemberRow): string {
 }
 
 export async function haveIConnectedMyMessenger(): Promise<boolean> {
-	const client = supabase();
-	const { data } = await client.auth.getSession();
-	const accountID = data.session?.user.id;
-	if (!accountID) return false;
-	const member = await client
-		.from('member')
-		.select('messenger')
-		.eq('user_id', accountID)
-		.maybeSingle<{ messenger: Record<string, string> | null }>();
-	if (member.error || !member.data) return false;
-	return Object.values(member.data.messenger ?? {}).some(Boolean);
+	const { isRequesterOnMessenger } = await invokeTool<PersonListResult>('person_list', { limit: 1 });
+	return isRequesterOnMessenger;
 }

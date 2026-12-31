@@ -17,6 +17,7 @@ import {
 	publicAPIFileOf,
 	serveCallForMember,
 	servePublicAPIFile,
+	servePublicAPIPicture,
 	servePublicAPIRequest,
 	serveTelling,
 	tellCallOf,
@@ -124,6 +125,10 @@ function dispatchThatKnows(externalIDs: Record<string, string>) {
 				takeUploadIntoWorkspace: async (memberID: string, requester: string, body: Record<string, unknown>) => {
 					transfers.push({ operation: 'takeUploadIntoWorkspace', memberID, requester, body });
 					return { status: 200, body: { transfer: { state: 'pending' } } };
+				},
+				keepInTheMessenger: async (requester: string, object: string, actor: unknown) => {
+					transfers.push({ operation: 'keepInTheMessenger', memberID: '', requester, actor, body: { object } });
+					return { address: 'http://media.test/media/face.png' };
 				},
 				writeUploadIntoWorkspace: async (uploaded: UploadedFile, path: string) => {
 					transfers.push({ operation: 'writeUploadIntoWorkspace', memberID: '', requester: uploaded.requester, body: { uploaded, path } });
@@ -1360,6 +1365,48 @@ describe('a file the plane uploaded for whoever sent it', () => {
 		const served = await servePublicAPIFile(refusing, uploaded);
 
 		expect(served).toEqual({ status: 403, body: { error: 'workspace path is not accessible' } });
+	});
+});
+
+describe('a picture the record asks the messenger to show', () => {
+	const picture = { memberID: 'member-1', object: 'company-1/person/member-1/upload/1f0e' };
+
+	test('is kept and set under the account of the member it names', async () => {
+		const { dispatch, transfers, asked } = dispatchThatKnows({});
+
+		const served = await servePublicAPIPicture(dispatch, picture);
+
+		const actor = { kind: 'buzz-secret', secret: 'a-held-secret' };
+		expect(served.status).toBe(200);
+		expect(transfers).toEqual([{ operation: 'keepInTheMessenger', memberID: '', requester: 'sample@example.test', actor, body: { object: picture.object } }]);
+		expect(asked).toEqual([{ capability: 'person.profile.picture.set', body: { actor, mediaURL: 'http://media.test/media/face.png' } }]);
+	});
+
+	test('is refused before anything is kept when they have no messenger account', async () => {
+		const { dispatch, transfers } = dispatchThatKnows({});
+
+		const served = await servePublicAPIPicture({ ...dispatch, messengerCredentialOf: async () => null }, picture);
+
+		expect(served.status).toBe(409);
+		expect(transfers).toEqual([]);
+	});
+
+	test('answers what the messenger answered when it does not take the picture', async () => {
+		const { dispatch, asked } = dispatchThatKnows({});
+		const keepInTheMessenger = async (): Promise<never> => {
+			throw new TransferFailed(415, 'this is not a picture');
+		};
+
+		const served = await servePublicAPIPicture({ ...dispatch, transfer: { ...dispatch.transfer, keepInTheMessenger } }, picture);
+
+		expect(served).toEqual({ status: 415, body: { error: 'this is not a picture' } });
+		expect(asked).toEqual([]);
+	});
+
+	test.each(['memberID', 'object'])('is nothing to set when it names no %s', async (field) => {
+		const { dispatch } = dispatchThatKnows({});
+
+		expect((await servePublicAPIPicture(dispatch, { ...picture, [field]: '' })).status).toBe(400);
 	});
 });
 

@@ -35,17 +35,19 @@ type keptMessengerAttachment struct {
 }
 
 type relayFileAsked struct {
-	Requester   string             `json:"requester"`
-	Path        string             `json:"path"`
-	SentAs      messengerFileOwner `json:"sentAs,omitempty"`
-	ContentType string             `json:"contentType,omitempty"`
+	Requester string             `json:"requester"`
+	Path      string             `json:"path"`
+	SentAs    messengerFileOwner `json:"sentAs,omitempty"`
 }
 
 func (service Service) askTheRelayAboutAFile(ctx context.Context, relayPath string, asked relayFileAsked, answer any) error {
-	path := asked.Path
 	if strings.TrimSpace(asked.Requester) == "" {
-		return fmt.Errorf("%s is sent as the person who asked, and this request names nobody", path)
+		return fmt.Errorf("%s is sent as the person who asked, and this request names nobody", asked.Path)
 	}
+	return service.askTheRelayForAFile(ctx, relayPath, asked.Path, asked, answer)
+}
+
+func (service Service) askTheRelayForAFile(ctx context.Context, relayPath string, path string, asked any, answer any) error {
 	document, errorValue := json.Marshal(asked)
 	if errorValue != nil {
 		return errorValue
@@ -78,6 +80,9 @@ type fileRefusal struct {
 }
 
 func (refusal fileRefusal) Error() string {
+	if refusal.Path == "" {
+		return refusal.Reason
+	}
 	return refusal.Path + ": " + refusal.Reason
 }
 

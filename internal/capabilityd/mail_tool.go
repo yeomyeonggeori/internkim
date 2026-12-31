@@ -4,14 +4,24 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 	"github.com/yeomyeonggeori/internkim/internal/mail"
+)
+
+const (
+	mailAttachmentDownloadToolName = "mail_attachment_download"
+	relayMailAttachmentPath        = "/files/mail-attachment"
+
+	mailSignInTimeout     = 20 * time.Second
+	mailToolFailurePrefix = "mail tool failed: "
 )
 
 type mailMessageListInput struct {
@@ -119,8 +129,7 @@ func (service Service) invokeMailMessageRead(ctx context.Context, request capabi
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.UID)
-	return service.sendMailToolRequest(ctx, http.MethodGet, path, nil, request.Context.RequesterEmail)
+	return service.sendMailToolRequest(ctx, http.MethodGet, mailMessagePath(input.Mailbox, input.UID), nil, request.Context.RequesterEmail)
 }
 
 func (service Service) invokeMailAttachmentRead(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
@@ -128,7 +137,7 @@ func (service Service) invokeMailAttachmentRead(ctx context.Context, request cap
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.MessageUID) + "/attachment?part=" + url.QueryEscape(input.PartID)
+	path := mailMessagePath(input.Mailbox, input.MessageUID) + "/attachment?part=" + url.QueryEscape(input.PartID)
 	return service.sendMailToolRequest(ctx, http.MethodGet, path, nil, request.Context.RequesterEmail)
 }
 
@@ -157,7 +166,7 @@ func (service Service) invokeMailMessageMove(ctx context.Context, request capabi
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.UID) + "/move"
+	path := mailMessagePath(input.Mailbox, input.UID) + "/move"
 	return service.sendMailToolRequest(ctx, http.MethodPost, path, input, request.Context.RequesterEmail)
 }
 
@@ -166,12 +175,99 @@ func (service Service) invokeMailMessageMark(ctx context.Context, request capabi
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	path := "/mail/api/messages/" + url.PathEscape(input.Mailbox) + "/" + url.PathEscape(input.UID) + "/flags"
+	path := mailMessagePath(input.Mailbox, input.UID) + "/flags"
 	return service.sendMailToolRequest(ctx, http.MethodPost, path, input, request.Context.RequesterEmail)
 }
 
 func (service Service) invokeMailConnectionStatus(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
-	return service.sendMailToolRequest(ctx, http.MethodGet, "/mail/api/account", nil, request.Context.RequesterEmail)
+	var input struct {
+		CheckSignIn bool `json:"checkSignIn"`
+	}
+	if len(bytes.TrimSpace(request.Input)) > 0 {
+		if errorValue := json.Unmarshal(request.Input, &input); errorValue != nil {
+			return nil, errorValue
+		}
+	}
+	account, errorValue := service.sendMailToolRequest(ctx, http.MethodGet, "/mail/api/account", nil, request.Context.RequesterEmail)
+	if errorValue != nil || !input.CheckSignIn {
+		return account, errorValue
+	}
+	return service.withSignInChecked(ctx, account, request.Context.RequesterEmail)
+}
+
+func (service Service) withSignInChecked(ctx context.Context, account json.RawMessage, requesterEmail string) (json.RawMessage, error) {
+	shown := map[string]any{}
+	if errorValue := json.Unmarshal(account, &shown); errorValue != nil {
+		return nil, errorValue
+	}
+	failure := "no mail account is connected"
+	if isConfigured, _ := shown["isConfigured"].(bool); isConfigured {
+		failure = service.mailSignInFailure(ctx, requesterEmail)
+	}
+	shown["canSignIn"] = failure == ""
+	if failure != "" {
+		shown["signInFailure"] = failure
+	}
+	return json.Marshal(shown)
+}
+
+func (service Service) mailSignInFailure(ctx context.Context, requesterEmail string) string {
+	ctx, cancel := context.WithTimeout(ctx, mailSignInTimeout)
+	defer cancel()
+	_, errorValue := service.sendMailToolRequest(ctx, http.MethodPost, "/mail/api/account/test", nil, requesterEmail)
+	if errors.Is(errorValue, context.DeadlineExceeded) {
+		return fmt.Sprintf("the mail servers did not answer within %.0f seconds", mailSignInTimeout.Seconds())
+	}
+	if errorValue != nil {
+		return strings.TrimPrefix(errorValue.Error(), mailToolFailurePrefix)
+	}
+	return ""
+}
+
+func (service Service) invokeMailAttachmentDownloadTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
+	input, errorValue := decodeMailAttachmentReadInput(request.Input)
+	if errorValue != nil {
+		return fileToolInputRefused(request.ToolName, errorValue), nil
+	}
+	attachment, errorValue := service.mailAttachmentListed(ctx, request.Context.RequesterEmail, input)
+	if errorValue != nil {
+		return fileToolRefused(request.ToolName, errorValue), nil
+	}
+	fileName := firstNonEmpty(attachment.Filename, "attachment-"+input.PartID)
+	return service.downloadThroughTheRelay(ctx, request, relayMailAttachmentPath, fileName, map[string]string{
+		"filename":   fileName,
+		"mailbox":    input.Mailbox,
+		"messageUID": input.MessageUID,
+		"partID":     input.PartID,
+	})
+}
+
+type listedMailAttachment struct {
+	PartID   string `json:"partID"`
+	Filename string `json:"filename"`
+}
+
+func (service Service) mailAttachmentListed(ctx context.Context, requesterEmail string, input mailAttachmentReadInput) (listedMailAttachment, error) {
+	document, errorValue := service.sendMailToolRequest(ctx, http.MethodGet, mailMessagePath(input.Mailbox, input.MessageUID), nil, requesterEmail)
+	if errorValue != nil {
+		return listedMailAttachment{}, errorValue
+	}
+	var message struct {
+		Attachments []listedMailAttachment `json:"attachments"`
+	}
+	if errorValue := json.Unmarshal(document, &message); errorValue != nil {
+		return listedMailAttachment{}, errorValue
+	}
+	for _, attachment := range message.Attachments {
+		if attachment.PartID == input.PartID {
+			return attachment, nil
+		}
+	}
+	return listedMailAttachment{}, fileRefusal{Kind: "not_found", Reason: "mail_message_read lists no such part in message " + input.MessageUID + " of " + input.Mailbox, Path: input.PartID}
+}
+
+func mailMessagePath(mailbox string, messageUID string) string {
+	return "/mail/api/messages/" + url.PathEscape(mailbox) + "/" + url.PathEscape(messageUID)
 }
 
 func (service Service) invokeMailConnectionStart(ctx context.Context, request capabilities.ToolInvokeRequest) (json.RawMessage, error) {
@@ -347,7 +443,7 @@ func (service Service) sendMailToolRequest(ctx context.Context, method string, p
 		return nil, readError
 	}
 	if httpResponse.StatusCode >= http.StatusBadRequest {
-		return nil, fmt.Errorf("mail tool failed: %s", strings.TrimSpace(string(responseBody)))
+		return nil, errors.New(mailToolFailurePrefix + strings.TrimSpace(string(responseBody)))
 	}
 	return json.RawMessage(responseBody), nil
 }

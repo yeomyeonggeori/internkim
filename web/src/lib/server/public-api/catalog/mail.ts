@@ -3,10 +3,12 @@ import { z } from 'zod';
 import {
   CapabilityAnsweredBy,
   CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
 import { attachedFileNaming, attachmentsSchema } from './attachments';
+import { callAgainUntilReady, downloadableFileResultSchema, downloadAddressLifetime } from './downloadable-file';
 
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 
@@ -14,7 +16,21 @@ const mailConnectionStartInputSchema = z.strictObject({});
 
 const mailConnectionStartInputIntentSchema = z.strictObject({});
 
-const mailConnectionStatusInputSchema = z.strictObject({});
+const mailConnectionStatusInputSchema = z.strictObject({
+  checkSignIn: z.boolean().describe('Set to true to sign in to the mail servers now and answer canSignIn.').optional(),
+});
+
+const mailConnectionUpdateObjectSchema = z.strictObject({
+  displayName: z.string().trim().max(256).describe("The name shown beside the requester's address in From. An empty string shows the address alone.").optional(),
+  defaultMailbox: z.string().trim().min(1).max(256).describe('The folder the mail page opens on and new mail is announced from, by the exact name mail_mailbox_list gives it.').optional(),
+  sentMailbox: z.string().trim().min(1).max(256).describe('The folder a copy of each sent message is saved to, by the exact name mail_mailbox_list gives it.').optional(),
+});
+
+export const mailConnectionUpdateInputSchema = mailConnectionUpdateObjectSchema
+  .refine((document) => Object.keys(document).length > 0, 'Name at least one field to change.')
+  .meta({ minProperties: 1 });
+
+const mailConnectionUpdateInputIntentSchema = mailConnectionUpdateObjectSchema;
 
 const mailMailboxListInputSchema = z.strictObject({});
 
@@ -99,7 +115,11 @@ const mailConnectionStatusResultSchema = z.strictObject({
   isConfigured: z.boolean().describe("True when the account can read and send mail. When false, offer mail_connection_start."),
   hasIMAPPassword: z.boolean(),
   hasSMTPPassword: z.boolean(),
+  canSignIn: z.boolean().describe('Whether both mail servers let the account in just now. Present only when checkSignIn asked.').optional(),
+  signInFailure: z.string().describe('Why they did not. Present only when canSignIn is false.').optional(),
 });
+
+export const mailConnectionUpdateResultSchema = mailConnectionStatusResultSchema.omit({ canSignIn: true, signInFailure: true });
 
 const mailMailboxListResultSchema = z.strictObject({
   mailboxes: z.array(
@@ -133,7 +153,7 @@ const mailMessageListResultSchema = z.strictObject({
 });
 
 const mailAttachmentSchema = z.strictObject({
-  partID: z.string().describe("IMAP part number to pass to mail_attachment_read, e.g. '2' or '1.2'."),
+  partID: z.string().describe("IMAP part number to pass to mail_attachment_download or mail_attachment_read, e.g. '2' or '1.2'."),
   filename: z.string(),
   contentType: z.string(),
   size: z.int().describe("Bytes as the mail server reports the part, in its transfer encoding."),
@@ -182,6 +202,20 @@ const mailMessageSendResultSchema = z.strictObject({
 
 export const mailToolDefinitions: CapabilityToolDefinition[] = [
   {
+    name: "mail_attachment_download",
+    namespace: "mail",
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: "workspace_mail",
+    policyResource: "tool:mail_attachment_download",
+    description: `Download one mail attachment by the partID mail_message_read lists: the answer is an address that opens the file for ${downloadAddressLifetime}. Use it instead of mail_attachment_read, whose answer carries the bytes themselves. ${callAgainUntilReady} Refuses parts over 25 MiB.`,
+    version: "1",
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: mailAttachmentReadInputSchema,
+    result: { schema: downloadableFileResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
     name: "mail_attachment_read",
     namespace: "mail",
     answeredBy: CapabilityAnsweredBy.Company,
@@ -217,11 +251,26 @@ export const mailToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: "workspace_mail",
     policyResource: "tool:mail_connection_status",
     description: "Check the mail connection: whether the requester's email account is connected. Answers this when a mail call has failed for want of an account, or when none has been made yet.",
-    version: "1",
+    version: "2",
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: mailConnectionStatusInputSchema,
     result: { schema: mailConnectionStatusResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    name: "mail_connection_update",
+    namespace: "mail",
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: "workspace_mail",
+    policyResource: "tool:mail_connection_update",
+    description: "Update the requester's own mail connection: the display name in From, the folder the mail page opens on and new mail is announced from, and the folder sent copies are saved to. Only the fields the call names change. The mail servers, the address and the passwords change only in the app, on the mail page.",
+    version: "1",
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: mailConnectionUpdateInputSchema,
+    inputIntentSchema: mailConnectionUpdateInputIntentSchema,
+    result: { schema: mailConnectionUpdateResultSchema, effects: [{ objectType: "mail_account", effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
   {
     name: "mail_mailbox_list",
@@ -321,3 +370,6 @@ export const mailToolDefinitions: CapabilityToolDefinition[] = [
     idempotency: { supported: true, required: false, scope: "operation" },
   },
 ];
+
+export type MailConnectionUpdateInput = z.infer<typeof mailConnectionUpdateInputSchema>;
+export type MailConnectionUpdateResult = z.infer<typeof mailConnectionUpdateResultSchema>;

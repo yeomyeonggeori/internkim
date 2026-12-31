@@ -19,6 +19,7 @@ var (
 func (service *Service) handleDirectoryChanged(responseWriter http.ResponseWriter, request *http.Request) {
 	log.Printf("the company says its directory changed, so this device applies it again")
 	service.centralPlane().ForgetMembers()
+	service.forgetCachedMailAccounts()
 	service.askForTheDirectory()
 	responseWriter.WriteHeader(http.StatusAccepted)
 }

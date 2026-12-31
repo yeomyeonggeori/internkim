@@ -40,7 +40,7 @@ export class WorkspaceLoadingFixture {
 	}
 
 	tool(name: string, input: Record<string, unknown>): unknown {
-		if (name === 'person_list') return { requesterID: memberID, people, count: people.length };
+		if (name === 'person_list') return { requesterID: memberID, people, count: people.length, isRequesterOnMessenger: false };
 		if (name === 'team_list') return { count: 1, teams: [{ teamID: 'team-product', name: '제품팀', parentTeamID: '', position: 0 }] };
 		if (name === 'company_settings_get') return { currencyCode: 'KRW', timeZone: 'Asia/Seoul', name: '예시 회사' };
 		if (name === 'currency_list') return { currencies: [{ code: 'KRW', name: 'Korean Won' }] };

@@ -77,6 +77,7 @@ const directoryPersonSchema = z.strictObject({
 
 export const personListResultSchema = z.strictObject({
   requesterID: z.string(),
+  isRequesterOnMessenger: z.boolean().describe("Whether the requester has linked their own messenger account, which they do in the app's settings and every message and channel tool needs."),
   count: z.number().describe('How many people this page holds.'),
   totalCount: listTotalCountSchema('people'),
   people: z.array(directoryPersonSchema),

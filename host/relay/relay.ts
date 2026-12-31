@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { readLinkPreview, type LinkPreview } from './link-preview';
 import {
+	keepInTheMessenger,
 	keepWorkspaceFileInTheMessenger,
 	prepareMailAttachment,
 	prepareMedia,
@@ -15,7 +16,8 @@ import {
 	type UploadedFile,
 	type WorkspaceFile
 } from './file-transfer';
-import { lenderAt, lentSourcesPath, messengerAttachmentPath, servedLentSource, serveFileSending, serveMessengerAttachment } from './file-sends';
+import { lenderAt, lentSourcesPath, servedLentSource, serveFileSending } from './file-sends';
+import { serveToolFile } from './tool-files';
 import type { StoreAccess } from '../../web/src/lib/file-store/store';
 import type { RangedSource } from './transfer-store';
 import { HeldAsks } from './held-asks';
@@ -378,6 +380,8 @@ const dispatch = {
 			prepareWorkspaceFile(fileTransfer, memberID, requesterEmail, body),
 		takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			takeUploadIntoWorkspace(fileTransfer, memberID, requesterEmail, body),
+		keepInTheMessenger: (requesterEmail: string, object: string, actor: ActorCredential) =>
+			keepInTheMessenger(fileTransfer, requesterEmail, object, { actor }),
 		prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			prepareMailAttachment(fileTransfer, memberID, requesterEmail, body),
 		writeUploadIntoWorkspace: (uploaded: UploadedFile, path: string) => writeUploadIntoWorkspace(fileTransfer, uploaded, path)
@@ -790,7 +794,8 @@ Bun.serve({
 		const offered = await request.json().catch(() => null);
 		const sent = await serveFileSending(fileTransfer, pathname, offered);
 		if (sent) return sent;
-		if (pathname === messengerAttachmentPath) return serveMessengerAttachment(fileTransfer, offered);
+		const handed = await serveToolFile(fileTransfer, pathname, offered);
+		if (handed) return handed;
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === seatedOwnersPath) return muteTheSeatedOwnerNamed(offered);

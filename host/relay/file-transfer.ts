@@ -112,34 +112,14 @@ export async function prepareMedia(
 	const mediaURL = text(body, 'mediaURL');
 	const digest = digestInURL(mediaURL);
 	if (!digest) return refused(400, `${mediaURL} names no blob by its digest`);
-	const contentType = text(body, 'contentType') || defaultContentType;
-	return dependencies.asks.ask(keyOf('media', memberID, mediaURL), (progress) =>
-		openedMedia(dependencies, actor, { mediaURL, digest, contentType }, progress)
-	);
-}
-
-export async function openMessengerAttachment(
-	dependencies: FileTransferDependencies,
-	actor: ActorCredential,
-	mediaURL: string,
-	contentType = defaultContentType
-): Promise<OpenedCopy> {
-	const digest = digestInURL(mediaURL);
-	if (!digest) throw new TransferFailed(400, `${mediaURL} names no blob by its digest`);
-	return openedMedia(dependencies, actor, { mediaURL, digest, contentType });
-}
-
-async function openedMedia(
-	dependencies: FileTransferDependencies,
-	actor: ActorCredential,
-	{ mediaURL, digest, contentType }: { mediaURL: string; digest: string; contentType: string },
-	progress?: TransferProgress
-): Promise<OpenedCopy> {
-	const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
-	const permitted = await source('bytes=0-0');
-	if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
-	await permitted.body?.cancel();
-	return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }), isMessengerAttachment: true }, progress);
+	return dependencies.asks.ask(keyOf('media', memberID, mediaURL), async (progress) => {
+		const source: RangedSource = (rangeHeader) => dependencies.readMediaRange(actor, mediaURL, rangeHeader);
+		const permitted = await source('bytes=0-0');
+		if (!permitted.ok && permitted.status !== 416) throw await refusalOf(permitted);
+		await permitted.body?.cancel();
+		const contentType = text(body, 'contentType') || defaultContentType;
+		return dependencies.copies.opened({ digest, read: async () => ({ contentType, source }), isMessengerAttachment: true }, progress);
+	});
 }
 
 export async function prepareWorkspaceFile(
@@ -319,6 +299,23 @@ export async function takeUploadIntoWorkspace(
 		return { file: await writeUploadIntoWorkspace(dependencies, { requester: requesterEmail, object }, path, progress) };
 	};
 	return dependencies.asks.ask(keyOf('workspace upload', memberID, object), take, uploadRememberedMilliseconds);
+}
+
+export async function takeFileIntoWorkspace(
+	dependencies: FileTransferDependencies,
+	requesterEmail: string,
+	body: Record<string, unknown>
+): Promise<Answered> {
+	const path = text(body, 'path');
+	const directoryPath = text(body, 'directoryPath').replace(/\/+$/, '');
+	if (!path || !directoryPath.startsWith('/')) return refused(400, 'a file is taken into the workspace by its path, into a directory');
+	const take = async (progress: TransferProgress) => {
+		const file = await fileToSend(dependencies, requesterEmail, path);
+		const name = await nameFreeIn(dependencies, requesterEmail, directoryPath, leafNameOfASentFile(file.filename));
+		const write = { requester: requesterEmail, path: `${directoryPath}/${name}` };
+		return { file: await writtenFrom(dependencies, write, file.source, file.sizeBytes, progress) };
+	};
+	return dependencies.asks.ask(keyOf('workspace file', requesterEmail, path, directoryPath), take, uploadRememberedMilliseconds);
 }
 
 async function nameFreeIn(

@@ -1755,6 +1755,21 @@
 		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and this field together"
 	},
 	{
+		"path": "message_attachment_download.result.attachments[].downloadURL",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
+		"path": "message_attachment_download.result.attachments[].isReady",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
+		"path": "message_attachment_download.result.attachments[].copiedBytes",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
 		"path": "conversation_list.result.conversations[].unreadCount",
 		"reason": "The conversation list on the messenger screen shows what is unread, whether a channel is private, what it is for and which conversations are hidden, and the tool answered none of it.",
 		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
@@ -1793,5 +1808,15 @@
 		"path": "channel_list.result.channels[].archivedByName",
 		"reason": "The screens that browse channels and list the archived ones show what a channel is for, whether it is private, and who archived it and when, and the tool answered none of it.",
 		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "mail_connection_status.result.canSignIn",
+		"reason": "Version 2 takes checkSignIn, and a status asked with it answers canSignIn, an optional boolean: whether both mail servers let the account in just now. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that signs in; until a host takes it, a call from the web/API catalog that sets checkSignIn is refused there, and one that does not is answered as before"
+	},
+	{
+		"path": "mail_connection_status.result.signInFailure",
+		"reason": "Beside a canSignIn that is false, signInFailure is an optional string saying what the mail server or the network answered. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that signs in; the web/API catalog accepts the optional field before any host sends it"
 	}
 ]
