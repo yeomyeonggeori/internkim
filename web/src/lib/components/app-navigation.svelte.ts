@@ -1,4 +1,5 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { adminApiFetch } from '$lib/admin-api';
 import { mailUnread } from '$lib/mail/unread-total.svelte';
@@ -154,7 +155,7 @@ class AppNavigation {
 	logOut = async () => {
 		if (isSupabaseConfigured()) {
 			await signOutOfSupabase();
-			location.replace(homePath);
+			await goto(homePath, { replaceState: true, invalidateAll: true });
 			return;
 		}
 		let redirectURL = homePath;

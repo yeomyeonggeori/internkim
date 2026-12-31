@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { userFacingFailure } from '$lib/user-facing-failure';
 	import { page } from '$app/state';
+	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Card from '$lib/components/ui/card';
 	import { Field, FieldDescription, FieldGroup, FieldLabel } from '$lib/components/ui/field';
@@ -15,7 +16,6 @@
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { returnPathOf } from '$lib/return-path';
 	import { isSupabaseConfigured } from '$lib/supabase';
-	import { signOutOfSupabase } from '$lib/supabase-session';
 	import { deviceTimeZone } from '$lib/time';
 	import { onMount } from 'svelte';
 	import { startCompanyText } from './text';
@@ -125,8 +125,7 @@
 
 	async function signOut() {
 		isSigningOut = true;
-		await signOutOfSupabase();
-		location.replace(homePath);
+		await appNavigation.logOut();
 	}
 
 	onMount(async () => {

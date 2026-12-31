@@ -147,11 +147,11 @@
 							{#if servesCompanies}
 								<FieldDescription class="text-center">
 									{text.firstTimePrompt}
-									<a class="underline" href={claimURL}>{text.claimAccount}</a>
+									<a class="underline" href={claimURL} data-sveltekit-reload>{text.claimAccount}</a>
 								</FieldDescription>
 								<FieldDescription class="text-center">
 									{text.noCompanyPrompt}
-									<a class="underline" href={startCompanyURL}>{text.startCompany}</a>
+									<a class="underline" href={startCompanyURL} data-sveltekit-reload>{text.startCompany}</a>
 								</FieldDescription>
 							{:else}
 								<FieldDescription class="text-center">
