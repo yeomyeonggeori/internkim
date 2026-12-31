@@ -57,7 +57,7 @@
 		isBusy = true;
 		errorMessage = '';
 		try {
-			const { company, ...answer } = previewedRoomAnswerSchema.parse(await invokeTool('dataroom_preview_get', { circleID, canDownload }));
+			const { company, ...answer } = previewedRoomAnswerSchema.parse(await invokeTool('dataroom_preview_get', { circleID, canDownload, includeActivity: true }));
 			room = { ...answer, company: companyOfAnswer(company), viewer: circleLabel ? `${text.previewViewer} · ${circleLabel}` : text.previewViewer };
 		} catch (error) {
 			room = null;

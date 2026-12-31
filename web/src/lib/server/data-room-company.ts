@@ -10,17 +10,23 @@ const logoSide = 96;
 
 type Answer = { data: unknown; error: { message: string } | null };
 
-export async function companyShownTo(caller: SupabaseClient, companyID: string, service: SupabaseClient): Promise<DataRoomCompany> {
-	return shownCompany(await caller.rpc('data_room_company', { target_company: companyID }), service);
+export async function companyShownTo(
+	caller: SupabaseClient,
+	companyID: string,
+	service: SupabaseClient,
+	includesActivity = true
+): Promise<DataRoomCompany> {
+	return shownCompany(await caller.rpc('data_room_company', { target_company: companyID }), service, includesActivity);
 }
 
 export async function companyShownToCircle(
 	caller: SupabaseClient,
 	companyID: string,
 	circleID: string,
-	service: SupabaseClient
+	service: SupabaseClient,
+	includesActivity: boolean
 ): Promise<DataRoomCompany> {
-	return shownCompany(await caller.rpc('data_room_circle_company', { target_company: companyID, target_circle: circleID }), service);
+	return shownCompany(await caller.rpc('data_room_circle_company', { target_company: companyID, target_circle: circleID }), service, includesActivity);
 }
 
 export async function websiteShownTo(caller: SupabaseClient, companyID: string): Promise<string | undefined> {
@@ -29,12 +35,12 @@ export async function websiteShownTo(caller: SupabaseClient, companyID: string):
 	return storedCompanySchema.parse(data).profile.website;
 }
 
-async function shownCompany({ data, error: refusal }: Answer, service: SupabaseClient): Promise<DataRoomCompany> {
+async function shownCompany({ data, error: refusal }: Answer, service: SupabaseClient, includesActivity: boolean): Promise<DataRoomCompany> {
 	if (refusal) error(502, 'the company could not be read');
 	const { activity, logoPath, ...company } = storedCompanySchema.parse(data);
 	const logo = logoPath ? await readableLogoURL(service, logoPath) : undefined;
 	const shown = { ...company, ...(logo ? { logo } : {}) };
-	if (!activity) return shown;
+	if (!activity || !includesActivity) return shown;
 	return { ...shown, activity: await withThumbnails(activity, service) };
 }
 

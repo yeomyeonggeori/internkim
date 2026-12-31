@@ -377,7 +377,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, nobody, (context) => companyDataRoomLinksGet(context)),
 	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input, { place }) =>
 		companyDataRoomLinkCreate(context, input, placeTheAppAnswersAt('dataroom_link_add', place))),
-	dataroom_company_get: recordTool(dataRoomCompanyGetInputSchema, nobody, (context) => dataRoomCompanyGet(context)),
+	dataroom_company_get: recordTool(dataRoomCompanyGetInputSchema, nobody, (context, input) => dataRoomCompanyGet(context, input)),
 	dataroom_preview_get: recordTool(dataRoomPreviewGetInputSchema, nobody, (context, input) => dataRoomPreviewGet(context, input)),
 	currency_list: recordTool(currencyListInputSchema, nobody, (_context, _input, { place }) => currencyList(exchangeRatesOf(place?.environment ?? {}))),
 	currency_conversion_get: recordTool(currencyConversionGetInputSchema, nobody, (_context, input, { place }) =>

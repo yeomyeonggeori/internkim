@@ -13,6 +13,7 @@ type PreviewAsked = {
 	circleID: string;
 	categoryCodes: string[];
 	canDownload: boolean;
+	includesActivity?: boolean;
 };
 
 const circleIDsSchema = z.array(z.string());
@@ -29,13 +30,13 @@ export async function circleMayDownload(caller: SupabaseClient, companyID: strin
 	return circleIDsSchema.parse(data).includes(circleID);
 }
 
-export async function previewedRoom({ caller, service, companyID, circleID, categoryCodes, canDownload }: PreviewAsked): Promise<PreviewedDataRoom> {
+export async function previewedRoom({ caller, service, companyID, circleID, categoryCodes, canDownload, includesActivity = true }: PreviewAsked): Promise<PreviewedDataRoom> {
 	const [categories, documents, company] = await Promise.all([
 		caller.from('data_room_category').select('code,parent,name,name_ko,description,slug')
 			.eq('company_id', companyID).order('position'),
 		caller.from('company_document').select(sharedDocumentColumns)
 			.eq('company_id', companyID).in('category_code', categoryCodes).order('created_at', { ascending: false }),
-		companyShownToCircle(caller, companyID, circleID, service)
+		companyShownToCircle(caller, companyID, circleID, service, includesActivity)
 	]);
 	const refusal = categories.error ?? documents.error;
 	if (refusal) throw new Error(`the data room could not be read: ${refusal.message}`);

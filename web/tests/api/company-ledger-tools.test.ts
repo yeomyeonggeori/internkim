@@ -405,6 +405,14 @@ describe('what the data room shows', () => {
 		expect(shownToAdministrator.bankAccount).toEqual([{ language: 'en', text: 'Sample Bank 000' }]);
 	});
 
+	test('of the company holds its activity only when asked', async () => {
+		expect((await asAdmin('task_add', { title: 'Sample work on the board' })).status).toBe(200);
+		expect(resultOf(await asAdmin('dataroom_company_get')).activity).toBeUndefined();
+		expect(resultOf(await asAdmin('dataroom_company_get', { includeActivity: true }))).toHaveProperty('activity.board');
+		const { company } = resultOf(await asAdmin('dataroom_preview_get', { circleID: 'investor' }));
+		expect(JSON.stringify(company)).not.toContain('"activity"');
+	});
+
 	test('to a circle is previewed before a link shares it, and no link is made', async () => {
 		const preview = resultOf(await asAdmin('dataroom_preview_get', { circleID: 'investor' }));
 

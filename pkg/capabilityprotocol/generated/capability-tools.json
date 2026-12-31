@@ -8107,7 +8107,7 @@
         "state": "ok"
       },
       "canonicalName": "dataroom_company_get",
-      "description": "Company dataroom: Get the company page of the data room as the requester sees it: the profile, metrics by period, milestones and funding, ownership, and activity. Each field belongs to a category, and a field whose category the requester does not read is left out.",
+      "description": "Company dataroom: Get the company page of the data room as the requester sees it: the profile, metrics by period, milestones and funding, and ownership. Each field belongs to a category, and a field whose category the requester does not read is left out.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -8117,7 +8117,12 @@
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "includeActivity": {
+            "description": "true to answer the activity too: attendance today, the task board and what each person completed.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "inputSchemaStrict": true,
@@ -10119,6 +10124,10 @@
             "description": "The exact id of the circle, as circle_list shows it.",
             "minLength": 1,
             "type": "string"
+          },
+          "includeActivity": {
+            "description": "true to answer the activity too: attendance today, the task board and what each person completed.",
+            "type": "boolean"
           }
         },
         "required": [
