@@ -47,7 +47,10 @@ type platformMessageSendInput struct {
 	Reason      string   `json:"reason"`
 	Sender      string   `json:"sender"`
 
-	ReplyToMessageID string `json:"replyToMessageID"`
+	ReplyToMessageID    string   `json:"replyToMessageID"`
+	MentionHints        []string `json:"mentionHints"`
+	IsEveryoneMentioned bool     `json:"isEveryoneMentioned"`
+	SendID              string   `json:"sendID"`
 
 	DeliveryTarget platformMessageDeliveryTarget `json:"-"`
 	Thread         messageThread                 `json:"-"`
@@ -59,6 +62,33 @@ type platformMessageUpdateInput struct {
 	NewText     *string  `json:"newText"`
 	Text        *string  `json:"text"`
 	Attachments []string `json:"attachments"`
+
+	MentionHints        *[]string `json:"mentionHints"`
+	IsEveryoneMentioned *bool     `json:"isEveryoneMentioned"`
+}
+
+func (input platformMessageSendInput) mentions() mentionsAsked {
+	return mentionsAsked{PersonHints: input.MentionHints, IsEveryone: input.IsEveryoneMentioned, IsSignedByTheAgent: !isPostedAsTheRequester(input)}
+}
+
+func (input platformMessageUpdateInput) changesTheText() bool {
+	return input.OldText != nil || input.Text != nil
+}
+
+func (input platformMessageUpdateInput) namesWhoIsMentioned() bool {
+	return input.MentionHints != nil || input.IsEveryoneMentioned != nil
+}
+
+func (input platformMessageUpdateInput) mentions() mentionsAsked {
+	asked := mentionsAsked{IsEveryone: input.IsEveryoneMentioned != nil && *input.IsEveryoneMentioned}
+	if input.MentionHints != nil {
+		asked.PersonHints = uniqueTrimmedPlatformMessageHints(*input.MentionHints)
+	}
+	return asked
+}
+
+func (input platformMessageUpdateInput) changesNothing() bool {
+	return !input.changesTheText() && len(input.Attachments) == 0 && !input.namesWhoIsMentioned()
 }
 
 type platformMessageDeleteInput struct {
@@ -269,6 +299,8 @@ func decodePlatformMessageSendInput(document json.RawMessage) (platformMessageSe
 	input.Sender = strings.TrimSpace(input.Sender)
 	input.ReplyToMessageID = strings.TrimSpace(input.ReplyToMessageID)
 	input.Attachments = uniqueTrimmedPlatformMessageHints(input.Attachments)
+	input.MentionHints = uniqueTrimmedPlatformMessageHints(input.MentionHints)
+	input.SendID = strings.TrimSpace(input.SendID)
 	input.DeliveryTarget = normalizePlatformMessageDeliveryTarget(platformMessageDeliveryTarget{
 		Type:        input.TargetType,
 		PersonHint:  input.PersonHint,
@@ -287,6 +319,9 @@ func decodePlatformMessageSendInput(document json.RawMessage) (platformMessageSe
 	}
 	if input.ReplyToMessageID != "" && !namesOneConversation(input.DeliveryTarget) {
 		return platformMessageSendInput{}, fmt.Errorf("replyToMessageID goes with targetType channel, or directMessage to one person or the agent; currentThread already answers in its own thread")
+	}
+	if input.DeliveryTarget.Type == "directMessage" && !input.mentions().isEmpty() {
+		return platformMessageSendInput{}, fmt.Errorf("mentionHints and isEveryoneMentioned go with a channel; a direct message already reaches the person it is sent to")
 	}
 	return input, nil
 }
@@ -310,8 +345,8 @@ func decodePlatformMessageUpdateInput(document json.RawMessage) (platformMessage
 	if input.OldText != nil && input.Text != nil {
 		return platformMessageUpdateInput{}, fmt.Errorf("give text to rewrite the message, or oldText with newText to correct it, not both")
 	}
-	if input.OldText == nil && input.Text == nil && len(input.Attachments) == 0 {
-		return platformMessageUpdateInput{}, fmt.Errorf("text, oldText with newText, or attachments is required")
+	if input.changesNothing() {
+		return platformMessageUpdateInput{}, fmt.Errorf("text, oldText with newText, attachments, mentionHints or isEveryoneMentioned is required")
 	}
 	if input.Text != nil && strings.TrimSpace(*input.Text) == "" {
 		return platformMessageUpdateInput{}, fmt.Errorf("text cannot be empty; delete the message with message_delete instead")

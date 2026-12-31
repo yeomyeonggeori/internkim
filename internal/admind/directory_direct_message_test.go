@@ -104,6 +104,19 @@ func directMessageThroughChatd(t *testing.T, payload map[string]any) ([]askedOfC
 	return asked, answered
 }
 
+func TestADirectMessageThatMayBeRepeatedCarriesItsSendID(t *testing.T) {
+	asked, answered := directMessageThroughChatd(t, map[string]any{
+		"senderEmail": "sample@example.com", "recipientEmail": "sample@example.com", "message": "안녕하세요", "sendID": "send-1",
+	})
+
+	if len(asked) != 2 || asked[1].capability != "person.message.send" || asked[1].body["sendID"] != "send-1" || asked[1].body["body"] != "안녕하세요" {
+		t.Fatalf("expected the send ID to reach the messenger, chatd was asked %+v", asked)
+	}
+	if answered.MessageID != "event-with-files" {
+		t.Fatalf("expected the message chatd answered, got %+v", answered)
+	}
+}
+
 var keptPhoto = map[string]any{
 	"filename": "photo.png", "contentType": "image/png", "address": "http://media.test/media/photo.png", "digest": "digest-of-photo", "sizeBytes": 3,
 }

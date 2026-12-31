@@ -58,6 +58,10 @@ to a channel goes out under the agent's name unless the call sets `sender` to
 `requester`, which posts it under yours. A direct message to a colleague goes out
 under your name unless `sender` is `agent`.
 
+In a channel, `mentionHints` names the people a message notifies, and
+`isEveryoneMentioned` notifies the whole channel. Name `agent` there, with
+`sender` `requester`, to call the agent into a channel it is in.
+
 The agent answers in the thread under your message. Give `replyToMessageID` one
 of the messages there to go on with the same work, or to answer a question the
 agent asked. Approving a deletion that way takes the delete rung, which is also
@@ -76,6 +80,10 @@ When the work needs a file, where the file is decides how to hand it over:
 
 `attachments` is read on the company's computer, so a path on yours is refused
 there, and the refusal names `file_upload`.
+
+A `message_send` whose connection dropped can be repeated safely when it carried
+a `sendID`, an ID your coding agent makes up. Within a day, the same call with
+the same `sendID` answers the message already sent.
 
 ## Send a file from your computer [#send-a-file]
 

@@ -347,8 +347,8 @@ func TestPlatformMessageDescriptorsMatchMessageInputs(t *testing.T) {
 		resultField string
 		version     string
 	}{
-		"message_send":   {effect: "sent", resultField: "messageIDs", version: "3"},
-		"message_update": {effect: "updated", resultField: "messageID", version: "3"},
+		"message_send":   {effect: "sent", resultField: "messageIDs", version: "4"},
+		"message_update": {effect: "updated", resultField: "messageID", version: "4"},
 		"message_delete": {effect: "deleted", resultField: "messageIDs", version: "2"},
 	}
 	for toolName, expected := range expectedEffects {

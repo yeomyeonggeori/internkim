@@ -34,6 +34,9 @@ func (service *Service) sendIntoDirectConversation(ctx context.Context, senderSe
 	if payload.Thread.RootMessageID != "" {
 		sendRequest["parentID"] = payload.Thread.RootMessageID
 	}
+	if payload.SendID != "" {
+		sendRequest["sendID"] = payload.SendID
+	}
 	var sent struct {
 		ID string `json:"id"`
 	}

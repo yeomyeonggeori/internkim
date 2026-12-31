@@ -15730,6 +15730,19 @@
             "description": "Exact channel name as the messenger shows it.",
             "type": "string"
           },
+          "isEveryoneMentioned": {
+            "description": "Notify everyone in the channel, as @everyone does.",
+            "type": "boolean"
+          },
+          "mentionHints": {
+            "description": "People in the channel to notify, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "message": {
             "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
@@ -15755,6 +15768,12 @@
             "description": "Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.",
             "minLength": 1,
             "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "sendID": {
+            "description": "An ID of your own for this send. The same call repeated with it within a day answers the message already sent and sends nothing.",
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "sender": {
@@ -15800,6 +15819,19 @@
             "description": "Exact channel name as the messenger shows it.",
             "type": "string"
           },
+          "isEveryoneMentioned": {
+            "description": "Notify everyone in the channel, as @everyone does.",
+            "type": "boolean"
+          },
+          "mentionHints": {
+            "description": "People in the channel to notify, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "message": {
             "description": "The text of the message. May be empty only when attachments names a file.",
             "type": "string"
@@ -15825,6 +15857,12 @@
             "description": "Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.",
             "minLength": 1,
             "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "sendID": {
+            "description": "An ID of your own for this send. The same call repeated with it within a day answers the message already sent and sends nothing.",
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "sender": {
@@ -15989,7 +16027,7 @@
       "sideEffect": "external_send",
       "sideEffectClass": "external_send",
       "timeoutSecond": 300,
-      "version": "3",
+      "version": "4",
       "worksOffline": false
     },
     {
@@ -16020,6 +16058,19 @@
               "minLength": 1,
               "type": "string"
             },
+            "type": "array"
+          },
+          "isEveryoneMentioned": {
+            "description": "Notify everyone in the channel.",
+            "type": "boolean"
+          },
+          "mentionHints": {
+            "description": "Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
             "type": "array"
           },
           "messageID": {
@@ -16058,6 +16109,19 @@
               "minLength": 1,
               "type": "string"
             },
+            "type": "array"
+          },
+          "isEveryoneMentioned": {
+            "description": "Notify everyone in the channel.",
+            "type": "boolean"
+          },
+          "mentionHints": {
+            "description": "Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
             "type": "array"
           },
           "messageID": {
@@ -16160,7 +16224,7 @@
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
       "timeoutSecond": 300,
-      "version": "3",
+      "version": "4",
       "worksOffline": false
     },
     {

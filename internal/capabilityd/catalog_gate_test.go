@@ -522,7 +522,7 @@ func gateCases() map[string]catalogGateCase {
 		},
 		"channel_delete": {
 			kind:    provesBehaviour,
-			reaches: reachingTheMessengerAsTheRequester(),
+			reaches: reachingTheChannelArchiveAsTheRequester(),
 			input:   `{"channelHint":"channel-1"}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
