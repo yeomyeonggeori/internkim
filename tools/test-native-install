@@ -3081,14 +3081,16 @@ class Rig:
     def disconnect_the_box(self, step):
         """What an administrator does on the setup page to give a box up."""
         status, answer = self.plane.ask_as_administrator(
-            "DELETE", "/api/company/box", {"publicKey": self.box_key_of(self.machine)}
+            "POST",
+            "/api/v1/tools/host_computer_delete/invoke",
+            {"input": {"computerHint": self.box_key_of(self.machine), "stopsTheAgent": True}},
         )
         stood_down = self.machine.wait_until(
             f"test -e {STATE_DIRECTORY}/current && echo held || echo released", lambda said: "released" in said, 300
         )
         step.observe(
             "the box gives the first company up when its administrator disconnects it",
-            f"the answer to DELETE /api/company/box and whether {STATE_DIRECTORY}/current is still there",
+            f"the answer to the host_computer_delete tool and whether {STATE_DIRECTORY}/current is still there",
             "a box that kept holding the company that disconnected it would be taken from a company still using it",
         ).record(status == 200 and "released" in stood_down.stdout, f"{status} {json.dumps(answer)[:300]}\n{stood_down.stdout.strip()}")
 

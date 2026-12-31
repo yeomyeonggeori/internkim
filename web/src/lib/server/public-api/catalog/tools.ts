@@ -22,6 +22,7 @@ import { taskInvitationToolDefinitions } from './task-invitation';
 import { calendarSubscriptionToolDefinitions } from './calendar-subscription';
 import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
+import { hostComputerToolDefinitions } from './host-computer';
 import { channelToolDefinitions } from './channel';
 import { conversationToolDefinitions } from './conversation';
 import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
@@ -2298,6 +2299,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...speechToolDefinitions,
   ...mailToolDefinitions,
   ...hostToolDefinitions,
+  ...hostComputerToolDefinitions,
   ...personaToolDefinitions,
   ...personaLearningToolDefinitions,
 ];

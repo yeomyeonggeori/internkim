@@ -47,15 +47,7 @@ export const boxClaimSchema = z.object({
 	intent: boxClaimIntentSchema
 }).strict();
 
-export const boxReleaseSchema = z.object({ publicKey: boxKeySchema }).strict();
-
-export const boxPlacementSchema = z.object({
-	site: z.string().trim()
-}).strict();
-
-export type BoxPlacement = z.infer<typeof boxPlacementSchema>;
-
-export const boxPlacementChangeSchema = boxPlacementSchema.extend({ publicKey: boxKeySchema }).strict();
+export type BoxPlacement = { site: string };
 
 export const verifiedBoxSchema = z.object({
 	ticket: z.string(),

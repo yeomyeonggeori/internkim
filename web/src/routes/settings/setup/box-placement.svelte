@@ -9,7 +9,6 @@
 	import { toast } from 'svelte-sonner';
 	import SettingsRow from '../settings-row.svelte';
 	import type { BoxList } from './box-list-state.svelte';
-	import { placeBox } from './host-setup-client';
 	import { hostSetupText } from './text';
 
 	let { list, box }: { list: BoxList; box: ConnectedBox } = $props();
@@ -29,7 +28,7 @@
 		event.preventDefault();
 		isSaving = true;
 		try {
-			list.show(await placeBox(box, { site }));
+			await list.place(box, site);
 			isDialogOpen = false;
 		} catch (error) {
 			toast.error(userFacingFailure('settings setup box placement request failed', error, { failed: text.boxFailed }));

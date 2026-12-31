@@ -3,7 +3,7 @@ import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import { boxesRead } from '../settings-reads';
 import { boxStepOf, isCompanyServed, shortBoxName } from './box-step';
-import { connectBox, disconnectBox, removeCloudKim, type Boxes } from './host-setup-client';
+import { connectBox, disconnectBox, placeBox, removeCloudKim, type Boxes } from './host-setup-client';
 import type { HostSetupText } from './text';
 import { forgetVerifiedBox, verifiedBoxOf } from './verified-box';
 
@@ -118,9 +118,24 @@ export class BoxList {
 		this.verified = null;
 	}
 
+	stopsTheAgent(box: ConnectedBox): boolean {
+		return !this.boxes.boxes.some((other) => other.publicKey !== box.publicKey && other.holdsCompanyKey);
+	}
+
+	async place(box: ConnectedBox, site: string): Promise<void> {
+		await placeBox(box, site);
+		this.show({ ...this.boxes, boxes: this.boxes.boxes.map((held) => (held.publicKey === box.publicKey ? { ...held, site } : held)) });
+	}
+
 	async disconnect(box: ConnectedBox): Promise<void> {
 		try {
-			this.show(await (box.isCloudKim ? removeCloudKim() : disconnectBox(box)));
+			if (box.isCloudKim) {
+				this.show(await removeCloudKim());
+				return;
+			}
+			await disconnectBox(box, this.stopsTheAgent(box));
+			await boxesRead.refresh();
+			this.readAt = Date.now();
 		} catch (error) {
 			toast.error(this.failureOf(error, box.isCloudKim ? this.text.cloudKimRemoveFailed : this.text.boxFailed));
 		}

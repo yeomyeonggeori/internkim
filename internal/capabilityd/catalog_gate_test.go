@@ -279,6 +279,33 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"nextRunAt":"2026-09-21T00:00:00Z"`)
 			},
 		},
+		"host_computer_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_list","result":{"computers":[{"computerID":"computer-1","name":"sample-office","shortID":"c3d4","site":"본사","state":"ready","lastSeenAt":"2026-12-30T00:00:00Z","companyDataShare":1,"isCloudKim":false}],"newestBackupAt":null,"modelsPaidBy":"subscription","connectionFile":{"isIssued":true,"lastSeenAt":null}}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"state":"ready"`)
+			},
+		},
+		"host_computer_update": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_update","result":{"computerID":"computer-1","name":"sample-office","shortID":"c3d4","site":"본사","state":"ready","lastSeenAt":"2026-12-30T00:00:00Z","companyDataShare":1,"isCloudKim":false}}`)},
+			input:   `{"computerHint":"sample-office","site":"본사"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"site":"본사"`)
+			},
+		},
+		"host_computer_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_delete","result":{"computerID":"computer-1","name":"sample-office","remainingCount":1}}`)},
+			input:   `{"computerHint":"sample-office"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"remainingCount":1`)
+			},
+		},
 		"host_run_content_request": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{

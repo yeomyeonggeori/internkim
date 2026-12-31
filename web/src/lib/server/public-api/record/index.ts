@@ -83,6 +83,7 @@ import {
 	notificationSettingsSet,
 	notificationTestSend
 } from './notification-tools';
+import { hostComputerDelete, hostComputerList, hostComputerUpdate } from './host-computer-tools';
 import { personConnectedAppDelete, personConnectedAppList, personTokenDelete, personTokenList } from './person-access-tools';
 import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
 import { speechSettingsGetInputSchema, speechSettingsSetInputSchema } from '../catalog/speech';
@@ -146,6 +147,7 @@ import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyInvoiceListInputSchema, companyTopUpGetInputSchema } from '../catalog/billing';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
+import { hostComputerDeleteInputSchema, hostComputerListInputSchema, hostComputerUpdateInputSchema } from '../catalog/host-computer';
 import { personConnectedAppDeleteInputSchema, personConnectedAppListInputSchema, personTokenDeleteInputSchema, personTokenListInputSchema } from '../catalog/person-access';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { fileUploadInputSchema } from '../catalog/file-upload';
@@ -409,6 +411,9 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 		personConnectedAppList(context, input, theBearerOf('person_connected_app_list', bearer), placeTheAppAnswersAt('person_connected_app_list', place))),
 	person_connected_app_delete: recordTool(personConnectedAppDeleteInputSchema, nobody, (context, input, { bearer, place }) =>
 		personConnectedAppDelete(context, input, theBearerOf('person_connected_app_delete', bearer), placeTheAppAnswersAt('person_connected_app_delete', place))),
+	host_computer_list: recordTool(hostComputerListInputSchema, nobody, (context) => hostComputerList(context)),
+	host_computer_update: recordTool(hostComputerUpdateInputSchema, nobody, (context, input) => hostComputerUpdate(context, input)),
+	host_computer_delete: recordTool(hostComputerDeleteInputSchema, nobody, (context, input) => hostComputerDelete(context, input)),
 	company_invoice_list: recordTool(companyInvoiceListInputSchema, nobody, (context, input, { place }) =>
 		companyInvoiceList(context, input, placeTheAppAnswersAt('company_invoice_list', place))),
 	company_top_up_get: recordTool(companyTopUpGetInputSchema, nobody, (context, _input, { place }) =>

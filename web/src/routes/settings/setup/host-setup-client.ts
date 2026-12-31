@@ -1,11 +1,11 @@
 import { z } from 'zod';
+import { invokeTool } from '$lib/public-api-call';
 import { supabase } from '$lib/supabase';
 import {
 	companyBoxesSchema,
 	emptyBoxSchema,
 	verifiedBoxSchema,
 	type BoxClaimIntent,
-	type BoxPlacement,
 	type CompanyBoxes,
 	type ConnectedBox,
 	type EmptyBox,
@@ -64,8 +64,8 @@ export async function connectBox(publicKey: string, ticket: string, intent: BoxC
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'POST', { publicKey, ticket, intent }));
 }
 
-export async function disconnectBox(box: ConnectedBox): Promise<CompanyBoxes> {
-	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'DELETE', { publicKey: box.publicKey }));
+export async function disconnectBox(box: ConnectedBox, stopsTheAgent: boolean): Promise<void> {
+	await invokeTool('host_computer_delete', { computerHint: box.publicKey, stopsTheAgent });
 }
 
 export async function startCloudKim(): Promise<CompanyBoxes> {
@@ -76,8 +76,8 @@ export async function removeCloudKim(): Promise<CompanyBoxes> {
 	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/cloud-kim', 'DELETE'));
 }
 
-export async function placeBox(box: ConnectedBox, placement: BoxPlacement): Promise<CompanyBoxes> {
-	return companyBoxesSchema.parse(await askCompanyRoute('/api/company/box', 'PUT', { publicKey: box.publicKey, ...placement }));
+export async function placeBox(box: ConnectedBox, site: string): Promise<void> {
+	await invokeTool('host_computer_update', { computerHint: box.publicKey, site });
 }
 
 export async function giveModelKey(companyID: string, sealingKey: string, modelKey: string): Promise<CompanyBoxes> {

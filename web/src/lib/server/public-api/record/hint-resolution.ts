@@ -111,7 +111,8 @@ const notFoundCodes = {
 	equityEntry: 'company_equity_entry_not_found',
 	modelRule: 'company_model_rule_not_found',
 	plugin: 'company_plugin_not_found',
-	connectedApp: 'connected_app_not_found'
+	connectedApp: 'connected_app_not_found',
+	computer: 'host_computer_not_found'
 } as const;
 
 export type HintSubject = keyof typeof notFoundCodes;
