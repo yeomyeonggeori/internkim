@@ -8,7 +8,8 @@ import type {
 	OAuthTokens
 } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { addMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
+import { newUploadPath } from '../../src/lib/file-store/address';
+import { addMember, asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 mock.module('$env/dynamic/private', () => ({
@@ -174,6 +175,26 @@ async function choosePermissionWith(bearer: string, clientID: string, permission
 	return answered.status;
 }
 
+type Reached = 'refused' | 'reached';
+
+async function reachingPastTheAPI(appToken: string): Promise<{ read: Reached; written: Reached; uploaded: Reached }> {
+	const direct = asMember({ projectURL, publishableKey }, appToken);
+	const read = await direct.from('company').select('id');
+	const written = await direct.rpc('member_timezone_set', { chosen: 'Asia/Tokyo' });
+	const uploaded = await direct.storage.from('asset').upload(newUploadPath(companyID, await memberIDOf(memberEmail)), 'past the API');
+	return {
+		read: read.data?.length ? 'reached' : 'refused',
+		written: written.error ? 'refused' : 'reached',
+		uploaded: uploaded.error ? 'refused' : 'reached'
+	};
+}
+
+async function memberIDOf(email: string): Promise<string> {
+	const { data } = await record.from('member').select('id').eq('email', email).single<{ id: string }>();
+	if (!data) throw new Error(`no member has ${email}`);
+	return data.id;
+}
+
 async function toolNamesOf(provider: RememberingClient, address = toolServer): Promise<string[]> {
 	const connected = new Client({ name: 'mcp-authorization-test', version: '1' });
 	await connected.connect(new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane }));
@@ -279,6 +300,7 @@ describe('an MCP client with no credential', () => {
 
 		const clientID = provider.clientInformation()?.client_id ?? '';
 		const appToken = provider.tokens()?.access_token ?? '';
+		expect(await reachingPastTheAPI(appToken)).toEqual({ read: 'refused', written: 'refused', uploaded: 'refused' });
 		expect(await choosePermissionWith(appToken, clientID, 'write')).toBe(403);
 		expect(await toolNamesOf(provider, address)).not.toContain('task_add');
 
