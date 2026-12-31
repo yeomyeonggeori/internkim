@@ -20,7 +20,7 @@
 	import { followFingerSwipe } from '$lib/components/follow-finger-swipe';
 	import { MoreBackSwipe, moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
 	import { moreBackTargetOf, moreNavigationDirection, type MoreBackTarget } from '$lib/components/more-navigation';
-	import { inPageBack, isBackSwipeHandledByPage } from '$lib/components/page-back.svelte';
+	import { currentInPageBack, isBackSwipeHandledByPage } from '$lib/components/page-back.svelte';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
@@ -103,7 +103,7 @@
 		isKnownSignedOut || isEmbeddedFrame()
 			? undefined
 			: moreBackTargetOf({
-					hasInPageBack: inPageBack.current !== undefined,
+					hasInPageBack: currentInPageBack() !== undefined,
 					pathname: page.url.pathname,
 					moreHref: appNavigation.morePath,
 					moreItemHrefs
@@ -130,7 +130,7 @@
 	});
 	function goBackOneStep(target: MoreBackTarget) {
 		if (target.kind === 'in-page') {
-			inPageBack.current?.();
+			currentInPageBack()?.();
 			return;
 		}
 		if (target.kind === 'previous-page' && moreBackSwipe.hasSectionHistory) {

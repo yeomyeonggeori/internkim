@@ -971,7 +971,6 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
   [data-app-shell-scroll],
   :is([data-app-shell-scroll], [data-scrolls-under-status-bar]) :is([data-page-bar], [data-page-scroll]:not([data-page-scroll='bottom'])) {
     padding-top: var(--app-safe-top);
-    scroll-padding-top: var(--app-safe-top);
   }
 
   [data-app-shell-scroll],
@@ -987,7 +986,6 @@ html:not([data-hydrated]) [data-app-shell-scroll] a[href] {
   [data-app-shell-scroll] [data-page-bar] ~ [data-page-scroll]:not([data-page-scroll='bottom']),
   [data-app-shell-scroll] [data-page-bar] ~ * [data-page-scroll]:not([data-page-scroll='bottom']) {
     padding-top: 0;
-    scroll-padding-top: 0;
   }
 
   [data-app-shell-scroll]:has([data-page-scroll]) {

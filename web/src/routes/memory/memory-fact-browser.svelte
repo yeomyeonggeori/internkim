@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import RefreshButton from '$lib/components/refresh-button.svelte';
-	import { onMount, tick, type Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { Badge } from '$lib/components/ui/badge';
@@ -10,6 +10,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import PageBackButton from '$lib/components/page-back-button.svelte';
+	import { followPageTrail } from '$lib/components/page-back.svelte';
 	import PageNotice from '$lib/components/page-notice.svelte';
 	import { Button, type ButtonVariant } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
@@ -32,8 +33,7 @@
 	let { text, scheduleLink }: { text: MemoryText; scheduleLink: Snippet<[ButtonVariant]> } = $props();
 	const cacheScope = page.data.workspaceScope ?? '';
 	const cachedMemory = getCachedMemory(cacheScope);
-	const isPhone = new MediaQuery('(max-width: 639px)');
-	let detailPanel = $state<HTMLElement | null>(null);
+	const fitsTwoPanes = new MediaQuery('(min-width: 1280px)');
 	let memory = $state<MemoryFactsResponse | null>(cachedMemory?.memory ?? null);
 	let circles = $state<ListedCircle[] | null>(cachedMemory?.circles ?? null);
 	let selectedFactID = $state('');
@@ -55,6 +55,8 @@
 	const factGroups = $derived(groupFactsByLayer(memory?.layers ?? [], visibleFacts));
 	const selectedFact = $derived(visibleFacts.find((fact) => fact.factID === selectedFactID));
 	const isSearching = $derived(query.trim().length > 0);
+	const shownList = $derived(JSON.stringify([selectedLayerKey, query, includesPrevious]));
+	const trail = followPageTrail(() => (selectedFact && !fitsTwoPanes.current ? [shownList, selectedFact.factID] : [shownList]), () => (selectedFactID = ''));
 
 	onMount(() => { void loadMemory(); });
 
@@ -102,13 +104,6 @@
 		selectedLayerKey = 'all';
 		isAwaitingMemory = false;
 		isLoading = false;
-	}
-
-	async function selectFact(factID: string): Promise<void> {
-		selectedFactID = factID;
-		if (!isPhone.current) return;
-		await tick();
-		detailPanel?.scrollIntoView({ block: 'start' });
 	}
 
 	function clearSearch(): void {
@@ -202,7 +197,7 @@
 								{#each group.facts as fact (fact.factID)}
 									<button type="button" aria-pressed={selectedFactID === fact.factID}
 										class={cn('grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-3 px-4 py-5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2', selectedFactID === fact.factID && 'bg-muted/60')}
-										onclick={() => selectFact(fact.factID)}>
+										onclick={() => (selectedFactID = fact.factID)}>
 										<p class="line-clamp-3 break-words text-sm leading-6">{fact.content}</p>
 										<MemoryImportance class="mt-1.5" importance={fact.importance} label={`${text.importance} ${text.importanceTemplate.replace('{count}', String(fact.importance))}`} />
 										<div class="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -215,9 +210,9 @@
 						</section>
 					{/each}
 				</div>
-				<aside bind:this={detailPanel} class={cn('min-w-0 xl:max-h-[65svh] xl:overflow-y-auto xl:border-l', !selectedFact && 'hidden xl:block')} aria-label={text.memoryDetails}>
+				<aside class={cn('min-w-0 xl:max-h-[65svh] xl:overflow-y-auto xl:border-l', !selectedFact && 'hidden xl:block')} aria-label={text.memoryDetails}>
 					{#if selectedFact}
-						<PageBackButton label={text.factListTab} goBack={() => selectedFactID = ''} class="mt-3 ml-4 xl:hidden" />
+						<PageBackButton label={text.factListTab} {trail} class="mt-3 ml-4" />
 						{#key selectedFact.factID}
 							<MemoryFactDetail fact={selectedFact} scope={scopeLabel(selectedFact)} {text} onForgotten={removeForgottenFact} />
 						{/key}
