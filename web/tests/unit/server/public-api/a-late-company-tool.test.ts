@@ -17,6 +17,7 @@ const member: CallingMember = {
 	permission: 'write',
 	tokenName: '',
 	isConnectedClient: true,
+	connectionID: null,
 	recordChanged: new Set()
 };
 

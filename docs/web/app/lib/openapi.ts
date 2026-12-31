@@ -1082,12 +1082,13 @@ function createComponents(copy: ApiCopy) {
 						type: 'array',
 						items: {
 							type: 'object',
-							required: ['name', 'permission', 'expiresAt', 'lastUsedAt'],
+							required: ['name', 'permission', 'expiresAt', 'lastUsedAt', 'madeThroughClientID'],
 							properties: {
 								name: { type: 'string' },
 								permission: { type: 'string', enum: [...publicAPIPermissions] },
 								expiresAt: { type: 'string', format: 'date-time' },
-								lastUsedAt: { type: 'string', format: 'date-time', nullable: true }
+								lastUsedAt: { type: 'string', format: 'date-time', nullable: true },
+								madeThroughClientID: { type: 'string', nullable: true }
 							}
 						}
 					}

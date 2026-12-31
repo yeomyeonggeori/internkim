@@ -1,4 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { reachesPermission, type PublicAPIPermission } from '$lib/public-api-permission';
+import { forgetPersonalAccessToken, personalAccessTokens } from '$lib/server/control-plane';
 
 export const longestTokenName = 64;
 const unnamedTokenPrefix = 'pat-';
@@ -15,13 +17,21 @@ export type TokenRefusal = { status: number; message: string };
 
 type HeldToken = { name: string; permission: PublicAPIPermission };
 
+export type TokenHolder = { permission: PublicAPIPermission; tokenName: string };
+
+export type TokenMaker = TokenHolder & { isConnectedClient: boolean; connectionID: string | null };
+
+function isAConnectedApp(caller: TokenMaker): boolean {
+	return caller.isConnectedClient && caller.tokenName === '';
+}
+
 function outranksTheCaller(caller: { permission: PublicAPIPermission }, held: HeldToken[], name: string): boolean {
 	const named = held.find((token) => token.name === name);
 	return named !== undefined && !reachesPermission(caller.permission, named.permission);
 }
 
 export function issueRefusal(
-	caller: { permission: PublicAPIPermission; tokenName: string; isConnectedApp: boolean },
+	caller: TokenMaker,
 	name: string,
 	permission: PublicAPIPermission,
 	held: HeldToken[]
@@ -36,14 +46,18 @@ export function issueRefusal(
 	if (outranksTheCaller(caller, held, name)) {
 		return { status: 403, message: 'that name belongs to a token that may do more than this one, which this one may not replace' };
 	}
-	if (caller.isConnectedApp && permission === 'delete') {
-		return { status: 403, message: 'a connected app may not make a token that deletes, which would outlive the connection; make it in the settings' };
+	if (!isAConnectedApp(caller)) return null;
+	if (permission === 'delete') {
+		return { status: 403, message: 'a connected app may not make a token that deletes; make it in the settings' };
+	}
+	if (caller.connectionID === null) {
+		return { status: 403, message: 'nobody chose what this app may do, so it may not make a token; choose it under connected apps in the settings' };
 	}
 	return null;
 }
 
 export function revocationRefusal(
-	caller: { permission: PublicAPIPermission; tokenName: string },
+	caller: TokenHolder,
 	name: string,
 	held: HeldToken[]
 ): TokenRefusal | null {
@@ -55,4 +69,16 @@ export function revocationRefusal(
 		return { status: 403, message: 'that token may do more than this one, which may not revoke it' };
 	}
 	return null;
+}
+
+export async function revokedUnlessRefused(
+	record: SupabaseClient,
+	memberID: string,
+	caller: TokenHolder,
+	name: string
+): Promise<TokenRefusal | null> {
+	const refused = revocationRefusal(caller, name, await personalAccessTokens(record, memberID));
+	if (refused) return refused;
+	if (await forgetPersonalAccessToken(record, memberID, name)) return null;
+	return { status: 404, message: 'no token of yours goes by that' };
 }

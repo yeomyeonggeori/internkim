@@ -4,8 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { fullPublicAPIPermission, reachesPermission, type PublicAPIPermission } from '$lib/public-api-permission';
 import type { RecordSubject } from '$lib/company-event';
 import {
+	appConnectionFor,
 	asMember,
-	connectedAppPermissionFor,
 	controlPlane,
 	isPersonalAccessToken,
 	planeCredentialsOf,
@@ -32,6 +32,7 @@ export type CallingMember = {
 	permission: PublicAPIPermission;
 	tokenName: string;
 	isConnectedClient: boolean;
+	connectionID: string | null;
 	company?: RecordCompany;
 	recordChanged: Set<RecordSubject>;
 };
@@ -45,6 +46,7 @@ export type MemberCall = {
 };
 
 type ResolvedMemberCall = MemberCall & {
+	connectionID: string | null;
 	resolvedMember: MemberRow | null;
 };
 
@@ -61,6 +63,7 @@ async function resolveMemberCall(
 		permission: fullPublicAPIPermission,
 		tokenName: '',
 		isConnectedClient: false,
+		connectionID: null,
 		memberID: null,
 		resolvedMember: null,
 	};
@@ -75,7 +78,7 @@ async function callOfConnectedApp(
 	const { accessToken } = await recordTokenFor(credentials.signingKey, credentials.projectURL, { userID: accountID, email });
 	return {
 		accessToken,
-		permission: await connectedAppPermissionFor(controlPlane(credentials), accountID, clientID),
+		...(await appConnectionFor(controlPlane(credentials), accountID, clientID)),
 		tokenName: '',
 		isConnectedClient: true,
 		memberID: null,
@@ -91,6 +94,7 @@ async function callOfPersonalAccessToken(credentials: PlaneCredentials, presente
 		permission: session.permission,
 		tokenName: session.tokenName,
 		isConnectedClient: true,
+		connectionID: session.connectionID,
 		memberID: session.memberID,
 		resolvedMember: session.hasAccount
 			? { id: session.memberID, company_id: session.companyID, email: session.email }
@@ -215,7 +219,7 @@ export async function callingMember(request: Request, environment: Environment):
 	const plane = planeCredentialsOf(environment);
 	if (!plane) error(500, 'the control plane is not configured');
 
-	const { accessToken, permission, tokenName, isConnectedClient, memberID, resolvedMember } = await resolveMemberCall(request, plane);
+	const { accessToken, permission, tokenName, isConnectedClient, connectionID, memberID, resolvedMember } = await resolveMemberCall(request, plane);
 	const recordChanged = new Set<RecordSubject>();
 	const caller = asMember(plane, accessToken, recordChanged);
 	const member =
@@ -235,6 +239,7 @@ export async function callingMember(request: Request, environment: Environment):
 		permission,
 		tokenName,
 		isConnectedClient,
+		connectionID,
 		...(company ? { company } : {}),
 		recordChanged
 	};

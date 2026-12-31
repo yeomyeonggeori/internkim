@@ -39,6 +39,7 @@ async function memberCallingWithAClient(name: string): Promise<CallingMember> {
 		permission: fullPublicAPIPermission,
 		tokenName: 'laptop',
 		isConnectedClient: true,
+		connectionID: null,
 		recordChanged: new Set()
 	};
 }

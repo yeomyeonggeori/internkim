@@ -163,6 +163,7 @@ async function asSample(name: string, input: Record<string, unknown>, company = 
 		permission,
 		tokenName: 'laptop',
 		isConnectedClient: true,
+		connectionID: null,
 		recordChanged: new Set<never>()
 	};
 	return heldToTheContract(name, await toolCalledByMember({ environment: { COMPANY_CALLS: companyCalls } as never, appAddress: 'https://example.test' }, member, name, { input }));

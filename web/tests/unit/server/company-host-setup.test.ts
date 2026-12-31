@@ -64,6 +64,7 @@ function companyHostMember(data: HostData): CallingMember {
 		permission: fullPublicAPIPermission,
 		tokenName: '',
 		isConnectedClient: false,
+		connectionID: null,
 		recordChanged: new Set()
 	};
 }
