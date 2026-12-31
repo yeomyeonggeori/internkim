@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { controlPlane } from '$lib/server/control-plane';
 import type { CallingMember } from '$lib/server/member-request';
 import { timeoutSecondOfTool } from '$lib/server/public-api/catalog';
-import { toolCalledByMember } from '$lib/server/public-api/tool-call';
+import { hostRefusalOfAToolItLacks, toolCalledByMember } from '$lib/server/public-api/tool-call';
 
 const unreached = controlPlane({ projectURL: 'https://project.example.test', serviceRoleKey: 'service-role' });
 
@@ -52,5 +52,17 @@ describe('a tool the company runs', () => {
 		const answer = await mailSent();
 		expect(answer.status).toBe(504);
 		expect(answer.body).toMatchObject({ errorCode: 'answer_late', retryable: false, safeRetry: false });
+	});
+
+	test('that the computer is too old to have says so, instead of blaming the token', async () => {
+		gatewayAnswer = { status: 403, body: { error: hostRefusalOfAToolItLacks } };
+		const answer = await mailSent();
+		expect(answer.status).toBe(409);
+		expect(answer.body).toMatchObject({ errorCode: 'host_behind', retryable: false });
+	});
+
+	test('that the computer denies for another reason keeps that reason', async () => {
+		gatewayAnswer = { status: 403, body: { error: 'asserted requester is not active member' } };
+		expect(await mailSent()).toEqual({ status: 403, body: { error: 'asserted requester is not active member' } });
 	});
 });

@@ -24,13 +24,17 @@ import { filesCarriedBy, type CarriedFile } from '$lib/server/public-api/carried
 import { assetStoreCredentialsOf } from '$lib/server/public-api/files';
 import type { CallingMember } from '$lib/server/member-request';
 import type { Environment } from '$lib/server/agent-request';
-import { AccessRefused, AnswerLate, Refusal, TargetMissing, ToolOutOfReach, answerOfRefusal } from './refusal';
+import { AccessRefused, AnswerLate, HostBehind, Refusal, TargetMissing, ToolOutOfReach, answerOfRefusal } from './refusal';
 
 export type ToolCallAnswer = { status: number; body: unknown };
 
 export const apiRequestCapability = 'person.api.request';
 
 const secondsTheAnswerTravels = 15;
+
+export const hostRefusalOfAToolItLacks = 'tool is not available for this token';
+
+const refusedByTheHostSchema = z.object({ error: z.literal(hostRefusalOfAToolItLacks) });
 
 const directoryChangedCapability = 'directory.changed';
 
@@ -179,6 +183,9 @@ async function companyToolAnswered(
 	}, { timeoutSecond: timeoutSecondOfTool(name) + secondsTheAnswerTravels });
 	if (answer.status === 504) {
 		throw new AnswerLate(`${name} did not answer in time, and the work it started may still have taken effect. Look for what it did before calling it again.`);
+	}
+	if (refusedByTheHostSchema.safeParse(answer.body).success) {
+		throw new HostBehind(`${name} is newer than the release the company's computer runs. An administrator updates it under Host in the app's settings.`);
 	}
 	return withTheHostRefusalJudged(answer);
 }
