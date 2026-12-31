@@ -97,6 +97,19 @@ delivered. This differs
 from [direct tool invocation](/api/tools#invoking), where the token's
 permission stands in for approval and nothing pauses.
 
+A run asked for in the messenger is answered the same way from here.
+`host_run_list` with `{"status": "waiting_approval"}` lists the ones waiting on
+you, each with a `heldCall` naming the tool, the question and the permission the
+call needs. `host_run_get` adds the exact input. `host_run_approve` answers it:
+
+```json
+{ "input": { "taskRunID": "...", "holdID": "...", "decision": "approve" } }
+```
+
+`holdID` comes from the `heldCall` you read, so an answer never reaches a call
+the run moved on to since. Only the person who asked for the run may answer, and
+the agent may not answer its own question.
+
 ## Writing while it works [#while-it-works]
 
 A message sent to the same conversation while a task runs goes to that task, the
@@ -117,6 +130,22 @@ the token belongs to is the requester everywhere:
 in permissions, in the task record, and in what the agent may read on their
 behalf.
 
+| Tool | Permission | Who |
+|---|---|---|
+| `host_run_list`, `host_run_get` | `read` | your own runs; with `scope: "all"`, an administrator reads everyone's, without the content nobody shared |
+| `host_run_retry` | `write` | a failed run of your own; an administrator, anyone's |
+| `host_run_delete` | `delete` | a finished run of your own; an administrator, anyone's |
+
+## What it remembers and will do [#memory-and-schedules]
+
+`memory_fact_list` pages through the facts the agent holds about you, your
+circles and the company, and `memory_fact_delete` erases the ones you name. A
+circle's or the company's fact is erased for everyone who shares it.
+
+`schedule_create` works without a conversation: the runs report to your direct
+conversation with the agent. `schedule_list` keeps the ended schedules, which
+`schedule_update` opens again by their exact ID and `schedule_delete` removes.
+
 ## Where it is implemented [#where-it-is-implemented]
 
 | Concern | Where |
@@ -128,3 +157,4 @@ behalf.
 | The `api` connector adapter | `.dependency/blueclaw/internal/connectors/api/api_adapter.go`; identity is resolved from the sender email |
 | The reply buffer | `.dependency/blueclaw/internal/connectors/api/reply_store.go` |
 | Pending-approval answers in a conversation | `HandleInboundEvent` in `.dependency/blueclaw/internal/connectors/runtime.go` |
+| Pending-approval answers by run | `internal/capabilityd/host_run_approve_tool.go`; the refusal of the agent's own session is `web/src/lib/server/public-api/tool-call.ts` |
