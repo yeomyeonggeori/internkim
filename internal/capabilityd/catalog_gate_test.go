@@ -436,6 +436,28 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, "post-1")
 			},
 		},
+		"message_question_answer": {
+			kind:    provesBehaviour,
+			reaches: reachingAMessageAsTheRequester(expenseQuestion),
+			input:   `{"messageID":"question-1","optionHint":"approve"}`,
+			arrives: func(arriving capabilities.ToolInvokeRequest) capabilities.ToolInvokeRequest {
+				arriving.Context.OrderedBy = capabilities.OrderedByRequester
+				return arriving
+			},
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"optionLabel":"승인"`)
+			},
+		},
+		"message_attachment_download": {
+			kind:    provesBehaviour,
+			reaches: reachingAMessageAsTheRequester(messageWithTwoFiles),
+			input:   `{"messageID":"post-1","fileName":"견적서.pdf"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"downloadURL":"http://store.test/signed"`)
+			},
+		},
 		"message_reaction_add": {
 			kind:    provesBehaviour,
 			reaches: reachingTheMessengerAsTheRequester(),
@@ -1989,6 +2011,14 @@ func reachingTheMessengerAsTheRequester() map[gateBackend]*standingIn {
 		blueclawOverHTTP: answering(memberPolicyFor("person-1", "member@example.com")),
 		admindOverHTTP:   answeringPerCall(answeringTheDirectory),
 	}
+}
+
+func reachingAMessageAsTheRequester(message string) map[gateBackend]*standingIn {
+	reaches := reachingTheMessengerAsTheRequester()
+	reaches[chatdOverHTTP] = answeringPerCall(showingTheMessage(message))
+	reaches[blueclawOverHTTP] = answeringPolicyAndAwaited(capabilities.AwaitedCall{})
+	reaches[relayOverHTTP] = answering(`{"file":{"address":"http://store.test/signed","sizeBytes":20}}`)
+	return reaches
 }
 
 func reachingTheChannelArchiveAsTheRequester() map[gateBackend]*standingIn {

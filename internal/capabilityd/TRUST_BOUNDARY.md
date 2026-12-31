@@ -39,6 +39,8 @@ A message that would go out as the requester can itself be an approval, so
 reply in that place would answer. It is sent only when nothing waits there, or
 when the requester ordered it directly with a token whose permission reaches the
 waiting call. The agent's own runs never answer a question for the requester.
+`message_question_answer` asks the same, and answers only a call the requester
+ordered directly.
 admind asks the same before it hands a public API message to the agent.
 
 A call that needs approval runs only on one of the two. Every other reason a

@@ -111,6 +111,8 @@ export enum MessageToolName {
   Send = 'message_send',
   Update = 'message_update',
   Delete = 'message_delete',
+  QuestionAnswer = 'message_question_answer',
+  AttachmentDownload = 'message_attachment_download',
   ReactionAdd = 'message_reaction_add',
   ReactionDelete = 'message_reaction_delete',
   ConversationHide = 'conversation_hide',
@@ -831,6 +833,38 @@ export const messageDeleteInputSchema = z.strictObject({
 });
 
 export const messageDeleteInputIntentSchema = messageDeleteInputSchema.partial();
+
+export const messageQuestionAnswerInputSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('Exact message ID of the question, from message_search.'),
+  optionHint: z.string().trim().min(1).describe('The key of the option to choose, or its label exactly as the question shows it.'),
+  fields: z.array(z.strictObject({
+    name: z.string().min(1).describe('The name of the field.'),
+    values: z.array(z.string()).max(50).describe('One text, or every choice picked in a field that offers choices.'),
+  })).max(50).describe('What the requester fills in on a question that has fields. A field left out keeps what the question shows.').optional(),
+});
+
+export const messageQuestionAnswerResultSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('The message that carries the answer.'),
+  questionMessageID: resourceIDSchema,
+  conversationID: resourceIDSchema,
+  optionKey: z.string().min(1),
+  optionLabel: z.string(),
+});
+
+export const messageAttachmentDownloadInputSchema = z.strictObject({
+  messageID: resourceIDSchema.describe('Exact message ID from message_search.'),
+  fileName: z.string().trim().min(1).describe('The exact name of one file in the message. Omit for every file in it.').optional(),
+});
+
+export const messageAttachmentDownloadResultSchema = z.strictObject({
+  messageID: resourceIDSchema,
+  attachments: z.array(z.strictObject({
+    fileName: z.string().min(1),
+    contentType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative(),
+    downloadURL: z.string().min(1).describe('Where to GET the file, without a token, for one hour.'),
+  })).min(1),
+});
 
 export const messageReactionInputSchema = z.strictObject({
   messageID: resourceIDSchema.describe('Exact message ID from message_search.'),
@@ -1693,6 +1727,45 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     },
     sideEffect: CapabilitySideEffect.Destructive,
     completionEvidence: { mode: 'success', action: 'delete_message', targetKind: 'message' },
+  },
+  {
+    name: MessageToolName.QuestionAnswer,
+    namespace: 'message',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'platform_message',
+    policyResource: 'tool:message_question_answer',
+    description: "Answer a question the agent put to the requester by choosing one of its options, as pressing the button in the messenger does: an approval it waits for, or a choice. Only the requester's own unanswered questions are answered, and only with what the requester decided. An option the question does not offer sends nothing and lists the options and their fields. A question that waits to run a call needs the permission that call needs, so approving a deletion takes a connection that may delete. To answer in words instead, use message_send with replyToMessageID.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: messageQuestionAnswerInputSchema,
+    inputIntentSchema: messageQuestionAnswerInputSchema.partial(),
+    result: {
+      schema: messageQuestionAnswerResultSchema,
+      effects: [{
+        objectType: 'message',
+        effect: ResourceMutationEffect.Sent,
+        resultField: 'messageID',
+        effectIdentity: ResourceEffectIdentity.ID,
+      }],
+    },
+    sideEffect: CapabilitySideEffect.ExternalSend,
+    idempotency: { supported: true, required: false, scope: 'operation' },
+  },
+  {
+    name: MessageToolName.AttachmentDownload,
+    namespace: 'message',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'platform_message',
+    policyResource: 'tool:message_attachment_download',
+    description: 'Download the files attached to a message the requester can read. Answers a downloadURL for each, which anyone holding it can GET for one hour, so do not post it anywhere.',
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.High,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: messageAttachmentDownloadInputSchema,
+    inputIntentSchema: messageAttachmentDownloadInputSchema.partial(),
+    result: { schema: messageAttachmentDownloadResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
   },
   {
     name: MessageToolName.ReactionAdd,

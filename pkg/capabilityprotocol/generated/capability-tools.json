@@ -16431,6 +16431,389 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "message_question_answer",
+      "description": "Answer a question the agent put to the requester by choosing one of its options, as pressing the button in the messenger does: an approval it waits for, or a choice. Only the requester's own unanswered questions are answered, and only with what the requester decided. An option the question does not offer sends nothing and lists the options and their fields. A question that waits to run a call needs the permission that call needs, so approving a deletion takes a connection that may delete. To answer in words instead, use message_send with replyToMessageID.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": true
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "description": "What the requester fills in on a question that has fields. A field left out keeps what the question shows.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "The name of the field.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "values": {
+                  "description": "One text, or every choice picked in a field that offers choices.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "messageID": {
+            "description": "Exact message ID of the question, from message_search.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "optionHint": {
+            "description": "The key of the option to choose, or its label exactly as the question shows it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "description": "What the requester fills in on a question that has fields. A field left out keeps what the question shows.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "The name of the field.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "values": {
+                  "description": "One text, or every choice picked in a field that offers choices.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "messageID": {
+            "description": "Exact message ID of the question, from message_search.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "optionHint": {
+            "description": "The key of the option to choose, or its label exactly as the question shows it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageID",
+          "optionHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_question_answer",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_question_answer",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversationID": {
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "messageID": {
+            "description": "The message that carries the answer.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "optionKey": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "optionLabel": {
+            "type": "string"
+          },
+          "questionMessageID": {
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageID",
+          "questionMessageID",
+          "conversationID",
+          "optionKey",
+          "optionLabel"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_question_answer",
+      "privacyClass": "platform_message",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "sent",
+            "effectIdentity": "id",
+            "objectType": "message",
+            "resultField": "messageID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "conversationID": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "type": "string"
+            },
+            "messageID": {
+              "description": "The message that carries the answer.",
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "type": "string"
+            },
+            "optionKey": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "optionLabel": {
+              "type": "string"
+            },
+            "questionMessageID": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "messageID",
+            "questionMessageID",
+            "conversationID",
+            "optionKey",
+            "optionLabel"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_send",
+      "sideEffectClass": "external_send",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "message_attachment_download",
+      "description": "Download the files attached to a message the requester can read. Answers a downloadURL for each, which anyone holding it can GET for one hour, so do not post it anywhere.",
+      "estimatedLatency": "high",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "description": "The exact name of one file in the message. Omit for every file in it.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "Exact message ID from message_search.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "description": "The exact name of one file in the message. Omit for every file in it.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "Exact message ID from message_search.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_attachment_download",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_attachment_download",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contentType": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "downloadURL": {
+                  "description": "Where to GET the file, without a token, for one hour.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "fileName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "fileName",
+                "contentType",
+                "sizeBytes",
+                "downloadURL"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "messageID": {
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "messageID",
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_attachment_download",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "attachments": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "contentType": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "downloadURL": {
+                    "description": "Where to GET the file, without a token, for one hour.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "fileName": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "sizeBytes": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "fileName",
+                  "contentType",
+                  "sizeBytes",
+                  "downloadURL"
+                ],
+                "type": "object"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "messageID": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "messageID",
+            "attachments"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "message_reaction_add",
       "description": "Add an emoji reaction to a message as the requester, the way their messenger screen does.",
       "estimatedLatency": "medium",

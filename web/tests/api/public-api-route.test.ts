@@ -956,11 +956,18 @@ describe('a reaction, a hidden conversation and a rewritten message', () => {
 		for (const [name, input] of [
 			['message_reaction_add', { messageID: 'a-message', emoji: '+1' }],
 			['conversation_hide', { personHint: 'colleague@example.com' }],
-			['message_update', { messageID: 'a-message', text: 'the whole new text' }]
+			['message_update', { messageID: 'a-message', text: 'the whole new text' }],
+			['message_question_answer', { messageID: 'a-message', optionHint: 'approve' }]
 		] as const) {
 			const answered = await invoke(name, holdersToken, input);
 			expect(answered.status).toBe(503);
 		}
+	});
+
+	test('are answered to a reading token only where they read', async () => {
+		expect((await invoke('message_attachment_download', readersToken, { messageID: 'a-message' })).status).toBe(503);
+		expect((await invoke('message_question_answer', readersToken, { messageID: 'a-message', optionHint: 'approve' })).status).toBe(403);
+		expect((await invoke('channel_delete', readersToken, { channelHint: 'a-channel' })).status).toBe(403);
 	});
 
 	test('refuses a rewrite that also quotes a span, before anything is carried', async () => {

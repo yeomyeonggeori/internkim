@@ -196,6 +196,13 @@ mentions of the message unless it names its own. `sendID` makes a send safe to
 repeat: for a day, chatd answers the same person, conversation and ID with the
 message already there.
 
+`message_question_answer` presses one option of a question the agent asked the
+caller, and passes the same gate as an answer in words. It answers only a call
+the requester made directly, so no run of the agent reaches it.
+`message_attachment_download` opens the files of one message with the
+requester's own messenger credential and answers an address good for an hour.
+Neither is offered to the agent.
+
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the
 directory knows, or a channel. A hidden conversation and a direct conversation
