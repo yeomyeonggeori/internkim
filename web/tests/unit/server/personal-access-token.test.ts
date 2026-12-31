@@ -44,6 +44,7 @@ describe('what a call may present as the member it acts for', () => {
 			accessToken: 'eyJhbGciOi.body.sig',
 			permission: 'delete',
 			tokenName: '',
+			isConnectedClient: false,
 			memberID: null
 		});
 	});

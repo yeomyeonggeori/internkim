@@ -23,6 +23,7 @@ import {
 import { companyImageUpload } from './service-files';
 import { companyCreditsGet } from './company-credits';
 import { companyFileStorageGet } from './company-file-storage';
+import { fileUpload } from './file-upload';
 import { crmActivityList, crmActivitySave } from './crm-activity-tools';
 import {
 	crmContactAdd,
@@ -130,6 +131,7 @@ import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
+import { fileUploadInputSchema } from '../catalog/file-upload';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
 import { pluginDeleteInputSchema, pluginListInputSchema, pluginServerGetInputSchema, pluginSetInputSchema } from '../catalog/plugin';
@@ -294,6 +296,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	company_file_storage_get: recordTool(companyFileStorageGetInputSchema, nobody, (context) => companyFileStorageGet(context)),
 	company_info_get: recordTool(companyInfoGetInputSchema, nobody, (context, input) => companyInfoGet(context, input)),
 	company_info_set: recordTool(companyInfoSetInputSchema, everyone, (context, input) => companyInfoSet(context, input)),
+	file_upload: recordTool(fileUploadInputSchema, nobody, fileUpload),
 	company_image_upload: recordTool(companyImageUploadInputSchema, nobody, (context, input) => companyImageUpload(context, input)),
 	company_holiday_list: recordTool(companyHolidayListInputSchema, nobody, (context, input) => companyHolidayList(context, input)),
 	company_holiday_add: recordTool(companyHolidayAddInputSchema, nobody, (context, input) => companyHolidayAdd(context, input)),

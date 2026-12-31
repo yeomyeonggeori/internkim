@@ -3,6 +3,7 @@ import descriptorSchema from '../../../../../pkg/capabilityprotocol/generated/js
 import { z } from 'zod';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
 import { statesAResultContract } from './catalog/contract';
+import { toolsKeptInTheApp } from './catalog/kept-in-the-app';
 import { capabilityDescriptorSchema } from './catalog/protocol';
 
 export type ToolDescriptor = z.infer<typeof capabilityDescriptorSchema>;
@@ -83,6 +84,14 @@ export function toolsAModelReachesWith(permission: PublicAPIPermission): ToolDes
 	return toolsReachableBy(permission).filter((descriptor) => isSeenByAModel(descriptor.name));
 }
 
+export function isKeptInTheApp(name: string): boolean {
+	return Object.hasOwn(toolsKeptInTheApp, name);
+}
+
+export function toolsAConnectedClientReachesWith(permission: PublicAPIPermission): ToolDescriptor[] {
+	return toolsReachableBy(permission).filter((descriptor) => !isKeptInTheApp(descriptor.name));
+}
+
 export function toolReachableBy(name: string, permission: PublicAPIPermission): ToolDescriptor | undefined {
 	const descriptor = reachableTools.find((candidate) => candidate.name === name);
 	if (!descriptor) return undefined;
@@ -113,9 +122,9 @@ const baseCatalogExplanation =
 	`tools this list does not. Ask that machine for the ` +
 	`set it can run with ?${liveParameter}=true, which costs a round trip.`;
 
-export function baseCatalogAnswer(permission: PublicAPIPermission): BaseCatalogAnswer {
+export function baseCatalogAnswer(permission: PublicAPIPermission, isConnectedClient = false): BaseCatalogAnswer {
 	return {
-		tools: toolsReachableBy(permission),
+		tools: isConnectedClient ? toolsAConnectedClientReachesWith(permission) : toolsReachableBy(permission),
 		catalog: {
 			source: 'base',
 			protocolVersion: catalog.protocolVersion,

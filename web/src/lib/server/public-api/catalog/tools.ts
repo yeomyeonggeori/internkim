@@ -58,6 +58,8 @@ import { reportAndBlockToolDefinitions } from './reports-and-blocks';
 import { connectionToolDefinitions } from './connection';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
+import { fileUploadToolDefinitions } from './file-upload';
+import { attachedFileNaming, attachmentsSchema } from './attachments';
 import {
   WorkspaceTaskInitialStatus,
   WorkspaceTaskScope,
@@ -793,7 +795,7 @@ const messageSendObjectSchema = z.strictObject({
   personHint: z.string().describe(`${describePersonHint('The one direct-message recipient')} Omit for the requester's own direct conversation with the agent.`).optional(),
   personHints: z.array(z.string().min(1)).max(50).describe(describePersonHints('Direct-message recipients for one fan-out send')).optional(),
   replyToMessageID: resourceIDSchema.describe('Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.').optional(),
-  attachments: z.array(z.string().min(1)).describe('Workspace file paths to upload with the message, copied exactly from the attachment catalog or a file tool result. Use this to deliver an original file, such as an inbound image, to the target.').optional(),
+  attachments: attachmentsSchema.describe(`Files to send with the message, each named ${attachedFileNaming}. Use this to deliver an original file, such as an inbound image, to the target.`).optional(),
   reason: z.string().describe('Reason shown to the approver.').optional(),
   sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent sends a direct message to a person under the agent's name, only when the requester says it should come from the agent; being asked to send a message is not that, so omit sender.").optional(),
 });
@@ -808,7 +810,7 @@ const messageUpdateObjectSchema = z.strictObject({
   oldText: z.string().min(1).regex(/\S/, 'oldText must contain a non-whitespace character.').describe('Exact text as it currently appears in that message, copied verbatim from a message_search preview or from the message you sent. Must occur exactly once in the message. Quote only the span that changes, never the whole message.').optional(),
   newText: z.string().describe('Text that replaces oldText. Empty string removes the span.').optional(),
   text: z.string().min(1).regex(/\S/, 'text must contain a non-whitespace character.').describe('The whole new text of the message, replacing everything it said. Give this instead of oldText and newText when the message is rewritten rather than corrected in one place.').optional(),
-  attachments: z.array(z.string().min(1)).describe('Workspace file paths to upload into the edited message, copied exactly from the attachment catalog or a file tool result. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.').optional(),
+  attachments: attachmentsSchema.describe(`Files to add to the edited message, each named ${attachedFileNaming}. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.`).optional(),
 });
 
 export const messageUpdateInputSchema = messageUpdateObjectSchema
@@ -2173,6 +2175,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...connectionToolDefinitions,
   ...creditsToolDefinitions,
   ...fileStorageToolDefinitions,
+  ...fileUploadToolDefinitions,
   ...notificationToolDefinitions,
   ...speechToolDefinitions,
   ...mailToolDefinitions,

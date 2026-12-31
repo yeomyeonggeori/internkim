@@ -66,6 +66,7 @@ let readersToken = '';
 let departedToken = '';
 let sessionToken = '';
 let administratorsToken = '';
+let administratorsSession = '';
 let administratorSession = '';
 let dataRoomLinkID = '';
 let dataRoomLinkCookie = '';
@@ -88,6 +89,7 @@ beforeAll(async () => {
 		.eq('id', provisioned.adminMemberID);
 	adminMemberID = provisioned.adminMemberID;
 	administratorsToken = await issuePersonalAccessToken(client, provisioned.adminMemberID, 'administrator', 'delete');
+	administratorsSession = await sessionOf(provisioned.adminMemberID);
 
 	memberID = await addMember(client, companyID, `${slug}-holder@example.test`);
 
@@ -104,7 +106,7 @@ beforeAll(async () => {
 	departedToken = await issuePersonalAccessToken(client, departedID, 'departed', 'delete');
 	await client.from('member').update({ status: 'departed' }).eq('id', departedID);
 
-	sessionToken = (await sessionForMember({ projectURL, serviceRoleKey, signingKey }, memberID)).accessToken;
+	sessionToken = await sessionOf(memberID);
 	administratorSession = (await sessionForMember({ projectURL, serviceRoleKey, signingKey }, provisioned.adminMemberID)).accessToken;
 	const administratorCaller = asMember({ projectURL, publishableKey }, administratorSession);
 	const link = await administratorCaller.rpc('data_room_link_create', {
@@ -670,7 +672,7 @@ describe('a tool whose rows live in the record', () => {
 		const consentedAt = String(resultOf(added).consentedAt);
 		expect(Number.isNaN(Date.parse(consentedAt))).toBe(false);
 
-		const addedAgain = await invoke('person_consent_add', holdersToken, {});
+		const addedAgain = await invoke('person_consent_add', sessionToken, {});
 		expect(resultOf(addedAgain).consentedAt).toBe(consentedAt);
 
 		const administrators = await invoke('person_consent_get', administratorsToken, {});
@@ -681,7 +683,7 @@ describe('a tool whose rows live in the record', () => {
 		const leaver = await memberWhoMayLeave('leaver');
 		const leaverID = leaver.memberID;
 		const leaverAccountID = leaver.accountID;
-		const leaversToken = leaver.token;
+		const leaversSession = await sessionOf(leaverID);
 		const picturePath = `${companyID}/file/${crypto.randomUUID()}`;
 		const uploaded = await client.storage.from('asset').upload(picturePath, new Blob(['picture'], { type: 'image/png' }));
 		expect(uploaded.error).toBeNull();
@@ -690,7 +692,7 @@ describe('a tool whose rows live in the record', () => {
 		const pictured = await client.from('member').update({ profile_image: picturePath }).eq('id', leaverID);
 		expect(pictured.error).toBeNull();
 
-		const deleted = await invoke('person_account_delete', leaversToken, {});
+		const deleted = await invoke('person_account_delete', leaversSession, {});
 		expect(deleted.status).toBe(200);
 		expect(resultOf(deleted)).toEqual({ personID: leaverID });
 
@@ -701,7 +703,7 @@ describe('a tool whose rows live in the record', () => {
 		const account = await client.auth.admin.getUserById(leaverAccountID);
 		expect(account.data.user).toBeNull();
 
-		const administrators = await invoke('person_account_delete', administratorsToken, {});
+		const administrators = await invoke('person_account_delete', administratorsSession, {});
 		expect(administrators.status).toBe(400);
 		expect((administrators.body as { errorCode: string }).errorCode).toBe('person_is_last_administrator');
 	});
@@ -1259,6 +1261,10 @@ function documentedOperations(): Operation[] {
 // only have to recognise the shape, so any name they can resolve will do.
 type MemberWhoMayLeave = { memberID: string; email: string; accountID: string; token: string };
 
+async function sessionOf(memberID: string): Promise<string> {
+	return (await sessionForMember({ projectURL, serviceRoleKey, signingKey }, memberID)).accessToken;
+}
+
 async function memberWhoMayLeave(name: string): Promise<MemberWhoMayLeave> {
 	const email = `${slug}-${name}@example.test`;
 	const memberID = await addMember(client, companyID, email);
@@ -1310,7 +1316,7 @@ function reachDocumented(operation: Operation, revocableName: string): Promise<R
 	if (path === '/token' && method === 'POST') return mint(holdersToken, {});
 	if (path === '/token' && method === 'DELETE') return revoke(holdersToken, revocableName);
 	if (path === '/tools/person_account_delete/invoke') {
-		return memberWhoMayLeave(revocableName).then((leaver) => reach(path, leaver.token, {
+		return memberWhoMayLeave(revocableName).then(async (leaver) => reach(path, await sessionOf(leaver.memberID), {
 			method, headers: { 'Content-Type': 'application/json' }, body: '{}'
 		}));
 	}

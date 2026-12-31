@@ -16,6 +16,7 @@ import {
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
+import { attachedFileNaming, attachmentsSchema } from './attachments';
 import { describePersonHint, describePersonHints } from './person-hint';
 
 import { taskLabelVocabularySchema, taskTypeDescription } from './labels';
@@ -241,7 +242,7 @@ const crmRecordImportColumnsSchema = z.strictObject(Object.fromEntries(crmImport
 
 export const crmRecordImportInputSchema = z.strictObject({
   kind: z.enum(crmRecordImportKinds),
-  attachments: z.array(z.string().min(1)).length(1).describe('The CSV to import, as its exact workspace path from the attachment catalog or a file tool result. It is read where it is, as the person asking, so its lines never go into rows.').optional(),
+  attachments: attachmentsSchema.length(1).describe(`The CSV to import, named ${attachedFileNaming}. It is read where it is, as the person asking, so its lines never go into rows.`).optional(),
   columns: crmRecordImportColumnsSchema.optional(),
   onDuplicate: z.enum(crmRecordImportDuplicateChoices).describe('With attachments: what to do with each record whose name is already held. Defaults to skip.').optional(),
   rows: crmRecordImportRowsSchema.describe('The records, for a caller that read the file itself. Leave it out when naming the file in attachments.').optional(),

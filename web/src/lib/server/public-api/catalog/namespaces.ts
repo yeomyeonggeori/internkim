@@ -11,6 +11,7 @@ export const capabilityNamespaceSummaries = {
   dataroom: 'The company document archive: categories, what its public page shows, and revocable links.',
   desktop: "Operate the requester's own computer through the desktop app they have open with agent-desktop command lines, several in one call: read apps and windows, click, type, press keys, and screenshot.",
   document: 'Read a document in the workspace as text.',
+  file: "Files on a caller's own computer, uploaded so that a tool's attachments can carry them.",
   host: "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
   image: 'Look at an image, or generate a new one.',
   leave: 'Leave requests and balances: file, correct, approve, and set yearly entitlements.',

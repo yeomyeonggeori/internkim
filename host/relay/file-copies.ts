@@ -1,7 +1,7 @@
 import { newFilePath, readableForSeconds } from '../../web/src/lib/file-store/address';
 import type { StoreAccess, TransferProgress } from '../../web/src/lib/file-store/store';
 import { reasonOf } from './failure';
-import { copyIntoStore, moveWithinStore, signedReadURL, type RangedSource } from './transfer-store';
+import { copyIntoStore, copyWithinStore, moveWithinStore, signedReadURL, type RangedSource } from './transfer-store';
 
 export type KeptCopy = { path: string; sizeBytes: number };
 
@@ -48,12 +48,12 @@ export class FileCopies {
 		return this.settings.record.copyOf(digest);
 	}
 
-	async keepStoredAttachment(storedPath: string, digest: string): Promise<void> {
+	async keepStoredAttachment(storedPath: string, digest: string, staysUploaded = false): Promise<void> {
 		const { access, companyID, record, report } = this.settings;
 		const isWhereFilesSit = storedPath.startsWith(`${companyID}/file/`);
 		const path = isWhereFilesSit ? storedPath : newFilePath(companyID);
 		try {
-			if (!isWhereFilesSit) await moveWithinStore(access, storedPath, path);
+			if (!isWhereFilesSit) await (staysUploaded ? copyWithinStore : moveWithinStore)(access, storedPath, path);
 			await record.keep(path, digest, true);
 		} catch (failure) {
 			report(`the upload at ${storedPath} did not become the copy of ${digest}: ${reasonOf(failure)}`);

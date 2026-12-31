@@ -6,6 +6,7 @@ import {
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
+import { attachedFileNaming, attachmentsSchema } from './attachments';
 
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 
@@ -61,7 +62,7 @@ const mailMessageSearchInputSchema = z.strictObject({
 });
 
 const mailMessageSendInputSchema = z.strictObject({
-  attachments: z.array(z.string().min(1)).describe("Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.").optional(),
+  attachments: attachmentsSchema.describe(`Files to attach, each named ${attachedFileNaming}. An image the html cites as cid:<its file name> shows inside the body instead of as a file.`).optional(),
   bcc: z.array(z.string()).describe("BCC recipient email addresses. Recipients cannot see each other.").optional(),
   cc: z.array(z.string()).describe("CC recipient email addresses.").optional(),
   fromName: z.string().describe("Name shown beside the requester's address in From. Omit it for the account's own display name.").optional(),

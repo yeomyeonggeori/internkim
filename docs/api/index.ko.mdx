@@ -62,7 +62,6 @@ curl -X POST https://api.intern.kim/v1/token \
 3. 새 토큰으로 `DELETE /v1/token?name=<옛 이름>`.
 
 어느 쪽이든 제시한 토큰의 이름을 대면 `409`로 거부합니다.
-
 ## 인증 [#authentication]
 
 나머지 모든 엔드포인트는 bearer 헤더로 토큰을 받습니다.
@@ -229,6 +228,16 @@ OAuth access token을 받습니다. 그래서 클라이언트가 사람을 거�
 워크스페이스가 가져갈 때까지 보관하고, 답에는 나중 호출이 그 파일을 가리킬 경로가
 담깁니다. 읽기 토큰은 여기서
 거부됩니다. 바이트를 어딘가에 두는 것은 쓰기이기 때문입니다.
+
+MCP 클라이언트의 토큰은 셸에서 쓸 수 없으므로, `file_upload`를 부르고 답으로 받은
+서명된 주소에 파일을 `PUT`으로 올립니다([내 컴퓨터의 파일 보내기](/ko/plugin#send-a-file)).
+
+## 클라이언트에 열리는 도구 [#offered]
+
+개인 액세스 토큰과 연결된 앱에는 권한이 닿는 모든 도구가 MCP와 HTTP에 똑같이
+열립니다. 앱 화면만 부르던 도구도 포함됩니다. 앱에만 두는 몇 가지는
+`web/src/lib/server/public-api/catalog/kept-in-the-app.ts`에 이유와 함께 있고,
+부르면 그 이유를 담아 `tool_out_of_reach`로 답합니다.
 
 ## Resend SDK로 메일 보내기 [#resend]
 

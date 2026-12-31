@@ -97,8 +97,12 @@ function encodedText(value: string): string {
 	return btoa(String.fromCharCode(...new TextEncoder().encode(value)));
 }
 
-function userMetadataOf({ filename }: StoredUpload): string {
+function userMetadataOf({ filename }: Pick<StoredUpload, 'filename'>): string {
 	return encodedText(JSON.stringify(filename ? { filename } : {}));
+}
+
+export function uploadedNameHeader(filename: string): { name: string; value: string } {
+	return { name: 'x-metadata', value: userMetadataOf({ filename }) };
 }
 
 function uploadMetadata(path: string, upload: StoredUpload): string {

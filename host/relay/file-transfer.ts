@@ -202,7 +202,7 @@ type MediaKept = { address: string; digest: string; sourceDigest: string; sizeBy
 
 async function keptInTheMessenger(
 	dependencies: FileTransferDependencies,
-	upload: { object?: string; sourceURL: string; filename: string; contentType: string },
+	upload: { object?: string; staysUploaded?: boolean; sourceURL: string; filename: string; contentType: string },
 	actor?: ActorCredential
 ): Promise<KeptAttachment> {
 	const answer = await dependencies.uploadMedia(upload.sourceURL, upload.contentType, actor);
@@ -212,8 +212,8 @@ async function keptInTheMessenger(
 	if (answer.status !== 200) throw new TransferFailed(answer.status, reasonOf(answer.body, answer.status));
 	const media = (answer.body as { media?: MediaKept } | null)?.media;
 	if (!media) throw new TransferFailed(502, 'the messenger kept the file and said nothing about where');
-	if (upload.object && media.digest === media.sourceDigest) await dependencies.copies.keepStoredAttachment(upload.object, media.digest);
-	else if (upload.object) await letGoOfUpload(dependencies, upload.object);
+	if (upload.object && media.digest === media.sourceDigest) await dependencies.copies.keepStoredAttachment(upload.object, media.digest, upload.staysUploaded);
+	else if (upload.object && !upload.staysUploaded) await letGoOfUpload(dependencies, upload.object);
 	const filename = filenameAfterConversion(upload.filename, upload.contentType, media.contentType);
 	return { filename, contentType: media.contentType, address: media.address, digest: media.digest, sizeBytes: media.sizeBytes };
 }
@@ -391,19 +391,19 @@ export async function openToSend(dependencies: FileTransferDependencies, senderE
 	return { filename, contentType, sizeBytes, address };
 }
 
-type SentAs = { actor?: ActorCredential; filename?: string };
+type SentAs = { actor?: ActorCredential; filename?: string; staysUploaded?: boolean };
 
 export async function keepInTheMessenger(
 	dependencies: FileTransferDependencies,
 	senderEmail: string,
 	path: string,
-	{ actor, filename }: SentAs = {}
+	{ actor, filename, staysUploaded }: SentAs = {}
 ): Promise<KeptAttachment> {
 	const file = await fileToSend(dependencies, senderEmail, path);
 	const named = { ...file, filename: filename || file.filename };
 	if (!file.access) return keptFromTheComputer(dependencies, named, actor);
 	const sourceURL = await signedReadURL(file.access, path, readableForSeconds);
-	return keptInTheMessenger(dependencies, { object: path, sourceURL, filename: named.filename, contentType: file.contentType }, actor);
+	return keptInTheMessenger(dependencies, { object: path, staysUploaded, sourceURL, filename: named.filename, contentType: file.contentType }, actor);
 }
 
 async function keptFromTheComputer(dependencies: FileTransferDependencies, file: FileToSend, actor?: ActorCredential): Promise<KeptAttachment> {
