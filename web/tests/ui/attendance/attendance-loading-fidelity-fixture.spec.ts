@@ -44,7 +44,7 @@ for (const width of everyScreen) {
 		test(`attendance ${scene.name} waits where its first row will be at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			const fixture = new AttendanceFidelityFixture();
-			const gate = scene.name === 'changes' ? fixture.changes : fixture.leave;
+			const gate = { changes: fixture.changes, 'leave-employees': fixture.balance }[scene.name] ?? fixture.leave;
 			gate.block();
 			await fixture.install(page);
 			await page.goto('/example-co/attendance');
