@@ -69,6 +69,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"childProgress":[]`)
 			},
 		},
+		"task_report_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"task_report_get","result":{"weekCode":"26W40","weekStart":"2026-09-28","averageScore":104,"people":[]}}`)},
+			input:   `{"date":"2026-09-30"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"averageScore":104`)
+			},
+		},
 		"task_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"task_get","result":{"taskID":"task-1","content":"분기 계획 정리","note":"배경과 조건"}}`)},
@@ -111,9 +120,43 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"shareableCircleIDs":["finance"]`)
 			},
 		},
+		"dataroom_company_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_company_get","result":{"profile":{"representative":"이샘플"},"metrics":[],"records":[]}}`)},
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"representative":"이샘플"`)
+			},
+		},
+		"dataroom_preview_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_preview_get","result":{"categories":[],"documents":[],"company":{"profile":{},"metrics":[],"records":[]},"viewer":null,"canDownload":false}}`)},
+			input:   `{"circleID":"investor"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"canDownload":false`)
+			},
+		},
+		"currency_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"currency_list","result":{"currencies":[{"code":"KRW","name":"South Korean Won"}]}}`)},
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"code":"KRW"`)
+			},
+		},
+		"currency_conversion_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"currency_conversion_get","result":{"amount":{"amount":15000,"currency":"KRW"},"rate":1500,"asOf":"2026-10-06"}}`)},
+			input:   `{"amount":10,"from":"USD","to":"KRW"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"rate":1500`)
+			},
+		},
 		"dataroom_link_add": {
 			kind:    provesCarrying,
-			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_link_add","result":{"linkID":"62000000-0000-4000-8000-000000000001","accessCode":"123456"}}`)},
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_link_add","result":{"linkID":"62000000-0000-4000-8000-000000000001","url":"https://space.example.test/share/links/62000000-0000-4000-8000-000000000001","accessCode":"123456"}}`)},
 			input:   `{"circleID":"finance","label":"Sample financial review"}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
@@ -668,6 +711,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"remainingDays":13`)
 			},
 		},
+		"leave_working_days_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"leave_working_days_get","result":{"days":2,"workingDates":["2026-10-02","2026-10-05"],"excludedDates":[{"date":"2026-10-03","reason":"holiday"}]}}`)},
+			input:   `{"from":"2026-10-02","to":"2026-10-05"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"days":2`)
+			},
+		},
 		"leave_grant_set": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"leave_grant_set","result":{"personID":"p1","personName":"이샘플","grantedDays":18,"remainingDays":16,"usedDays":2,"tracking":"managed"}}`)},
@@ -720,6 +772,15 @@ func gateCases() map[string]catalogGateCase {
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `"status":"approved"`)
+			},
+		},
+		"attendance_work_status_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"attendance_work_status_get","result":{"period":"week","periodStart":"2026-08-24","periodEnd":"2026-08-30","count":1,"totalCount":1,"people":[{"personID":"p1","person":"이샘플","workedMinutes":1080}]}}`)},
+			input:   `{"period":"week"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"workedMinutes":1080`)
 			},
 		},
 		"attendance_list": {

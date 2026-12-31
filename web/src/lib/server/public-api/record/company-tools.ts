@@ -27,6 +27,7 @@ import { titleNearness } from './hint-nearness';
 import { personOfHint, representativeOfCompany, type RecordPerson } from './people';
 import { HintRefused, normalized, resolveHint, titleReachOf, type HintMatcher } from './hint-resolution';
 import { recordCompanyColumns, type RecordCompany, type RecordContext } from './company';
+import { daysOffOf, holidaysHeld, holidaysIn, periodAsked, type StoredHoliday } from './days-off';
 import { keepUploadedImages } from './service-files';
 import { modelDataPolicyChangedBy, modelDataPolicyOf } from './model-data-policy';
 import type { ServiceFileImageField } from '$lib/data-room/service-files';
@@ -58,15 +59,6 @@ export type CompanyHolidayDeleteInput = z.infer<typeof companyHolidayDeleteInput
 export type AttendanceLeavePolicySetInput = z.infer<typeof attendanceLeavePolicySetInputSchema>;
 
 const leaveDaysPerMilliDay = 1000;
-
-type StoredHoliday = {
-	id: string;
-	title: string;
-	date: string;
-	recursAnnually: boolean;
-	createdAt?: string;
-	updatedAt?: string;
-};
 
 async function freshCompanyRow(caller: SupabaseClient): Promise<RecordCompany> {
 	const { data, error } = await caller
@@ -103,7 +95,7 @@ async function readableURLOf(caller: SupabaseClient, path: string | null): Promi
 	return data?.signedUrl ?? null;
 }
 
-function teamViewVisibleTo(rules: Record<string, unknown> | null): boolean {
+export function teamViewVisibleTo(rules: Record<string, unknown> | null): boolean {
 	return rules?.teamViewVisibleToAll !== false;
 }
 
@@ -257,18 +249,6 @@ function representativeOf(context: RecordContext, representativeID: string | nul
 	return context.people.find((person) => person.personID === representativeID);
 }
 
-export function holidaysHeld(rules: Record<string, unknown> | null): StoredHoliday[] {
-	const held = rules?.companyHolidays;
-	if (!Array.isArray(held)) return [];
-	return held.filter((holiday): holiday is StoredHoliday => isStoredHoliday(holiday));
-}
-
-function isStoredHoliday(value: unknown): boolean {
-	if (typeof value !== 'object' || value === null) return false;
-	const holiday = value as Record<string, unknown>;
-	return typeof holiday.id === 'string' && typeof holiday.title === 'string' && typeof holiday.date === 'string';
-}
-
 function answeredHoliday(holiday: StoredHoliday): CompanyHolidayResult {
 	return {
 		holidayID: holiday.id,
@@ -329,19 +309,20 @@ export async function companyHolidayList(
 	context: RecordContext,
 	input: CompanyHolidayListInput
 ): Promise<CompanyHolidayListResult> {
+	const period = periodAsked(input.from, input.to);
+	if (period && input.year !== undefined) throw new InputRefused('name a year or a period, not both');
 	const row = await companyRowOf(context);
 	const held = inReadingOrder(holidaysHeld(row.rules));
-	const kept =
-		input.year === undefined
-			? held
-			: held.filter(
-					(holiday) => holiday.recursAnnually === true || holiday.date.startsWith(`${input.year}-`)
-				);
-	return {
-		count: kept.length,
-		year: input.year ?? null,
-		holidays: kept.map(answeredHoliday)
-	};
+	if (!period) return listedHolidays(input.year === undefined ? held : holidaysOfYear(held, input.year), input.year);
+	return { ...listedHolidays(holidaysIn(held, period), undefined), ...(await daysOffOf(row, period)) };
+}
+
+function holidaysOfYear(held: StoredHoliday[], year: number): StoredHoliday[] {
+	return held.filter((holiday) => holiday.recursAnnually === true || holiday.date.startsWith(`${year}-`));
+}
+
+function listedHolidays(listed: StoredHoliday[], year: number | undefined): CompanyHolidayListResult {
+	return { count: listed.length, year: year ?? null, holidays: listed.map(answeredHoliday) };
 }
 
 export async function companyHolidayAdd(

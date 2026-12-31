@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calendarEmbedPath, cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
+import { answerDaysOff } from '../support/days-off';
 import {
 	accessibleEventActivator,
 	prepareAccessibleParticipantSuggestions
@@ -12,7 +13,7 @@ test.describe('desktop anchored calendar event editor accessibility', () => {
 
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-08T12:00:00'));
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		[eventID] = await seedCalendarEvents([
 			{ title: 'Accessible Editor Event', startISO: '2026-06-08T09:00:00+09:00', endISO: '2026-06-08T10:00:00+09:00' }
 		]);
@@ -141,12 +142,6 @@ test.describe('desktop anchored calendar event editor accessibility', () => {
 		await expect(popover).toHaveCount(0);
 	});
 });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function openDesktopDayView(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });

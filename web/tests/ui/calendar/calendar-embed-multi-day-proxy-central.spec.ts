@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calendarEmbedPath, cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('embedded calendar multi-day timed event interactions', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-16T12:00:00'));
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('shows a multi-day timed event on every day it spans and opens it for editing', async ({ page }) => {
@@ -54,12 +55,6 @@ test.describe('embedded calendar multi-day timed event interactions', () => {
 		}
 	});
 });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function openDesktopWeekView(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });

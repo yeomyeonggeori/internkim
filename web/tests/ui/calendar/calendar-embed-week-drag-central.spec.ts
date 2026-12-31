@@ -1,16 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { signInToCalendar } from './calendar-central-test-utils';
 import { openCalendarEmbed } from './calendar-embed-interaction-helpers';
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('embedded calendar week drag interactions', () => {
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('hides DayTask native drag indicators inside the calendar stage', async ({ page }) => {

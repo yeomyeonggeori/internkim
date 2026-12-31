@@ -1,9 +1,11 @@
-import type { z } from 'zod';
-import type { attendanceAddInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema } from '../catalog/tools';
+import { z } from 'zod';
+import type { attendanceAddInputSchema, attendanceChangesPageGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema } from '../catalog/tools';
 import { attendanceChangeReasonText } from '$lib/attendance/change-reason';
 import { dayIn, dayOfInstant, dayShifted, instantOfDay } from './days';
 import { personName } from '$lib/person-name';
+import { listPageSize } from '../catalog/list-page';
 import { attendancePage } from './attendance-page';
+import { cursorOfPosition, positionOfCursor } from './list-page';
 import { personOfHint } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
 import {
@@ -17,12 +19,13 @@ import {
 } from './attendance';
 import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './company';
 import type { AttendanceAnnouncer } from './attendance-announcement';
-import { attendanceAddResultSchema } from '../catalog/tools';
+import { attendanceAddResultSchema, attendanceListResultSchema } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
 
 const defaultWindowDays = 30;
 const hintWindowDays = 90;
 const mostRecentRows = 20000;
+const changesPerPage = 24;
 
 export type AnsweredAttendance = {
 	eventID: string;
@@ -126,18 +129,59 @@ async function attendanceOfHint(context: RecordContext, hint: string): Promise<A
 
 export type AttendanceListInput = z.infer<typeof attendanceListInputSchema>;
 
+export type AttendanceChangesPageGetInput = z.infer<typeof attendanceChangesPageGetInputSchema>;
+
+const attendanceChangesPageSchema = attendanceListResultSchema.pick({ attendance: true }).extend({
+	totalCount: z.number(),
+	pageOffset: z.number(),
+	pageLimit: z.number()
+});
+
+export async function attendanceChangesPageGet(context: RecordContext, input: AttendanceChangesPageGetInput) {
+	const window = windowOf(context, input.from, input.to);
+	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
+	const offset = input.cursor === undefined ? input.pageOffset ?? 0 : offsetOfCursor(input.cursor);
+	const [changes, serverTime, backdatedAfterMinutes] = await Promise.all([
+		context.caller.rpc('attendance_changes_page', {
+			from_timestamp: window.from,
+			to_timestamp: window.to,
+			page_offset: offset,
+			page_limit: input.limit ?? input.pageLimit ?? listPageSize,
+			team_search: input.teamSearch ?? '',
+			actor_search: input.changedBySearch ?? '',
+			selected_members: whose.everyone ? null : whose.personIDs,
+			selected_team_key: input.selectedTeamKey || null,
+			selected_actor: input.selectedChangedByID || null
+		}),
+		attendanceClock(context.caller),
+		attendanceBackdatedAfterMinutes(context.caller)
+	]);
+	if (changes.error) throw refusalOfPostgresError(changes.error);
+	const page = attendanceChangesPageSchema.parse(changes.data);
+	const nextOffset = offset + page.attendance.length;
+	return {
+		scope: 'everyone',
+		personID: null,
+		personName: '',
+		from: window.firstDay,
+		to: window.lastDay,
+		serverTime,
+		backdatedAfterMinutes,
+		count: page.attendance.length,
+		...page,
+		...(nextOffset < page.totalCount ? { nextCursor: cursorOfPosition([String(nextOffset)]) } : {})
+	};
+}
+
+function offsetOfCursor(cursor: string): number {
+	const [offset] = positionOfCursor('attendance_changes_page_get', cursor, ([written]) => /^\d+$/.test(written));
+	return Number(offset);
+}
+
 export async function attendanceList(context: RecordContext, input: AttendanceListInput) {
-    if (input.handWrittenOnly && input.pageOffset !== undefined) {
-        const window = windowOf(context, input.from, input.to);
-        const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);
-        const [result, serverTime, backdatedAfterMinutes] = await Promise.all([
-            context.caller.rpc('attendance_changes_page', {from_timestamp:window.from, to_timestamp:window.to, page_offset:input.pageOffset, page_limit:input.pageLimit ?? 24, team_search:input.teamSearch ?? '', actor_search:input.changedBySearch ?? '', selected_members:whose.everyone ? null : whose.personIDs, selected_team_key: input.selectedTeamKey || null, selected_actor: input.selectedChangedByID || null}),
-            attendanceClock(context.caller), attendanceBackdatedAfterMinutes(context.caller)
-        ]);
-        if(result.error) throw refusalOfPostgresError(result.error);
-        const page = result.data as {totalCount:number; pageOffset:number; pageLimit:number; attendance:AnsweredAttendance[]};
-        return {scope:'everyone', personID:null, personName:'', from:window.firstDay, to:window.lastDay, serverTime, backdatedAfterMinutes, count:page.attendance.length, ...page};
-    }
+	if (input.handWrittenOnly && input.pageOffset !== undefined) {
+		return attendanceChangesPageGet(context, { ...input, cursor: undefined, limit: input.pageLimit ?? changesPerPage });
+	}
 
 	const window = windowOf(context, input.from, input.to);
 	const whose = whoseRecords(context.people, input.personHints, input.scope, context.requesterID);

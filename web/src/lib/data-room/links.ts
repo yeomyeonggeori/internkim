@@ -29,6 +29,7 @@ export const dataRoomLinksSchema = z.strictObject({
 });
 export const dataRoomLinkCreatedSchema = z.strictObject({
 	linkID: z.string().uuid(),
+	url: z.string(),
 	accessCode: dataRoomAccessCodeSchema
 });
 export const dataRoomLinkRevokeSchema = z.strictObject({ linkID: z.string().uuid() });

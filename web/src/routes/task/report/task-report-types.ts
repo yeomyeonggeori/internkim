@@ -1,25 +1,3 @@
-export type TaskReportMetrics = {
-	totalTasks: number;
-	completedTasks: number;
-	requestedTasks: number;
-	pausedTasks: number;
-	stoppedTasks: number;
-	totalDistance?: number;
-	totalScore?: number;
-	statusCounts: Record<string, number>;
-	businessCounts: Record<string, number>;
-	typeCounts: Record<string, number>;
-	memberDistances?: Record<string, number>;
-	memberScores?: Record<string, number>;
-	memberScoreDetails?: Record<string, TaskReportMemberScoreDetail>;
-};
-
-export type TaskReportMemberScoreDetail = {
-	weeklyScore: number;
-	monthlyScore: number;
-	currentScore: number;
-};
-
 export type TaskReportSectionID = 'weeklyStatus' | 'memberDistance' | 'weeklyDistanceTrend' | 'monthlyDistanceTrend' | 'businessDistance';
 export type TaskReportChartKind = 'lineComparison' | 'donut' | 'memberScoreList' | 'dailyTypeStacked';
 
@@ -50,18 +28,7 @@ export type TaskReportOptions = {
 	emptyLabel: string;
 	sectionLabels: TaskReportSectionLabels;
 	copy: TaskReportCopy;
-	report?: TaskReportSnapshot;
-	tasks?: TaskReportTask[];
-	members?: TaskReportMember[];
-	arePeopleKnown?: boolean;
-	definitions?: TaskReportDefinitions;
-	weekStartISO?: string;
-};
-
-export type TaskReportMember = {
-	id: string;
-	name: string;
-	hasLeft?: boolean;
+	definitions: TaskReportDefinitions;
 };
 
 export type TaskReportItem = {
@@ -84,6 +51,7 @@ export type TaskReportSegment = {
 };
 
 export type TaskReportRow = {
+	personID?: string;
 	label: string;
 	total: number;
 	percent: number;
@@ -91,7 +59,7 @@ export type TaskReportRow = {
 	segments: TaskReportSegment[];
 };
 
-export type TaskReportTrend = {
+export type TaskLineTrend = {
 	labels: string[];
 	currentLabel: string;
 	previousLabel: string;
@@ -101,11 +69,6 @@ export type TaskReportTrend = {
 	previousTotal: number;
 	unit: string;
 	labelTemplate?: string;
-};
-
-export type TaskReportSnapshot = {
-	weeklyDistanceTrend: TaskReportTrend;
-	monthlyDistanceTrend: TaskReportTrend;
 };
 
 type TaskReportSectionData = {
@@ -121,7 +84,7 @@ type TaskReportSectionData = {
 	memberScrollHint: string;
 	items: TaskReportItem[];
 	rows: TaskReportRow[];
-	trend: TaskReportTrend;
+	trend: TaskLineTrend;
 };
 
 type TaskReportSectionWith<SectionID extends TaskReportSectionID, ChartKind extends TaskReportChartKind> = TaskReportSectionData & {
@@ -131,7 +94,7 @@ type TaskReportSectionWith<SectionID extends TaskReportSectionID, ChartKind exte
 
 export type TaskDailyTypeDistanceSection = TaskReportSectionWith<'weeklyStatus', 'dailyTypeStacked'>;
 export type TaskBusinessDistanceSection = TaskReportSectionWith<'businessDistance', 'donut'>;
-export type TaskMemberScoreSection = Omit<TaskReportSectionWith<'memberDistance', 'memberScoreList'>, 'averageValue'> & { averageValue?: number };
+export type TaskMemberScoreSection = TaskReportSectionWith<'memberDistance', 'memberScoreList'>;
 export type TaskTrendSection = TaskReportSectionWith<'weeklyDistanceTrend' | 'monthlyDistanceTrend', 'lineComparison'>;
 export type TaskChartSection = TaskDailyTypeDistanceSection | TaskBusinessDistanceSection | TaskTrendSection;
 export type TaskReportSection = TaskChartSection | TaskMemberScoreSection;
@@ -144,22 +107,7 @@ export type TaskReportSections = {
 	businessDistance: TaskBusinessDistanceSection;
 };
 
-export type TaskReportTask = {
-	participantNames: string[];
-	business: string | null;
-	type: string | null;
-	size: string;
-	status: string;
-	startDate?: string;
-	endDate?: string;
-	isCountedByChildren?: boolean;
-};
-
 export type TaskReportDefinitions = {
 	categories: string[];
 	types: string[];
-	sizes: Array<{
-		name: string;
-		distanceKm: number;
-	}>;
 };

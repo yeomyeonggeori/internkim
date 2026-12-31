@@ -31,6 +31,11 @@ description: 정본 카탈로그에서 생성되는, 네임스페이스별 능�
 같은 담당자에게 같은 제목을 십 분 안에 두 번 추가하면 두 번째는 새로 만들지
 않고 첫 번째를 수정한 뒤 그것으로 답합니다.
 
+`task_report_get`은 리포트 탭이 그리는 주간 리포트를 답합니다. 사람마다의 점수와
+회사가 그 주에 끝낸 거리를 날짜, 유형, 사업별로 줍니다. 업무 크기는 킬로미터 단위의
+거리이고, 끝난 업무는 끝난 날에 셉니다. 하위 업무가 있는 업무는 하위 업무로만
+셉니다.
+
 ## 사람 [#person]
 
 <ToolCatalog namespace="person" language="ko" />
@@ -87,6 +92,11 @@ security가 정합니다. 수량은 숫자 `days`이고 종류는 회사가 등�
 종류만 말하고 나머지는 기록이 정합니다. `leave_decide`는 관리자만 부를 수 있고,
 연차는 승인하는 순간 쓰입니다.
 
+`leave_working_days_get`은 신청하기 전에 그 휴가가 며칠을 쓰는지 세고, 휴일이나
+쉬는 날이라 빠지는 날짜를 알려 줍니다. `leave_request`도 같은 방법으로 셉니다.
+`leave_balance`의 `reservedDays`는 아직 결정을 기다리는 휴가이고, `remainingDays`는
+그만큼을 아직 빼지 않은 값입니다.
+
 ## 근태 [#attendance]
 
 <ToolCatalog namespace="attendance" language="ko" />
@@ -97,7 +107,11 @@ security가 정합니다. 수량은 숫자 `days`이고 종류는 회사가 등�
 호출합니다. 날짜는 `yyyy-mm-dd`, 시각은 24시간 `HH:MM`이나 `HH:MM:SS`이고
 둘 다 그 기록의 주인이 쓰는 시간대로 읽습니다. 따로 정하지 않았다면 회사
 시간대입니다. `attendance_list`는 `from`, `to`가 없으면 최근 30일을
-봅니다. 인증된 웹 요청은 사용자의 세션 JWT를 싣고, 개인 `ik_` API 토큰은
+봅니다. `attendance_work_status_get`은 하루, 한 주, 한 달 동안 일한 시간을 회사
+근무 기준과 견주어 답하며, 휴게 시간과 휴일과 승인된 휴가를 뺍니다. 동료의 시간은
+팀 보기 설정을 따릅니다. 회사가 팀 보기를 관리자에게만 열어 두면 나머지 사람은
+자기 시간만 읽습니다. `attendance_changes_page_get`은 누가 기록을 손으로 쓰거나
+옮겼는지를 관리자에게 답합니다. 인증된 웹 요청은 사용자의 세션 JWT를 싣고, 개인 `ik_` API 토큰은
 서버에서 그 멤버의 JWT로 바꿉니다. 따라서 데이터베이스 호출은 멤버 권한으로
 남고 출퇴근 기록을 서비스 키로 쓰지 않습니다. 평범하게 자기 출퇴근을 찍을
 때는 `attendance_add`에서 `personHint`, `date`, `time`을 생략합니다. 한 번의
@@ -233,6 +247,10 @@ chatd에 요청자로서 묻고, 둘을 이름 순으로 합쳐 각각 요청자
 회사 자체의 장부와 설정입니다. 등록된 문서, 기록된 지표, 기록, 휴일, 회사 정보를 다룹니다.
 여기에 등록한 문서가 [데이터룸](/ko/data-room)이 보관하는 문서입니다.
 
+`company_holiday_list`는 회사가 직접 추가한 휴일을 보여 줍니다. `from`과 `to`를 주면
+그 기간에 쉬는 날을 공휴일까지 `daysOff`에 담아 답하고, 공휴일을 받아 오지 못했으면
+`missesNationalHolidays`로 알립니다.
+
 회사 사진은 직인과 같은 방법으로 올립니다. `company_image_upload`에 `image`를
 `picture`로 주면 PUT할 곳을 답하고, `company_settings_update`의 `profileImage`가
 그 사진을 걸어 둡니다. 빈 값을 주면 사진을 내립니다.
@@ -255,6 +273,13 @@ chatd에 요청자로서 묻고, 둘을 이름 순으로 합쳐 각각 요청자
 자료실의 분류, 공개 페이지에 보이는 것, 서클 하나의 권한으로 읽히는 코드 보호
 링크를 다룹니다. 보관과 공유가 어떻게 돌아가는지는
 [데이터룸](/ko/data-room)에 있습니다.
+
+## 통화 [#currency]
+
+<ToolCatalog namespace="currency" language="ko" />
+
+환율은 중앙은행이 고시하는 기준 환율을 Frankfurter를 거쳐 읽은 값입니다. 그래서
+`asOf`는 은행 영업일이고 오늘보다 앞선 날일 수 있습니다.
 
 ## 메일 [#mail]
 

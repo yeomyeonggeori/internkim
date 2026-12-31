@@ -1,4 +1,4 @@
-import { answeredWorkPolicy, type AnsweredWorkPolicy } from './supabase-work-policy-settings';
+import type { AnsweredWorkPolicy } from './supabase-work-policy-settings';
 import {
 	currentAttendanceWorkPolicy,
 	type CurrentAttendanceWorkPolicy
@@ -18,10 +18,6 @@ export type SupabaseWorkPolicy = {
 	revisions: AttendanceWorkPolicyRevision[];
 	currentPolicy: CurrentAttendanceWorkPolicy;
 };
-
-export async function supabaseWorkPolicies(): Promise<Map<string, SupabaseWorkPolicy>> {
-	return workPoliciesByMember(await answeredWorkPolicy());
-}
 
 export function workPoliciesByMember(
 	answered: AnsweredWorkPolicy

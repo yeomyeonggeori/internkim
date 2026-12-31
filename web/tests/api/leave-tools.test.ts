@@ -100,6 +100,7 @@ type AnsweredBalance = {
 	grantedDays: number | null;
 	remainingDays: number | null;
 	usedDays: number | null;
+	reservedDays: number | null;
 	tracking: string;
 };
 
@@ -385,6 +386,21 @@ describe('what a person is entitled to', () => {
 		expect(everybody.find((balance) => balance.personID === adminID)?.grantedDays).toBeNull();
 	});
 
+	test('holds what still waits on a decision apart, for the person and an administrator only', async () => {
+		const before = theOnlyBalanceIn(await asSample('leave_balance', { year: 2026 }));
+		const filed = resultOf(await asSample('leave_request', { kind: '연차', startsAt: '2026-11-04', endsAt: '2026-11-05' }));
+
+		const after = theOnlyBalanceIn(await asSample('leave_balance', { year: 2026 }));
+		expect(after.reservedDays).toBe(Number(before.reservedDays) + 2);
+		expect(after.remainingDays).toBe(before.remainingDays);
+		expect(theOnlyBalanceIn(await asAdmin('leave_balance', { personHints: [sampleID], year: 2026 })).reservedDays).toBe(after.reservedDays);
+
+		const ofTheAdministrator = theOnlyBalanceIn(await asSample('leave_balance', { personHints: [adminID], year: 2026 }));
+		expect(ofTheAdministrator.usedDays).toBeNull();
+		expect(ofTheAdministrator.reservedDays).toBeNull();
+		await asSample('leave_delete', { leaveHint: filed.leaveID });
+	});
+
 	test('is set by an administrator, and the answer carries what it became', async () => {
 		const written = resultOf(await asAdmin('leave_grant_set', { personHint: '이샘플', days: 20 }));
 		expect(written.personID).toBe(sampleID);
@@ -611,6 +627,28 @@ describe('a whole-day leave', () => {
 		expect(filed.days).toBe(2);
 		expect(filed.startDate).toBe('2026-11-13');
 		expect(filed.endDate).toBe('2026-11-16');
+	});
+
+	test('is counted before it is filed, with the days it leaves out and why', async () => {
+		const counted = resultOf(await asSample('leave_working_days_get', { from: '2026-10-08', to: '2026-10-12' }));
+
+		expect(counted).toEqual({
+			days: 2,
+			workingDates: ['2026-10-08', '2026-10-12'],
+			excludedDates: [
+				{ date: '2026-10-09', reason: 'holiday' },
+				{ date: '2026-10-10', reason: 'nonWorkingDay' },
+				{ date: '2026-10-11', reason: 'nonWorkingDay' }
+			]
+		});
+		const filed = resultOf(await asSample('leave_list', { from: '2026-10-08', to: '2026-10-12' }));
+		expect(filed.leave).toEqual([]);
+	});
+
+	test('counts none over a weekend, and refuses dates that make no span', async () => {
+		expect(resultOf(await asSample('leave_working_days_get', { from: '2026-12-05', to: '2026-12-06' })).days).toBe(0);
+		expect((await asSample('leave_working_days_get', { from: '2026-12-06', to: '2026-12-05' })).status).toBe(400);
+		expect((await asSample('leave_working_days_get', { from: '2026-12-32', to: '2026-12-32' })).status).toBe(400);
 	});
 
 	test('is counted by the record whatever number a caller still sends', async () => {

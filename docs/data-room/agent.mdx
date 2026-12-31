@@ -36,7 +36,10 @@ and a request that only shares a document's topic stays below the bar.
 
 A member reads through their circles, so giving a colleague access means
 placing them in a circle. Sharing with someone outside the company is a code
-link made from one circle with `dataroom_link_add`. A circle names parent or
+link made from one circle with `dataroom_link_add`, which answers the address
+to send as `url` and the code. `dataroom_preview_get` reads what that circle would be shown
+before the link exists, and `dataroom_company_get` reads the company page as
+the requester sees it. A circle names parent or
 intermediate codes. An agent edits a circle or adds a child only after checking
 the people whose access changes. A company page field follows a category too:
 `dataroom_field_update` names the category whose readers see it, and

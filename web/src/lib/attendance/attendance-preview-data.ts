@@ -54,7 +54,7 @@ export function attendancePreviewAnswer(name: string, input: Record<string, unkn
  if (previewState==='error' && ['attendance_leave_policy_get','attendance_work_policy_get','leave_list','leave_balance'].includes(name)) throw new Error('Synthetic preview read failure');
  if(name==='attendance_leave_policy_get') return defaultLeavePolicy();
  if(name==='attendance_work_policy_get') return {timeZone,workMode:'flexible',policy:{version:1,revisions:[{...defaultWorkPolicy(),effectiveDate:'1970-01-01'}]},people:previewMembers.map(m=>({personID:m.memberID,workHours:null,minimumDailyMinutes:480}))};
- if(name==='company_holiday_list') return {count:0,year:null,holidays:[]};
+ if(name==='company_holiday_list') return {count:0,year:null,holidays:[],country:'KR',daysOff:[],missesNationalHolidays:false};
  if((name==='attendance_team_page_get'||name==='attendance_team_dashboard_get')) {
   const filtered=previewMembers.filter(m=>(!input.selectedTeamKey || m.teamKey===input.selectedTeamKey) && (!input.statusFilter || m.status===input.statusFilter) && (!input.searchText || (m.name+' '+m.email).toLowerCase().includes(String(input.searchText).toLowerCase())) && (!input.locationFilter || m.location===input.locationFilter)).sort(compareMembers);
   const teamOffset=Number(input.teamOffset||0),teamLimit=Number(input.teamLimit||6),memberOffset=Number(input.memberOffset||0),memberLimit=Number(input.memberLimit||24);
@@ -99,7 +99,7 @@ export function attendancePreviewAnswer(name: string, input: Record<string, unkn
  }
  if(name==='leave_balance') {
   const people=input.scope==='all'?previewMembers:input.personHint?previewMembers.filter(m=>m.email===input.personHint||m.memberID===input.personHint):[own];
-  return {scope:input.scope||'mine',year:now.getFullYear(),count:people.length,balances:people.map(m=>({personID:m.memberID,personName:m.name,grantedDays:15,remainingDays:12,usedDays:3,tracking:'tracked'}))};
+  return {scope:input.scope||'mine',year:now.getFullYear(),count:people.length,balances:people.map(m=>({personID:m.memberID,personName:m.name,grantedDays:15,remainingDays:12,usedDays:3,reservedDays:0,tracking:'tracked'}))};
  }
  if(name==='person_picture_list') return {count:0,pictures:[]};
  throw new Error(`Local attendance preview does not perform ${name}`);

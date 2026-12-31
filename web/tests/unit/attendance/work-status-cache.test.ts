@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 
-import type { SupabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
+import type { SupabaseWorkStatusInputs } from '$lib/attendance/employee-work-status';
 import type { SupabaseWorkPolicy } from '$lib/attendance/supabase-work-policy';
 import {
 	clearCachedWorkStatusRows,

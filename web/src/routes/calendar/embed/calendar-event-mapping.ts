@@ -57,7 +57,6 @@ export function dayTaskEventFromCalendarHoliday(holiday: CalendarHoliday): DayTa
 		calendarId: 'holidays',
 		meta: {
 			color: holiday.color,
-			countryCode: holiday.countryCode ?? '',
 			readOnly: true,
 			source: holiday.source
 		}

@@ -11,7 +11,8 @@
 	import GuestRoom from '$lib/data-room/guest-room.svelte';
 	import { savedDownload } from '$lib/data-room/guest';
 	import { previewedDataRoomSchema } from '$lib/data-room/schemas';
-	import { memberAccessToken } from '$lib/public-api-call';
+	import { companyOfAnswer } from '$lib/data-room/company-answer';
+	import { invokeTool, memberAccessToken } from '$lib/public-api-call';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
 	import { dataRoomSharingText } from '$lib/data-room/sharing-text';
@@ -20,6 +21,8 @@
 	import { dataRoomCirclesRead, dataRoomLinksRead } from './data-room-sharing';
 
 	let { disabled = false }: { disabled?: boolean } = $props();
+
+	const previewedRoomAnswerSchema = previewedDataRoomSchema.extend({ company: z.unknown() });
 
 	type PreviewedRoom = z.infer<typeof previewedDataRoomSchema>;
 	const text = createPageText(dataRoomSharingText);
@@ -39,7 +42,7 @@
 	const circleLabel = $derived(circleItems.find((item) => item.value === circleID)?.label ?? '');
 	const endpoint = $derived(`/api/v1/data-room/preview/${encodeURIComponent(circleID)}`);
 
-	async function previewFetch(parameters: Record<string, string> = {}): Promise<Response> {
+	async function previewedFile(parameters: Record<string, string>): Promise<Response> {
 		const query = new URLSearchParams({ ...parameters, ...(canDownload ? { canDownload: '1' } : {}) });
 		const response = await fetch(`${endpoint}?${query}`, {
 			cache: 'no-store',
@@ -54,8 +57,8 @@
 		isBusy = true;
 		errorMessage = '';
 		try {
-			const answer = previewedDataRoomSchema.parse(await (await previewFetch()).json());
-			room = { ...answer, viewer: circleLabel ? `${text.previewViewer} · ${circleLabel}` : text.previewViewer };
+			const { company, ...answer } = previewedRoomAnswerSchema.parse(await invokeTool('dataroom_preview_get', { circleID, canDownload }));
+			room = { ...answer, company: companyOfAnswer(company), viewer: circleLabel ? `${text.previewViewer} · ${circleLabel}` : text.previewViewer };
 		} catch (error) {
 			room = null;
 			errorMessage = userFacingFailure('Loading the room preview failed', error, { failed: text.failure });
@@ -85,13 +88,13 @@
 	}
 
 	async function signFile(documentID: string, derivedFileName?: string): Promise<string> {
-		const response = await previewFetch({ documentID, ...(derivedFileName ? { fileName: derivedFileName } : {}) });
+		const response = await previewedFile({ documentID, ...(derivedFileName ? { fileName: derivedFileName } : {}) });
 		return z.object({ downloadURL: z.string().url() }).parse(await response.json()).downloadURL;
 	}
 
 	async function download(documentID: string, fileName: string) {
 		try {
-			await savedDownload(await previewFetch({ documentID, download: '1' }), fileName);
+			await savedDownload(await previewedFile({ documentID, download: '1' }), fileName);
 		} catch (error) {
 			errorMessage = userFacingFailure('Downloading a previewed document failed', error, { failed: text.failure });
 		}

@@ -1,14 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
 import { openCalendarEmbed } from './calendar-embed-interaction-helpers';
+import { answerDaysOff } from '../support/days-off';
 
 test.use({ browserName: 'webkit' });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 function touchActivationEvent(page: Page, eventID: string): Locator {
 	return page.locator(`[data-calendar-event-id="${eventID}"]`);
@@ -18,7 +13,7 @@ test.describe('embedded calendar touch event activation', () => {
 	test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('opens the draft popover after a single tap', async ({ page }) => {

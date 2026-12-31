@@ -1,11 +1,5 @@
 import type { Page } from '@playwright/test';
 
-export async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
-
 export type CalendarToolInvokeInput = Record<string, unknown>;
 
 export async function routeEventAdd(page: Page): Promise<CalendarToolInvokeInput[]> {

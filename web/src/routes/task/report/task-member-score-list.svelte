@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import PersonAvatar from '$lib/components/person-avatar.svelte';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { displayPersonName } from '$lib/person-name.svelte';
 	import type { TaskMember } from '../task-types';
 	import type { TaskMemberScoreSection } from './task-report-data';
@@ -10,17 +9,16 @@
 	type Props = {
 		section: TaskMemberScoreSection;
 		members?: TaskMember[];
-		isAwaitingPeople?: boolean;
 	};
 
-	let { section, members = [], isAwaitingPeople = false }: Props = $props();
+	let { section, members = [] }: Props = $props();
 	let rowScrollViewport = $state<HTMLElement | null>(null);
 	let hasRowScrollOverflow = $state(false);
 	let isRowScrollAtEnd = $state(true);
 
 	const rowScrollFadeThreshold = 16;
 	const scale = $derived(memberScoreScale(section.rows.map((row) => row.total)));
-	const averageWidth = $derived(memberScoreWidth(section.averageValue ?? 0, scale));
+	const averageWidth = $derived(memberScoreWidth(section.averageValue, scale));
 
 	$effect(() => {
 		section.rows.length;
@@ -31,8 +29,8 @@
 		return value > 0 && value === scale.highestValue;
 	}
 
-	function memberOf(name: string): TaskMember | undefined {
-		return members.find((member) => member.name === name);
+	function emailOf(personID: string | undefined): string {
+		return members.find((member) => member.id === personID)?.email ?? '';
 	}
 
 	function formatValue(value: number, unit: string): string {
@@ -68,14 +66,12 @@
 			class="no-scrollbar divide-border/50 h-full min-h-28 divide-y overflow-y-auto pb-8 pr-1"
 			onscroll={updateRowScrollFade}
 		>
-			{#each section.rows as row (row.label)}
-				{@const member = memberOf(row.label)}
+			{#each section.rows as row (row.personID)}
 				<div class="flex items-center gap-3 py-2">
 					<PersonAvatar
 						name={displayPersonName(row.label)}
-						email={member?.email ?? ''}
-						seed={member?.id ?? row.label}
-						
+						email={emailOf(row.personID)}
+						seed={row.personID ?? row.label}
 						class="size-7 shrink-0"
 					/>
 					<div class="min-w-0 flex-1 space-y-1">
@@ -109,12 +105,6 @@
 					</div>
 				</div>
 			{/each}
-			{#if isAwaitingPeople}
-				<div class="animate-skeleton-still flex items-center gap-3 py-2" aria-hidden="true">
-					<Skeleton class="size-7 shrink-0 rounded-full" />
-					<Skeleton class="h-4 w-20" />
-				</div>
-			{/if}
 		</div>
 		{#if shouldShowRowScrollFade()}
 			<div class="from-card via-card/75 pointer-events-none absolute inset-x-0 bottom-0 h-8 rounded-b-md bg-gradient-to-t to-transparent"></div>

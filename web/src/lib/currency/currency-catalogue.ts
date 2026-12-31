@@ -1,3 +1,5 @@
+import { answeredWithin } from '$lib/answered-within';
+import { invokeTool } from '$lib/public-api-call';
 import { isSupabaseConfigured } from '$lib/supabase';
 
 export type CurrencyCatalogueEntry = {
@@ -26,13 +28,11 @@ const providerPatienceInMilliseconds = 5000;
 export async function loadCurrencyCatalogue(): Promise<CurrencyCatalogue> {
 	if (!isSupabaseConfigured()) return interimCurrencyCatalogue;
 	try {
-		const response = await fetch('/api/currencies', {
-			signal: AbortSignal.timeout(providerPatienceInMilliseconds)
-		});
-		if (!response.ok) return interimCurrencyCatalogue;
-		const payload = (await response.json()) as { currencies?: CurrencyCatalogue };
-		const currencies = payload.currencies;
-		return currencies && currencies.length > 0 ? currencies : interimCurrencyCatalogue;
+		const { currencies } = await answeredWithin(
+			providerPatienceInMilliseconds,
+			invokeTool<{ currencies: CurrencyCatalogue }>('currency_list', {})
+		);
+		return currencies.length > 0 ? currencies : interimCurrencyCatalogue;
 	} catch {
 		return interimCurrencyCatalogue;
 	}

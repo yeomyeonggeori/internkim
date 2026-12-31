@@ -10,7 +10,7 @@
 	import { taskBusinessColor } from './task-definition-colors';
 	import TasksView from './tasks-view.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { taskTeamDistance } from './report/task-report-distance';
+	import { isTaskStatusCompleted } from './task-status';
 	import TaskReportFrame from './task-report-frame.svelte';
 	import { awaitedTaskSummary, taskWeeklySummaryOf, mergeTaskSummary, fetchTaskState, forgetTaskStateRead } from './task-api';
 	import { taskWeekForCode } from '$lib/task/task-week-code';
@@ -84,13 +84,10 @@
 
 	const knownSummary = $derived(summary ?? awaitedSummary);
 	const hasWeeklyDistance = $derived(
-		knownSummary?.tasks.some((task) => task.weekCode === selectedWeek && taskTeamDistance(task, knownSummary.definitions) > 0) ?? false
+		knownSummary?.tasks.some((task) => task.weekCode === selectedWeek && isTaskStatusCompleted(task.status)) ?? false
 	);
 
 	const currentWeek = () => summary?.week.code ?? '';
-	const members = () => summary?.members ?? [];
-	const tasks = () => summary?.tasks ?? [];
-	const weeklyTasks = () => summary?.weeklyTasks ?? tasks();
 	const definitions = () =>
 		summary?.definitions ?? {
 			categories: [],
@@ -98,12 +95,9 @@
 			sizes: []
 		};
 	const text = createPageText(taskText);
-	const reportSections = () => summary && createReportSections ? createReportSections({
-		metrics: summary.metrics,
+	const reportSections = () => summary?.report && createReportSections ? createReportSections({
+		report: summary.report,
 		text,
-		summary,
-		tasks: weeklyTasks(),
-		members: members(),
 		definitions: definitions()
 	}) : null;
 	let sections = $derived(reportSections());
@@ -463,7 +457,7 @@
 {#snippet report()}
 	{#if TaskReportView && sections && isWindowShown}
 		<div aria-busy={isRefreshing}>
-			<TaskReportView {sections} {summary} text={text.report} isAwaitingPeople={isRefreshing && !summary?.peopleReady} showEmpty={isStateFresh && !isLoading && !errorMessage} />
+			<TaskReportView {sections} {summary} text={text.report} showEmpty={isStateFresh && !isLoading && !errorMessage} />
 		</div>
 	{/if}
 	{#if paneError}

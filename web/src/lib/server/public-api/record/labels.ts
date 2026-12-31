@@ -1,4 +1,6 @@
 import { vocabularyOf, type RegisteredLabel } from '$lib/task/task-vocabulary';
+import type { TaskLabelVocabulary } from '../catalog/tools';
+import { WorkspaceTaskSize, WorkspaceTaskStatus } from '../catalog/workspace-task';
 import { Refusal } from '../refusal';
 
 export class LabelUnresolved extends Refusal {
@@ -40,6 +42,17 @@ export function labelsOfVocabulary(vocabulary: unknown): CompanyLabels {
 		types: read.types ?? [],
 		etcBusinessColor: read.etcBusinessColor,
 		etcTypeColor: read.etcTypeColor
+	};
+}
+
+export function registeredLabelsOf(labels: CompanyLabels): TaskLabelVocabulary {
+	return {
+		businesses: labels.businesses,
+		types: labels.types,
+		sizes: Object.values(WorkspaceTaskSize),
+		statuses: Object.values(WorkspaceTaskStatus),
+		...(labels.etcBusinessColor ? { etcBusinessColor: labels.etcBusinessColor } : {}),
+		...(labels.etcTypeColor ? { etcTypeColor: labels.etcTypeColor } : {})
 	};
 }
 

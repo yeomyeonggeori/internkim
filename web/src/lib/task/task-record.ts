@@ -2,6 +2,7 @@ import { invokeTool } from '$lib/public-api-call';
 import { everyPageOf } from '$lib/record/every-page';
 import { markTaskSnapshotStale } from '../../routes/task/task-snapshot-storage';
 import type { TaskChildProgress } from '../../routes/task/task-relationships';
+import type { TaskReport } from './task-report-contract';
 import { taskWindowToolCall, type TaskWindow } from './task-window';
 
 export type RecordLabel = { name: string; color?: string };
@@ -54,6 +55,10 @@ export type RecordTaskList = {
 	childProgress?: (TaskChildProgress & { parentTaskID: string })[];
 };
 
+export type RecordTaskReport = TaskReport & { registeredLabels: RecordTaskLabels };
+
+export type RecordTaskWindow = RecordTaskList & { report?: RecordTaskReport };
+
 export type WrittenTask = {
 	title: string;
 	note?: string;
@@ -68,9 +73,18 @@ export type WrittenTask = {
 
 type RecordTaskListPage = RecordTaskList & { nextCursor?: string };
 
-export async function readTaskWindow(window: TaskWindow): Promise<RecordTaskList> {
+export async function readTaskWindow(window: TaskWindow): Promise<RecordTaskWindow> {
+	if (window.kind === 'report') return windowOfReport(await readTaskReport(window.weekStartISO));
 	const call = taskWindowToolCall(window);
 	return taskListOfPages(await everyPageOf<RecordTaskListPage>(call.name, call.input));
+}
+
+function readTaskReport(weekStartISO: string): Promise<RecordTaskReport> {
+	return invokeTool<RecordTaskReport>('task_report_get', { date: weekStartISO });
+}
+
+function windowOfReport(report: RecordTaskReport): RecordTaskWindow {
+	return { scope: 'all', count: 0, tasks: [], registeredLabels: report.registeredLabels, report };
 }
 
 function taskListOfPages(pages: RecordTaskListPage[]): RecordTaskList {

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import * as Card from '$lib/components/ui/card';
 	import * as Empty from '$lib/components/ui/empty';
-	import { Skeleton } from '$lib/components/ui/skeleton';
 	import TaskPersonalScoreDialog from '../task-personal-score-dialog.svelte';
 	import type { TaskSummary } from '../task-types';
 	import { taskText } from '../text';
@@ -15,11 +14,10 @@
 		section: TaskMemberScoreSection;
 		summary: TaskSummary | null;
 		text: TaskReportText;
-		isAwaitingPeople?: boolean;
 		showEmpty?: boolean;
 	};
 
-	let { section, summary, text, isAwaitingPeople = false, showEmpty = true }: Props = $props();
+	let { section, summary, text, showEmpty = true }: Props = $props();
 
 	function formatValue(value: number, unit: string): string {
 		return `${value}${unit}`;
@@ -34,15 +32,9 @@
 				{#if section.description}
 					<Card.Description class="text-sm leading-snug">{section.description}</Card.Description>
 				{/if}
-				{#if section.averageValue !== undefined}
-					<Card.Description class="text-xs font-medium leading-snug tabular-nums">
-						{section.teamAverageLabel}: {formatValue(section.averageValue, section.unit)}
-					</Card.Description>
-				{:else if isAwaitingPeople}
-					<div class="flex items-center gap-1 text-xs font-medium leading-snug text-muted-foreground">
-						{section.teamAverageLabel}: <Skeleton class="h-3 w-8" aria-hidden="true" />
-					</div>
-				{/if}
+				<Card.Description class="text-xs font-medium leading-snug tabular-nums">
+					{section.teamAverageLabel}: {formatValue(section.averageValue, section.unit)}
+				</Card.Description>
 			</div>
 			<TaskPersonalScoreDialog {summary} {text} {showEmpty} />
 		</div>
@@ -51,7 +43,7 @@
 		{#if section.rows.length === 0}
 			{#if showEmpty}<Empty.Root><Empty.Header><Empty.Title>{section.emptyLabel}</Empty.Title></Empty.Header></Empty.Root>{/if}
 		{:else}
-			<TaskMemberScoreList {section} members={summary?.members ?? []} {isAwaitingPeople} />
+			<TaskMemberScoreList {section} members={summary?.members ?? []} />
 		{/if}
 	</Card.Content>
 </Card.Root>

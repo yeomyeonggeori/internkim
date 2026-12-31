@@ -12,7 +12,8 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["event_list", ["List calendar events", "Lists calendar entries in a time window for the requester, named people, or the company. Personal results include events attended and company-open events. Each entry includes its source. Approved leave is read-only. Results are paginated."]],
 	["calendar_subscription_get", ["Check calendar subscription", "Reports whether a company calendar subscription feed exists. The feed address is only disclosed when it is created."]],
 	["leave_list", ["List leave requests", "Lists leave in the selected date range for the requester, named people, or the company. Results include registered leave types and a cursor when another page is available."]],
-	["leave_balance", ["Read leave balances", "Returns yearly leave balances for the requester or selected people. Day counts are null for unlimited entitlements and for balances the requester cannot view."]],
+	["leave_balance", ["Read leave balances", "Returns yearly leave balances for the requester or selected people, with approved days and days awaiting a decision. Granted and remaining days are null for unlimited entitlements, and every count is null for balances the requester cannot view."]],
+	["attendance_work_status_get", ["Read worked hours", "Returns hours worked against the company's work hours for a day, week, or month: the target, time worked, time remaining, overtime, night work, and counts of late, early, and incomplete days. Defaults to the requester. Colleagues' hours follow the company's team view setting."]],
 	["attendance_list", ["List attendance records", "Lists clock-ins and clock-outs in the company time zone, by default for the requester over the last 30 days. Pages run from newer to older and each page is ordered oldest first. Rows include manual-entry reasons and previous dates or times where available. The result includes the server time and backdating threshold."]],
 	["message_context", ["Read conversation context", "Returns the current conversation, thread, requester, and agent identities from the company messenger."]],
 	["message_search", ["Find company messages", "Finds messages in a selected conversation. Keyword matches include IDs and excerpts. Exact message IDs return full text. Results follow the requester's access and page backward from the newest matches."]],
@@ -42,7 +43,7 @@ const presentations = new Map<string, [title: string, description: string]>([
 	["crm_activity_list", ["List CRM activity", "Lists work recorded against organizations and deals, newest first, with the labels and colors used in the CRM."]],
 	["crm_vocabulary_get", ["Read CRM vocabulary", "Returns the configured organization types, sales pipelines, and deal stages with their meanings."]],
 	["company_settings_get", ["Read company settings", "Returns the company name, country, language, time zone, base currency, work locations, annual leave allowance, attendance visibility settings, and optional profile image URL."]],
-	["company_holiday_list", ["List company holidays", "Lists company holidays in date order. Annual holidays appear in each requested calendar year."]],
+	["company_holiday_list", ["List company holidays", "Lists company holidays in date order. Annual holidays appear in each requested calendar year. For a period, also returns every day off in it, including the country's public holidays."]],
 	["attendance_work_policy_get", ["Read work schedules", "Returns the current and historical working-hours policies with their effective dates. Includes employee-specific hours and daily minimums where they differ from the company default."]],
 	["attendance_leave_policy_get", ["Read leave policy", "Returns the leave year start and configured leave types, including paid status, entitlements, and allowed fractions of a day."]],
 	["company_credits_get", ["Read company AI credits", "Returns the funding source, period end, per-seat credits, remaining subscription and purchased credits, per-member limit, and the requester's spending. Administrators can also view billed seats and member spending."]],
@@ -62,11 +63,11 @@ const presentations = new Map<string, [title: string, description: string]>([
 ]);
 
 const fieldDescriptions: [fields: string[], description: string][] = [
-	[["schedule_list.cursor", "task_list.cursor", "task_board_get.cursor", "person_list.cursor", "event_list.cursor", "leave_list.cursor", "attendance_list.cursor", "channel_list.cursor", "conversation_list.cursor"], "Pagination cursor from the previous page. Absent on the first page."],
+	[["schedule_list.cursor", "task_list.cursor", "task_board_get.cursor", "person_list.cursor", "event_list.cursor", "leave_list.cursor", "attendance_list.cursor", "attendance_work_status_get.cursor", "channel_list.cursor", "conversation_list.cursor"], "Pagination cursor from the previous page. Absent on the first page."],
 	[["task_list.everyWeek"], "Includes all weeks, ignoring weekFrom and weekTo."],
 	[["task_list.opportunityHint", "task_board_get.opportunityHint"], "Deal name or exact opportunity ID. Restricts results to work on that deal."],
 	[["task_list.organizationHint", "task_board_get.organizationHint"], "Organization name or exact organization ID. Restricts results to work for that organization."],
-	[["task_list.personHints", "task_board_get.personHints", "event_list.personHints", "leave_list.personHints", "leave_balance.personHints", "attendance_list.personHints"], "People by name, job title without honorific or particle, email, @handle, or person ID. Defaults to the requester. Mutually exclusive with scope."],
+	[["task_list.personHints", "task_board_get.personHints", "event_list.personHints", "leave_list.personHints", "leave_balance.personHints", "attendance_list.personHints", "attendance_work_status_get.personHints"], "People by name, job title without honorific or particle, email, @handle, or person ID. Defaults to the requester. Mutually exclusive with scope."],
 	[["task_list.query", "task_board_get.query"], "Keyword matched against task titles and notes. Dates, weeks, and people have separate filters."],
 	[["task_list.scope", "task_board_get.scope"], "Defaults to the requester's tasks. all includes accessible company tasks. Mutually exclusive with personHints."],
 	[["task_list.status", "task_board_get.status"], "Optional task status filter. The default includes every status."],

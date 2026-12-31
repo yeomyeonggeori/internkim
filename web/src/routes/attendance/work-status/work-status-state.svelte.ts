@@ -6,7 +6,7 @@ import {
 	type AttendanceWorkStatusPeriod,
 	type AttendanceWorkStatusPair
 } from '../attendance-api';
-import type { SupabaseWorkStatusInputs } from '$lib/attendance/supabase-work-status';
+import type { SupabaseWorkStatusInputs } from '$lib/attendance/employee-work-status';
 import type { AttendanceWriteEvent } from '$lib/attendance/attendance-write';
 import { readCachedWorkStatusRows, writeCachedWorkStatusRows } from './work-status-cache';
 import type { AttendanceSummaryRecords } from '$lib/attendance/attendance-summary-records';

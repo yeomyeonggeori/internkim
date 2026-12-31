@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { attendanceAdd, attendanceDelete, attendanceList, attendanceUpdate } from './attendance-tools';
+import { attendanceAdd, attendanceChangesPageGet, attendanceDelete, attendanceList, attendanceUpdate } from './attendance-tools';
 import { currentAttendance } from './current-attendance';
 import { teamAttendance, legacyTeamAttendance } from './team-attendance';
 import { exchangeRatesOf } from '$lib/server/configured-exchange-rates';
@@ -104,6 +104,11 @@ import {
 	companyCircleChannelAdd, companyCircleChannelDelete, companyCircleList, companyCircleMemberSet, companyCircleSet
 } from './circle';
 import { taskAdd, taskDelete, taskGet, taskList, taskBoard, taskRelationshipGet, taskPeriod, taskUpdate, taskVocabularySet } from './task-tools';
+import { taskReportGet } from './task-report';
+import { leaveWorkingDaysGet } from './leave-working-days';
+import { attendanceWorkStatusGet } from './work-status';
+import { currencyConversionGet, currencyList } from './currency-tools';
+import { dataRoomCompanyGet, dataRoomPreviewGet } from './data-room-shown';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -122,8 +127,13 @@ import { capabilityToolResultSchema, legacyAttendanceListResultSchema } from '..
 import { readWithNullAsAbsent } from '../null-as-absent';
 import { sentencesOfSchemaRefusal } from '../schema-sentences';
 import { Refusal, answerOfRefusal } from '../refusal';
-import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
+import { attendanceAddInputSchema, attendanceChangesPageGetInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
 import { taskVocabularySetInputSchema } from '../catalog/labels';
+import { taskReportGetInputSchema } from '../catalog/task-report';
+import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
+import { attendanceWorkStatusGetInputSchema } from '../catalog/work-status';
+import { currencyConversionGetInputSchema, currencyListInputSchema } from '../catalog/currency';
+import { dataRoomCompanyGetInputSchema, dataRoomPreviewGetInputSchema } from '../catalog/data-room-shown';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -215,10 +225,16 @@ function thePersonNamedByIDOrEveryone(input: { personHints?: string[]; scope?: s
 	return 'everyone';
 }
 
+function theRequesterOrEveryone(input: { personHints?: string[]; scope?: string }): PeopleRead {
+	return thePersonNamedByIDOrEveryone(input) === 'requester' ? 'requester' : 'everyone';
+}
+
+function peopleAnAttendanceChangesPageReads(input: { personHints?: string[] }): PeopleRead {
+	return (input.personHints ?? []).some((hint) => hint.trim() !== '') ? 'everyone' : 'nobody';
+}
+
 function peopleAnAttendancePageReads(input: z.infer<typeof attendanceListInputSchema>): PeopleRead {
-	const isTheHandWrittenPage = input.handWrittenOnly === true && input.pageOffset !== undefined;
-	const hasPersonHints = (input.personHints ?? []).some((hint) => hint.trim() !== '');
-	if (isTheHandWrittenPage && !hasPersonHints) return 'nobody';
+	if (input.handWrittenOnly === true && input.pageOffset !== undefined) return peopleAnAttendanceChangesPageReads(input);
 	return thePersonNamedByIDOrEveryone(input);
 }
 
@@ -245,6 +261,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	task_list: recordTool(taskListInputSchema, everyone, (context, input) => taskList(context, input)),
 	task_board_get: recordTool(taskBoardInputSchema, everyone, (context, input) => taskBoard(context, input)),
 	task_period_list: recordTool(taskPeriodListInputSchema, everyone, (context, input) => taskPeriod(context, input)),
+	task_report_get: recordTool(taskReportGetInputSchema, everyone, (context, input) => taskReportGet(context, input)),
 	task_get: recordTool(taskGetInputSchema, everyone, (context, input) => taskGet(context, input)),
 	task_relationship_get: recordTool(taskRelationshipGetInputSchema, everyone, (context, input) => taskRelationshipGet(context, input)),
 	task_delete: recordTool(taskDeleteInputSchema, nobody, (context, input) => taskDelete(context, input), taskDeleteTarget),
@@ -271,15 +288,17 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	team_update: recordTool(teamUpdateInputSchema, everyone, (context, input) => teamUpdate(context, input), undefined, true),
 	team_delete: recordTool(teamDeleteInputSchema, nobody, (context, input) => teamDelete(context, input), undefined, true),
 	leave_list: recordTool(leaveListInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveList(context, input)),
-	leave_balance: recordTool(leaveBalanceInputSchema, thePersonNamedByIDOrEveryone, (context, input) => leaveBalance(context, input)),
+	leave_working_days_get: recordTool(leaveWorkingDaysGetInputSchema, nobody, (context, input) => leaveWorkingDaysGet(context, input)),
+	leave_balance: recordTool(leaveBalanceInputSchema, theRequesterOrEveryone, (context, input) => leaveBalance(context, input)),
 	leave_request: recordTool(leaveRequestInputSchema, everyone, (context, input, { announceAttendance }) => leaveRequest(context, input, announceAttendance)),
 	leave_update: recordTool(leaveUpdateInputSchema, everyone, (context, input) => leaveUpdate(context, input)),
 	leave_delete: recordTool(leaveDeleteInputSchema, everyone, (context, input) => leaveDelete(context, input)),
 	leave_decide: recordTool(leaveDecideInputSchema, everyone, (context, input) => leaveDecide(context, input)),
 	leave_grant_set: recordTool(leaveGrantSetInputSchema, everyone, (context, input) => leaveGrantSet(context, input)),
 	leave_return_early: recordTool(leaveReturnEarlyInputSchema, nobody, (context, input, { announceAttendance }) => leaveReturnEarly(context, input, announceAttendance)),
+	attendance_work_status_get: recordTool(attendanceWorkStatusGetInputSchema, theRequesterOrEveryone, (context, input) => attendanceWorkStatusGet(context, input)),
 	attendance_list: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, async (context, input) => legacyAttendanceListResultSchema.parse(await attendanceList(context, input))),
-	attendance_changes_page_get: recordTool(attendanceListInputSchema, peopleAnAttendancePageReads, (context, input) => attendanceList(context, input)),
+	attendance_changes_page_get: recordTool(attendanceChangesPageGetInputSchema, peopleAnAttendanceChangesPageReads, (context, input) => attendanceChangesPageGet(context, input)),
 	attendance_current_get: callerTool(attendanceCurrentGetInputSchema, (caller) => currentAttendance(caller)),
 	attendance_team_page_get: callerTool(attendanceTeamPageInputSchema, legacyTeamAttendance),
 	attendance_team_dashboard_get: callerTool(attendanceTeamPageInputSchema, teamAttendance),
@@ -337,7 +356,13 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	circle_channel_delete: recordTool(circleChannelDeleteInputSchema, nobody, (context, input) => companyCircleChannelDelete(context, input)),
 	dataroom_get: recordTool(dataRoomGetInputSchema, nobody, (context) => companyDataRoomGet(context)),
 	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, nobody, (context) => companyDataRoomLinksGet(context)),
-	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input) => companyDataRoomLinkCreate(context, input)),
+	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input, { place }) =>
+		companyDataRoomLinkCreate(context, input, placeTheAppAnswersAt('dataroom_link_add', place))),
+	dataroom_company_get: recordTool(dataRoomCompanyGetInputSchema, nobody, (context) => dataRoomCompanyGet(context)),
+	dataroom_preview_get: recordTool(dataRoomPreviewGetInputSchema, nobody, (context, input) => dataRoomPreviewGet(context, input)),
+	currency_list: recordTool(currencyListInputSchema, nobody, (_context, _input, { place }) => currencyList(exchangeRatesOf(place?.environment ?? {}))),
+	currency_conversion_get: recordTool(currencyConversionGetInputSchema, nobody, (_context, input, { place }) =>
+		currencyConversionGet(exchangeRatesOf(place?.environment ?? {}), input)),
 	dataroom_link_delete: recordTool(dataRoomLinkRevokeSchema, nobody, (context, input) => companyDataRoomLinkRevoke(context, input)),
 	dataroom_category_update: recordTool(dataRoomCategorySetInputSchema, nobody, (context, input) => companyDataRoomCategorySet(context, input)),
 	dataroom_field_update: recordTool(dataRoomFieldSetInputSchema, nobody, (context, input) => companyDataRoomFieldSet(context, input)),

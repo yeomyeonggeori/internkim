@@ -408,8 +408,16 @@ describe('compatible dashboard and change pages', () => {
   expect(page.pageLimit).toBe(24);
   const row=(page.attendance as Record<string,unknown>[]).find(record=>record.eventID===eventID);
   expect(row).toMatchObject({changedByID:adminID,changedBySource:'observed',reason:'기록 누락'});
-  const refused=await asSample('attendance_changes_page_get',{scope:'all',handWrittenOnly:true,pageOffset:0});
-  expect(refused.status).toBe(403);
+  const moved=await asAdmin('attendance_update',{corrections:[{eventHint:eventID,location:'재택'}],reasonCode:'location_correction'});
+  expect(moved.status).toBe(200);
+  const [newest]=resultOf(await asAdmin('attendance_changes_page_get',{scope:'all',limit:1})).attendance as Record<string,unknown>[];
+  expect(newest).toMatchObject({eventID,location:'재택',originalLocation:'사무실',previousRecorded:true,changedByName:'최견본'});
+  const first=resultOf(await asAdmin('attendance_changes_page_get',{scope:'all',limit:1}));
+  const second=resultOf(await asAdmin('attendance_changes_page_get',{scope:'all',limit:1,cursor:first.nextCursor}));
+  expect(second.pageOffset).toBe(1);
+  expect((second.attendance as Record<string,unknown>[])[0]?.eventID).not.toBe(eventID);
+  expect((await asAdmin('attendance_changes_page_get',{scope:'all',cursor:'nowhere'})).status).toBe(400);
+  for (const input of [{scope:'all'},{}]) expect((await asSample('attendance_changes_page_get',input)).status).toBe(403);
   const legacy=resultOf(await asAdmin('attendance_list',{scope:'all',handWrittenOnly:true,from:dayShiftedBy(-2),to:dayShiftedBy(-2)}));
   expect(legacy).not.toHaveProperty('pageOffset');
   expect(legacy).not.toHaveProperty('pageLimit');

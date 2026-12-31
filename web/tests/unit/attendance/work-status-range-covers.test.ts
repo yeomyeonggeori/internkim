@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { coveredDaysOf, rangeCovers } from '../../../src/lib/attendance/supabase-work-status';
+import { coveredDaysOf, rangeCovers } from '../../../src/lib/attendance/employee-work-status';
 
 const timeZone = 'Asia/Seoul';
 const now = new Date('2026-08-20T00:00:00Z');

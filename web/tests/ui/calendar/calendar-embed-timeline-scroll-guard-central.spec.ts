@@ -1,12 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
 import { openCalendarEmbed } from './calendar-embed-interaction-helpers';
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
+import { answerDaysOff } from '../support/days-off';
 
 async function scrollTimelineGrid(page: Page, deltaY: number): Promise<void> {
 	await page.locator('[role="grid"]:not([aria-label="종일"])').first().evaluate((element, delta) => {
@@ -26,7 +21,7 @@ test.describe('embedded calendar timeline scroll guards', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('dismisses a day event popover on grid scroll without dismissing internal popover scroll', async ({ page }) => {

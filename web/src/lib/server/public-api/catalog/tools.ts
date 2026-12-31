@@ -28,6 +28,11 @@ import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
+import { taskReportToolDefinitions } from './task-report';
+import { leaveWorkingDaysToolDefinitions } from './leave-working-days';
+import { attendanceWorkStatusToolDefinitions } from './work-status';
+import { currencyToolDefinitions } from './currency';
+import { dataRoomShownToolDefinitions } from './data-room-shown';
 import {
   taskLabelGetInputSchema,
   taskLabelGetResultSchema,
@@ -1354,7 +1359,8 @@ const leaveBalanceEntrySchema = z.strictObject({
   personName: z.string(),
   grantedDays: z.number().nullable(),
   remainingDays: z.number().nullable(),
-  usedDays: z.number().nullable(),
+  usedDays: z.number().nullable().describe('Approved leave of that year. Under unlimited tracking every kind of leave counts.'),
+  reservedDays: z.number().nullable().describe('Leave of that year still waiting on a decision, which remainingDays does not take away yet.'),
   tracking: z.string(),
 });
 
@@ -1417,6 +1423,22 @@ export const attendanceListInputSchema = z.strictObject({
   handWrittenOnly: z.boolean().describe('Keep only the records somebody wrote or changed by hand, and drop the ones clocked live. A hand-written record carries the reason it was written, or the moment it was moved from, or both; a live clock carries neither. Use it for "what has been written by hand this month" or to review what an administrator entered for somebody. Omit for every record in the window.').optional(),
   limit: listLimitSchema('attendance records').optional(),
   cursor: listCursorSchema('attendance_list').optional(),
+});
+
+export const attendanceChangesPageGetInputSchema = z.strictObject({
+  personHints: z.array(z.string()).describe(personHintsDescription('changed attendance')).optional(),
+  scope: z.enum(WorkspaceTaskScope).describe(whoseScopeDescription('changed attendance')).optional(),
+  from: z.string().describe(`Earliest day to include. ${attendanceDayDescription} Omit to start thirty days ago.`).optional(),
+  to: z.string().describe(`Latest day to include. ${attendanceDayDescription} Omit to end today.`).optional(),
+  selectedTeamKey: z.string().max(100).describe('Only people of this team, by the teamKey attendance_team_dashboard_get answers. unassigned is the people in no team.').optional(),
+  teamSearch: z.string().max(128).describe('Only people of a team whose name holds this text.').optional(),
+  selectedChangedByID: z.string().uuid().describe('Only what this person wrote or changed, by personID.').optional(),
+  changedBySearch: z.string().max(128).describe('Only what was written or changed by somebody whose name or email holds this text.').optional(),
+  limit: listLimitSchema('changes').optional(),
+  cursor: listCursorSchema('attendance_changes_page_get').optional(),
+  pageOffset: z.number().int().min(0).describe('How many changes to pass over, for a screen of numbered pages. Leave it out when paging with cursor.').optional(),
+  pageLimit: z.number().int().min(1).max(100).describe('How many changes a numbered page holds, in place of limit.').optional(),
+  handWrittenOnly: z.boolean().describe('Changes nothing: every record here was written or changed by hand.').optional(),
 });
 
 export const attendanceAddInputSchema = z.strictObject({
@@ -1500,7 +1522,8 @@ export const attendanceListResultSchema = z.strictObject({
   backdatedAfterMinutes: z.number().int(),
   count: z.number().int(),
   attendance: z.array(attendanceResultSchema),
-  totalCount: z.number().int().optional(),
+  totalCount: listTotalCountSchema('changes').optional(),
+  nextCursor: listNextCursorSchema('changes').optional(),
   pageOffset: z.number().int().optional(),
   pageLimit: z.number().int().optional(),
 });
@@ -1977,8 +2000,8 @@ const leaveToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_leave',
     policyResource: 'tool:leave_balance',
-    description: "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. tracking is unlimited when the company grants no fixed entitlement, and then the day counts are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
-    version: '2',
+    description: "Read how much leave is left for a year. Use this to answer 'how many days do I have left'. The default scope is the requester; scope all is everybody who works here, which is what reviewing entitlements wants. usedDays is approved leave and reservedDays is leave still waiting on a decision. tracking is unlimited when the company grants no fixed entitlement, and then grantedDays and remainingDays are null rather than zero. Somebody whose balance the requester may not read comes back with null day counts rather than failing.",
+    version: '3',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: leaveBalanceInputSchema,
     result: { schema: leaveBalanceResultSchema, effects: [] },
@@ -2169,11 +2192,11 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_attendance',
     policyResource: 'tool:attendance_changes_page_get',
-    description: "List clock-ins and clock-outs as the record holds them. Use this to answer 'when did I come in', 'was anybody late this week', or to find the record another attendance tool is about to correct. Dates are yyyy-mm-dd and times are 24-hour HH:MM:SS, both in the company time zone. Without from and to it covers the last thirty days. It reads the requester's own attendance unless personHints names other people or scope is all. Each row says whether it was written by hand: reason is what the writer gave, and originalDate with originalTime are the moment it was moved from, both null when it was never moved. handWrittenOnly keeps those rows alone. serverTime is the record's own clock, which is the one to compare a moment against rather than the caller's; backdatedAfterMinutes is how far into the past a moment has to be before writing it counts as writing after the fact.",
-    version: '1',
+    description: "Get a page of the attendance changes made by hand, newest change first: who wrote or moved each clock-in and clock-out, when, why, and the date, time and place it held before. attendance_list answers the same records without who changed them. changedBySource is legacy_subject for a change from before the record kept its author, and then changedByID is the person the record belongs to. Only a company administrator may read it.",
+    version: '2',
     modelVisibility: CapabilityModelVisibility.Hidden,
     estimatedLatency: CapabilityEstimatedLatency.Low,
-    inputSchema: attendanceListInputSchema,
+    inputSchema: attendanceChangesPageGetInputSchema,
     result: { schema: attendanceListResultSchema, effects: [] },
     sideEffect: CapabilitySideEffect.Read,
   },
@@ -2224,6 +2247,11 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
 const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...scheduleToolDefinitions,
   ...taskToolDefinitions,
+  ...taskReportToolDefinitions,
+  ...leaveWorkingDaysToolDefinitions,
+  ...attendanceWorkStatusToolDefinitions,
+  ...currencyToolDefinitions,
+  ...dataRoomShownToolDefinitions,
   ...peopleToolDefinitions,
   ...calendarToolDefinitions,
   ...calendarSubscriptionToolDefinitions,

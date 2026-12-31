@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseSupabaseWorkPolicies } from '../../../src/lib/attendance/supabase-work-policy';
 import { supabaseWorkStatusTimeRange } from '../../../src/lib/attendance/supabase-work-status-range';
-import { calculateSupabaseEmployeeWorkStatus } from '../../../src/lib/attendance/supabase-work-status';
+import { calculateSupabaseEmployeeWorkStatus } from '../../../src/lib/attendance/employee-work-status';
 
 const secondsPerDay = 24 * 60 * 60;
 const weekdayWorkHours = [[[], [], [], [], [], null, null]];

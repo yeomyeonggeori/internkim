@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { cpus, loadavg } from 'node:os';
 import { createClient } from '@supabase/supabase-js';
 import { taskWeekCodeForDateISO } from '../src/lib/task/task-week-code.ts';
+import { answerDaysOff } from '../tests/ui/support/days-off';
 
 const [baselineURL, candidateURL, output = 'test-results/navigation-results.json', roundsText = '12', profile = 'desktop', baselineBuild = 'unspecified', candidateBuild = 'unspecified'] = process.argv.slice(2);
 if (!baselineURL || !candidateURL) throw new Error('Usage: bun scripts/measure-navigation.ts BASELINE_URL CANDIDATE_URL OUTPUT [ROUNDS] [desktop|mobile]');
@@ -57,7 +58,7 @@ try {
 			const protocol = await context.newCDPSession(page);
 			await protocol.send('Network.enable');
 			await protocol.send('Emulation.setCPUThrottlingRate', { rate: isMobile ? 4 : 1 });
-			await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
+			await answerDaysOff(page);
 			let requests: { path: string; method: string }[] = [];
 			let bytes = 0;
 			page.on('request', request => requests.push({ path: new URL(request.url()).pathname, method: request.method() }));

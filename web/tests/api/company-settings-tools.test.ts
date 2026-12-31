@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import type { DayOff } from '../../src/lib/company/days-off-contract';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 import { latitudeOfThePhonePhoto, sidewaysPhonePhoto } from '../../../.dependency/blueclaw/chatd/tests/fixtures/tagged-pictures.ts';
@@ -547,6 +548,27 @@ describe('the days the company is closed', () => {
 
 		const holidays = resultOf(listed).holidays as { name: string }[];
 		expect(holidays.map((holiday) => holiday.name)).toEqual(['개천절']);
+	});
+
+	test('are answered day by day for a period, with the public holidays of the country', async () => {
+		const answered = resultOf(await asSample('company_holiday_list', { from: '2026-10-03', to: '2026-10-09' }));
+
+		expect(answered).toMatchObject({ country: 'KR', missesNationalHolidays: false });
+		expect((answered.holidays as { name: string }[]).map((holiday) => holiday.name)).toEqual(['개천절']);
+		const daysOff = answered.daysOff as DayOff[];
+		expect(daysOff).toContainEqual({ date: '2026-10-03', name: '개천절', source: 'company' });
+		expect(daysOff.filter((day) => day.source === 'national').map((day) => [day.date, day.name])).toContainEqual(['2026-10-09', '한글날']);
+	});
+
+	test('are refused for a period that is open, reversed, endless, or named beside a year', async () => {
+		const refused = [
+			{ from: '2026-10-01' },
+			{ from: '2026-10-31', to: '2026-10-01' },
+			{ from: '2026-02-30', to: '2026-03-01' },
+			{ from: '0001-01-01', to: '9999-12-31' },
+			{ from: '2026-10-01', to: '2026-10-31', year: 2026 }
+		];
+		for (const input of refused) expect((await asSample('company_holiday_list', input)).status).toBe(400);
 	});
 
 	test('resolve a hint by id, by date, and by a name only one of them carries', async () => {

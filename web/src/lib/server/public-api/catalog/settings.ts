@@ -9,6 +9,7 @@ import {
 
 import { ResourceMutationEffect, type ApprovalOverride, type CapabilityToolDefinition } from './definition';
 import { companyPictureImage } from '$lib/company/company-picture';
+import { daysOffFields } from '$lib/company/days-off-contract';
 
 const resourceIDSchema = z.string()
   .min(1)
@@ -100,6 +101,8 @@ const holidayHintSchema = z.string().min(1).max(256).describe(
 
 export const companyHolidayListInputSchema = z.strictObject({
   year: z.number().int().describe('Only the holidays falling in this calendar year. A holiday that recurs annually is counted in every year. Omit for all of them.').optional(),
+  from: z.string().describe(`First day of a period to answer daysOff for. ${dayDescription}`).optional(),
+  to: z.string().describe(`Last day of that period, at most three years on. ${dayDescription}`).optional(),
 });
 
 export const companyHolidayAddInputSchema = z.strictObject({
@@ -138,7 +141,7 @@ export const companyHolidayListResultSchema = z.strictObject({
   count: z.number().int(),
   year: z.number().int().nullable(),
   holidays: z.array(companyHolidayResultSchema),
-});
+}).extend(z.strictObject(daysOffFields).partial().shape);
 
 const breakPeriodSchema = z.strictObject({
   startTime: z.string().describe(`When the break starts. ${clockDescription}`),
@@ -302,8 +305,8 @@ export const settingsToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_company',
     policyResource: 'tool:company_holiday_list',
-    description: "The days this company is closed, earliest first. Use this to answer 'are we closed on the third of October' or to find the holiday another company_holiday tool is about to change. A holiday that recurs annually falls on the same date every year, so it is answered for whichever year is asked for.",
-    version: '1',
+    description: "The days this company is closed, earliest first. To answer 'are we closed on the third of October', name from and to: daysOff then holds every holiday in that period, the country's public holidays included. Without them holidays lists only the days the company added itself, which is where to find the one another company_holiday tool is about to change.",
+    version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: companyHolidayListInputSchema,
     result: { schema: companyHolidayListResultSchema, effects: [] },

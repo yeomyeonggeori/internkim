@@ -83,6 +83,10 @@ function resultOf(answer: { body: unknown }): Record<string, unknown> {
 	return (answer.body as { result: Record<string, unknown> }).result;
 }
 
+function profileOf(company: unknown): Record<string, unknown> {
+	return z.object({ profile: z.record(z.string(), z.unknown()) }).parse(company).profile;
+}
+
 function errorOf(answer: { body: unknown }): string {
 	return (answer.body as { error?: string }).error ?? '';
 }
@@ -378,6 +382,44 @@ describe('what happened to the company', () => {
 	});
 });
 
+describe('what the data room shows', () => {
+	const profile = { brandName: { en: 'Sample' }, capital: { amount: 1000, currency: 'USD' }, bankAccount: { en: 'Sample Bank 000' } };
+	let held: unknown;
+
+	beforeAll(async () => {
+		const { data } = await client.from('company').select('profile').eq('id', companyID).single<{ profile: unknown }>();
+		held = data?.profile ?? {};
+		await client.from('company').update({ profile }).eq('id', companyID);
+	});
+
+	afterAll(async () => {
+		await client.from('company').update({ profile: held }).eq('id', companyID);
+	});
+
+	test('of the company is only the fields whose category its reader reads', async () => {
+		const shownToSample = profileOf(resultOf(await asSample('dataroom_company_get')));
+		const shownToAdministrator = profileOf(resultOf(await asAdmin('dataroom_company_get')));
+
+		expect(shownToSample.brandName).toEqual([{ language: 'en', text: 'Sample' }]);
+		expect(shownToSample.bankAccount).toBeUndefined();
+		expect(shownToAdministrator.bankAccount).toEqual([{ language: 'en', text: 'Sample Bank 000' }]);
+	});
+
+	test('to a circle is previewed before a link shares it, and no link is made', async () => {
+		const preview = resultOf(await asAdmin('dataroom_preview_get', { circleID: 'investor' }));
+
+		expect(profileOf(preview.company).capital).toEqual({ amount: 1000, currency: 'USD' });
+		expect(profileOf(preview.company).bankAccount).toBeUndefined();
+		expect(preview.canDownload).toBe(false);
+		expect(resultOf(await asAdmin('dataroom_links_get')).links).toEqual([]);
+	});
+
+	test('to a circle that reads more than the requester is refused, whatever the preview asks', async () => {
+		expect((await asSample('dataroom_preview_get', { circleID: 'leadership' })).status).toBe(403);
+		expect((await asSample('dataroom_preview_get', { circleID: 'leadership', canDownload: true })).status).toBe(403);
+	});
+});
+
 describe('the category data room', () => {
 	test('places people in circles and creates and revokes code-protected links', async () => {
 		const assigned = await asAdmin('circle_member_update', {
@@ -390,6 +432,7 @@ describe('the category data room', () => {
 		expect(created.status).toBe(200);
 		const linkID = resultOf(created).linkID;
 		expect(resultOf(created).accessCode).toMatch(/^[0-9]{6}$/);
+		expect(resultOf(created).url).toBe(`${place.appAddress}/share/links/${linkID}`);
 		const listed = await asSample('dataroom_links_get');
 		expect(listed.status).toBe(200);
 		expect(resultOf(listed).links).toEqual(expect.arrayContaining([expect.objectContaining({ id: linkID })]));

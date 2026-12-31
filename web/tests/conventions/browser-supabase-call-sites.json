@@ -6,14 +6,8 @@
  },
  "allowed": {
   "auth": {
-   "src/lib/attendance/attendance-holidays.ts": {
-    "auth.getSession": 1
-   },
    "src/lib/cached-read.svelte.ts": {
     "auth.onAuthStateChange": 1
-   },
-   "src/lib/calendar/supabase-calendar-holidays.ts": {
-    "auth.getSession": 1
    },
    "src/lib/central-buzz-identity.ts": {
     "auth.onAuthStateChange": 1
@@ -32,9 +26,6 @@
     "auth.oauth": 1,
     "auth.oauth.listGrants": 1,
     "auth.oauth.revokeGrant": 1
-   },
-   "src/lib/data-room/guest.ts": {
-    "auth.getSession": 1
    },
    "src/lib/host-bridge.ts": {
     "auth.getSession": 1,

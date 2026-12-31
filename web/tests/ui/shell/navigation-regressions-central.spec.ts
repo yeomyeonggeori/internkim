@@ -6,6 +6,7 @@ import { signInToCalendar, seedCalendarEvents, cleanupCalendarEvents } from '../
 import { everyPhoneScreen } from '../support/screen-widths';
 import { waitForHydration } from '../support/hydration';
 import { returnToAppAfterBeingAway } from '../support/return-to-app';
+import { answerDaysOff } from '../support/days-off';
 
 test.use({ locale: 'ko-KR' });
 
@@ -43,7 +44,7 @@ test('task startup leaves attendance reads to the clock menu', async ({ page }) 
 
 test('calendar keys do not mutate an event behind the settings sheet', async ({ page }) => {
 	await page.clock.setFixedTime(new Date('2026-06-15T12:00:00+09:00'));
-	await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
+	await answerDaysOff(page);
 	await page.route('**/api/v1/tools/calendar_subscription_get/invoke', route => route.fulfill({ json: { tool: 'calendar_subscription_get', result: { registered: true } } }));
 	await page.route('**/api/v1/tools/calendar_subscription_add/invoke', route => route.fulfill({ json: { tool: 'calendar_subscription_add', result: { address: 'https://example.invalid/calendar.ics' } } }));
 	const [eventID] = await seedCalendarEvents([{ title: '설정 뒤에서 유지하는 일정', startISO: '2026-06-15T09:00:00+09:00', endISO: '2026-06-15T10:00:00+09:00' }]);

@@ -136,7 +136,7 @@ test('reports a localized warning while keeping stale holidays in degraded mode'
 		{
 			fetchEvents: async () => [],
 			fetchHolidays: async () => ({
-				holidays: [{ id: 'holiday-1', title: '신정', date: '2026-01-01', source: 'holiday_api', countryCode: 'KR', readOnly: true, color: '#dc2626' }],
+				holidays: [{ id: 'holiday-1', title: '신정', date: '2026-01-01', source: 'national', readOnly: true, color: '#dc2626' }],
 				degraded: true,
 				errorCode: 'HOLIDAY_PROVIDER_UNAVAILABLE'
 			})

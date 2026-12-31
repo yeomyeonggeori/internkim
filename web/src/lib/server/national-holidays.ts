@@ -6,7 +6,6 @@ export type NationalHoliday = {
 
 export type NationalHolidayProvider = {
 	holidays(countryCode: string, year: number): Promise<NationalHoliday[]>;
-	holidayDates(countryCode: string, year: number): Promise<string[]>;
 };
 
 const providerName = 'Nager.Date';
@@ -184,12 +183,8 @@ export function nagerDateProvider(options?: {
 	const fetchImplementation = options?.fetch ?? fetch;
 	const now = options?.now ?? Date.now;
 	const caches = new Map<string, YearCache>();
-	const holidays = (countryCode: string, year: number) =>
-		cachedHolidays(caches, fetchImplementation, countryCodeOf(countryCode), year, now());
 	return {
-		holidays,
-		holidayDates: async (countryCode, year) => [
-			...new Set((await holidays(countryCode, year)).map((holiday) => holiday.date))
-		]
+		holidays: (countryCode, year) =>
+			cachedHolidays(caches, fetchImplementation, countryCodeOf(countryCode), year, now())
 	};
 }

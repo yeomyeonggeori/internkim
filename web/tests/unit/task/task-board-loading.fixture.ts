@@ -17,6 +17,7 @@ mock.module('../../../src/lib/public-api-call', () => ({
 	invokeTool: async (name: string, input: Record<string, unknown>) => {
 		calls.push({ name, input });
 		if (name === 'task_board_get' || name === 'task_list' || name === 'task_period_list') { await tasksGate; return listed; }
+		if (name === 'task_report_get') return { weekStart: '2026-09-28', people: [], registeredLabels: listed.registeredLabels };
 		if (name === 'person_list') {
 			await directoryGate;
 			return { requesterID: 'member', people: [{ personID: 'member', email: 'sample@example.com', name: '이샘플' }] };
@@ -48,12 +49,10 @@ describe('board loading', () => {
 		tasks.resolve(); people.resolve();
 		const state = await reading;
 		expect(state.window).toEqual(boardWeek('2026-09-28'));
-		expect(state.metrics.memberScores).toBeUndefined();
-		expect(state.metrics.totalScore).toBeUndefined();
+		expect(state.report).toBeUndefined();
 		expect(state.childProgressByParent?.parent).toEqual({ completed: 7, total: 9, percent: 78 });
 		const summary = mergeTaskSummary(state, taskWeeklySummaryOf(state, '26W40'));
 		expect(summary.window).toEqual(boardWeek('2026-09-28'));
-		expect(summary.metrics.memberScoreDetails).toBeUndefined();
 		expect(summary.childProgressByParent).toEqual(state.childProgressByParent);
 	});
 
@@ -92,13 +91,14 @@ describe('board loading', () => {
 		await board;
 		expect(calls.filter(call => call.name === 'task_list')).toEqual([{ name: 'task_list', input: { scope: 'all', everyWeek: true, limit: 100 } }]);
 		expect(state.window).toEqual({ kind: 'history' });
-		expect(state.metrics.memberScores).toBeDefined();
 	});
 
-	test('the report reads only completed tasks of its period and carries standing scores', async () => {
-		const state = await taskState('scope', { kind: 'report', fromDate: '2026-05-01', toDate: '2026-10-04' });
-		expect(calls.filter(call => call.name === 'task_period_list')).toEqual([{ name: 'task_period_list', input: { scope: 'all', fromDate: '2026-05-01', toDate: '2026-10-04', status: 'completed', limit: 100 } }]);
-		expect(state.metrics.memberScores).toBeDefined();
+	test('the report reads the report of its week and no tasks', async () => {
+		const state = await taskState('scope', { kind: 'report', weekStartISO: '2026-09-28' });
+		expect(calls.map(call => call.name).sort()).toEqual(['person_list', 'task_report_get']);
+		expect(calls.find(call => call.name === 'task_report_get')?.input).toEqual({ date: '2026-09-28' });
+		expect(state.tasks).toEqual([]);
+		expect(mergeTaskSummary(state, taskWeeklySummaryOf(state, '26W40')).report?.weekStart).toBe('2026-09-28');
 	});
 
 	test('different weeks, permissions and accounts never share an in-flight board', async () => {

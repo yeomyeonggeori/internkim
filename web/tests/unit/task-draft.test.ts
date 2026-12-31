@@ -9,7 +9,7 @@ import type { TaskMember, Task } from '../../src/routes/task/task-types';
 
 describe('a new task draft', () => {
 	test('leaves business, type and size for the record to decide', () => {
-		const owner: TaskMember = { id: 'member-1', name: '이샘플', email: 'sample@example.com', role: 'member', activeTaskCount: 0, completeTaskCount: 0 };
+		const owner: TaskMember = { id: 'member-1', name: '이샘플', email: 'sample@example.com', role: 'member' };
 		const draft = createTaskDraft(owner, { categories: ['영업'], types: ['문서'], sizes: [] }, '26W39');
 		expect(draft.business).toBeNull();
 		expect(draft.type).toBeNull();
@@ -60,8 +60,6 @@ function member(fields: Partial<TaskMember>): TaskMember {
 		name: '구성원',
 		email: 'member@example.com',
 		role: 'member',
-		activeTaskCount: 0,
-		completeTaskCount: 0,
 		...fields
 	};
 }

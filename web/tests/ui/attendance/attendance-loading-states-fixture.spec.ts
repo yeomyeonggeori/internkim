@@ -114,7 +114,7 @@ for (const width of everyScreen) {
 		test(`attendance ${scene.name} pending and ready at ${width}px`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			const fixture = new AttendanceLoadingFixture();
-			const gate = scene.name === 'changes' ? fixture.changes : fixture.leave;
+			const gate = { changes: fixture.changes, 'leave-management': fixture.balance }[scene.name] ?? fixture.leave;
 			gate.block();
 			await fixture.install(page);
 			await page.goto('/example-co/attendance');

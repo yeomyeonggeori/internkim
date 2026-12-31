@@ -125,9 +125,9 @@ test('data room shows its documents and a company skeleton before the company an
 	const fixture = new SupplementaryFixture();
 	fixture.hold('data-room-company');
 	await prepare(page, fixture);
-	await page.route('**/api/v1/data-room/company', async route => {
+	await page.route('**/api/v1/tools/dataroom_company_get/invoke', async route => {
 		await fixture.waitFor('data-room-company');
-		await route.fulfill({ json: { profile: { slogan: { ko: '예시 슬로건' } }, metrics: [], records: [] } });
+		await route.fulfill({ json: { result: { profile: { slogan: [{ language: 'ko', text: '예시 슬로건' }] }, metrics: [], records: [] } } });
 	});
 	await page.goto('/example-co/data-room');
 	await expect.poll(() => fixture.requested.has('data-room-company')).toBe(true);

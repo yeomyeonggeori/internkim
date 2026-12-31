@@ -3,7 +3,7 @@ import { parseSupabaseWorkPolicies } from '../../../src/lib/attendance/supabase-
 import {
 	calculateSupabaseEmployeeWorkStatus,
 	type SupabaseWorkStatusAttendance
-} from '../../../src/lib/attendance/supabase-work-status';
+} from '../../../src/lib/attendance/employee-work-status';
 import { shiftedDay } from '../../../src/lib/attendance/supabase-work-status-range';
 
 const noHolidays = new Set<string>();

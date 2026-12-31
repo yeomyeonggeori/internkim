@@ -3,7 +3,8 @@ import { createMockFetch } from '../test-fetch';
 import {
 	countryCodeOf,
 	nagerDateProvider,
-	yearsBetween
+	yearsBetween,
+	type NationalHolidayProvider
 } from '../../../src/lib/server/national-holidays';
 
 const oneHourInMilliseconds = 60 * 60 * 1000;
@@ -14,6 +15,10 @@ function holiday(date: string, types: string[] | null | undefined = ['Public']) 
 	const entry: Record<string, unknown> = { date, localName: '기념일', name: 'Holiday', countryCode: 'KR' };
 	if (types !== undefined) entry.types = types;
 	return entry;
+}
+
+async function holidayDatesOf(provider: NationalHolidayProvider, year: number): Promise<string[]> {
+	return (await provider.holidays('KR', year)).map((day) => day.date);
 }
 
 describe('countryCodeOf', () => {
@@ -40,7 +45,7 @@ describe('yearsBetween', () => {
 	});
 });
 
-describe('nagerDateProvider().holidayDates', () => {
+describe('the dates a national holiday source answers', () => {
 	test('keeps public holidays and drops the rest', async () => {
 		const provider = nagerDateProvider({
 			fetch: createMockFetch(async () =>
@@ -55,7 +60,7 @@ describe('nagerDateProvider().holidayDates', () => {
 			now: () => epochInMilliseconds
 		});
 
-		expect(await provider.holidayDates('KR', 2026)).toEqual([
+		expect(await holidayDatesOf(provider, 2026)).toEqual([
 			'2026-01-01',
 			'2026-03-01',
 			'2026-05-05',
@@ -71,7 +76,7 @@ describe('nagerDateProvider().holidayDates', () => {
 			now: () => epochInMilliseconds
 		});
 
-		await expect(provider.holidayDates('KR', 2026)).rejects.toThrow('not KR');
+		await expect(holidayDatesOf(provider, 2026)).rejects.toThrow('not KR');
 	});
 
 	test('refuses a payload that is not a list of dated entries', async () => {
@@ -79,13 +84,13 @@ describe('nagerDateProvider().holidayDates', () => {
 			fetch: createMockFetch(async () => Response.json({ holidays: [] })),
 			now: () => epochInMilliseconds
 		});
-		await expect(notAList.holidayDates('KR', 2026)).rejects.toThrow('expected a JSON array');
+		await expect(holidayDatesOf(notAList, 2026)).rejects.toThrow('expected a JSON array');
 
 		const undated = nagerDateProvider({
 			fetch: createMockFetch(async () => Response.json([{ countryCode: 'KR' }])),
 			now: () => epochInMilliseconds
 		});
-		await expect(undated.holidayDates('KR', 2026)).rejects.toThrow('no calendar date');
+		await expect(holidayDatesOf(undated, 2026)).rejects.toThrow('no calendar date');
 	});
 
 	test('walks the cache through a cold failure, population, a hit, expiry, and a fallback', async () => {
@@ -102,8 +107,8 @@ describe('nagerDateProvider().holidayDates', () => {
 		});
 
 		try {
-			await provider.holidayDates('KR', 2026);
-			throw new Error('expected holidayDates to reject on a cold cache');
+			await holidayDatesOf(provider, 2026);
+			throw new Error('expected the read to reject on a cold cache');
 		} catch (error) {
 			if (!(error instanceof Error)) throw error;
 			expect(error.message).toContain('Nager.Date');
@@ -113,15 +118,15 @@ describe('nagerDateProvider().holidayDates', () => {
 		expect(fetchCallCount).toBe(1);
 
 		fetchShouldFail = false;
-		expect(await provider.holidayDates('KR', 2026)).toEqual(['2026-01-01', '2026-03-01']);
+		expect(await holidayDatesOf(provider, 2026)).toEqual(['2026-01-01', '2026-03-01']);
 		expect(fetchCallCount).toBe(2);
 
-		expect(await provider.holidayDates('KR', 2026)).toEqual(['2026-01-01', '2026-03-01']);
+		expect(await holidayDatesOf(provider, 2026)).toEqual(['2026-01-01', '2026-03-01']);
 		expect(fetchCallCount).toBe(2);
 
 		currentTimeInMilliseconds += twelveHoursInMilliseconds + oneHourInMilliseconds;
 		fetchShouldFail = true;
-		expect(await provider.holidayDates('KR', 2026)).toEqual(['2026-01-01', '2026-03-01']);
+		expect(await holidayDatesOf(provider, 2026)).toEqual(['2026-01-01', '2026-03-01']);
 		expect(fetchCallCount).toBe(3);
 	});
 
@@ -135,9 +140,9 @@ describe('nagerDateProvider().holidayDates', () => {
 			now: () => epochInMilliseconds
 		});
 
-		await provider.holidayDates('KR', 2026);
-		await provider.holidayDates('KR', 2027);
-		await provider.holidayDates('KR', 2026);
+		await holidayDatesOf(provider, 2026);
+		await holidayDatesOf(provider, 2027);
+		await holidayDatesOf(provider, 2026);
 
 		expect(askedPaths).toEqual(['/api/v3/PublicHolidays/2026/KR', '/api/v3/PublicHolidays/2027/KR']);
 	});
@@ -153,7 +158,7 @@ describe('nagerDateProvider().holidayDates', () => {
 			now: () => epochInMilliseconds
 		});
 
-		expect(await provider.holidayDates('KR', 2026)).toEqual(['2026-01-01']);
+		expect(await holidayDatesOf(provider, 2026)).toEqual(['2026-01-01']);
 		expect(fetchCallCount).toBe(2);
 	});
 });
@@ -187,7 +192,6 @@ describe('nagerDateProvider().holidays', () => {
 
 		const holidays = await provider.holidays('KR', 2026);
 		expect(holidays.map((one) => one.name)).toEqual(['Independence Movement Day', 'Substitute Holiday']);
-		expect(await provider.holidayDates('KR', 2026)).toEqual(['2026-03-01']);
 	});
 
 	test('refuses an entry with no name at all', async () => {

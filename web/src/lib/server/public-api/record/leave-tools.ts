@@ -12,7 +12,7 @@ import {
 	startWritten
 } from './days';
 import { personName } from '$lib/person-name';
-import { personOfHint } from './people';
+import { personOfHint, requesterIsAdmin } from './people';
 import { ownerNamedBy, whoseRecords, whoseRecordsHolds } from './whose';
 import { descendingPositions, pageOf } from './list-page';
 import {
@@ -22,12 +22,14 @@ import {
 	leaveKindOf,
 	leaveOfCompany,
 	NoSuchLeave,
+	type LeaveBalanceRow,
 	type LeaveRow
 } from './leave';
 import { personTimeZoneOf, requesterTimeZoneOf, type RecordContext } from './company';
 import type { AttendanceAnnouncer } from './attendance-announcement';
 import type { WorkspaceDecision } from '../catalog/tools';
 import { InputRefused, refusalOfPostgresError } from '../refusal';
+import { leaveUsageIn } from './leave-usage';
 import { wholeDaysConsumed } from './leave-working-days';
 
 export type AnsweredLeave = {
@@ -157,23 +159,40 @@ export type AnsweredBalance = {
 	grantedDays: number | null;
 	remainingDays: number | null;
 	usedDays: number | null;
+	reservedDays: number | null;
 	tracking: string;
 };
 
 function answeredBalance(
 	context: RecordContext,
-	memberID: string,
-	granted: number | null,
-	remaining: number | null
+	{ memberID, grantedDays, remainingDays }: LeaveBalanceRow,
+	leaves: LeaveRow[],
+	year: number
 ): AnsweredBalance {
+	const hasEntitlement = grantedDays !== null;
+	const usage = mayReadLeaveOf(context, memberID)
+		? leaveUsageIn(leavesOf(context, leaves, memberID), year, context.leaveYearStart, hasEntitlement)
+		: null;
 	return {
 		personID: memberID,
 		personName: personNameOf(context, memberID),
-		grantedDays: granted,
-		remainingDays: remaining,
-		usedDays: granted === null || remaining === null ? null : Number((granted - remaining).toFixed(2)),
-		tracking: granted === null ? 'unlimited' : 'managed'
+		grantedDays,
+		remainingDays,
+		usedDays:
+			grantedDays === null || remainingDays === null
+				? usage?.usedDays ?? null
+				: Number((grantedDays - remainingDays).toFixed(2)),
+		reservedDays: usage?.reservedDays ?? null,
+		tracking: hasEntitlement ? 'managed' : 'unlimited'
 	};
+}
+
+function mayReadLeaveOf(context: RecordContext, memberID: string): boolean {
+	return memberID === context.requesterID || requesterIsAdmin(context.people, context.requesterID);
+}
+
+function leavesOf(context: RecordContext, leaves: LeaveRow[], memberID: string): AnsweredLeave[] {
+	return leaves.filter((row) => row.member_id === memberID).map((row) => answeredLeave(context, row));
 }
 
 async function balanceOfOne(
@@ -181,11 +200,23 @@ async function balanceOfOne(
 	memberID: string,
 	year: number
 ): Promise<AnsweredBalance> {
-	const [granted, remaining] = await Promise.all([
-		leaveDaysGranted(context.caller, memberID),
-		leaveDaysRemaining(context.caller, memberID, year)
+	const [[balance], leaves] = await Promise.all([
+		balancesOfPeople(context, [memberID], year),
+		leaveOfCompany(context.caller)
 	]);
-	return answeredBalance(context, memberID, granted, remaining);
+	return answeredBalance(context, balance, leaves, year);
+}
+
+function balancesOfPeople(context: RecordContext, memberIDs: string[], year: number): Promise<LeaveBalanceRow[]> {
+	return Promise.all(
+		memberIDs.map(async (memberID) => {
+			const [grantedDays, remainingDays] = await Promise.all([
+				leaveDaysGranted(context.caller, memberID),
+				leaveDaysRemaining(context.caller, memberID, year)
+			]);
+			return { memberID, grantedDays, remainingDays };
+		})
+	);
 }
 
 export type LeaveBalanceInput = z.infer<typeof leaveBalanceInputSchema>;
@@ -205,11 +236,13 @@ export async function leaveBalance(context: RecordContext, input: LeaveBalanceIn
 			context.leaveYearStart.month,
 			context.leaveYearStart.day
 		);
-	const balances = whose.everyone
-		? (await leaveBalancesOfCompany(context.caller, year)).map((row) =>
-				answeredBalance(context, row.memberID, row.grantedDays, row.remainingDays)
-			)
-		: await Promise.all(whose.personIDs.map((personID) => balanceOfOne(context, personID, year)));
+	const [rows, leaves] = await Promise.all([
+		whose.everyone
+			? leaveBalancesOfCompany(context.caller, year)
+			: balancesOfPeople(context, whose.personIDs, year),
+		leaveOfCompany(context.caller)
+	]);
+	const balances = rows.map((row) => answeredBalance(context, row, leaves, year));
 
 	return {
 		scope: whose.everyone ? 'everyone' : 'person',

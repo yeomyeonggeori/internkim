@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { parseSupabaseWorkPolicies } from '../../../src/lib/attendance/supabase-work-policy';
-import { calculateSupabaseEmployeeWorkStatus } from '../../../src/lib/attendance/supabase-work-status';
+import { calculateSupabaseEmployeeWorkStatus } from '../../../src/lib/attendance/employee-work-status';
 
 const noHolidays = new Set<string>();
 

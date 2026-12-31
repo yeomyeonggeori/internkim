@@ -11,7 +11,7 @@ export const holderKinds = ['founder', 'employee', 'investor', 'option_pool', 'o
 const holderKindSchema = z.enum(holderKinds);
 const heldByKindSchema = z.array(z.object({ kind: holderKindSchema, shares: z.number() }));
 
-const recordSchema = z.object({
+export const companyRecordSchema = z.object({
 	category: z.string(),
 	date: momentSchema.optional(),
 	title: z.string(),
@@ -58,7 +58,7 @@ export const dataRoomCompanySchema = z.object({
 		note: z.string().optional(),
 		basis: metricBasisSchema
 	})),
-	records: z.array(recordSchema),
+	records: z.array(companyRecordSchema),
 	fieldNames: z.array(z.object({ kind: companyFieldKindSchema, field: z.string(), names: z.record(z.string(), z.string()) })).optional(),
 	activity: companyActivitySchema.optional(),
 	ownership: ownershipSchema.optional(),

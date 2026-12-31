@@ -84,7 +84,7 @@ export class AttendanceLoadingFixture {
 			const leave = input.to && String(input.to) < '2026-10-15' ? [] : people.slice(0, input.scope === 'all' ? 3 : 1).map((person, index) => ({ leaveID: `sample-leave-${index}`, personID: person.personID, person: person.name, kindID: 'annual', kind: '연차', days: 1, status: 'requested', isPaid: true, isDeducted: true, startDate: '2026-10-15', endDate: '2026-10-15', startsAt: '2026-10-15T00:00:00+09:00', endsAt: '2026-10-16T00:00:00+09:00', note: '개인 일정' }));
 			answer = { count: leave.length, leave, registeredKinds: ['annual'] };
 		} else if (tool === 'attendance_leave_policy_get') answer = defaultLeavePolicy();
-		else if (tool === 'leave_balance') { gate = this.balance; answer = { scope: input.scope || 'mine', year: 2026, count: 8, balances: people.map(person => ({ personID: person.personID, personName: person.name, grantedDays: 15, remainingDays: 12, usedDays: 3, tracking: 'tracked' })) }; }
+		else if (tool === 'leave_balance') { gate = this.balance; answer = { scope: input.scope || 'mine', year: 2026, count: 8, balances: people.map(person => ({ personID: person.personID, personName: person.name, grantedDays: 15, remainingDays: 12, usedDays: 3, reservedDays: 0, tracking: 'tracked' })) }; }
 		else if (tool === 'attendance_changes_page_get') {
 			gate = this.changes;
 			const attendance = people.slice(0, 3).map((person, index) => ({ eventID: `sample-change-${index}`, personID: person.personID, person: person.name, personEmail: person.email, kind: 'clock_in', date: '2026-10-06', time: '08:00', originalDate: '2026-10-06', originalTime: '07:30', originalLocation: '사무실', location: '사무실', previousRecorded: true, reason: '시간 정정', teamName: '제품개발팀', changedBySource: 'observed', changedByName: person.name, changedByEmail: person.email }));
@@ -94,7 +94,7 @@ export class AttendanceLoadingFixture {
 		else if (tool === 'person_picture_list') answer = { count: 0, pictures: [] };
 		else if (tool === 'company_settings_get') answer = { name: '샘플컴퍼니', locale: 'ko', timeZone: 'Asia/Seoul', currencyCode: 'KRW', workLocations, leaveDays: 15, teamViewVisibleToAll: true, profileImageURL: null };
 		else if (tool === 'event_list') { gate = this.calendar; answer = { count: 1, events: [{ eventID: 'sample-event', title: this.calendarTitle, note: '', location: '', startsAt: '2026-10-06T01:00:00.000Z', endsAt: '2026-10-06T02:00:00.000Z', isWholeDay: false, participants: [], updatedAt: loadingFixtureTime, source: 'event', readOnly: false }] }; }
-		else if (tool === 'company_holiday_list') answer = { count: 0, holidays: [] };
+		else if (tool === 'company_holiday_list') answer = { count: 0, year: null, holidays: [], country: 'KR', daysOff: [], missesNationalHolidays: false };
 		else { await route.fulfill({ status: 503, json: { error: `No UI fixture for ${tool}` } }); return; }
 		await gate?.wait();
 		if (gate?.fail) { await route.fulfill({ status: 503, json: { error: '샘플 응답을 불러오지 못했습니다' } }); return; }
@@ -119,7 +119,6 @@ export class AttendanceLoadingFixture {
 		await page.route('**/api/member/me', route => route.fulfill({ json: { member: { memberID } } }));
 		await page.route('**/agent/api/**', route => route.fulfill({ json: {} }));
 		await page.route('**/admin/api/locale', route => route.fulfill({ json: { locale: 'ko' } }));
-		await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
 		await page.route('**/api/v1/tools/*/invoke', route => this.answer(route));
 		await answerThatTheMemberConsented(page);
 	}

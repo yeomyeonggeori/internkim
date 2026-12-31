@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
 import { openCalendarEmbed } from './calendar-embed-interaction-helpers';
+import { answerDaysOff } from '../support/days-off';
 
 const hourHeightPixels = 48;
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function dayColumnBox(page: Page, dateKey: string): Promise<{ x: number; y: number; width: number; height: number }> {
 	const box = await page.locator(`[data-calendar-date="${dateKey}"]`).first().boundingBox();
@@ -44,7 +39,7 @@ test.describe('embedded calendar timeline drag interactions', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('creates one draft when clicking a timeline slot', async ({ page }) => {
@@ -89,7 +84,7 @@ test.describe('seeded timeline events', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('renders a seeded event on the day and week timelines', async ({ page }) => {
