@@ -1490,6 +1490,18 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"displayName":"이샘플"`)
 			},
 		},
+		"person_picture_set": {
+			kind: provesCarrying,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"tool":"person_picture_set","result":{"personID":"member-1"}}`),
+				relayOverHTTP:       answering(`{"file":{"path":"company-1/person/member-1/upload/file-1","filename":"face.png","contentType":"image/png","sizeBytes":12,"address":"https://example.test/storage/v1/object/sign/asset/company-1/person/member-1/upload/file-1?token=signed"}}`),
+			},
+			input: `{"attachments":["company-1/person/member-1/upload/file-1"]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"personID":"member-1"`)
+			},
+		},
 		"company_image_upload": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_image_upload","result":{"storagePath":"company-1/dataroom/C/CR/seal.2026-10-04.document-1.png","uploadURL":"https://example.test/storage/v1/object/upload/sign/asset/company-1/dataroom/C/CR/seal.2026-10-04.document-1.png?token=signed"}}`)},

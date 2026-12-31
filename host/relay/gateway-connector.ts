@@ -1,9 +1,11 @@
 import {
 	apiFileCapability,
+	apiPictureCapability,
 	apiRequestCapability,
 	directoryChangedCapability,
 	serveCallForMember,
 	servePublicAPIFile,
+	servePublicAPIPicture,
 	servePublicAPIRequest,
 	serveTelling,
 	tellCapability,
@@ -62,6 +64,7 @@ export async function serveRoutedCall(call: RoutedCall, dispatch: Dispatch): Pro
 const capabilitiesTheGatewayCarriesItself = new Set([
 	apiRequestCapability,
 	apiFileCapability,
+	apiPictureCapability,
 	tellCapability,
 	...messengerCapabilities
 ]);
@@ -79,6 +82,7 @@ async function servedCall(
 		}
 		if (call.capability === apiRequestCapability) return servePublicAPIRequest(dispatch, call.body);
 		if (call.capability === apiFileCapability) return servePublicAPIFile(dispatch, call.body);
+		if (call.capability === apiPictureCapability) return servePublicAPIPicture(dispatch, call.body);
 		if (messengerCapabilities.has(call.capability)) return dispatch.serveMessenger(call.capability, call.body);
 		return serveTelling(dispatch, call.body);
 	}

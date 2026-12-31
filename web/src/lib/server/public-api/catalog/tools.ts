@@ -66,6 +66,7 @@ import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import { fileUploadToolDefinitions } from './file-upload';
 import { workspaceFileToolDefinitions } from './workspace-file';
+import { personPictureToolDefinitions } from './person-picture';
 import { attachedFileNaming, attachmentsSchema } from './attachments';
 import {
   WorkspaceTaskInitialStatus,
@@ -2289,6 +2290,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...fileStorageToolDefinitions,
   ...fileUploadToolDefinitions,
   ...workspaceFileToolDefinitions,
+  ...personPictureToolDefinitions,
   ...notificationToolDefinitions,
   ...speechToolDefinitions,
   ...mailToolDefinitions,

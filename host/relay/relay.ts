@@ -3,6 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { readLinkPreview, type LinkPreview } from './link-preview';
 import {
+	keepInTheMessenger,
 	keepWorkspaceFileInTheMessenger,
 	prepareMailAttachment,
 	prepareMedia,
@@ -379,6 +380,8 @@ const dispatch = {
 			prepareWorkspaceFile(fileTransfer, memberID, requesterEmail, body),
 		takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			takeUploadIntoWorkspace(fileTransfer, memberID, requesterEmail, body),
+		keepInTheMessenger: (requesterEmail: string, object: string, actor: ActorCredential) =>
+			keepInTheMessenger(fileTransfer, requesterEmail, object, { actor }),
 		prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) =>
 			prepareMailAttachment(fileTransfer, memberID, requesterEmail, body),
 		writeUploadIntoWorkspace: (uploaded: UploadedFile, path: string) => writeUploadIntoWorkspace(fileTransfer, uploaded, path)

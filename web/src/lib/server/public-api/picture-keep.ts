@@ -2,7 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutPrivateMetadata } from '../../../../../.dependency/blueclaw/chatd/src/picture/metadata.ts';
 import { assetBucket, digestOf, newFilePath, newUploadPath, uploadFolder } from '$lib/file-store/address';
 import { companyPictureFormats, isCompanyPictureFormat, largestPictureACompanyCanHave } from '$lib/company/company-picture';
-import { isKeptPictureFormat, keptPictureFormats, largestKeptPictureBytes } from '$lib/profile/member-picture';
+import {
+	isKeptPictureFormat,
+	isPictureFormatEveryBrowserShows,
+	keptPictureFormats,
+	largestKeptPictureBytes,
+	pictureFormatsEveryBrowserShows
+} from '$lib/profile/member-picture';
 import { InputRefused, RecordMoved, ServiceUnanswered, refusalOfPostgresError } from './refusal';
 import { uploadPlaceAt, type UploadPlace } from './upload-place';
 
@@ -10,28 +16,44 @@ export type PictureOwner = { caller: SupabaseClient; record: SupabaseClient; com
 
 type AcceptedPicture = { isFormat: (contentType: string) => boolean; formats: string[]; largestBytes: number };
 
-type PictureUpload = { storagePath: string; contentType: string; bytes: Uint8Array<ArrayBuffer>; digest: string };
+export type PictureUpload = { contentType: string; bytes: Uint8Array<ArrayBuffer>; digest: string };
 
 const companyPicture: AcceptedPicture = { isFormat: isCompanyPictureFormat, formats: companyPictureFormats, largestBytes: largestPictureACompanyCanHave };
 const memberPicture: AcceptedPicture = { isFormat: isKeptPictureFormat, formats: keptPictureFormats, largestBytes: largestKeptPictureBytes };
+const pictureEveryBrowserShows: AcceptedPicture = { ...memberPicture, isFormat: isPictureFormatEveryBrowserShows, formats: pictureFormatsEveryBrowserShows };
 
 export function pictureUploadPlace({ caller, companyID, memberID }: Omit<PictureOwner, 'record'>): Promise<UploadPlace> {
 	return uploadPlaceAt(caller, newUploadPath(companyID, memberID));
 }
 
 export async function companyPictureKeptFrom(owner: PictureOwner, storagePath: string): Promise<string> {
-	return keptAsFile(owner, await pictureUploadOf(owner, storagePath, companyPicture));
+	const path = await keptAsFile(owner, await pictureUploadOf(owner, storagePath, companyPicture));
+	await removeUpload(owner, storagePath);
+	return path;
 }
 
 export async function keepMemberPicture(owner: PictureOwner, storagePath: string): Promise<boolean> {
-	const upload = await pictureUploadOf(owner, storagePath, memberPicture);
-	if ((await digestOfThePictureShown(owner)) === upload.digest) {
-		await removeUpload(owner, storagePath);
-		return false;
-	}
-	const { data, error } = await owner.caller.rpc('member_picture_keep', { picture_path: await keptAsFile(owner, upload) });
+	const isChanged = await showMemberPicture(owner, await pictureUploadOf(owner, storagePath, memberPicture));
+	await removeUpload(owner, storagePath);
+	return isChanged;
+}
+
+export function uploadedPictureEveryBrowserShows(owner: PictureOwner, storagePath: string): Promise<PictureUpload> {
+	return pictureUploadOf(owner, storagePath, pictureEveryBrowserShows);
+}
+
+export async function showMemberPicture(owner: PictureOwner, picture: PictureUpload): Promise<boolean> {
+	if ((await digestOfThePictureShown(owner)) === picture.digest) return false;
+	const { data, error } = await owner.caller.rpc('member_picture_keep', { picture_path: await keptAsFile(owner, picture) });
 	if (error) throw refusalOfPostgresError(error);
 	return data === true;
+}
+
+export async function stagedForTheMessenger({ record, companyID, memberID }: PictureOwner, { bytes, contentType }: PictureUpload): Promise<string> {
+	const path = newUploadPath(companyID, memberID);
+	const staged = await record.storage.from(assetBucket).upload(path, bytes, { contentType });
+	if (staged.error) throw new ServiceUnanswered(staged.error.message);
+	return path;
 }
 
 async function pictureUploadOf({ record, companyID, memberID }: PictureOwner, storagePath: string, accepted: AcceptedPicture): Promise<PictureUpload> {
@@ -50,14 +72,13 @@ async function pictureUploadOf({ record, companyID, memberID }: PictureOwner, st
 	const picture = await store.download(storagePath);
 	if (picture.error) throw new ServiceUnanswered(picture.error.message);
 	const { bytes } = withoutPrivateMetadata(new Uint8Array(await picture.data.arrayBuffer()));
-	return { storagePath, contentType, bytes, digest: await digestOf(bytes) };
+	return { contentType, bytes, digest: await digestOf(bytes) };
 }
 
-async function keptAsFile(owner: PictureOwner, { storagePath, contentType, bytes, digest }: PictureUpload): Promise<string> {
+async function keptAsFile(owner: PictureOwner, { contentType, bytes, digest }: PictureUpload): Promise<string> {
 	const path = newFilePath(owner.companyID);
 	const kept = await owner.record.storage.from(assetBucket).upload(path, bytes, { contentType });
 	if (kept.error) throw new ServiceUnanswered(kept.error.message);
-	await removeUpload(owner, storagePath);
 	const { error } = await owner.record.from('file').insert({ path, digest });
 	if (error) throw refusalOfPostgresError(error);
 	return path;

@@ -45,6 +45,8 @@ const mailPrefix = 'person.mail.';
 const workspacePrefixes = ['person.memory.', 'person.files.', 'person.runs.', 'person.buzz.', 'person.task.', 'person.skills.', 'person.persona.', 'person.agent_learning.'];
 export const apiRequestCapability = 'person.api.request';
 export const apiFileCapability = 'person.api.file';
+export const apiPictureCapability = 'person.api.picture';
+const setPictureCapability = 'person.profile.picture.set';
 export const tellCapability = 'person.message.tell';
 export const workspaceRootsCapability = 'person.files.roots';
 export const defaultAdmindSocketPath = '/run/internkim/admind.sock';
@@ -261,6 +263,7 @@ export type FileTransfer = {
 	) => Promise<Answered>;
 	prepareWorkspaceFile: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	takeUploadIntoWorkspace: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
+	keepInTheMessenger: (requesterEmail: string, object: string, actor: ActorCredential) => Promise<{ address: string }>;
 	prepareMailAttachment: (memberID: string, requesterEmail: string, body: Record<string, unknown>) => Promise<Answered>;
 	writeUploadIntoWorkspace: (kept: UploadedFile, path: string) => Promise<{ path: string; sizeBytes: number }>;
 };
@@ -526,12 +529,30 @@ export async function servePublicAPIFile(
 	if (!home) return { status: 409, body: { error: 'this address has no home in the workspace' } };
 
 	const path = `${home}/${apiInboxDirectory}/${leafNameOf(uploaded.object)}/${uploaded.filename}`;
-	const written = await dispatch.transfer.writeUploadIntoWorkspace(uploaded, path).catch((failure: unknown) => {
-		if (failure instanceof TransferFailed) return failure;
-		throw failure;
+	return answeredUnlessTheTransferFailed(async () => ({ status: 200, body: { file: await dispatch.transfer.writeUploadIntoWorkspace(uploaded, path) } }));
+}
+
+export async function servePublicAPIPicture(dispatch: Dispatch, body: Record<string, unknown>): Promise<Answered> {
+	const memberID = oneHeaderLine(body.memberID);
+	const object = oneHeaderLine(body.object);
+	if (!memberID || !object) return { status: 400, body: { error: 'a picture names whose it is and the object it was uploaded to' } };
+	const actor = await dispatch.messengerCredentialOf(memberID);
+	if (!actor) return noMessengerAccount();
+	const requesterEmail = await dispatch.emailOfMember(memberID);
+	if (!requesterEmail) return noAddressRefusal();
+	return answeredUnlessTheTransferFailed(async () => {
+		const { address } = await dispatch.transfer.keepInTheMessenger(requesterEmail, object, actor);
+		return dispatch.askChatd(setPictureCapability, { actor, mediaURL: address });
 	});
-	if (written instanceof TransferFailed) return { status: written.status, body: { error: written.message } };
-	return { status: 200, body: { file: written } };
+}
+
+async function answeredUnlessTheTransferFailed(answering: () => Promise<Answered>): Promise<Answered> {
+	try {
+		return await answering();
+	} catch (failure) {
+		if (failure instanceof TransferFailed) return { status: failure.status, body: { error: failure.message } };
+		throw failure;
+	}
 }
 
 async function personalHomeOf(dispatch: Dispatch, { requester, permission }: UploadedFile): Promise<string | null> {

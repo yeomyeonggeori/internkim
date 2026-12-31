@@ -25,6 +25,7 @@ import { companyCreditsGet } from './company-credits';
 import { companyFileStorageGet } from './company-file-storage';
 import { fileUpload } from './file-upload';
 import { mailConnectionUpdate } from './mail-connection-tools';
+import { personPictureSet } from './person-picture-tools';
 import { crmActivityList, crmActivitySave } from './crm-activity-tools';
 import {
 	crmContactAdd,
@@ -144,6 +145,7 @@ import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { fileUploadInputSchema } from '../catalog/file-upload';
 import { mailConnectionUpdateInputSchema } from '../catalog/mail';
+import { personPictureSetInputSchema } from '../catalog/person-picture';
 import { companyModelRuleAddInputSchema, companyModelRuleDeleteInputSchema, companyModelRuleListInputSchema, companyModelRuleUpdateInputSchema } from '../catalog/model-rule';
 import { secretAddInputSchema, secretDeleteInputSchema, secretListInputSchema, secretSealingKeyGetInputSchema } from '../catalog/secret';
 import { pluginDeleteInputSchema, pluginListInputSchema, pluginServerGetInputSchema, pluginSetInputSchema } from '../catalog/plugin';
@@ -282,6 +284,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input), undefined, true),
 	person_update: recordTool(personUpdateInputSchema, everyone, (context, input) => personUpdate(context, input), undefined, true),
 	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
+	person_picture_set: recordTool(personPictureSetInputSchema, nobody, (context, input, { place }) => personPictureSet(context, input, place?.environment ?? {})),
 	person_invite: recordTool(personInviteInputSchema, requester, (context, input) => personInvite(context, input)),
 	person_withdraw: recordTool(personWithdrawInputSchema, everyone, (context, input) => personWithdraw(context, input), personTarget),
 	person_password_reset: recordTool(personPasswordResetInputSchema, everyone, (context, input) => personPasswordReset(context, input), personTarget),
