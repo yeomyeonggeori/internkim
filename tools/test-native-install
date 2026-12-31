@@ -278,6 +278,12 @@ DATABASE_IDENTIFIER_COMMAND = (
     '"select system_identifier from pg_control_system()"'
 )
 
+GOING_ON_COMMAND = (
+    f"journalctl -u {BOX_UNIT_NAME} --since @%(since)s --no-pager -o cat | tail -20; "
+    f"echo take-over-lines=$(journalctl -u {TAKE_OVER_UNIT_NAME} --since @%(since)s --no-pager -o cat -q | wc -l); "
+    f"test -e {EARLIER_COMPANY_MARK_PATH} && echo mark-kept || echo mark-gone"
+)
+
 DESCRIBE_PEOPLE_COMMAND = (
     f"for person in $(ls -1 {PEOPLE_DIRECTORY}); do "
     f"stat -c '%n %U:%G %a' {PEOPLE_DIRECTORY}/$person {PEOPLE_DIRECTORY}/$person/.protected 2>&1; done"
@@ -3000,13 +3006,15 @@ class Rig:
         return boxes.judge(recorded)
 
     def run_another_company(self):
-        """A box one company disconnects and another connects holds nothing of the first."""
+        """A box goes on with its own data when its company connects it again, and holds nothing of it when another does."""
         step = self.step(14, "a box another company connects holds nothing of the company before it")
         self.start_the_plane()
         self.give_the_guest_a_company(step, self.plane)
         self.observe_running_services(step)
         earlier_company_id = self.company_id
         earlier = self.leave_the_marks_of_a_company(step)
+
+        self.connect_the_same_company_again(earlier)
 
         self.disconnect_the_box(step)
         self.plane.forget_the_company_computer(earlier_company_id)
@@ -3015,6 +3023,48 @@ class Rig:
 
         self.observe_nothing_of_the_earlier_company(step, earlier_company_id, earlier)
         self.observe_running_services(step)
+
+    def connect_the_same_company_again(self, earlier):
+        step = self.step(17, "a box its company disconnects and connects again goes on with the data it holds")
+        self.observe_a_base_backup_is_kept(step)
+        self.disconnect_the_box(step)
+        reconnected_from = self.machine.checked_shell("date +%s").stdout.strip()
+        _, is_claimed, claim = self.claim_by_the_code_it_shows(self.machine)
+        claimed_at = time.monotonic()
+        answers = self.machine.wait_until(READINESS_COMMAND, every_probe_answered, timeout_seconds=900)
+        seconds = time.monotonic() - claimed_at
+        step.observe(
+            "the services answer again after the administrator connects the box by the code it shows",
+            "the claim's answer, then an HTTP GET inside the guest to each readiness endpoint until all of them answer",
+            "a disconnect made by mistake should cost the company as little time as starting its services",
+        ).record(is_claimed and every_probe_answered(answers.stdout), f"{seconds:.0f}s after the claim\n{claim}\n{answers.stdout.strip()}")
+
+        said = self.machine.shell(GOING_ON_COMMAND % {"since": reconnected_from}).stdout
+        database = self.machine.shell(DATABASE_IDENTIFIER_COMMAND).stdout.strip()
+        step.observe(
+            "nothing was restored over the data the box held",
+            f"what {BOX_UNIT_NAME} and {TAKE_OVER_UNIT_NAME} logged since the claim, whether {EARLIER_COMPANY_MARK_PATH} is still there, "
+            "and the database's system identifier",
+            "no other box held the company in between, so what the box holds is the newest there is and a restore "
+            "could only replace it with something older",
+        ).record(
+            "goes on with the data it holds" in said and "take-over-lines=0" in said and "mark-kept" in said and database == earlier["database"],
+            f"{said.strip()}\ndatabase before: {earlier['database']}, after: {database}",
+        )
+        self.observe_running_services(step)
+
+    def observe_a_base_backup_is_kept(self, step):
+        deadline = time.monotonic() + 600
+        base_backups = []
+        while not base_backups and time.monotonic() < deadline:
+            time.sleep(5)
+            kept_at = self.plane.stored_backup_times(self.company_id + "/")
+            base_backups = [path for path in kept_at if "/base/" in path and path.endswith(".json")]
+        step.observe(
+            "the company keeps a base backup before the box is disconnected",
+            "the company's objects under base/ in the plane's box_backup bucket, read for up to 600s",
+            "a company that keeps no backup has nothing to restore from, so its box would go on with its own data whatever it checks",
+        ).record(bool(base_backups), "\n".join(base_backups[-2:]) or "none")
 
     def leave_the_marks_of_a_company(self, step):
         accounts = self.machine.wait_until(PROJECTED_ACCOUNTS_COMMAND, lambda said: bool(said.strip()), 300).stdout.split()
@@ -3086,6 +3136,17 @@ class Rig:
 
     def join_as_an_added_box(self, step, machine, intent="add"):
         """What an administrator does with a box that shows a code: verify it, then add it or let it replace the rest."""
+        public_key, is_claimed, evidence = self.claim_by_the_code_it_shows(machine, intent)
+        step.observe(
+            "an administrator adds a second box by the code it shows, and the company keeps the first",
+            "the answers of the setup page's verification and claim calls, made on the administrator's own "
+            "session with the code `internkim box code` printed on the second guest",
+            "a code is how an administrator adds a box from the setup page; "
+            "the record's answer is what the setup page shows the administrator",
+        ).record(is_claimed, evidence)
+        return public_key
+
+    def claim_by_the_code_it_shows(self, machine, intent="add"):
         self.wait_in_machine(machine, f"test -s {BOX_STATE_DIRECTORY}/identity.json && echo made", lambda said: "made" in said)
         public_key = self.box_key_of(machine)
         self.wait_until_the_plane_issued_a_code(public_key, time.time())
@@ -3098,18 +3159,10 @@ class Rig:
         claimed_status, claimed = self.plane.ask_as_administrator(
             "POST", "/api/company/box", {"publicKey": public_key, "ticket": ticket, "intent": intent}
         )
-        step.observe(
-            "an administrator adds a second box by the code it shows, and the company keeps the first",
-            "the answers of the setup page's verification and claim calls, made on the administrator's own "
-            "session with the code `internkim box code` printed on the second guest",
-            "a code is how an administrator adds a box from the setup page; "
-            "the record's answer is what the setup page shows the administrator",
-        ).record(
-            verified_status == 200 and claimed_status == 200,
+        return public_key, verified_status == 200 and claimed_status == 200, (
             f"code {code!r} for {public_key}\nverification {verified_status}: {str(verified)[:300]}\n"
-            f"claim {claimed_status}: {str(claimed)[:600]}",
+            f"claim {claimed_status}: {str(claimed)[:600]}"
         )
-        return public_key
 
     def wait_until_the_plane_issued_a_code(self, public_key, since, timeout_seconds=300):
         """The code a box shows is read once it has announced itself again, so it is one this plane holds."""
@@ -3844,8 +3897,8 @@ def main():
     parser.add_argument(
         "--another-company",
         action="store_true",
-        help="judge only whether a box one company disconnects and another connects holds nothing of the first "
-        "(step 14 in place of every other step after the install)",
+        help="judge only whether a box goes on with its own data when its company disconnects it and connects it again "
+        "(step 17), and holds nothing of that company once another connects it (step 14)",
     )
     parser.add_argument("--name", default=f"internkim-installrig-{uuid.uuid4().hex[:8]}")
     parser.add_argument("--keep", action="store_true", help="leave the guest running for autopsy")
