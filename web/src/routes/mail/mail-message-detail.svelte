@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PageBackButton from '$lib/components/page-back-button.svelte';
+	import type { PageTrail } from '$lib/components/page-back.svelte';
 	import PageBar from '$lib/components/page-bar.svelte';
 	import PageScroll from '$lib/components/page-scroll.svelte';
 	import TooltipIconButton from '$lib/components/tooltip-icon-button.svelte';
@@ -46,7 +47,7 @@
 		openReply: () => void;
 		openForward: () => void;
 		writeTo: (address: string) => void;
-		goBack?: () => void;
+		trail: PageTrail;
 	};
 
 	let {
@@ -62,7 +63,7 @@
 		openReply,
 		openForward,
 		writeTo,
-		goBack
+		trail
 	}: Props = $props();
 
 	const senderName = $derived(mailPersonName(selectedMessage?.from ?? '', mailMemberNames.byEmail));
@@ -112,7 +113,7 @@
 <section class="flex min-h-0 flex-1 flex-col bg-background">
 	<PageBar>
 		<header data-page-header="inset" class="flex h-15 shrink-0 items-center gap-1 border-b px-2 sm:h-[52px] sm:px-3">
-			{#if goBack}<PageBackButton isIconOnly label={text.backToList} {goBack} />{/if}
+			<PageBackButton isIconOnly label={text.backToList} {trail} />
 			{#if selectedMessage}
 				<div class="flex items-center gap-1 max-sm:ml-auto">
 					{#each moveTargets as target (target)}

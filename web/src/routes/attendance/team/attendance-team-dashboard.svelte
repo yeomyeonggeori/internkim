@@ -14,6 +14,7 @@
 	import { ToolRefused } from '$lib/public-api-call';
 	import { appNavigation } from '$lib/components/app-navigation.svelte';
 	import PageBackButton from '$lib/components/page-back-button.svelte';
+	import { followPageTrail } from '$lib/components/page-back.svelte';
 	import { getAttendanceViewState } from '../attendance-view-state.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { leaveOpenedTeamThroughHistory, rememberOpenedTeam, teamKeyInHistory } from './attendance-team-history';
@@ -181,6 +182,8 @@
 		rememberOpenedTeam(key);
 	}
 
+	const trail = followPageTrail(() => (teamState.selectedTeamKey ? ['teams', teamState.selectedTeamKey] : ['teams']), backToTeams);
+
 	function backToTeams(): void {
 		if (leaveOpenedTeamThroughHistory()) return;
 		dismissTeam();
@@ -215,7 +218,7 @@
         {/if}
 		<div class="flex flex-wrap items-end justify-between gap-3">
 			<div>
-				{#if teamState.selectedTeamKey}<PageBackButton label={text.teamBack} goBack={backToTeams} class="-ml-2 mb-1" />{/if}
+				<PageBackButton label={text.teamBack} {trail} class="-ml-2 mb-1" />
 				<h2 class="text-xl font-semibold tracking-tight max-sm:text-lg">{scopeTitle}</h2>
 			</div>
 			<div class="flex items-center gap-3">{#if teamState.serverTime}<span class="text-xs text-muted-foreground">{text.asOfTemplate.replace('{time}', timeOf(teamState.serverTime))}</span>{:else if areTeamsPending}<Skeleton class="my-0.5 h-3 w-14" aria-hidden="true" />{/if}</div>

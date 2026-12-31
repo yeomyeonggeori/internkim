@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PageFloatingAction from '$lib/components/page-floating-action.svelte';
+	import { followPageTrail } from '$lib/components/page-back.svelte';
 	import { pageActions } from '$lib/components/app-page-actions.svelte';
 	import SquarePenIcon from '@lucide/svelte/icons/square-pen';
 	import { breadcrumbMeta } from '$lib/stores/breadcrumb-meta.svelte';
@@ -19,6 +20,7 @@
 	import MailSidebar from './mail-sidebar.svelte';
 	import { mailText } from './text';
 	import { mailMemberNames } from './mail-member-names.svelte';
+	import { mailMessageKey } from './mail-message-utils';
 	import { mailboxUnreadCount } from './mail-page-utils';
 	import type { Mailbox } from './mail-types';
 
@@ -48,6 +50,11 @@
 	const fitsSidebarRail = new MediaQuery('min-width: 640px', true);
 	const isDetailInline = $derived(fitsTwoPanes.current);
 	const isStackedDetail = $derived(!isDetailInline && page.selectedMessage !== null);
+	const shownList = $derived(JSON.stringify([page.selectedMailbox, page.isUnreadOnly, page.activeSearchText]));
+	const trail = followPageTrail(
+		() => (isStackedDetail && page.selectedMessage ? [shownList, mailMessageKey(page.selectedMessage)] : [shownList]),
+		page.clearSelectedMessage
+	);
 
 	let isMailboxSidebarOpen = $state(true);
 	const expectedMessageCount = $derived(expectedMessages(page.mailboxes, page.selectedMailbox, page.isUnreadOnly));
@@ -143,7 +150,7 @@
 		{#if isDetailInline}
 			<div class="flex min-h-0 min-w-0 flex-col max-lg:hidden">{@render messageDetail()}</div>
 		{:else if isStackedDetail}
-			{@render messageDetail(page.clearSelectedMessage)}
+			{@render messageDetail()}
 		{/if}
 	</main>
 </Sidebar.Provider>
@@ -177,7 +184,7 @@
 	/>
 {/snippet}
 
-{#snippet messageDetail(goBack?: () => void)}
+{#snippet messageDetail()}
 	<MailMessageDetail
 		selectedMessage={page.selectedMessage}
 		hasVisibleMessages={page.visibleMessages().length > 0}
@@ -191,7 +198,7 @@
 		openReply={page.openReply}
 		openForward={page.openForward}
 		writeTo={page.openComposeTo}
-		{goBack}
+		{trail}
 	/>
 {/snippet}
 

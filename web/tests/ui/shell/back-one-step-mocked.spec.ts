@@ -8,6 +8,8 @@ const facts = ['금요일 오후에 회고한다.', ...Array.from({ length: 20 }
 	factID: `fact-${index}`, originID: `origin-${index}`, scopeType: 'person', isStatic: true, content, importance: 4, storageStrength: 1, createdAt: '2026-08-01T09:00:00Z', triggerPhrases: []
 }));
 
+const manyBefore = Array.from({ length: 30 }, (_, index) => index + 1);
+
 test.use(phoneScreen);
 
 test.beforeEach(async ({ page }) => {
@@ -16,14 +18,27 @@ test.beforeEach(async ({ page }) => {
 	await page.route('**/memory/api/facts?**', (route) =>
 		route.fulfill({ json: { personID: 'tester', layers: [{ scopeType: 'person', scopeID: 'tester' }], index: { embeddingModel: 'fixture', current: facts.length, stale: 0 }, facts } })
 	);
+	await page.route(/\/mail\/api\/(bootstrap|messages)\?/, async (route) => {
+		const response = await route.fetch();
+		const answer = await response.json();
+		const newer = manyBefore.map((index) => ({ ...answer.messages[0], uid: 1000 + index, subject: `새 메일 ${index}`, date: '2026-06-19T10:30:00+09:00' }));
+		await route.fulfill({ response, json: { ...answer, messages: [...newer, ...answer.messages] } });
+	});
+	await page.route(/\/files\/api\/list\?/, async (route) => {
+		const response = await route.fetch();
+		const answer = await response.json();
+		const documents = answer.entries.find((entry: { name: string }) => entry.name === '문서');
+		const earlier = documents ? manyBefore.map((index) => ({ ...documents, name: `가 ${index}`, agentPath: `${documents.agentPath}-${index}` })) : [];
+		await route.fulfill({ response, json: { ...answer, entries: [...earlier, ...answer.entries] } });
+	});
 });
 
 for (const { name, ...screen } of [
 	{ name: 'a mail', path: '/mail', opener: /메일 캐시 동작 확인/, ownBack: '목록으로' },
-	{ name: 'a memory', path: '/memory', opener: /금요일 오후에 회고한다/, ownBack: '기억 목록' },
+	{ name: 'a memory', path: '/memory', opener: /긴 기억/, ownBack: '기억 목록' },
 	{ name: 'a folder of files', path: '/files', opener: /^문서/ }
 ]) {
-	test(`from ${name} the one back button and the swipe both return to its list, and only then to More`, async ({ page }) => {
+	test(`from ${name} the one back button and the swipe both return to its place in the list, and only then to More`, async ({ page }) => {
 		await expectBackToTakeOneStep(page, screen);
 	});
 }
