@@ -123,6 +123,7 @@ func runRestore(arguments []string) error {
 	request := companyhost.RestoreRequest{
 		Replace:            *isReplacing,
 		ReleaseTheFollower: releaseTheWALFollower,
+		BeforeOverwriting:  func() error { return box.WithdrawHeldData(blueclaw.CompanyHostBoxStatePath) },
 		Now:                time.Now(),
 	}
 	if len(archivePaths) == 1 {
@@ -174,7 +175,7 @@ func takeOverWith(request companyhost.RestoreRequest) error {
 	}
 	request.Replace, request.KeepsThisBox = holdsACompany, true
 	request.BeforeStarting = forgettingWhereItFollowedBeforeStarting(following.followed, startingWithTheTakeOverSession(boxDaemon("").Places, session.fresh))
-	request.OnceServing = markThisBoxInstalled
+	request.OnceServing = markThisBoxInstalledUnder(claim)
 	request.EarlierFinding, request.FindingKept = attempts.finding(), takeOverRetries().keepTheFinding
 	request.PromoteTheLiveCopyInto, request.FileJournal = promoteTheLiveCopyInto(kept), following.forTheTakeOver(kept)
 	result, errorValue := companyhost.Restore(request, thisComputer{}, os.Stdout)

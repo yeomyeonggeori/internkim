@@ -581,19 +581,53 @@ func TestAConnectionFileForACompanyThatKeepsABackupLeavesItToTheBoxServiceToBrin
 	}
 }
 
-func TestAConnectionFileOnTheComputerThatRunsTheCompanyInstallsInPlaceThoughItKeepsABackup(t *testing.T) {
-	plane := &fakePlane{accessToken: "file.session.token", keepsBackups: true}
-	recorded := &installs{}
-	daemon, _ := daemonFor(t, plane, recorded)
-	daemon.CompaniesHeld = holding(sampleCompanyID, sampleCompanyID)
+func TestAConnectionFileInstallsInPlaceOnlyOverTheNewestDataOfACompanyThatKeepsABackup(t *testing.T) {
+	unanswered := errors.New("the database is starting")
+	for _, computer := range []struct {
+		which      string
+		isMarked   bool
+		noted      *HeldData
+		isOlder    bool
+		unanswered error
+		part       ClaimedPart
+	}{
+		{which: "it runs the company from a release that noted nothing", isMarked: true, part: ServesTheCompany},
+		{which: "it runs the company on a database older than the log", isMarked: true, isOlder: true, part: RestoresTheCompany},
+		{which: "it runs the company and its database does not answer", isMarked: true, unanswered: unanswered},
+		{which: "it runs the company and another box served since", isMarked: true, noted: &HeldData{Epoch: 5, Release: "v0.0.2"}, part: RestoresTheCompany},
+		{which: "it was let go and nothing overwrote its data", noted: &HeldData{Epoch: 6, Release: "v0.0.2"}, part: ServesTheCompany},
+		{which: "it was let go by a release that noted nothing", part: RestoresTheCompany},
+	} {
+		t.Run(computer.which, func(t *testing.T) {
+			plane := &fakePlane{accessToken: "file.session.token", keepsBackups: true, lease: &Lease{Epoch: 7}}
+			recorded := &installs{}
+			daemon, places := daemonFor(t, plane, recorded)
+			daemon.PackageVersion = "v0.0.2"
+			daemon.CompaniesHeld = holding(sampleCompanyID, sampleCompanyID)
+			daemon.DatabaseIsOlderThanTheLog = func(context.Context) (bool, error) { return computer.isOlder, computer.unanswered }
+			identityOf(t, places)
+			if computer.isMarked {
+				if errorValue := MarkInstalledCompany(places.StateDirectoryPath, sampleCompanyID); errorValue != nil {
+					t.Fatal(errorValue)
+				}
+			}
+			if computer.noted != nil {
+				computer.noted.CompanyID = sampleCompanyID
+				if errorValue := computer.noted.keep(places.StateDirectoryPath); errorValue != nil {
+					t.Fatal(errorValue)
+				}
+			}
 
-	part, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
+			part, errorValue := daemon.InstallWithConnectionFile(context.Background(), "connection-file-key", "sk-or-v1-typed", askNobodyForAModelKey)
 
-	if part != ServesTheCompany || len(recorded.requests) != 1 || recorded.requests[0].ModelKey != "sk-or-v1-typed" {
-		t.Fatalf("this computer %s the company, installed %+v", part, recorded.requests)
+			if !errors.Is(errorValue, computer.unanswered) || part != computer.part {
+				t.Fatalf("this computer %s the company, want it to %s it: %v", part, computer.part, errorValue)
+			}
+			installs := recorded.requests
+			if isInstalled := len(installs) == 1 && installs[0].ModelKey == "sk-or-v1-typed"; isInstalled != (part == ServesTheCompany) {
+				t.Fatalf("this computer %s the company, installed %+v", part, installs)
+			}
+		})
 	}
 }
 

@@ -66,24 +66,27 @@ type Daemon struct {
 	StopFollowingTheHolder func()
 	ForgetWhatItFollowed   func() error
 	LetGoOfWhatItFollowed  func() error
-	FollowRelease          func(targetVersion string) error
-	StartWorking           func(ctx context.Context, session Session)
-	PackageVersion         string
-	NameHost               func(ctx context.Context, companySlug string) error
-	GetOnline              func(ctx context.Context, boxPublicKey string, hasCompany bool) error
-	IsOnANetwork           func(ctx context.Context) bool
-	ChangeWifi             func(ctx context.Context, ssid, password string) error
-	ScanWifi               func(ctx context.Context) ([]NearbyNetwork, error)
-	SetAdminPassword       func(ctx context.Context, password string) error
-	LockAdminPassword      func(ctx context.Context) error
-	WatcherSleep           func(ctx context.Context, wait time.Duration) error
-	Sleep                  func(context.Context, time.Duration) error
-	Now                    func() time.Time
-	Heartbeat              *Heartbeat
-	MachineIsStopping      func() bool
-	KeepABaseBackup        func(ctx context.Context) error
-	HolderWatch            *HolderWatch
-	Woken                  chan struct{}
+
+	DatabaseIsOlderThanTheLog func(ctx context.Context) (bool, error)
+
+	FollowRelease     func(targetVersion string) error
+	StartWorking      func(ctx context.Context, session Session)
+	PackageVersion    string
+	NameHost          func(ctx context.Context, companySlug string) error
+	GetOnline         func(ctx context.Context, boxPublicKey string, hasCompany bool) error
+	IsOnANetwork      func(ctx context.Context) bool
+	ChangeWifi        func(ctx context.Context, ssid, password string) error
+	ScanWifi          func(ctx context.Context) ([]NearbyNetwork, error)
+	SetAdminPassword  func(ctx context.Context, password string) error
+	LockAdminPassword func(ctx context.Context) error
+	WatcherSleep      func(ctx context.Context, wait time.Duration) error
+	Sleep             func(context.Context, time.Duration) error
+	Now               func() time.Time
+	Heartbeat         *Heartbeat
+	MachineIsStopping func() bool
+	KeepABaseBackup   func(ctx context.Context) error
+	HolderWatch       *HolderWatch
+	Woken             chan struct{}
 }
 
 func (daemon Daemon) Run(ctx context.Context) error {
@@ -200,12 +203,17 @@ func (daemon Daemon) serveClaimed(ctx context.Context, session Session, identity
 	}
 	daemon.endTheHolderWatch()
 	daemon.stopFollowingTheHolder()
+	if errorValue := daemon.stopServingDataThatFellBehind(ctx, session); errorValue != nil {
+		return 0, errorValue
+	}
 	daemon.holdTheLease(ctx, session)
 	daemon.keepTheQueueAddress(session)
 	if daemon.installedCompany() == session.Configuration.Company.ID {
 		return daemon.untilNextCheck(session), errors.Join(daemon.forgetWhatItFollowed(), daemon.renew(session, keyring))
 	}
-	if isTakingOver, errorValue := daemon.takeOver(ctx, session, keyring); errorValue != nil || isTakingOver {
+	if daemon.holdsTheNewestData(session) {
+		log.Printf("no other box has served %s since this one did, so this box goes on with the data it holds", session.Configuration.Company.Name)
+	} else if isTakingOver, errorValue := daemon.takeOver(ctx, session, keyring); errorValue != nil || isTakingOver {
 		return min(announceInterval, daemon.untilNextCheck(session)), errorValue
 	}
 	modelKey, errorValue := companyModelKey(session, keyring)
@@ -390,28 +398,31 @@ func (daemon Daemon) InstallWithConnectionFile(ctx context.Context, connectionKe
 	if errorValue := rememberAppURL(daemon.Places.StateDirectoryPath, session.Configuration.AppURL); errorValue != nil {
 		return "", errorValue
 	}
-	part, errorValue := daemon.partGivenBy(session)
+	part, errorValue := daemon.partGivenBy(ctx, session)
 	if errorValue != nil || part != ServesTheCompany {
 		return part, errorValue
 	}
 	return part, daemon.installFor(session, modelKey, promptForModelKey)
 }
 
-func (daemon Daemon) partGivenBy(session Session) (ClaimedPart, error) {
+func (daemon Daemon) partGivenBy(ctx context.Context, session Session) (ClaimedPart, error) {
 	if !session.HoldsTheCompany {
 		return FollowsTheHolder, nil
 	}
-	if !session.KeepsBackups {
+	if !session.KeepsBackups || daemon.holdsTheNewestData(session) {
 		return ServesTheCompany, nil
 	}
-	held, errorValue := daemon.companiesHeld()
+	if daemon.installedCompany() != session.Configuration.Company.ID {
+		return RestoresTheCompany, nil
+	}
+	fellBehind, errorValue := daemon.dataFellBehind(ctx, session)
 	if errorValue != nil {
-		return "", fmt.Errorf("asking whether this computer already runs %s: %w", session.Configuration.Company.Name, errorValue)
+		return "", fmt.Errorf("asking whether another box has served %s since this computer did, before installing over what it holds: %w", session.Configuration.Company.Name, errorValue)
 	}
-	if daemon.runs(held, session.Configuration.Company.ID) {
-		return ServesTheCompany, nil
+	if fellBehind {
+		return RestoresTheCompany, nil
 	}
-	return RestoresTheCompany, nil
+	return ServesTheCompany, nil
 }
 
 func askNobodyForAModelKey() (string, error) {
@@ -447,7 +458,7 @@ func (daemon Daemon) installTheServer(session Session, modelKey string, promptFo
 	}); errorValue != nil {
 		return fmt.Errorf("installing the server for %s: %w", connection.Company.Name, errorValue)
 	}
-	return MarkInstalledCompany(daemon.Places.StateDirectoryPath, connection.Company.ID)
+	return MarkInstalled(daemon.Places.StateDirectoryPath, HeldUnder(session, daemon.PackageVersion))
 }
 
 func MarkInstalledCompany(stateDirectoryPath, companyID string) error {

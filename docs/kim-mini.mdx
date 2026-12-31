@@ -164,6 +164,10 @@ gateway alike, because a host session names the box it was issued to and holds
 only while that box is the company's. Replacing the company's boxes ends their
 sessions the same way.
 
+The company's data stays on the box. When the same company connects the box again
+and no other box has held the company since, the box starts its services on that
+data. Otherwise it brings the company back from the hosted service.
+
 Only the company that claimed a box can disconnect it, so a box someone else
 claimed by mistake is undone by whoever holds it. Put an empty file named
 `internkim-reset` on the card's boot partition, which a Mac mounts as `bootfs`,
@@ -171,7 +175,8 @@ and start the box. It forgets the company it installed, signs a request with its
 own key asking the central plane to release it, retries until the plane answers,
 locks the `admin` password so that company's administrators can no longer log
 in, and deletes the file. It then announces itself as an empty box. The company's
-files stay on the card until another company claims the box.
+files stay on the card until another company claims the box, and a company that
+connects the box again after a reset comes back from the hosted service.
 
 A box that a different company claims removes everything of the earlier one
 before it installs or follows: its services are stopped, its databases,
@@ -264,6 +269,15 @@ cannot open what the company keeps stops with an error instead of starting the
 company empty. A take-over that fails is tried again by the box itself, one minute after the
 failure and then twice as long after each failure, up to half an hour, until
 it succeeds or another box takes the company.
+
+Every handing of the company raises the lease's epoch by one. While it serves, a
+box notes in its own state directory the epoch and the release its data is live
+under, and a restore removes the note before it overwrites that data. A box
+connected again reads the note: the same epoch or the next one means that no
+other box held the company in between, so its data is the newest and nothing is
+restored. A later epoch, a note another release wrote, or no note means a
+take-over. A box that finds itself more than one epoch behind while it still
+serves stops and takes over too.
 
 The record decides when a follower takes the company, and which one. The
 holder's lease is its log. Every two seconds the holder asks the process

@@ -21,7 +21,7 @@ func (daemon Daemon) forgetAnEarlierCompany(ctx context.Context, companyID, comp
 	if errorValue != nil {
 		return fmt.Errorf("asking whose data this computer holds before it serves %s: %w", companyName, errorValue)
 	}
-	if daemon.runs(held, companyID) {
+	if daemon.installedCompany() == companyID || held.Current == companyID {
 		return daemon.forgetOtherCompanyDirectories(held, companyID, companyName)
 	}
 	others, errorValue := daemon.companiesOtherThan(held, companyID)
@@ -32,6 +32,9 @@ func (daemon Daemon) forgetAnEarlierCompany(ctx context.Context, companyID, comp
 		return nil
 	}
 	log.Printf("this computer holds the data of companies %s; removing all of it before it serves %s", strings.Join(others, ", "), companyName)
+	if errorValue := WithdrawHeldData(daemon.Places.StateDirectoryPath); errorValue != nil {
+		return errorValue
+	}
 	if errorValue := daemon.ForgetEveryCompany(); errorValue != nil {
 		return fmt.Errorf("removing the data of companies %s, so %s is not installed beside it: %w", strings.Join(others, ", "), companyName, errorValue)
 	}
@@ -39,10 +42,6 @@ func (daemon Daemon) forgetAnEarlierCompany(ctx context.Context, companyID, comp
 		return errorValue
 	}
 	return daemon.forgetTheEarlierCompanyHere()
-}
-
-func (daemon Daemon) runs(held companyhost.CompaniesHeld, companyID string) bool {
-	return daemon.installedCompany() == companyID || held.Current == companyID
 }
 
 func (daemon Daemon) takeOverIsUnderway() bool {

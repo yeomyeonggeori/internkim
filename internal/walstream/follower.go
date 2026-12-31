@@ -100,6 +100,18 @@ func refuseANewerKeptTimeline(ctx context.Context, system pglogrepl.IdentifySyst
 	return fmt.Errorf("the company keeps WAL on timeline %d, newer than this database's timeline %d; %w", newestTimeline, system.Timeline, ErrDatabaseOlderThanTheLog)
 }
 
+func IsOlderThanTheLog(ctx context.Context, replicationConnection string, keptFor func(systemID string) Keeper) (bool, error) {
+	system, errorValue := identify(ctx, replicationConnection)
+	if errorValue != nil {
+		return false, errorValue
+	}
+	errorValue = refuseANewerKeptTimeline(ctx, system, keptFor(system.SystemID))
+	if errors.Is(errorValue, ErrDatabaseOlderThanTheLog) {
+		return true, nil
+	}
+	return false, errorValue
+}
+
 func firstPositionOn(ctx context.Context, connection *pgconn.PgConn, system pglogrepl.IdentifySystemResult, kept Keeper) (pglogrepl.LSN, error) {
 	if system.Timeline == 1 {
 		return segmentStartOf(system.XLogPos), nil

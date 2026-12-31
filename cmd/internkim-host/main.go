@@ -360,9 +360,12 @@ func boxDaemon(appURL string) box.Daemon {
 		StopFollowingTheHolder: stopFollowingTheHolder,
 		ForgetWhatItFollowed:   forgetWhatThisBoxFollowed,
 		LetGoOfWhatItFollowed:  letGoOfTheCompanyThisBoxFollowed,
-		FollowRelease:          followTheServiceBoxRelease,
-		StartWorking:           startWorkingForTheServiceBox,
-		PackageVersion:         thisBoxRelease(),
+
+		DatabaseIsOlderThanTheLog: thisBoxDatabaseIsOlderThanTheLog,
+
+		FollowRelease:  followTheServiceBoxRelease,
+		StartWorking:   startWorkingForTheServiceBox,
+		PackageVersion: thisBoxRelease(),
 	}
 }
 

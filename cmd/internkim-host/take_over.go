@@ -180,6 +180,25 @@ func standUp() error {
 	return companyhost.StandUp(thisComputer{}, os.Stdout)
 }
 
-func markThisBoxInstalled(companyID string) error {
-	return box.MarkInstalledCompany(blueclaw.CompanyHostBoxStatePath, companyID)
+func markThisBoxInstalledUnder(claim box.Session) func(companyID string) error {
+	return func(string) error {
+		return box.MarkInstalled(blueclaw.CompanyHostBoxStatePath, box.HeldUnder(claim, thisBoxRelease()))
+	}
+}
+
+func thisBoxDatabaseIsOlderThanTheLog(ctx context.Context) (bool, error) {
+	layout, errorValue := thisMachine.find()
+	if errorValue != nil {
+		return false, errorValue
+	}
+	kept, errorValue := whatIsKeptOffTheBox(thisBox())
+	if errorValue != nil {
+		return false, errorValue
+	}
+	if !kept.holdsTheCompanyKey {
+		return false, errors.New("this box holds no company key to read the company's kept WAL with")
+	}
+	return walstream.IsOlderThanTheLog(ctx, walstream.ReplicationConnection(layout), func(systemID string) walstream.Keeper {
+		return walstream.KeptPieces{Destination: kept.destination, SystemID: systemID}
+	})
 }

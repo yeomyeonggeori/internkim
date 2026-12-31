@@ -1,8 +1,10 @@
 package companyhost
 
 import (
+	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,6 +70,32 @@ func TestATakeOverFromABaseBackupThatNamesNoMajorIsRefusedBeforeAnythingChanges(
 
 	if !strings.Contains(errorValue.Error(), "internkim-base-20261122T030000Z.json") || len(machine.runs) != 0 {
 		t.Errorf("the refusal was %v after running %v", errorValue, machine.runs)
+	}
+}
+
+func TestARestoreSaysItIsAboutToOverwriteTheDataOnceNothingRunsOnItAndBeforeItIsTouched(t *testing.T) {
+	machine := machineRunningPostgreSQL("17")
+	stoppedTheBoxService, runsBefore := false, 0
+	request := aKeptLog(17, "")
+	request.BeforeOverwriting = func() error {
+		runsBefore = len(machine.runs)
+		for _, run := range machine.runs {
+			stoppedTheBoxService = stoppedTheBoxService || slices.Contains(run, "stop") && slices.Contains(run, blueclaw.BoxServiceName+".service")
+		}
+		return errors.New("the note that this data is live could not be withdrawn")
+	}
+	request.FileJournal.Replay = func(bool, FileJournalApplier) (int, error) {
+		t.Error("the files were replayed though the data could not be marked as overwritten")
+		return 0, nil
+	}
+
+	_, errorValue := restoreWhileLocked(linuxPlatform{}, request, t.TempDir(), machine, io.Discard)
+
+	if errorValue == nil || !strings.Contains(errorValue.Error(), "could not be withdrawn") {
+		t.Errorf("the restore ended with %v", errorValue)
+	}
+	if !stoppedTheBoxService || len(machine.runs) != runsBefore {
+		t.Errorf("the box service was stopped first: %v; the restore ran %v", stoppedTheBoxService, machine.runs)
 	}
 }
 
