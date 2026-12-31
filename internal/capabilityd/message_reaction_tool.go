@@ -99,10 +99,8 @@ func (service Service) invokeConversationVisibilityTool(ctx context.Context, req
 const conversationNotFoundCode = "conversation_not_found"
 
 func (service Service) directConversationWith(ctx context.Context, requesterPubkeyHex string, counterpart messengerPerson) (string, platformToolFailure, bool) {
-	var answered struct {
-		Conversations []requesterConversation `json:"conversations"`
-	}
-	if errorValue := service.askChatdAsTheRequester(ctx, "requester.conversations.list", requesterPubkeyHex, map[string]any{}, &answered); errorValue != nil {
+	answered, errorValue := service.requesterConversations(ctx, requesterPubkeyHex)
+	if errorValue != nil {
 		return "", platformToolFailureForError("conversation_resolve", "platform_unavailable", errorValue), true
 	}
 	for _, conversation := range answered.Conversations {

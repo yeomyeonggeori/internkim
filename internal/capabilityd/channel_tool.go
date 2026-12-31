@@ -40,16 +40,6 @@ type channelToolResult struct {
 	NotAddedPeople []personShown `json:"notAddedPeople,omitempty"`
 }
 
-type requesterConversation struct {
-	ID                     string   `json:"id"`
-	Name                   string   `json:"name"`
-	Kind                   string   `json:"kind"`
-	IsHidden               bool     `json:"isHidden"`
-	ParticipantExternalIDs []string `json:"participantExternalIDs"`
-	LastMessageAt          string   `json:"lastMessageAt"`
-	IsWithTheAgent         bool     `json:"isWithTheAgent"`
-}
-
 type messengerPerson struct {
 	PersonID  string
 	Name      string
@@ -200,17 +190,11 @@ func (service Service) requesterChannel(ctx context.Context, request capabilitie
 
 func (service Service) requesterChannels(ctx context.Context, toolName string, requesterPubkeyHex string) ([]chatdChannel, error) {
 	if toolName == channelJoinToolName {
-		var answered struct {
-			Channels []requesterConversation `json:"channels"`
-		}
-		errorValue := service.askChatdAsTheRequester(ctx, "requester.channels.open.list", requesterPubkeyHex, map[string]any{}, &answered)
-		return groupChannels(answered.Channels), errorValue
+		open := service.openChannelsTheRequesterSees(ctx, requesterPubkeyHex)
+		return open.channels, open.errorValue
 	}
-	var answered struct {
-		Conversations []requesterConversation `json:"conversations"`
-	}
-	errorValue := service.askChatdAsTheRequester(ctx, "requester.conversations.list", requesterPubkeyHex, map[string]any{}, &answered)
-	return groupChannels(answered.Conversations), errorValue
+	joined := service.channelsTheRequesterIsIn(ctx, requesterPubkeyHex)
+	return joined.channels, joined.errorValue
 }
 
 func groupChannels(conversations []requesterConversation) []chatdChannel {
@@ -219,7 +203,12 @@ func groupChannels(conversations []requesterConversation) []chatdChannel {
 		if conversation.Kind == "dm" {
 			continue
 		}
-		channels = append(channels, chatdChannel{ChannelID: conversation.ID, Name: conversation.Name})
+		channels = append(channels, chatdChannel{
+			ChannelID:   conversation.ID,
+			Name:        conversation.Name,
+			Description: conversation.Description,
+			Visibility:  visibilityOf(conversation.IsPrivate),
+		})
 	}
 	return channels
 }

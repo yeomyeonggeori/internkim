@@ -861,6 +861,28 @@ describe('the channels a requester can see', () => {
 	});
 });
 
+describe('what a requester has not read yet', () => {
+	test('is read on the company machine, even by a token that may only read', async () => {
+		const inbox = await invoke('message_inbox_list', readersToken, { unreadOnly: true });
+		const channel = await invoke('channel_get', readersToken, { channelHint: 'launch' });
+		const emoji = await invoke('message_emoji_list', readersToken, {});
+		const thread = await invoke('message_search', readersToken, { threadMessageID: 'event-1' });
+		expect([inbox.status, channel.status, emoji.status, thread.status]).toEqual([503, 503, 503, 503]);
+	});
+
+	test('is marked read by a token that may write and refused to one that may only read', async () => {
+		const marked = await invoke('conversation_mark', holdersToken, { channelName: 'launch' });
+		const refused = await invoke('conversation_mark', readersToken, { channelName: 'launch' });
+		expect([marked.status, refused.status]).toEqual([503, 403]);
+	});
+
+	test('is not marked for two things at once or for none, before anything is carried', async () => {
+		const two = await invoke('conversation_mark', holdersToken, { channelName: 'launch', messageID: 'event-1' });
+		const none = await invoke('conversation_mark', holdersToken, {});
+		expect([two.status, none.status]).toEqual([400, 400]);
+	});
+});
+
 describe('the conversations a requester can send to', () => {
 	test('are read on the company machine, even by a token that may only read', async () => {
 		const answered = await invoke('conversation_list', readersToken, { limit: 30 });

@@ -21383,7 +21383,7 @@
         "state": "ok"
       },
       "canonicalName": "message_search",
-      "description": "Find messages in an exact conversation scope, or read known ones in full. Searching by queries returns message IDs with a short preview around the match. Passing messageIDs instead returns those messages complete, which is what you need before rewriting or summarising a long message rather than a phrase inside it. Through the agent this reads only conversations both the requester and the agent can open; the requester's own API call reads everything the requester can. A search reads the conversation newest first, a window at a time; a nextCursor means older messages remain, so read on before concluding a message is not there.",
+      "description": "Find messages in an exact conversation scope, read a conversation or one of its threads, or read known messages in full. Searching by queries returns message IDs with a short preview around the match. Without queries the messages come complete, newest first, and so do the ones messageIDs names, which is what you need before rewriting or summarising a long message rather than a phrase inside it. Each says who wrote it and carries its files, reactions, mentions and the question the agent asked with it. Through the agent this reads only conversations both the requester and the agent can open; the requester's own API call reads everything the requester can. A search reads the conversation newest first, a window at a time; a nextCursor means older messages remain, so read on before concluding a message is not there.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -21401,6 +21401,10 @@
               "requester",
               "anyone"
             ],
+            "type": "string"
+          },
+          "changedSince": {
+            "description": "An RFC 3339 time, such as readAt of an earlier result. Answers only what was posted, edited or reacted to since then, and names what was deleted in withdrawnMessageIDs.",
             "type": "string"
           },
           "channelID": {
@@ -21424,7 +21428,7 @@
             "type": "integer"
           },
           "messageIDs": {
-            "description": "Exact message IDs to read in full instead of searching. Returns each message's complete text rather than a preview. Use this before rewriting a long message.",
+            "description": "Exact message IDs to read in full instead of searching, wherever they are. Use this before rewriting a long message.",
             "items": {
               "minLength": 1,
               "pattern": "^\\S(?:.*\\S)?$",
@@ -21440,7 +21444,7 @@
             "type": "string"
           },
           "queries": {
-            "description": "Keyword queries matched against message content.",
+            "description": "Keyword queries matched against message content. Omit to read the messages as they come.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -21456,6 +21460,16 @@
               "channel"
             ],
             "type": "string"
+          },
+          "threadMessageID": {
+            "description": "Any message of the one thread to read or search. It names the conversation by itself, so give no channel and no person with it.",
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "type": "string"
+          },
+          "threadRootsOnly": {
+            "description": "true lists only the messages that start threads, each with its reply count and its last reply. Takes no queries.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -21483,6 +21497,65 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "answeredMessageIDs": {
+                  "description": "On an answer the agent wrote, the messages it answers.",
+                  "items": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "attachments": {
+                  "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contentType": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "digest": {
+                        "description": "The SHA-256 of the file.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "fileName": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "fileName",
+                      "contentType",
+                      "sizeBytes"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "author": {
+                  "additionalProperties": false,
+                  "description": "Who wrote it.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "personID": {
+                      "description": "Absent for the agent, and for an account no current member holds.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
                 "authoredBy": {
                   "enum": [
                     "assistant",
@@ -21507,6 +21580,56 @@
                 "editable": {
                   "type": "boolean"
                 },
+                "editedAt": {
+                  "description": "When its text was last changed, in milliseconds like createdAt. The agent writes an answer by editing it.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "isCheckpoint": {
+                  "description": "true for a note the agent left while it was still working.",
+                  "type": "boolean"
+                },
+                "isFailure": {
+                  "description": "true when the agent says here that the work failed.",
+                  "type": "boolean"
+                },
+                "lastReplyAt": {
+                  "description": "When the newest reply came. Answered with threadRootsOnly.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "mentions": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "isEveryone": {
+                      "description": "true when it calls everyone in the conversation.",
+                      "type": "boolean"
+                    },
+                    "people": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "personID": {
+                            "description": "Absent for the agent, and for an account no current member holds.",
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
                 "messageID": {
                   "minLength": 1,
                   "pattern": "^\\S(?:.*\\S)?$",
@@ -21517,6 +21640,152 @@
                 },
                 "protectedReason": {
                   "type": "string"
+                },
+                "question": {
+                  "additionalProperties": false,
+                  "description": "The question the agent asked with this message. The asked person answers it with message_question_answer.",
+                  "properties": {
+                    "answeredKey": {
+                      "description": "The option that was chosen. Absent when it closed without one.",
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "askedPerson": {
+                      "additionalProperties": false,
+                      "description": "Who may answer it.",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "personID": {
+                          "description": "Absent for the agent, and for an account no current member holds.",
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "card": {
+                      "description": "The A2UI messages the question is drawn from. Present only in a message read by messageIDs.",
+                      "items": {},
+                      "type": "array"
+                    },
+                    "interactionID": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "isAnswered": {
+                      "description": "true once it was answered or closed. Absent while it waits.",
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "description": "approval holds a piece of work until it is answered; choice asks for a decision.",
+                      "enum": [
+                        "choice",
+                        "approval"
+                      ],
+                      "type": "string"
+                    },
+                    "options": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "fields": {
+                            "description": "What the asked person may fill in with this option.",
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "choices": {
+                                  "description": "The only values the field takes. Absent for one that takes any text.",
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "type": "array"
+                                },
+                                "name": {
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "isRecommended": {
+                            "type": "boolean"
+                          },
+                          "key": {
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "interactionID",
+                    "kind",
+                    "options"
+                  ],
+                  "type": "object"
+                },
+                "reactions": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "emoji": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "people": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "personID": {
+                              "description": "Absent for the agent, and for an account no current member holds.",
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "emoji",
+                      "people"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "replyCount": {
+                  "description": "Replies in the thread it starts, answered with threadRootsOnly. Absent when nobody replied.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
                 },
                 "rootMessageID": {
                   "minLength": 1,
@@ -21537,8 +21806,7 @@
                 "channelID",
                 "userID",
                 "authoredBy",
-                "createdAt",
-                "deletable"
+                "createdAt"
               ],
               "type": "object"
             },
@@ -21564,6 +21832,10 @@
             },
             "type": "array"
           },
+          "readAt": {
+            "description": "When the first page was read. Pass it as changedSince later to read only what changed after it; a message near that moment may come twice.",
+            "type": "string"
+          },
           "scope": {
             "enum": [
               "currentThread",
@@ -21572,6 +21844,15 @@
               "channel"
             ],
             "type": "string"
+          },
+          "withdrawnMessageIDs": {
+            "description": "Messages deleted since changedSince.",
+            "items": {
+              "minLength": 1,
+              "pattern": "^\\S(?:.*\\S)?$",
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -21606,6 +21887,65 @@
               "items": {
                 "additionalProperties": false,
                 "properties": {
+                  "answeredMessageIDs": {
+                    "description": "On an answer the agent wrote, the messages it answers.",
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "attachments": {
+                    "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "contentType": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "digest": {
+                          "description": "The SHA-256 of the file.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "fileName": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sizeBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "fileName",
+                        "contentType",
+                        "sizeBytes"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "author": {
+                    "additionalProperties": false,
+                    "description": "Who wrote it.",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "description": "Absent for the agent, and for an account no current member holds.",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
                   "authoredBy": {
                     "enum": [
                       "assistant",
@@ -21630,6 +21970,56 @@
                   "editable": {
                     "type": "boolean"
                   },
+                  "editedAt": {
+                    "description": "When its text was last changed, in milliseconds like createdAt. The agent writes an answer by editing it.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "isCheckpoint": {
+                    "description": "true for a note the agent left while it was still working.",
+                    "type": "boolean"
+                  },
+                  "isFailure": {
+                    "description": "true when the agent says here that the work failed.",
+                    "type": "boolean"
+                  },
+                  "lastReplyAt": {
+                    "description": "When the newest reply came. Answered with threadRootsOnly.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "mentions": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "isEveryone": {
+                        "description": "true when it calls everyone in the conversation.",
+                        "type": "boolean"
+                      },
+                      "people": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "personID": {
+                              "description": "Absent for the agent, and for an account no current member holds.",
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "messageID": {
                     "minLength": 1,
                     "pattern": "^\\S(?:.*\\S)?$",
@@ -21640,6 +22030,152 @@
                   },
                   "protectedReason": {
                     "type": "string"
+                  },
+                  "question": {
+                    "additionalProperties": false,
+                    "description": "The question the agent asked with this message. The asked person answers it with message_question_answer.",
+                    "properties": {
+                      "answeredKey": {
+                        "description": "The option that was chosen. Absent when it closed without one.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "askedPerson": {
+                        "additionalProperties": false,
+                        "description": "Who may answer it.",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "personID": {
+                            "description": "Absent for the agent, and for an account no current member holds.",
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "card": {
+                        "description": "The A2UI messages the question is drawn from. Present only in a message read by messageIDs.",
+                        "items": {},
+                        "type": "array"
+                      },
+                      "interactionID": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "isAnswered": {
+                        "description": "true once it was answered or closed. Absent while it waits.",
+                        "type": "boolean"
+                      },
+                      "kind": {
+                        "description": "approval holds a piece of work until it is answered; choice asks for a decision.",
+                        "enum": [
+                          "choice",
+                          "approval"
+                        ],
+                        "type": "string"
+                      },
+                      "options": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "fields": {
+                              "description": "What the asked person may fill in with this option.",
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "choices": {
+                                    "description": "The only values the field takes. Absent for one that takes any text.",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "type": "array"
+                                  },
+                                  "name": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name"
+                                ],
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "isRecommended": {
+                              "type": "boolean"
+                            },
+                            "key": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "interactionID",
+                      "kind",
+                      "options"
+                    ],
+                    "type": "object"
+                  },
+                  "reactions": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "emoji": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "people": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "personID": {
+                                "description": "Absent for the agent, and for an account no current member holds.",
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "emoji",
+                        "people"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "replyCount": {
+                    "description": "Replies in the thread it starts, answered with threadRootsOnly. Absent when nobody replied.",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "type": "integer"
                   },
                   "rootMessageID": {
                     "minLength": 1,
@@ -21660,8 +22196,7 @@
                   "channelID",
                   "userID",
                   "authoredBy",
-                  "createdAt",
-                  "deletable"
+                  "createdAt"
                 ],
                 "type": "object"
               },
@@ -21687,6 +22222,10 @@
               },
               "type": "array"
             },
+            "readAt": {
+              "description": "When the first page was read. Pass it as changedSince later to read only what changed after it; a message near that moment may come twice.",
+              "type": "string"
+            },
             "scope": {
               "enum": [
                 "currentThread",
@@ -21695,6 +22234,15 @@
                 "channel"
               ],
               "type": "string"
+            },
+            "withdrawnMessageIDs": {
+              "description": "Messages deleted since changedSince.",
+              "items": {
+                "minLength": 1,
+                "pattern": "^\\S(?:.*\\S)?$",
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -22733,6 +23281,11 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "digest": {
+                  "description": "The SHA-256 of the file.",
+                  "minLength": 1,
+                  "type": "string"
+                },
                 "downloadURL": {
                   "description": "Where to GET the file, without a token, for one hour.",
                   "minLength": 1,
@@ -22786,6 +23339,11 @@
                 "additionalProperties": false,
                 "properties": {
                   "contentType": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "digest": {
+                    "description": "The SHA-256 of the file.",
                     "minLength": 1,
                     "type": "string"
                   },
@@ -23309,6 +23867,10 @@
             "description": "Pagination cursor from a previous conversation_list result. Omit on the first call.",
             "type": "string"
           },
+          "includeHidden": {
+            "description": "true also lists the conversations the requester hid, and those with somebody who has left the company, which can only be read.",
+            "type": "boolean"
+          },
           "limit": {
             "description": "Maximum conversations to return. Defaults to 30.",
             "maximum": 100,
@@ -23337,6 +23899,14 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "description": {
+                  "description": "What the channel is for.",
+                  "type": "string"
+                },
+                "isHidden": {
+                  "description": "true for one the requester hid. conversation_reveal shows it again.",
+                  "type": "boolean"
+                },
                 "kind": {
                   "enum": [
                     "agent",
@@ -23353,8 +23923,22 @@
                   "type": "string"
                 },
                 "personID": {
-                  "description": "The colleague on the other side. Present only for kind person.",
+                  "description": "The colleague on the other side. Present only for kind person, and absent there when they have left the company.",
                   "minLength": 1,
+                  "type": "string"
+                },
+                "unreadCount": {
+                  "description": "How many messages from others are unread. A long backlog is not counted to its end, so there may be more.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "visibility": {
+                  "description": "open is found and joined by anyone in the company; private only by being added. Present only for kind channel.",
+                  "enum": [
+                    "open",
+                    "private"
+                  ],
                   "type": "string"
                 }
               },
@@ -23402,6 +23986,14 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What the channel is for.",
+                    "type": "string"
+                  },
+                  "isHidden": {
+                    "description": "true for one the requester hid. conversation_reveal shows it again.",
+                    "type": "boolean"
+                  },
                   "kind": {
                     "enum": [
                       "agent",
@@ -23418,8 +24010,22 @@
                     "type": "string"
                   },
                   "personID": {
-                    "description": "The colleague on the other side. Present only for kind person.",
+                    "description": "The colleague on the other side. Present only for kind person, and absent there when they have left the company.",
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "unreadCount": {
+                    "description": "How many messages from others are unread. A long backlog is not counted to its end, so there may be more.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "visibility": {
+                    "description": "open is found and joined by anyone in the company; private only by being added. Present only for kind channel.",
+                    "enum": [
+                      "open",
+                      "private"
+                    ],
                     "type": "string"
                   }
                 },
@@ -23461,6 +24067,509 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "message_inbox_list",
+      "description": "The requester's message inbox: what others wrote to them across their conversations, newest first, each with why it is there and whether it is unread. Hidden conversations are left out and muted ones are not. It is answered to the requester's own call and never through the agent. conversation_mark clears what has been read.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor from a previous message_inbox_list result. Repeat every other field as it was.",
+            "type": "string"
+          },
+          "excludeConversationIDs": {
+            "description": "Conversations to leave out, such as the muted ones notification_settings_get names.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum messages to return. Defaults to 30.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unreadOnly": {
+            "description": "true lists only what is still unread.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_inbox_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_inbox_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attachments": {
+                  "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contentType": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "digest": {
+                        "description": "The SHA-256 of the file.",
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "fileName": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "fileName",
+                      "contentType",
+                      "sizeBytes"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "author": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "personID": {
+                      "description": "Absent for the agent, and for an account no current member holds.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "conversationID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "conversationName": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "description": "Milliseconds since 1970.",
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "isUnread": {
+                  "type": "boolean"
+                },
+                "messageID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "mention names the requester or everyone, direct is a direct message, thread_reply is the newest reply in a thread they take part in, channel is any other message in a channel they are in.",
+                  "enum": [
+                    "mention",
+                    "direct",
+                    "thread_reply",
+                    "channel"
+                  ],
+                  "type": "string"
+                },
+                "rootMessageID": {
+                  "description": "The first message of the thread it is in. Absent for one outside a thread.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "isUnread",
+                "conversationID",
+                "conversationName",
+                "messageID",
+                "author",
+                "text",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Present only when older messages remain; pass it as cursor to read them.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_inbox_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "items": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attachments": {
+                    "description": "The files in the message. message_attachment_download opens them by its messageID and their fileName.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "contentType": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "digest": {
+                          "description": "The SHA-256 of the file.",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "fileName": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sizeBytes": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "fileName",
+                        "contentType",
+                        "sizeBytes"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "author": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "description": "Absent for the agent, and for an account no current member holds.",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "conversationID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "conversationName": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "description": "Milliseconds since 1970.",
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "isUnread": {
+                    "type": "boolean"
+                  },
+                  "messageID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "reason": {
+                    "description": "mention names the requester or everyone, direct is a direct message, thread_reply is the newest reply in a thread they take part in, channel is any other message in a channel they are in.",
+                    "enum": [
+                      "mention",
+                      "direct",
+                      "thread_reply",
+                      "channel"
+                    ],
+                    "type": "string"
+                  },
+                  "rootMessageID": {
+                    "description": "The first message of the thread it is in. Absent for one outside a thread.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "isUnread",
+                  "conversationID",
+                  "conversationName",
+                  "messageID",
+                  "author",
+                  "text",
+                  "createdAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Present only when older messages remain; pass it as cursor to read them.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "conversation_mark",
+      "description": "Mark a conversation as read for the requester, as opening it on their messenger screen does: its unread count goes and so do the notifications it left on their devices. Name it by one of conversationID, channelName and personHint to read all of it, threads included, or give a messageID to read only up to that message. Nobody else is told.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "maxProperties": 1,
+        "minProperties": 1,
+        "properties": {
+          "channelName": {
+            "description": "Exact channel name as the messenger shows it.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "conversationID": {
+            "description": "A conversationID from conversation_list or message_inbox_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageID": {
+            "description": "Read only up to this message, in its channel or, for a reply, in its thread.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "personHint": {
+            "description": "The other person in the direct conversation: name or job title without honorific or particle, email, @handle, or the personID a tool result showed.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "conversation_mark",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "conversation_mark",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "conversationID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "isRead": {
+            "const": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversationID",
+          "isRead"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:conversation_mark",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "conversation",
+            "resultField": "conversationID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "conversationID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "isRead": {
+              "const": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "conversationID",
+            "isRead"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "external_write",
+      "sideEffectClass": "external_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "message_emoji_list",
+      "description": "The company's own emoji, by the names message_reaction_add takes. In the text of a message one is written as :name:.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "message_emoji_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "message_emoji_list",
+      "namespace": "message",
+      "namespaceSummary": "Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "emoji"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:message_emoji_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "emoji": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "emoji"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "channel_list",
       "description": "The channels the requester can see in the company messenger, by exact ID and current name: the ones they are in and the open ones they could join. Call this when a channel's exact name is not known before message_send, message_search or channel_join. A nextCursor means more channels remain; read them before concluding a channel does not exist.",
       "estimatedLatency": "medium",
@@ -23476,6 +24585,10 @@
           "cursor": {
             "description": "Pagination cursor from a previous channel_list result. Omit on the first call.",
             "type": "string"
+          },
+          "includeArchived": {
+            "description": "true also lists archived channels: every one to an administrator, to others those they own.",
+            "type": "boolean"
           },
           "limit": {
             "description": "Maximum channels to return. Defaults to 50.",
@@ -23501,15 +24614,35 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "archivedAt": {
+                  "description": "When it was archived, as an ISO 8601 time. Absent for a channel in use.",
+                  "type": "string"
+                },
+                "archivedByName": {
+                  "description": "Who archived it.",
+                  "type": "string"
+                },
                 "channelID": {
                   "minLength": 1,
                   "type": "string"
                 },
+                "description": {
+                  "description": "What the channel is for.",
+                  "type": "string"
+                },
                 "isMember": {
-                  "description": "Whether the requester is in the channel. One they are not in is open for them to join.",
+                  "description": "Whether the requester is in the channel. One they are not in is open for them to join, unless it is archived.",
                   "type": "boolean"
                 },
                 "name": {
+                  "type": "string"
+                },
+                "visibility": {
+                  "description": "open is found and joined by anyone in the company; private only by being added.",
+                  "enum": [
+                    "open",
+                    "private"
+                  ],
                   "type": "string"
                 }
               },
@@ -23553,15 +24686,35 @@
               "items": {
                 "additionalProperties": false,
                 "properties": {
+                  "archivedAt": {
+                    "description": "When it was archived, as an ISO 8601 time. Absent for a channel in use.",
+                    "type": "string"
+                  },
+                  "archivedByName": {
+                    "description": "Who archived it.",
+                    "type": "string"
+                  },
                   "channelID": {
                     "minLength": 1,
                     "type": "string"
                   },
+                  "description": {
+                    "description": "What the channel is for.",
+                    "type": "string"
+                  },
                   "isMember": {
-                    "description": "Whether the requester is in the channel. One they are not in is open for them to join.",
+                    "description": "Whether the requester is in the channel. One they are not in is open for them to join, unless it is archived.",
                     "type": "boolean"
                   },
                   "name": {
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "description": "open is found and joined by anyone in the company; private only by being added.",
+                    "enum": [
+                      "open",
+                      "private"
+                    ],
                     "type": "string"
                   }
                 },
@@ -23588,6 +24741,236 @@
           "required": [
             "channels",
             "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "channel_get",
+      "description": "Who is in one channel the requester can see, who owns it, what the requester's own role is, what the channel is for, and which circle it belongs to.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "channel_get",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "channel_get",
+      "namespace": "channel",
+      "namespaceSummary": "Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "circle": {
+            "additionalProperties": false,
+            "description": "The circle whose channel this is. Its members are the circle's, and channel_member_add and channel_member_delete do not change them.",
+            "properties": {
+              "circleID": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "circleID"
+            ],
+            "type": "object"
+          },
+          "description": {
+            "description": "What the channel is for.",
+            "type": "string"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "members": {
+            "description": "Everyone in the channel, owners first. Absent when the requester is not in it.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "description": "Absent for the agent, and for an account no current member holds.",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "owner",
+                    "admin",
+                    "member"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "role"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownRole": {
+            "description": "The requester's own role. Absent when they are not in the channel.",
+            "enum": [
+              "owner",
+              "admin",
+              "member"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "description": "open is found and joined by anyone in the company; private only by being added.",
+            "enum": [
+              "open",
+              "private"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelID",
+          "name",
+          "visibility",
+          "isMember"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:channel_get",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "channelID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "circle": {
+              "additionalProperties": false,
+              "description": "The circle whose channel this is. Its members are the circle's, and channel_member_add and channel_member_delete do not change them.",
+              "properties": {
+                "circleID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "circleID"
+              ],
+              "type": "object"
+            },
+            "description": {
+              "description": "What the channel is for.",
+              "type": "string"
+            },
+            "isMember": {
+              "type": "boolean"
+            },
+            "members": {
+              "description": "Everyone in the channel, owners first. Absent when the requester is not in it.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "description": "Absent for the agent, and for an account no current member holds.",
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "owner",
+                      "admin",
+                      "member"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "role"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ownRole": {
+              "description": "The requester's own role. Absent when they are not in the channel.",
+              "enum": [
+                "owner",
+                "admin",
+                "member"
+              ],
+              "type": "string"
+            },
+            "visibility": {
+              "description": "open is found and joined by anyone in the company; private only by being added.",
+              "enum": [
+                "open",
+                "private"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "channelID",
+            "name",
+            "visibility",
+            "isMember"
           ],
           "type": "object"
         }

@@ -36,6 +36,7 @@ import {
 	workspaceDownloadURL,
 	mediaHeldURL,
 	mediaNamedURL,
+	serveCallForMember,
 	workspaceFileURL,
 	type AdmindCall,
 	type ConnectedAccount,
@@ -77,6 +78,7 @@ import {
 	readAttachmentNaming
 } from './attachment-naming';
 import { readClearingQuietMilliseconds, readClearingTeller } from './read-clearing';
+import { requestedReadPath, serveRequestedRead, type RequestedReadDependencies } from './requested-read';
 import { fetchWhenChatdListens, untilChatdTakesMessages } from './chatd-reach';
 import { seatedOwnerDoor, seatedOwnerMuter, seatedOwnersPath } from './seated-owner';
 import { blockedSendRefuser } from './blocked-send';
@@ -751,6 +753,11 @@ const inboundTurns: InboundTurns = new InboundTurns({
 
 await blueclawClient.restoreSessionBindings();
 
+const requestedReads: RequestedReadDependencies = {
+	memberIDOfEmail: (email) => activeMemberIDOfEmail(client, companyID, email),
+	serveAsMember: (capability, body, memberID) => serveCallForMember(dispatch, { capability, body }, memberID)
+};
+
 async function keepInboundMessage(offered: unknown): Promise<Response> {
 	const localizedOffered = await inboundBodyWithDisplayName(offered);
 	const inbound = readInboundMessage(localizedOffered);
@@ -787,6 +794,7 @@ Bun.serve({
 		if (pathname === '/inbound') return keepInboundMessage(offered);
 		if (pathname === handoffsPath) return servedResponse(await browserHandoffs.register(offered));
 		if (pathname === seatedOwnersPath) return muteTheSeatedOwnerNamed(offered);
+		if (pathname === requestedReadPath) return servedResponse(await serveRequestedRead(requestedReads, offered));
 		if (pathname === typingPath) return tellTyping(offered);
 		if (pathname === changesPath) return tellChange(offered);
 		if (pathname === withdrawalsPath) return tellWithdrawal(offered);

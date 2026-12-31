@@ -25,12 +25,14 @@ WHERE c.id = $1::uuid AND c.channel_type = 'stream' AND c.deleted_at IS NULL AND
   AND NOT (c.visibility = 'private' AND c.created_by = decode($2, 'hex'))`
 
 const archivedChannelsQuery = `
-SELECT c.id::text, c.name, c.visibility = 'private', c.archived_at,
+SELECT c.id::text, c.name, COALESCE(c.description, ''), c.visibility = 'private', c.archived_at,
   COALESCE(archiving.signer, ''), COALESCE(archiving.tags, '[]'),
-  EXISTS (SELECT 1 FROM channel_members m
-          WHERE m.channel_id = c.id AND m.removed_at IS NULL
-            AND m.role::text = 'owner' AND m.pubkey = decode($2, 'hex'))
+  asker.role IS NOT NULL, COALESCE(asker.role = 'owner', false)
 FROM channels c
+LEFT JOIN LATERAL (
+  SELECT m.role::text AS role FROM channel_members m
+  WHERE m.channel_id = c.id AND m.removed_at IS NULL AND m.pubkey = decode($2, 'hex')
+  LIMIT 1) asker ON true
 LEFT JOIN LATERAL (
   SELECT encode(e.pubkey, 'hex') AS signer, e.tags::text AS tags FROM events e
   WHERE e.kind = 9002 AND e.channel_id = c.id AND e.tags @> '[["archived","true"]]'::jsonb
@@ -42,7 +44,9 @@ ORDER BY c.archived_at DESC`
 type archivedBuzzChannel struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
+	Description    string `json:"description,omitempty"`
 	IsPrivate      bool   `json:"isPrivate"`
+	IsMember       bool   `json:"isMember"`
 	ArchivedByName string `json:"archivedByName"`
 	ArchivedAt     string `json:"archivedAt"`
 }
@@ -110,7 +114,7 @@ func archivedBuzzChannelRows(ctx context.Context, relay *sql.DB, agentPubkey str
 		var row archivedBuzzChannelRow
 		var archivedAt time.Time
 		var signerPubkey, tagsDocument string
-		if errorValue := rows.Scan(&row.Channel.ID, &row.Channel.Name, &row.Channel.IsPrivate, &archivedAt, &signerPubkey, &tagsDocument, &row.IsOwnedByAsker); errorValue != nil {
+		if errorValue := rows.Scan(&row.Channel.ID, &row.Channel.Name, &row.Channel.Description, &row.Channel.IsPrivate, &archivedAt, &signerPubkey, &tagsDocument, &row.Channel.IsMember, &row.IsOwnedByAsker); errorValue != nil {
 			return nil, errorValue
 		}
 		row.Channel.ArchivedAt = archivedAt.UTC().Format(time.RFC3339)

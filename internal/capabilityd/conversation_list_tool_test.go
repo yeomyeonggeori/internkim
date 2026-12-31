@@ -113,6 +113,43 @@ func TestConversationsNoMessageCanReachAreLeftOut(t *testing.T) {
 	}
 }
 
+func TestHiddenConversationsAndThoseOfPeopleWhoLeftAreListedOnRequest(t *testing.T) {
+	result := listConversations(t, conversationService(t), `{"includeHidden":true}`)
+
+	listed := map[string]listedConversation{}
+	for _, conversation := range result.Conversations {
+		listed[conversation.ConversationID] = conversation
+	}
+	if !listed["channel-hidden"].IsHidden || listed["channel-busy"].IsHidden {
+		t.Fatalf("expected only the hidden one marked hidden, got %+v", result.Conversations)
+	}
+	if departed := listed["dm-departed"]; departed.Name != "최견본" || departed.PersonID != "" {
+		t.Fatalf("expected the departed colleague named without a personID, got %+v", departed)
+	}
+}
+
+func TestAListedConversationSaysWhatIsUnreadAndWhoCanFindIt(t *testing.T) {
+	chatd := answeringPerCall(func(*http.Request) (int, string) {
+		return http.StatusOK, `{"conversations":[
+			{"id":"channel-a","name":"재무","description":"재무팀 방","kind":"group","isPrivate":true,"unread":{"status":"exact","value":3},"lastMessageAt":"2026-12-16T09:00:00.000Z"},
+			{"id":"channel-b","name":"잡담","kind":"group","unread":{"status":"exact","value":0},"lastMessageAt":"2026-12-15T09:00:00.000Z"},
+			{"id":"channel-c","name":"공지","kind":"group"}
+		]}`
+	})
+
+	conversations := listConversations(t, messengerServiceWithAccounts(t, chatd), `{}`).Conversations
+
+	if private := conversations[0]; *private.UnreadCount != 3 || private.Visibility != channelPrivate || private.Description != "재무팀 방" {
+		t.Fatalf("expected the private channel with its unread messages, got %+v", private)
+	}
+	if read := conversations[1]; read.UnreadCount == nil || *read.UnreadCount != 0 || read.Visibility != channelOpen {
+		t.Fatalf("expected nothing unread said as zero, got %+v", read)
+	}
+	if conversations[2].UnreadCount != nil {
+		t.Fatalf("expected a count the messenger did not give left out, got %+v", conversations[2])
+	}
+}
+
 func TestAConversationLimitKeepsTheNewestAndCountsThemAll(t *testing.T) {
 	result := listConversations(t, conversationService(t), `{"limit":2}`)
 

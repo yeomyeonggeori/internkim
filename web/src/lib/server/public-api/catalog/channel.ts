@@ -6,11 +6,13 @@ import {
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
+import { messengerPersonSchema } from './message-reading';
 import { describePersonHint, describePersonHints } from './person-hint';
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 
 export enum ChannelToolName {
   List = 'channel_list',
+  Get = 'channel_get',
   Add = 'channel_add',
   Join = 'channel_join',
   Leave = 'channel_leave',
@@ -28,6 +30,8 @@ export enum ChannelVisibility {
   Open = 'open',
   Private = 'private',
 }
+
+export const describeChannelVisibility = 'open is found and joined by anyone in the company; private only by being added.';
 
 const channelHintSchema = z.string()
   .min(1)
@@ -75,6 +79,7 @@ const channelResultSchema = z.strictObject({
 });
 
 export const channelListInputSchema = z.strictObject({
+  includeArchived: z.boolean().describe('true also lists archived channels: every one to an administrator, to others those they own.').optional(),
   limit: z.number().int().min(1).max(100).describe('Maximum channels to return. Defaults to 50.').optional(),
   cursor: z.string().describe('Pagination cursor from a previous channel_list result. Omit on the first call.').optional(),
 });
@@ -82,7 +87,11 @@ export const channelListInputSchema = z.strictObject({
 const listedChannelSchema = z.strictObject({
   channelID: z.string().min(1),
   name: z.string(),
-  isMember: z.boolean().describe('Whether the requester is in the channel. One they are not in is open for them to join.'),
+  isMember: z.boolean().describe('Whether the requester is in the channel. One they are not in is open for them to join, unless it is archived.'),
+  visibility: z.enum(ChannelVisibility).describe(describeChannelVisibility).optional(),
+  description: z.string().describe('What the channel is for.').optional(),
+  archivedAt: z.string().describe('When it was archived, as an ISO 8601 time. Absent for a channel in use.').optional(),
+  archivedByName: z.string().describe('Who archived it.').optional(),
 });
 
 const channelListResultSchema = z.strictObject({
@@ -102,6 +111,42 @@ const channelListTool: CapabilityToolDefinition = {
   estimatedLatency: CapabilityEstimatedLatency.Medium,
   inputSchema: channelListInputSchema,
   result: { schema: channelListResultSchema, effects: [] },
+  sideEffect: CapabilitySideEffect.Read,
+};
+
+enum ChannelRole {
+  Owner = 'owner',
+  Admin = 'admin',
+  Member = 'member',
+}
+
+const channelRoleSchema = z.enum(ChannelRole);
+
+const channelGetResultSchema = z.strictObject({
+  channelID: z.string().min(1),
+  name: z.string(),
+  description: z.string().describe('What the channel is for.').optional(),
+  visibility: z.enum(ChannelVisibility).describe(describeChannelVisibility),
+  isMember: z.boolean(),
+  ownRole: channelRoleSchema.describe('The requester\'s own role. Absent when they are not in the channel.').optional(),
+  members: z.array(messengerPersonSchema.extend({ role: channelRoleSchema })).describe('Everyone in the channel, owners first. Absent when the requester is not in it.').optional(),
+  circle: z.strictObject({
+    circleID: z.string().min(1),
+    name: z.string().optional(),
+  }).describe('The circle whose channel this is. Its members are the circle\'s, and channel_member_add and channel_member_delete do not change them.').optional(),
+});
+
+const channelGetTool: CapabilityToolDefinition = {
+  name: ChannelToolName.Get,
+  namespace: 'channel',
+  answeredBy: CapabilityAnsweredBy.Company,
+  privacyClass: 'platform_message',
+  policyResource: `tool:${ChannelToolName.Get}`,
+  description: 'Who is in one channel the requester can see, who owns it, what the requester\'s own role is, what the channel is for, and which circle it belongs to.',
+  version: '1',
+  estimatedLatency: CapabilityEstimatedLatency.Medium,
+  inputSchema: channelHintInputSchema,
+  result: { schema: channelGetResultSchema, effects: [] },
   sideEffect: CapabilitySideEffect.Read,
 };
 
@@ -139,6 +184,7 @@ const ownersOrAdministrators = 'Only an owner of the channel or a company admini
 
 export const channelToolDefinitions: CapabilityToolDefinition[] = [
   channelListTool,
+  channelGetTool,
   channelTool(ChannelToolName.Add,
     `Create a group channel in the company messenger with the requester as its owner, and add the members named. ${asTheRequester}`,
     channelAddInputSchema, ResourceMutationEffect.Created, CapabilitySideEffect.ExternalWrite),

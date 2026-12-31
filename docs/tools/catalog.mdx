@@ -185,9 +185,14 @@ anyone is asked.
 
 <ToolCatalog namespace="message" />
 
-The handler lives in `internal/capabilityd/platform_message_tool.go`. `message_search` has two modes: keyword `queries`
-return IDs with a preview around the match, and `messageIDs` returns those
-messages complete. `message_update` changes a message the agent or the
+The handler lives in `internal/capabilityd/platform_message_tool.go`. `message_search` reads in three ways: keyword
+`queries` return IDs with a preview around the match, `messageIDs` returns those
+messages complete, and without either the conversation's messages come complete,
+newest first. `threadMessageID` narrows the reading to one thread,
+`threadRootsOnly` lists the threads, and `changedSince` answers what was posted,
+edited, reacted to or deleted after a time. Each message carries its author,
+files, reactions, mentions and the question the agent asked with it. The card a
+question is drawn from comes only with `messageIDs`. `message_update` changes a message the agent or the
 requester wrote: `oldText` with `newText` corrects one exact span, which must
 occur exactly once, and `text` replaces the whole message.
 `message_reaction_add`, `message_reaction_delete`, `conversation_hide` and
@@ -220,8 +225,14 @@ Neither is offered to the agent.
 
 `conversation_list` reads the requester's conversations through chatd and keeps
 the ones `message_send` can reach, newest first: the agent, one colleague the
-directory knows, or a channel. A hidden conversation and a direct conversation
-with several people or with someone who left are not listed.
+directory knows, or a channel. `includeHidden` adds the ones the requester hid
+and those with someone who left. A direct conversation with several people is
+not listed.
+
+`message_inbox_list` answers only a requester's own call, because the inbox
+holds conversations the agent is not in. `conversation_mark` asks the relay for
+the call the messenger screen makes, so the notifications the conversation left
+on the member's devices are cleared the same way.
 
 `sender` says whose name a message goes out under. Left out, a channel message
 or a reply in the current conversation goes out under the agent's name, and a
@@ -250,7 +261,10 @@ in starts with it muted.
 `channel_list` asks chatd for the requester's own conversations and for the
 open channels they could join, and answers both in name order, each marked by
 whether the requester is in it. It pages by `cursor`, 50 at a time by default
-and 100 at most.
+and 100 at most. `includeArchived` adds the archived channels, all of them for an
+administrator and for anyone else the ones they own. `channel_get` answers the
+members of one channel with their roles, and the circle whose channel it is. It
+names the members only to someone in the channel.
 
 ## Teams [#team]
 

@@ -433,7 +433,7 @@ func gateCases() map[string]catalogGateCase {
 		},
 		"message_search": {
 			kind: provesBehaviour,
-			reaches: reachingTheMessenger(answering(
+			reaches: reachingTheMessengerWithNames(answering(
 				`{"channelID":"channel-1","candidates":[{"messageID":"post-1","channelID":"channel-1","text":"분기 보고 올립니다","authorPubkeyHex":"person-1","createdAt":1788000000000,"deletable":true}]}`)),
 			input:   `{"queries":["분기"]}`,
 			arrives: inAChannel,
@@ -543,7 +543,7 @@ func gateCases() map[string]catalogGateCase {
 			input:   `{}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `{"conversationID":"channel-1","kind":"channel","name":"전사-공지"}`)
+				expectResultHolds(t, answered, `{"conversationID":"channel-1","kind":"channel","name":"전사-공지","visibility":"open"}`)
 				expectResultHolds(t, answered, `"totalCount":1`)
 			},
 		},
@@ -553,9 +553,46 @@ func gateCases() map[string]catalogGateCase {
 			input:   `{}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
-				expectResultHolds(t, answered, `{"channelID":"channel-2","name":"open-room","isMember":false}`)
-				expectResultHolds(t, answered, `{"channelID":"channel-1","name":"전사-공지","isMember":true}`)
+				expectResultHolds(t, answered, `{"channelID":"channel-2","name":"open-room","isMember":false,"visibility":"open"}`)
+				expectResultHolds(t, answered, `{"channelID":"channel-1","name":"전사-공지","isMember":true,"visibility":"open"}`)
 				expectResultHolds(t, answered, `"totalCount":2`)
+			},
+		},
+		"channel_get": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{"channelHint":"전사-공지"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"isMember":true,"ownRole":"member"`)
+			},
+		},
+		"message_inbox_list": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{}`,
+			arrives: orderedByTheRequester,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"conversationName":"전사-공지","messageID":"post-1"`)
+			},
+		},
+		"message_emoji_list": {
+			kind:    provesBehaviour,
+			reaches: reachingTheMessengerAsTheRequester(),
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `{"name":"ship-it"}`)
+			},
+		},
+		"conversation_mark": {
+			kind:    provesBehaviour,
+			reaches: reachingTheRelayAsTheRequester(),
+			input:   `{"channelName":"전사-공지"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `{"conversationID":"channel-1","isRead":true}`)
 			},
 		},
 		"channel_add": {
@@ -2082,6 +2119,23 @@ func reachingAMessageAsTheRequester(message string) map[gateBackend]*standingIn 
 	return reaches
 }
 
+func reachingTheMessengerWithNames(chatd *standingIn) map[gateBackend]*standingIn {
+	reaches := reachingTheMessenger(chatd)
+	reaches[admindOverHTTP] = answeringPerCall(answeringTheDirectory)
+	return reaches
+}
+
+func reachingTheRelayAsTheRequester() map[gateBackend]*standingIn {
+	reaches := reachingTheMessengerAsTheRequester()
+	reaches[relayOverHTTP] = answering(`{}`)
+	return reaches
+}
+
+func orderedByTheRequester(arriving capabilities.ToolInvokeRequest) capabilities.ToolInvokeRequest {
+	arriving.Context.OrderedBy = capabilities.OrderedByRequester
+	return arriving
+}
+
 func reachingTheChannelArchiveAsTheRequester() map[gateBackend]*standingIn {
 	reaches := reachingTheMessengerAsTheRequester()
 	reaches[admindOverTheSocket] = answeringPerCall(answeringTheChannelArchive)
@@ -2103,6 +2157,10 @@ func answeringChannelsAsTheRequester(request *http.Request) (int, string) {
 		return http.StatusOK, `{"channelID":"channel-1","candidates":[{"messageID":"post-1","channelID":"channel-1","text":"9월 1일로 옮깁니다","editable":true}]}`
 	case strings.HasSuffix(request.URL.Path, "/requester.channels.open.list"):
 		return http.StatusOK, `{"channels":[{"id":"channel-2","name":"open-room","kind":"group"}]}`
+	case strings.HasSuffix(request.URL.Path, "/requester.inbox.list"):
+		return http.StatusOK, `{"items":[{"reason":"channel","isUnread":true,"message":{"id":"post-1","conversationID":"channel-1","authorExternalID":"` + colleaguePubkeyHex + `","body":"회의실 바뀌었습니다","postedAt":"2026-12-16T09:00:00.000Z","attachments":[]}}],"hasMoreBefore":false}`
+	case strings.HasSuffix(request.URL.Path, "/requester.emoji.list"):
+		return http.StatusOK, `{"emoji":[{"name":"ship-it","url":"https://buzz.example.com/media/ship-it.png"}]}`
 	case strings.HasSuffix(request.URL.Path, "/requester.channel.create"):
 		return http.StatusOK, `{"id":"channel-9","name":"launch","kind":"group","uninvitedExternalIDs":[]}`
 	case strings.HasSuffix(request.URL.Path, "/requester.channel.members.add"):

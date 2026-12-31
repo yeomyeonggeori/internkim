@@ -1,6 +1,7 @@
 package capabilityd
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -9,17 +10,20 @@ import (
 
 type messageQuestion struct {
 	InteractionID    string                  `json:"interactionID"`
+	Kind             string                  `json:"kind"`
 	TargetExternalID string                  `json:"targetExternalID"`
 	Options          []messageQuestionOption `json:"options"`
+	Card             json.RawMessage         `json:"card,omitempty"`
 	Resolution       *struct {
 		Key string `json:"key"`
 	} `json:"resolution"`
 }
 
 type messageQuestionOption struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-	Press struct {
+	Key           string `json:"key"`
+	Label         string `json:"label"`
+	IsRecommended bool   `json:"isRecommended"`
+	Press         struct {
 		Values map[string]any         `json:"values"`
 		Fields []messageQuestionField `json:"fields"`
 	} `json:"press"`
@@ -27,7 +31,7 @@ type messageQuestionOption struct {
 
 type messageQuestionField struct {
 	Name    string   `json:"name"`
-	Choices []string `json:"choices"`
+	Choices []string `json:"choices,omitempty"`
 }
 
 type messageQuestionFieldFilled struct {

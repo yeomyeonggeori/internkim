@@ -18,6 +18,8 @@ type chatdMessageSearchRequest struct {
 	Queries            []string `json:"queries"`
 	Limit              int      `json:"limit,omitempty"`
 	Cursor             string   `json:"cursor,omitempty"`
+	ThreadRootsOnly    bool     `json:"threadRootsOnly,omitempty"`
+	ChangedSince       string   `json:"changedSince,omitempty"`
 }
 
 type chatdMessageSearchCandidate struct {
@@ -31,12 +33,17 @@ type chatdMessageSearchCandidate struct {
 	CreatedAt           int64   `json:"createdAt"`
 	Text                string  `json:"text"`
 	Score               float64 `json:"score"`
+
+	chatdMessageDetails
 }
 
 type chatdMessageSearchResponse struct {
-	ChannelID  string                        `json:"channelID"`
-	Candidates []chatdMessageSearchCandidate `json:"candidates"`
-	NextCursor string                        `json:"nextCursor,omitempty"`
+	ChannelID           string                        `json:"channelID"`
+	AgentPubkeyHex      string                        `json:"agentPubkeyHex,omitempty"`
+	Candidates          []chatdMessageSearchCandidate `json:"candidates"`
+	NextCursor          string                        `json:"nextCursor,omitempty"`
+	ReadAt              string                        `json:"readAt,omitempty"`
+	WithdrawnMessageIDs []string                      `json:"withdrawnMessageIDs,omitempty"`
 }
 
 func (service Service) invokeChatdPlatformMessageSearch(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSearchInput) (capabilities.ToolInvokeResponse, error) {
@@ -54,16 +61,22 @@ func (service Service) invokeChatdPlatformMessageSearch(ctx context.Context, req
 	if isRefused {
 		return refusal, nil
 	}
+	input, failure, hasFailure := service.withSearchedThreadResolved(ctx, request, input)
+	if hasFailure {
+		return platformToolErrorResponse(request.ToolName, failure), nil
+	}
 	searchRequest, scope, failure, hasFailure := chatdMessageSearchRequestFromInput(request.Context, input)
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
+	directory := service.directoryAsked(ctx)
 	response, errorValue := service.readMessages(ctx, request.Context, searchRequest)
 	if errorValue != nil {
 		failure := platformToolStaticFailure("message_search_failed", "platform_search", errorValue.Error())
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	result := canonicalChatdMessageSearchResult(response, input, scope, requesterPubkeyHex)
+	names := service.namesOnceAnswered(directory, response.AgentPubkeyHex, request)
+	result := canonicalChatdMessageSearchResult(response, input, scope, requesterPubkeyHex, names)
 	return platformToolSuccessResponse(request.ToolName, "ok", result)
 }
 
@@ -157,6 +170,9 @@ func chatdMessageSearchRequestFromInput(toolContext capabilities.ToolInvokeConte
 		Queries:            input.Queries,
 		Limit:              input.Limit,
 		Cursor:             strings.TrimSpace(input.Cursor),
+		RootMessageID:      input.Thread.RootMessageID,
+		ThreadRootsOnly:    input.ThreadRootsOnly,
+		ChangedSince:       input.ChangedSince,
 	}
 	scope := normalizedChatdMessageSearchScope(input.Scope, toolContext, input)
 	if len(input.MessageIDs) > 0 {
@@ -193,6 +209,9 @@ func chatdMessageSearchRequestFromInput(toolContext capabilities.ToolInvokeConte
 
 func normalizedChatdMessageSearchScope(scope string, toolContext capabilities.ToolInvokeContext, input platformMessageSearchInput) string {
 	scope = strings.TrimSpace(scope)
+	if input.ThreadMessageID != "" && scope != "directMessage" {
+		return "channel"
+	}
 	if scope != "" {
 		return scope
 	}
@@ -202,14 +221,15 @@ func normalizedChatdMessageSearchScope(scope string, toolContext capabilities.To
 	if input.DeliveryTarget.PersonHint != "" {
 		return "directMessage"
 	}
-	if buzzReplyTargetRoot(toolContext.ReplyTargetID) != "" {
+	if buzzReplyTargetRoot(toolContext.ReplyTargetID) != "" && !input.ThreadRootsOnly {
 		return "currentThread"
 	}
 	return "currentChannel"
 }
 
-func canonicalChatdMessageSearchResult(response chatdMessageSearchResponse, input platformMessageSearchInput, scope string, requesterPlatformUserID string) platformMessageSearchResult {
+func canonicalChatdMessageSearchResult(response chatdMessageSearchResponse, input platformMessageSearchInput, scope string, requesterPlatformUserID string, names messengerNames) platformMessageSearchResult {
 	isReadByID := len(input.MessageIDs) > 0
+	isAnsweredWhole := isReadByID || len(input.Queries) == 0
 	candidates := make([]platformMessageSearchCandidateResult, 0, len(response.Candidates))
 	deletableMessageIDs := []string{}
 	for _, candidate := range response.Candidates {
@@ -222,8 +242,10 @@ func canonicalChatdMessageSearchResult(response chatdMessageSearchResponse, inpu
 			CreatedAt:     candidate.CreatedAt,
 			Editable:      candidate.Editable,
 			Deletable:     candidate.Deletable,
+
+			messageDetailsShown: messageDetailsShownTo(names, candidate.AuthorPubkeyHex, candidate.chatdMessageDetails, isReadByID),
 		}
-		if isReadByID {
+		if isAnsweredWhole {
 			mapped.Text = candidate.Text
 		} else {
 			mapped.Preview = platformMessageSearchPreview(candidate.Text, input.Queries)
@@ -241,6 +263,9 @@ func canonicalChatdMessageSearchResult(response chatdMessageSearchResponse, inpu
 		Candidates: candidates,
 		NextCursor: response.NextCursor,
 		HasMore:    response.NextCursor != "",
+		ReadAt:     response.ReadAt,
+
+		WithdrawnMessageIDs: response.WithdrawnMessageIDs,
 	}
 }
 

@@ -18,6 +18,16 @@ type requesterMessageAttachment struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`
 	SizeBytes   int64  `json:"sizeBytes"`
+	Digest      string `json:"digest"`
+}
+
+func (attachment requesterMessageAttachment) shown() messageAttachmentShown {
+	return messageAttachmentShown{
+		FileName:    attachment.Filename,
+		ContentType: attachment.ContentType,
+		SizeBytes:   attachment.SizeBytes,
+		Digest:      attachment.Digest,
+	}
 }
 
 func (service Service) messageTheRequesterReads(ctx context.Context, requesterPubkeyHex string, messageID string) (requesterMessage, platformToolFailure, bool) {

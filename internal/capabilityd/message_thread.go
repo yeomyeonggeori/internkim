@@ -32,10 +32,32 @@ func (service Service) withThreadResolved(ctx context.Context, request capabilit
 	if hasFailure {
 		return input, failure, true
 	}
-	input.Thread = messageThread{
+	input.Thread = threadHolding(message)
+	return input, platformToolFailure{}, false
+}
+
+func threadHolding(message chatdMessageSearchCandidate) messageThread {
+	return messageThread{
 		ChannelID:     strings.TrimSpace(message.ChannelID),
 		RootMessageID: firstNonEmpty(strings.TrimSpace(message.RootMessageID), strings.TrimSpace(message.MessageID)),
 	}
+}
+
+func (service Service) withSearchedThreadResolved(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSearchInput) (platformMessageSearchInput, platformToolFailure, bool) {
+	if input.ThreadMessageID == "" {
+		return input, platformToolFailure{}, false
+	}
+	message, failure, hasFailure := service.messageNamed(ctx, request.Context, input.ThreadMessageID)
+	if hasFailure {
+		return input, failure, true
+	}
+	thread := threadHolding(message)
+	if named := input.DeliveryTarget.ChannelID; named != "" && !thread.isIn(named) {
+		return input, platformToolStaticFailure("thread_elsewhere", "platform_route",
+			"message "+input.ThreadMessageID+" is not in the conversation this names; give threadMessageID without a conversation"), true
+	}
+	input.Thread = thread
+	input.DeliveryTarget.ChannelID = thread.ChannelID
 	return input, platformToolFailure{}, false
 }
 
