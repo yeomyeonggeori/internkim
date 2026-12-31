@@ -1,6 +1,7 @@
 import { reasonOf } from './failure';
 
 export const channelOwnerAddCapability = 'person.channel.owner.add';
+export const seatedOwnersPath = '/seated-owners';
 
 export type SeatedOwner = { conversationID: string; externalID: string };
 
@@ -15,10 +16,24 @@ export function seatedOwnerOf(
 ): SeatedOwner | null {
 	if (answered.status >= 300) return null;
 	if (!isNewToChannel(answered.body)) return null;
-	const conversationID = typeof body.conversationID === 'string' ? body.conversationID : '';
-	const externalID = typeof body.externalID === 'string' ? body.externalID : '';
+	return seatedOwnerNamedIn(body);
+}
+
+function seatedOwnerNamedIn(offered: unknown): SeatedOwner | null {
+	const named = offered as { conversationID?: unknown; externalID?: unknown } | null;
+	const conversationID = typeof named?.conversationID === 'string' ? named.conversationID : '';
+	const externalID = typeof named?.externalID === 'string' ? named.externalID : '';
 	if (!conversationID || !externalID) return null;
 	return { conversationID, externalID };
+}
+
+export function seatedOwnerDoor(mute: (seated: SeatedOwner) => Promise<void>): (offered: unknown) => Promise<Response> {
+	return async (offered) => {
+		const seated = seatedOwnerNamedIn(offered);
+		if (!seated) return new Response('a seated owner is named by conversationID and externalID', { status: 400 });
+		await mute(seated);
+		return Response.json({});
+	};
 }
 
 export function seatedOwnerMuter(muting: SeatedOwnerMuting): (seated: SeatedOwner) => Promise<void> {

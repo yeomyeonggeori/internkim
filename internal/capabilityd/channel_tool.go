@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -73,6 +74,9 @@ func (service Service) invokeChannelTool(ctx context.Context, request capabiliti
 	if request.ToolName == channelAddToolName {
 		return service.addChannel(ctx, request, requesterPubkeyHex, input)
 	}
+	if request.ToolName == channelDeleteToolName {
+		return service.deleteChannel(ctx, request, requesterPubkeyHex, input.ChannelHint)
+	}
 	channel, response, isRefused := service.requesterChannel(ctx, request, requesterPubkeyHex, input.ChannelHint)
 	if isRefused {
 		return response, nil
@@ -128,7 +132,9 @@ func (service Service) changeChannel(ctx context.Context, request capabilities.T
 		return platformToolSuccessResponse(request.ToolName, status, result)
 	case channelUpdateToolName:
 		return service.updateChannel(ctx, request, requesterPubkeyHex, capability, result, fields, input)
-	case channelMemberDeleteToolName, channelOwnerAddToolName, channelOwnerUpdateToolName:
+	case channelOwnerAddToolName:
+		return service.addChannelOwner(ctx, request, requesterPubkeyHex, channel, input.PersonHint)
+	case channelMemberDeleteToolName, channelOwnerUpdateToolName:
 		member, response, isRefused := service.messengerPersonNamed(ctx, request, input.PersonHint)
 		if isRefused {
 			return response, nil
@@ -168,14 +174,10 @@ func channelCapabilityFor(toolName string) (string, string) {
 		return "requester.channel.leave", "left"
 	case channelUpdateToolName:
 		return "requester.channel.change", "updated"
-	case channelDeleteToolName:
-		return "requester.channel.delete", "deleted"
 	case channelMemberAddToolName:
 		return "requester.channel.members.add", "updated"
 	case channelMemberDeleteToolName:
 		return "requester.channel.member.remove", "updated"
-	case channelOwnerAddToolName:
-		return "requester.channel.owner.add", "updated"
 	default:
 		return "requester.channel.owner.set", "updated"
 	}
@@ -270,7 +272,12 @@ func (service Service) askChatdAsTheRequester(ctx context.Context, capability st
 }
 
 func channelChangeRefusedResponse(toolName string, errorValue error) capabilities.ToolInvokeResponse {
-	return platformToolErrorResponse(toolName, platformToolFailureForError("channel_change", "channel_change_refused", errorValue))
+	errorCode := "channel_change_refused"
+	var refusal chatdRefusal
+	if errors.As(errorValue, &refusal) && refusal.Reason != "" {
+		errorCode = strings.ReplaceAll(refusal.Reason, "-", "_")
+	}
+	return platformToolErrorResponse(toolName, platformToolFailureForError("channel_change", errorCode, errorValue))
 }
 
 func memberPubkeys(members []messengerPerson) []string {
@@ -319,6 +326,9 @@ func (service Service) resolveChannelChangeTarget(ctx context.Context, request c
 	requesterPubkeyHex, errorValue := service.directoryBuzzKey(ctx, request.Context.RequesterEmail)
 	if errorValue != nil {
 		return capabilityToolWithoutTargetResponse(request.ToolName), nil
+	}
+	if request.ToolName == channelDeleteToolName {
+		return service.resolveChannelDeletionTarget(ctx, request, requesterPubkeyHex, input.ChannelHint), nil
 	}
 	channel, response, isRefused := service.requesterChannel(ctx, request, requesterPubkeyHex, input.ChannelHint)
 	if isRefused {

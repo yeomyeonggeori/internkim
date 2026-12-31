@@ -26,9 +26,10 @@ func channelToolCall(toolName string, input string) capabilities.ToolInvokeReque
 func channelService(t *testing.T, chatd *standingIn) Service {
 	t.Helper()
 	return serviceReaching(t, map[gateBackend]*standingIn{
-		chatdOverHTTP:    chatd,
-		blueclawOverHTTP: answering(memberPolicyFor("person-1", "member@example.com")),
-		admindOverHTTP:   answeringPerCall(answeringTheDirectory),
+		chatdOverHTTP:       chatd,
+		blueclawOverHTTP:    answering(memberPolicyFor("person-1", "member@example.com")),
+		admindOverHTTP:      answeringPerCall(answeringTheDirectory),
+		admindOverTheSocket: answeringPerCall(answeringTheChannelArchive),
 	})
 }
 
@@ -99,7 +100,7 @@ func TestAChannelChangeChatdRefusesIsAFailureCarryingItsReason(t *testing.T) {
 	answered, _ := channelService(t, chatd).invokeChannelTool(context.Background(),
 		channelToolCall(channelDeleteToolName, `{"channelHint":"전사-공지"}`))
 
-	if !answered.IsError || !strings.Contains(answered.Message, "only an owner") {
+	if answered.ErrorCode != "not_owner" || !strings.Contains(answered.Message, "only an owner") {
 		t.Fatalf("expected chatd's refusal to reach the caller, got %+v", answered)
 	}
 }
