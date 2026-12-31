@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { exampleCompanySlug, member1Email } from '../support/central-test-utils';
 import { signInToTheCentralPlane } from '../support/central-plane-sign-in';
 import { answerCommandWith, insideTheIPhoneApp, invocationsOf, refuseCommandWith, tellTheFollowerOf } from '../support/iphone-app';
@@ -66,12 +66,23 @@ async function withTheBoxCodePlugin(page: Page, takesHandedCodes = true) {
 	await page.addInitScript((takes) => Object.defineProperty(window, '__INTERNKIM_BOX_CODE__', { value: { takesHandedCodes: takes } }), takesHandedCodes);
 }
 
+function connectButtonWithABoxWaiting(page: Page): Locator {
+	return page.getByRole('button', { name: /김미니 연결\s*\(1\)/ });
+}
+
+async function findTheWaitingBox(page: Page): Promise<Locator> {
+	await connectButtonWithABoxWaiting(page).click({ timeout: 20_000 });
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: '김미니 찾기' }).click();
+	return dialog.getByRole('button', { name: '연결하기' });
+}
+
 test('one press in the app connects the box with the code the app read itself', async ({ page }) => {
 	await withTheBoxCodePlugin(page);
 	await answerCommandWith(page, 'plugin:box-code|read', 'ABCD-EFGH');
 	const asked = await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await page.getByRole('button', { name: '연결하기' }).click({ timeout: 20_000 });
+	await (await findTheWaitingBox(page)).click();
 
 	await expect(page.getByRole('button', { name: '연결 해제' })).toBeVisible();
 	expect(await invocationsOf(page, 'plugin:box-code|read')).toEqual([{ addresses: pairingPageAddresses, publicKey }]);
@@ -83,8 +94,8 @@ test('the app shows the way to the code only after it could not read it', async 
 	await withTheBoxCodePlugin(page);
 	const asked = await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	const connect = page.getByRole('button', { name: '연결하기' });
-	await expect(connect).toBeVisible({ timeout: 20_000 });
+	const connect = await findTheWaitingBox(page);
+	await expect(connect).toBeVisible();
 	await expect(page.getByLabel('연결 코드')).toHaveCount(0);
 	await refuseCommandWith(page, 'plugin:box-code|read', { reason: 'tooOldToAnswer' });
 	await connect.click();
@@ -100,8 +111,8 @@ test('an app no page can hand a code to asks for the code to be typed', async ({
 	await withTheBoxCodePlugin(page, false);
 	await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	const connect = page.getByRole('button', { name: '연결하기' });
-	await expect(connect).toBeVisible({ timeout: 20_000 });
+	const connect = await findTheWaitingBox(page);
+	await expect(connect).toBeVisible();
 	await refuseCommandWith(page, 'plugin:box-code|read', { reason: 'tooOldToAnswer' });
 	await connect.click();
 
@@ -114,7 +125,7 @@ test('a browser opens the code page and connects when the code comes back', asyn
 	const asked = await withABoxWaiting(page);
 	await context.route('http://192.168.0.7:18088/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>code</p>' }));
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await page.getByRole('button', { name: '연결하기' }).click({ timeout: 20_000 });
+	await (await findTheWaitingBox(page)).click();
 	const opened = context.waitForEvent('page');
 	await page.getByRole('link', { name: '코드 보기' }).click();
 	expect((await opened).url()).toBe(`http://192.168.0.7:18088/?to=web&company=${exampleCompanySlug}`);
@@ -129,10 +140,10 @@ test('a browser opens the code page and connects when the code comes back', asyn
 test('a link nobody asked for connects nothing', async ({ page }) => {
 	const asked = await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
+	await expect(connectButtonWithABoxWaiting(page)).toBeVisible({ timeout: 20_000 });
 	await page.goto('about:blank');
 	await page.goto(`${setupPath}/#box=${publicKey}&code=ABCD-EFGH`);
-	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
+	await expect(connectButtonWithABoxWaiting(page)).toBeVisible({ timeout: 20_000 });
 	await expect.poll(() => page.url()).not.toContain('ABCD');
 	await expect(page.getByRole('alert').filter({ hasText: '전달된 코드를 쓰지 못했습니다.' })).toBeVisible();
 	expect(asked.verified).toEqual([]);
@@ -194,7 +205,8 @@ test('a cancelled connection goes on in another tab with the code that was alrea
 	for (const tab of [await page.context().newPage(), await page.context().newPage()]) {
 		await tab.goto(`${setupPath}/#box=${secondKey}&code=ABCD-EFGH`);
 		await expect(tab.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeVisible({ timeout: 30_000 });
-		await tab.getByRole('button', { name: '취소' }).click();
+		await tab.getByRole('dialog').getByRole('button', { name: '취소' }).first().click();
+		await expect(tab.getByText('이 김미니를 샘플 회사에 연결할까요?')).toBeHidden();
 	}
 	expect(asked.verified).toEqual([{ publicKey: secondKey, pairingCode: 'ABCD-EFGH' }]);
 });
@@ -204,13 +216,13 @@ test('a code handed to the app connects on setup and is left alone elsewhere', a
 	await answerCommandWith(page, 'plugin:box-code|take_handed_code', { publicKey, code: 'ABCD-EFGH' });
 	const asked = await withABoxWaiting(page);
 	await signInToTheCentralPlane(page, setupPath, member1Email);
-	await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible({ timeout: 20_000 });
+	await expect(connectButtonWithABoxWaiting(page)).toBeVisible({ timeout: 20_000 });
 	await askForTheCodeOf(page, publicKey);
 	await expect.poll(async () => (await invocationsOf(page, 'plugin:box-code|follow_handed_code')).length).toBe(1);
 
 	await page.locator('a[href*="/settings/"]:not([href*="setup"])').first().click();
 	await expect.poll(() => page.url()).not.toContain('setup');
-	await expect(page.getByRole('button', { name: '연결하기' })).toHaveCount(0);
+	await expect(connectButtonWithABoxWaiting(page)).toHaveCount(0);
 	await tellTheFollowerOf(page, 'plugin:box-code|follow_handed_code', 'onHanded');
 	expect(await invocationsOf(page, 'plugin:box-code|take_handed_code')).toEqual([]);
 
