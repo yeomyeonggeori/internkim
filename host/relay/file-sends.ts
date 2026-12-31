@@ -7,6 +7,8 @@ export const filenameHeader = 'X-Internkim-Filename';
 
 export const lentSourcesPath = '/files/lent/';
 
+export const messengerAttachmentPath = '/files/attachment';
+
 const refusalKindByStatus: Record<number, string | undefined> = {
 	403: 'not_allowed',
 	404: 'not_found',
@@ -34,10 +36,6 @@ export const sendings: Record<string, Sending> = {
 	'/files/messenger': async (dependencies, { requester, path, sentAs }) => {
 		const actor = sentAs === sentAsTheRequester ? await requesterCredentialOf(dependencies, requester) : undefined;
 		return Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path, { actor, staysUploaded: true }) });
-	},
-	'/files/attachment': async (dependencies, { requester, path, contentType }) => {
-		const actor = await requesterCredentialOf(dependencies, requester);
-		return Response.json({ file: await openMessengerAttachment(dependencies, actor, path, contentType) });
 	}
 };
 
@@ -66,11 +64,24 @@ export async function serveFileSending(dependencies: FileTransferDependencies, p
 	if (!asked) {
 		return Response.json({ error: `a file to send names who sends it and its path, and sentAs is absent or "${sentAsTheRequester}"` }, { status: 400 });
 	}
+	return answeredOrRefused(asked.path, () => sending(dependencies, asked));
+}
+
+export async function serveMessengerAttachment(dependencies: FileTransferDependencies, offered: unknown): Promise<Response> {
+	const asked = askedOf(offered);
+	if (!asked) return Response.json({ error: 'an attachment to open names who asked and its address in the messenger' }, { status: 400 });
+	return answeredOrRefused(asked.path, async () => {
+		const actor = await requesterCredentialOf(dependencies, asked.requester);
+		return Response.json({ file: await openMessengerAttachment(dependencies, actor, asked.path, asked.contentType) });
+	});
+}
+
+async function answeredOrRefused(path: string, answer: () => Promise<Response>): Promise<Response> {
 	try {
-		return await sending(dependencies, asked);
+		return await answer();
 	} catch (failure) {
 		if (!(failure instanceof TransferFailed)) throw failure;
-		return Response.json({ error: failure.message, kind: refusalKindOf(failure.status, asked.path), file: asked.path }, { status: failure.status });
+		return Response.json({ error: failure.message, kind: refusalKindOf(failure.status, path), file: path }, { status: failure.status });
 	}
 }
 
