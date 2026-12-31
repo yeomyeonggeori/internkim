@@ -32,27 +32,32 @@ describe('a call carried to a company', () => {
 			'company one',
 			'person.api.request',
 			{ path: '/tools' },
-			(url, options) => {
-				seen = { url, headers: options.headers, body: JSON.parse(options.body) };
-				return Promise.resolve({
-					status: 200,
-					json: async () => ({ requestID: 'r1', status: 201, body: { made: true } })
-				});
+			{
+				timeoutSecond: 315,
+				transport: (url, options) => {
+					seen = { url, headers: options.headers, body: JSON.parse(options.body) };
+					return Promise.resolve({
+						status: 200,
+						json: async () => ({ requestID: 'r1', status: 201, body: { made: true } })
+					});
+				}
 			}
 		);
 
 		expect(answer).toEqual({ status: 201, body: { made: true } });
 		expect(seen?.url).toBe('https://gateway.example/company/company%20one/call');
 		expect(seen?.headers.Authorization).toBe('Bearer the-token');
-		expect(seen?.body).toMatchObject({ capability: 'person.api.request', body: { path: '/tools' } });
+		expect(seen?.body).toMatchObject({ capability: 'person.api.request', body: { path: '/tools' }, timeoutSecond: 315 });
 	});
 
 	test('is refused before it leaves when no gateway is configured', async () => {
 		let asked = false;
 		const refusal = await refusalOf(
-			callCompany({ GATEWAY_URL: '', GATEWAY_ADMIN_TOKEN: '' }, 'c1', 'person.api.request', {}, () => {
-				asked = true;
-				return Promise.resolve({ status: 200, json: async () => null });
+			callCompany({ GATEWAY_URL: '', GATEWAY_ADMIN_TOKEN: '' }, 'c1', 'person.api.request', {}, {
+				transport: () => {
+					asked = true;
+					return Promise.resolve({ status: 200, json: async () => null });
+				}
 			})
 		);
 		expect(refusal.status).toBe(503);
@@ -61,9 +66,9 @@ describe('a call carried to a company', () => {
 
 	test('turns an answer carrying no usable status into a bad gateway', async () => {
 		const refusal = await refusalOf(
-			callCompany(environment, 'c1', 'person.api.request', {}, () =>
-				Promise.resolve({ status: 500, json: async () => ({ error: 'the durable object fell over' }) })
-			)
+			callCompany(environment, 'c1', 'person.api.request', {}, {
+				transport: () => Promise.resolve({ status: 500, json: async () => ({ error: 'the durable object fell over' }) })
+			})
 		);
 		expect(refusal.status).toBe(502);
 		expect(refusal.message).toContain('500');

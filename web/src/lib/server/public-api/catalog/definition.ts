@@ -24,6 +24,8 @@ export enum ResourceMutationEffect {
   Archived = 'archived',
 }
 
+export const defaultToolTimeoutSecond = 300;
+
 export type ApprovalOverride = {
   required: boolean;
   because: string;
@@ -166,7 +168,7 @@ export function buildCapabilityDescriptor(
     version: definition.version,
     privacyClass: definition.privacyClass,
     estimatedLatency: definition.estimatedLatency,
-    timeoutSecond: definition.timeoutSecond,
+    timeoutSecond: definition.timeoutSecond ?? defaultToolTimeoutSecond,
     requiresUserPresence: definition.requiresUserPresence ?? false,
     worksOffline: definition.worksOffline ?? false,
     recallSource: definition.recallSource,

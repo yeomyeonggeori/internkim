@@ -109,7 +109,7 @@ async function messageThemOnTheirMessenger(
 			member.companyID,
 			tellCapability,
 			{ recipientEmail: member.email, message: messageOf(telling) },
-			transport
+			{ transport }
 		);
 		if (answer.status >= 300) return failed(messageChannel, `the company answered ${answer.status}`);
 		return { done: true, failure: '' };

@@ -481,6 +481,17 @@ describe('CompanyCalls.callCompany', () => {
 		expect(await answered).toEqual({ requestID: 'r1', status: 504, body: { error: 'call_timed_out' } });
 	});
 
+	test('waits past its own bound for a call whose tool may take longer', async () => {
+		jest.useFakeTimers();
+		const { calls, serverSocket } = await connectedCompany();
+		const answered = calls.callCompany(companyID, { requestID: 'r1', capability: 'person.api.request', timeoutSecond: 315 });
+		await flushMicrotasks();
+
+		jest.advanceTimersByTime(oneShotCallBoundMilliseconds + 1);
+		serverSocket.receive(answerFor('r1', 200, { sent: true }));
+		expect(await answered).toEqual({ requestID: 'r1', status: 200, body: { sent: true } });
+	});
+
 	test('refuses a call beyond the calls one company may keep waiting', async () => {
 		const { calls, serverSocket } = await connectedCompany();
 		const waiting: Promise<OneShotAnswer>[] = [];

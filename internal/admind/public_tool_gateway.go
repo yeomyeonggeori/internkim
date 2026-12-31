@@ -245,6 +245,7 @@ func (service *Service) invokePublicTool(responseWriter http.ResponseWriter, req
 	toolRequest.Actor = actor.Actor
 	toolRequest.Context = publicToolInvokeContext(actor.Actor)
 	toolRequest.PrivacyClass = descriptor.PrivacyClass
+	toolRequest.TimeoutSecond = descriptor.TimeoutSecond
 	toolRequest.RequiresUserPresence = descriptor.RequiresUserPresence
 	toolRequest.Context.DirectCallID = service.directCalls.open(capabilities.OrderedByRequester, actor.Actor.PersonID, toolName, toolRequest.Input)
 	defer service.directCalls.close(toolRequest.Context.DirectCallID)
