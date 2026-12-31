@@ -20,7 +20,7 @@ const event: CalendarEvent = {
 	isAllDay: false, color: '', createdByEmail: '', createdByName: '', updatedAt: ''
 };
 const holidays: CalendarHolidayLoadResult = {
-	holidays: [{ id: 'holiday', title: 'Holiday', date: '2026-07-17', source: 'holiday_api', readOnly: true, color: '' }],
+	holidays: [{ id: 'holiday', title: 'Holiday', date: '2026-07-17', source: 'national', readOnly: true, color: '' }],
 	degraded: false
 };
 

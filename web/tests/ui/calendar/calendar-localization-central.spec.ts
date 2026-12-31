@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { signInToCalendar } from './calendar-central-test-utils';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('calendar localization', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test('updates calendar labels without remounting when language changes', async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-08T12:00:00'));
-		await page.route('**/api/calendar/holidays?**', async (route) => {
-			await route.fulfill({ json: { holidays: [], degraded: false } });
-		});
+		await answerDaysOff(page);
 		await page.route('**/api/v1/tools/calendar_subscription_get/invoke', async (route) => {
 			await route.fulfill({ json: { tool: 'calendar_subscription_get', result: { registered: true } } });
 		});

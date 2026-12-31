@@ -34,8 +34,6 @@ import {
 import { workCompliance } from '$lib/attendance/work-compliance';
 import { companyTimeInstant } from '$lib/attendance/supabase-work-status-range';
 import { attendanceHolidayDates } from '$lib/attendance/attendance-holidays';
-import { companyHolidayDatesBetween } from '$lib/attendance/company-holiday-dates';
-import { supabaseCompanyHolidays } from '$lib/attendance/supabase-company-holidays';
 import type { AttendanceSummaryRecords } from './attendance-summary-records';
 import type {
 	AttendanceEmployeeWorkStatus,
@@ -117,7 +115,7 @@ export async function supabaseWorkStatusInputs(
 			const [attendance, leave, holidays] = await Promise.all([
 				isCovered ? summaryRecords.attendance : scopedPerson ? everyAttendanceOf({personHints:[scopedPerson.personID], from:shiftedDay(firstDay, -1), to:lastDay}) : attendanceBetween(shiftedDay(firstDay, -1), lastDay),
 				isCovered ? summaryRecords.leave : scopedPerson ? leaveOf({personHints:[scopedPerson.personID], status:'approved', from:firstDay, to:lastDay}) : approvedLeaveBetween(firstDay, lastDay),
-				workStatusHolidays(coveredDays)
+				attendanceHolidayDates(firstDay, lastDay)
 			]);
 			return { coveredDays, attendance, leave, holidays };
 		})()
@@ -225,15 +223,6 @@ function requiredPolicy(
 ): SupabaseWorkPolicy {
 	if (!policy) throw new Error(`work policy is missing for member ${memberID}`);
 	return policy;
-}
-
-async function workStatusHolidays(days: string[]): Promise<ReadonlySet<string>> {
-	if (days.length === 0) return new Set<string>();
-	const range = { from: days[0], to: shiftedDay(days[days.length - 1], 1) };
-	return attendanceHolidayDates(
-		range,
-		supabaseCompanyHolidays().then((holidays) => companyHolidayDatesBetween(holidays, range.from, range.to))
-	);
 }
 
 export function calculateSupabaseEmployeeWorkStatus(

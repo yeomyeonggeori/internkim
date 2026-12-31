@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calendarEmbedPath, cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
 import { waitForHydration } from '../support/hydration';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('embedded calendar day-view mini calendar', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-10T12:00:00'));
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('shows an event dot on the day-view mini calendar for a day with an event', async ({ page }) => {
@@ -62,12 +63,6 @@ test.describe('embedded calendar day-view mini calendar', () => {
 	});
 
 });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function routeEventDeleteInvoke(page: Page): Promise<string[]> {
 	const deleted: string[] = [];

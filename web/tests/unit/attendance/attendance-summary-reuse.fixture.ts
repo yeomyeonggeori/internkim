@@ -41,7 +41,6 @@ mock.module('../../../src/lib/public-api-call', () => ({
 			timeZone: 'Asia/Seoul', workMode: 'flexible', policy: null,
 			people: [{ personID: 'member-one', workHours: null, minimumDailyMinutes: 480 }]
 		};
-		if (name === 'company_holiday_list') return { count: 0, holidays: [] };
 		throw new Error(`Unexpected tool ${name}`);
 	}
 }));
@@ -64,7 +63,7 @@ describe('attendance summary record reuse', () => {
 		const result = await supabaseWorkStatusInputs([
 			{ period: 'day', anchor: '2026-08-20' }, { period: 'month', anchor: '2026-08-20' }
 		], snapshot);
-		expect(asked.map((call) => call.name)).toEqual(['attendance_work_policy_get', 'company_holiday_list']);
+		expect(asked.map((call) => call.name)).toEqual(['attendance_work_policy_get']);
 		expect(result.attendance[0].id).toBe('clock-one');
 		expect(result.me?.id).toBe('member-one');
 		expect(result.coveredDays[0]).toBe('2026-08-01');

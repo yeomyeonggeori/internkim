@@ -6,14 +6,8 @@
  },
  "allowed": {
   "auth": {
-   "src/lib/attendance/attendance-holidays.ts": {
-    "auth.getSession": 1
-   },
    "src/lib/cached-read.svelte.ts": {
     "auth.onAuthStateChange": 1
-   },
-   "src/lib/calendar/supabase-calendar-holidays.ts": {
-    "auth.getSession": 1
    },
    "src/lib/central-buzz-identity.ts": {
     "auth.onAuthStateChange": 1

@@ -2,18 +2,18 @@ import { expect, test } from '@playwright/test';
 import { calendarEmbedPath, cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
 import {
 	cancelMonthRangeDrag,
-	routeCalendarHolidays,
 	routeEventUpdate,
 	scrollMonthViewBy,
 	startDragBetweenCells
 } from './calendar-draft-popover-test-utils';
 import { waitForHydration } from '../support/hydration';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('calendar draft popover anchors', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.clock.setFixedTime(new Date('2026-06-08T12:00:00'));
 		await signInToCalendar(page);
 	});

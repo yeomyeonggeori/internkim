@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calendarEmbedPath, signInToCalendar } from './calendar-central-test-utils';
 import { waitForHydration } from '../support/hydration';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('embedded calendar month long-press and drag creation', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-10T12:00:00'));
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('creates a draft event on double click of an empty month day cell', async ({ page }) => {
@@ -44,12 +45,6 @@ test.describe('embedded calendar month long-press and drag creation', () => {
 		await expect(popover).toHaveCount(0);
 	});
 });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function openDesktopMonthView(page: Page): Promise<void> {
 	await page.setViewportSize({ width: 1280, height: 900 });

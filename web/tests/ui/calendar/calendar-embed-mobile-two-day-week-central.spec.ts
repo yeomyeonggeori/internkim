@@ -1,13 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { calendarEmbedPath, signInToCalendar } from './calendar-central-test-utils';
 import { waitForHydration } from '../support/hydration';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('embedded calendar week view at a narrow mobile viewport', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test.beforeEach(async ({ page }) => {
 		await page.clock.setFixedTime(new Date('2026-06-08T12:00:00'));
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 	});
 
 	test('renders the week view without horizontal overflow at a narrow mobile viewport', async ({ page }) => {
@@ -46,12 +47,6 @@ test.describe('embedded calendar week view at a narrow mobile viewport', () => {
 		expect(createdEvents[0]?.participantPersonHints).toEqual(['mobile-participant']);
 	});
 });
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
 
 async function routeParticipantsInvoke(page: Page): Promise<void> {
 	await page.route('**/api/v1/tools/person_list/invoke', async (route) => {

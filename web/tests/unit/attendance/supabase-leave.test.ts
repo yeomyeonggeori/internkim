@@ -1,28 +1,24 @@
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 
 const publicAPICall = { ...(await import('../../../src/lib/public-api-call')) };
-const attendanceHolidays = { ...(await import('../../../src/lib/attendance/attendance-holidays')) };
 const nationalHoliday = '2026-08-04';
 
 mock.module('../../../src/lib/public-api-call', () => ({
 	...publicAPICall,
 	invokeTool: async (name: string) => {
 		if (name === 'attendance_work_policy_get') return { timeZone: 'Asia/Seoul', workMode: 'flexible', policy: null, people: [] };
-		if (name === 'company_holiday_list') return { count: 0, year: null, holidays: [] };
+		if (name === 'company_holiday_list') return {
+			count: 0, year: null, holidays: [], country: 'KR', missesNationalHolidays: false,
+			daysOff: [{ date: nationalHoliday, name: '임시공휴일', source: 'national' }]
+		};
 		throw new Error(`no answer for ${name}`);
 	}
-}));
-mock.module('../../../src/lib/attendance/attendance-holidays', () => ({
-	...attendanceHolidays,
-	attendanceHolidayDates: async (range: { from: string; to: string }, companyHolidayDates: string[]) =>
-		new Set([nationalHoliday, ...companyHolidayDates].filter((date) => date >= range.from && date < range.to))
 }));
 
 const { supabaseLeavePreview } = await import('../../../src/lib/attendance/supabase-leave');
 
 afterAll(() => {
 	mock.module('../../../src/lib/public-api-call', () => publicAPICall);
-	mock.module('../../../src/lib/attendance/attendance-holidays', () => attendanceHolidays);
 });
 
 describe('supabaseLeavePreview', () => {

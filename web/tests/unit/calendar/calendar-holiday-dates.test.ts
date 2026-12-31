@@ -7,8 +7,7 @@ const holiday = dayTaskEventFromCalendarHoliday({
 	id: 'holiday-liberation-day',
 	title: '대체공휴일',
 	date: '2026-08-17',
-	source: 'holiday_api',
-	countryCode: 'KR',
+	source: 'national',
 	readOnly: true,
 	color: '#dc2626'
 });

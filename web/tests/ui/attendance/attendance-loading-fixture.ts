@@ -94,7 +94,7 @@ export class AttendanceLoadingFixture {
 		else if (tool === 'person_picture_list') answer = { count: 0, pictures: [] };
 		else if (tool === 'company_settings_get') answer = { name: '샘플컴퍼니', locale: 'ko', timeZone: 'Asia/Seoul', currencyCode: 'KRW', workLocations, leaveDays: 15, teamViewVisibleToAll: true, profileImageURL: null };
 		else if (tool === 'event_list') { gate = this.calendar; answer = { count: 1, events: [{ eventID: 'sample-event', title: this.calendarTitle, note: '', location: '', startsAt: '2026-10-06T01:00:00.000Z', endsAt: '2026-10-06T02:00:00.000Z', isWholeDay: false, participants: [], updatedAt: loadingFixtureTime, source: 'event', readOnly: false }] }; }
-		else if (tool === 'company_holiday_list') answer = { count: 0, holidays: [] };
+		else if (tool === 'company_holiday_list') answer = { count: 0, year: null, holidays: [], country: 'KR', daysOff: [], missesNationalHolidays: false };
 		else { await route.fulfill({ status: 503, json: { error: `No UI fixture for ${tool}` } }); return; }
 		await gate?.wait();
 		if (gate?.fail) { await route.fulfill({ status: 503, json: { error: '샘플 응답을 불러오지 못했습니다' } }); return; }
@@ -119,7 +119,6 @@ export class AttendanceLoadingFixture {
 		await page.route('**/api/member/me', route => route.fulfill({ json: { member: { memberID } } }));
 		await page.route('**/agent/api/**', route => route.fulfill({ json: {} }));
 		await page.route('**/admin/api/locale', route => route.fulfill({ json: { locale: 'ko' } }));
-		await page.route('**/api/calendar/holidays?**', route => route.fulfill({ json: { holidays: [], degraded: false } }));
 		await page.route('**/api/v1/tools/*/invoke', route => this.answer(route));
 		await answerThatTheMemberConsented(page);
 	}

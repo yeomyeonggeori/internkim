@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { calendarEmbedPath, cleanupCalendarEvents, seedCalendarEvents, signInToCalendar } from './calendar-central-test-utils';
-import { routeCalendarHolidays, routeEventDelete } from './calendar-draft-popover-test-utils';
+import { routeEventDelete } from './calendar-draft-popover-test-utils';
 import { waitForHydration } from '../support/hydration';
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('calendar draft popover edit mode', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test('opens existing events in edit mode and deletes them from the popover', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		const deletedPayloads = await routeEventDelete(page);
 		await page.clock.setFixedTime(new Date('2026-06-08T12:00:00'));
 		const [eventID] = await seedCalendarEvents([

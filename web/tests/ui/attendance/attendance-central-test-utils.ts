@@ -1,3 +1,4 @@
+import type { DaysOff } from '../../../src/lib/company/days-off-contract';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { workingDateForDate } from '../../../src/lib/attendance/work-calendar-derivation';
 import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '../../../src/lib/attendance/work-policy-defaults';
@@ -66,18 +67,20 @@ const seededWorkPolicy = { ...defaultWorkPolicy(), effectiveDate: initialWorkPol
 export async function firstWorkingDayFrom(request: APIRequestContext, firstCandidate: string): Promise<string> {
 	const candidateCount = 14;
 	const candidates = Array.from({ length: candidateCount }, (_, offset) => seoulDateAfter(firstCandidate, offset));
-	const holidays = new Set(await nationalHolidayDates(request, firstCandidate, seoulDateAfter(firstCandidate, candidateCount)));
+	const holidays = await holidayDatesBetween(request, firstCandidate, candidates[candidateCount - 1]);
 	const workingDay = candidates.find((day) => workingDateForDate(seededWorkPolicy, day, holidays));
 	if (!workingDay) throw new Error(`no working day in the ${candidateCount} days from ${firstCandidate}`);
 	return workingDay;
 }
 
-async function nationalHolidayDates(request: APIRequestContext, from: string, to: string): Promise<string[]> {
-	const response = await request.get(`/api/attendance/national-holidays?from=${from}&to=${to}`, {
-		headers: { Authorization: `Bearer ${await memberAccessToken(request)}` }
+async function holidayDatesBetween(request: APIRequestContext, from: string, to: string): Promise<Set<string>> {
+	const response = await request.post('/api/v1/tools/company_holiday_list/invoke', {
+		headers: { Authorization: `Bearer ${await memberAccessToken(request)}` },
+		data: { input: { from, to } }
 	});
-	if (!response.ok()) throw new Error(`the national holiday route answered ${response.status()}: ${await response.text()}`);
-	return ((await response.json()) as { dates: string[] }).dates;
+	if (!response.ok()) throw new Error(`company_holiday_list answered ${response.status()}: ${await response.text()}`);
+	const answered: { result: DaysOff } = await response.json();
+	return new Set(answered.result.daysOff.map((day) => day.date));
 }
 
 async function memberAccessToken(request: APIRequestContext): Promise<string> {

@@ -7,18 +7,13 @@ import {
 } from './calendar-central-test-utils';
 import { cleanupLeave, member1ID, member2ID, seedLeave } from '../support/central-test-utils';
 import { waitForHydration } from '../support/hydration';
-
-async function routeCalendarHolidays(page: Page): Promise<void> {
-	await page.route('**/api/calendar/holidays?**', async (route) => {
-		await route.fulfill({ json: { holidays: [], degraded: false } });
-	});
-}
+import { answerDaysOff } from '../support/days-off';
 
 test.describe('calendar route shell', () => {
 	test.use({ locale: 'ko-KR' });
 
 	test('renders the calendar directly without an internal frame', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const [eventID] = await seedCalendarEvents([
 			{ title: '겹치는 일정', startISO: '2026-06-08T01:00:00+09:00', endISO: '2026-06-08T02:00:00+09:00' }
@@ -38,7 +33,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('keeps event clicks inside the calendar shell', async ({ context, page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const [eventID] = await seedCalendarEvents([
 			{ title: '클릭 확인 일정', startISO: '2026-06-15T09:00:00+09:00', endISO: '2026-06-15T10:00:00+09:00' }
@@ -59,24 +54,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('renders holidays without opening edit controls', async ({ page }) => {
-		await page.route('**/api/calendar/holidays?**', async (route) => {
-			await route.fulfill({
-				json: {
-					holidays: [
-						{
-							id: 'holiday-2026-06-15',
-							title: '공휴일',
-							date: '2026-06-15',
-							source: 'holiday_api',
-							countryCode: 'KR',
-							readOnly: true,
-							color: '#ef4444'
-						}
-					],
-					degraded: false
-				}
-			});
-		});
+		await answerDaysOff(page, [{ date: '2026-06-15', name: '공휴일', englishName: 'Public holiday', source: 'national' }]);
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const [eventID] = await seedCalendarEvents([
 			{ title: '휴일 옆 일정', startISO: '2026-06-15T09:00:00+09:00', endISO: '2026-06-15T10:00:00+09:00' }
@@ -85,7 +63,7 @@ test.describe('calendar route shell', () => {
 			await signInToCalendar(page);
 			await page.goto(calendarEmbedPath);
 
-			const holiday = page.locator('[data-calendar-event-id="holiday-2026-06-15"]:visible').first();
+			const holiday = page.locator('[data-calendar-event-id="holiday:national:2026-06-15:공휴일"]:visible').first();
 			await expect(holiday).toBeVisible();
 			await expect(holiday).toHaveAttribute('aria-disabled', 'true');
 			await holiday.click({ button: 'right', force: true });
@@ -96,7 +74,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('renders approved full-day and partial leave as read-only events', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const leaveIDs = await seedLeave([
 			{ memberID: member1ID, kind: 'annual', days: 1, status: 'approved', startISO: '2026-06-15T00:00:00+09:00', endISO: '2026-06-16T00:00:00+09:00' },
@@ -120,14 +98,7 @@ test.describe('calendar route shell', () => {
 
 	for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
 		test(`keeps the date of a leave day in the ordinary colour at ${viewport.width}px`, async ({ page }) => {
-			await page.route('**/api/calendar/holidays?**', async (route) => {
-				await route.fulfill({
-					json: {
-						holidays: [{ id: 'holiday-2026-06-18', title: '공휴일', date: '2026-06-18', source: 'holiday_api', countryCode: 'KR', readOnly: true, color: '#dc2626' }],
-						degraded: false
-					}
-				});
-			});
+			await answerDaysOff(page, [{ date: '2026-06-18', name: '공휴일', englishName: 'Public holiday', source: 'national' }]);
 			await page.setViewportSize(viewport);
 			await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 			const leaveIDs = await seedLeave([
@@ -148,9 +119,9 @@ test.describe('calendar route shell', () => {
 	}
 
 	test('keeps calendar events visible and warns when holidays fail to load', async ({ page }) => {
-		await page.route('**/api/calendar/holidays?**', async (route) => {
-			await route.fulfill({ status: 503, contentType: 'text/plain', body: 'provider unavailable' });
-		});
+		await page.route('**/api/v1/tools/company_holiday_list/invoke', (route) =>
+			route.fulfill({ status: 503, json: { error: 'the record is unavailable' } })
+		);
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const [eventID] = await seedCalendarEvents([
 			{ title: '공휴일 실패해도 보임', startISO: '2026-06-15T09:00:00+09:00', endISO: '2026-06-15T10:00:00+09:00' }
@@ -169,7 +140,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('opens the compact editor for a month event in a narrow calendar shell', async ({ context, page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.setViewportSize({ width: 600, height: 900 });
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const [eventID] = await seedCalendarEvents([
@@ -191,7 +162,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('scrolls the month grid away with the day agenda on a short phone', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.setViewportSize({ width: 390, height: 600 });
 		await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));
 		const eventIDs = await seedCalendarEvents(
@@ -218,7 +189,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('says nothing about a subscription there is none of', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.route('**/api/v1/tools/calendar_subscription_get/invoke', async (route) => {
 			await route.fulfill({ json: { tool: 'calendar_subscription_get', result: { registered: false } } });
 		});
@@ -230,7 +201,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('makes a subscription address on request and revokes it', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await signInToCalendar(page);
 
 		await openCalendarSettings(page);
@@ -244,7 +215,7 @@ test.describe('calendar route shell', () => {
 	});
 
 	test('does not create horizontal overflow on calendar routes', async ({ page }) => {
-		await routeCalendarHolidays(page);
+		await answerDaysOff(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await signInToCalendar(page);
 		await expect(page.locator('.calendar-page')).toBeVisible();

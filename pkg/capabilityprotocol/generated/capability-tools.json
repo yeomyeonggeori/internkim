@@ -38847,7 +38847,7 @@
         "state": "ok"
       },
       "canonicalName": "company_holiday_list",
-      "description": "The days this company is closed, earliest first. Use this to answer 'are we closed on the third of October' or to find the holiday another company_holiday tool is about to change. A holiday that recurs annually falls on the same date every year, so it is answered for whichever year is asked for.",
+      "description": "The days this company is closed, earliest first. To answer 'are we closed on the third of October', name from and to: daysOff then holds every holiday in that period, the country's public holidays included. Without them holidays lists only the days the company added itself, which is where to find the one another company_holiday tool is about to change.",
       "estimatedLatency": "low",
       "idempotency": {
         "required": false,
@@ -38858,6 +38858,14 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
+          "from": {
+            "description": "First day of a period to answer daysOff for. A day as yyyy-mm-dd.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Last day of that period, at most three years on. A day as yyyy-mm-dd.",
+            "type": "string"
+          },
           "year": {
             "description": "Only the holidays falling in this calendar year. A holiday that recurs annually is counted in every year. Omit for all of them.",
             "maximum": 9007199254740991,
@@ -38882,6 +38890,44 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "country": {
+            "description": "The country whose public holidays were read.",
+            "type": "string"
+          },
+          "daysOff": {
+            "description": "Each holiday in the period day by day, earliest first. Weekends are not listed.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "englishName": {
+                  "description": "What a national holiday is called in English.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "What the day is called, a national holiday in the country's own language.",
+                  "type": "string"
+                },
+                "source": {
+                  "description": "national for a public holiday of the country, company for one the company added.",
+                  "enum": [
+                    "national",
+                    "company"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "name",
+                "source"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "holidays": {
             "items": {
@@ -38934,6 +38980,10 @@
             },
             "type": "array"
           },
+          "missesNationalHolidays": {
+            "description": "True when the source of public holidays did not answer, so daysOff holds only what the company added.",
+            "type": "boolean"
+          },
           "year": {
             "anyOf": [
               {
@@ -38968,6 +39018,44 @@
               "maximum": 9007199254740991,
               "minimum": -9007199254740991,
               "type": "integer"
+            },
+            "country": {
+              "description": "The country whose public holidays were read.",
+              "type": "string"
+            },
+            "daysOff": {
+              "description": "Each holiday in the period day by day, earliest first. Weekends are not listed.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "englishName": {
+                    "description": "What a national holiday is called in English.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "What the day is called, a national holiday in the country's own language.",
+                    "type": "string"
+                  },
+                  "source": {
+                    "description": "national for a public holiday of the country, company for one the company added.",
+                    "enum": [
+                      "national",
+                      "company"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "date",
+                  "name",
+                  "source"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             },
             "holidays": {
               "items": {
@@ -39020,6 +39108,10 @@
               },
               "type": "array"
             },
+            "missesNationalHolidays": {
+              "description": "True when the source of public holidays did not answer, so daysOff holds only what the company added.",
+              "type": "boolean"
+            },
             "year": {
               "anyOf": [
                 {
@@ -39044,7 +39136,7 @@
       "sideEffect": "read",
       "sideEffectClass": "read",
       "timeoutSecond": 300,
-      "version": "1",
+      "version": "2",
       "worksOffline": false
     },
     {

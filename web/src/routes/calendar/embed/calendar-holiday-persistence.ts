@@ -6,7 +6,6 @@ export type { CalendarHoliday, CalendarHolidayLocale };
 export type CalendarHolidayLoadResult = {
 	holidays: CalendarHoliday[];
 	degraded: boolean;
-	errorCode?: string;
 };
 
 export async function fetchCalendarHolidays(

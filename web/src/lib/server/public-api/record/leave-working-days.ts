@@ -1,21 +1,10 @@
 import { leaveWorkingDays, type LeaveWorkingDays } from '$lib/attendance/leave-working-days';
 import { storedWorkPolicyRevisions } from '$lib/attendance/stored-work-policy';
 import { defaultWorkPolicy, initialWorkPolicyEffectiveDate } from '$lib/attendance/work-policy-defaults';
-import { companyCalendarHolidays, nationalCalendarHolidays } from '$lib/server/calendar/holidays';
-import { nagerDateProvider } from '$lib/server/national-holidays';
-import { shiftDay } from '$lib/time';
 import { InputRefused } from '../refusal';
 import type { RecordContext } from './company';
-import { companyRowOf, holidaysHeld, workPolicyRows } from './company-tools';
-
-const nationalHolidays = nagerDateProvider();
-
-async function holidayDatesOf(context: RecordContext, firstDay: string, dayAfter: string): Promise<Set<string>> {
-	const company = await companyRowOf(context);
-	const national = await nationalCalendarHolidays(nationalHolidays, company.country, 'en', firstDay, dayAfter);
-	const ofTheCompany = companyCalendarHolidays(holidaysHeld(company.rules), firstDay, dayAfter);
-	return new Set([...national, ...ofTheCompany].map((holiday) => holiday.date));
-}
+import { companyRowOf, workPolicyRows } from './company-tools';
+import { holidayDatesOf } from './days-off';
 
 export async function workingDaysOfLeave(
 	context: RecordContext,
@@ -23,7 +12,7 @@ export async function workingDaysOfLeave(
 	lastDay: string
 ): Promise<LeaveWorkingDays> {
 	const [holidays, workPolicies] = await Promise.all([
-		holidayDatesOf(context, firstDay, shiftDay(lastDay, 1)),
+		companyRowOf(context).then((company) => holidayDatesOf(company, { firstDay, lastDay })),
 		workPolicyRows(context)
 	]);
 	const stored = workPolicies[0]?.work_policy;
