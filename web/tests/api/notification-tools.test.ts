@@ -195,7 +195,7 @@ describe('a conversation the requester stopped being told about', () => {
 
 describe('a test of the requester\'s own notifications', () => {
 	const place = { environment: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey }, appAddress: 'https://intern.example.test' };
-	const bearer: ToolBearer = { accessToken: 'the-requesters-session', permission: 'write', tokenName: '' };
+	const bearer: ToolBearer = { accessToken: 'the-requesters-session', permission: 'write', tokenName: '', isAgentSession: false };
 
 	function projectAnswering(answer: Response, asked: { authorization: string | null; body: string }[] = []) {
 		return async (request: Request): Promise<Response | undefined> => {

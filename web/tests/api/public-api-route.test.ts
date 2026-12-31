@@ -1521,7 +1521,7 @@ describe('a personal access token does not administer the company', () => {
 		}
 	});
 
-	test("an administrator's write token withdraws nobody, resets no password and deletes no one's messages", async () => {
+	test("an administrator's write token withdraws nobody, raises nobody, resets no password and deletes no one's messages", async () => {
 		const { data: administrator } = await client
 			.from('member')
 			.select('id')
@@ -1534,6 +1534,7 @@ describe('a personal access token does not administer the company', () => {
 			const answer = await invoke(name, writes, { personHint: memberID });
 			expect(answer.status).toBe(403);
 		}
+		expect((await invoke('person_administrator_update', writes, { personHint: memberID, isAdmin: true })).status).toBe(403);
 		const { data: member } = await client.from('member').select('status').eq('id', memberID).single();
 		expect(member!.status).not.toBe('withdrawn');
 	});

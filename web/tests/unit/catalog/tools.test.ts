@@ -270,6 +270,7 @@ describe('canonical capability tools', () => {
       'notification_settings_set',
       'notification_test_send',
       'person_account_delete',
+      'person_administrator_update',
       'person_connected_app_delete',
       'person_connected_app_list',
       'person_consent_add',
@@ -441,6 +442,7 @@ describe('canonical capability tools', () => {
       'task_delete',
       'task_vocabulary_set',
       'person_update',
+      'person_administrator_update',
       'person_invite',
       'person_withdraw',
       'person_password_reset',
@@ -769,6 +771,16 @@ describe('canonical capability tools', () => {
       { objectType: 'task', effect: 'deleted', resultField: 'taskID', effectIdentity: ResourceEffectIdentity.ID },
     ]);
     expect(deleteTool?.requiresApproval).toBe(true);
+  });
+
+  test('asks the requester before it changes who administers the company, and nowhere else changes it', () => {
+    const tools = builtCatalog().tools;
+    const changesAdministrators = tools.filter(tool =>
+      tool.sideEffectClass !== CapabilitySideEffect.Read && Object.hasOwn(tool.inputSchema.properties ?? {}, 'isAdmin'));
+
+    expect(changesAdministrators.map(tool => [tool.name, tool.sideEffectClass, tool.requiresApproval])).toEqual([
+      ['person_administrator_update', CapabilitySideEffect.Destructive, true],
+    ]);
   });
 
   test('keeps runtime task identities out of user intent', () => {

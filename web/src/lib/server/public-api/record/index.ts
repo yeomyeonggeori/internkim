@@ -101,7 +101,7 @@ import {
 	leaveReturnEarly,
 	leaveUpdate
 } from './leave-tools';
-import { personInvite, personList, personPasswordReset, personUpdate, personWithdraw } from './people-tools';
+import { personAdministratorUpdate, personInvite, personList, personPasswordReset, personUpdate, personWithdraw } from './people-tools';
 import { companyDataRoomGet, companyDataRoomCategorySet, companyDataRoomFieldSet, companyDataRoomFieldNameSet,
 	companyDataRoomPublicationUpdate,
 	companyDataRoomLinksGet, companyDataRoomLinkCreate, companyDataRoomLinkRevoke } from './data-room';
@@ -142,7 +142,7 @@ import { currencyConversionGetInputSchema, currencyListInputSchema } from '../ca
 import { dataRoomCompanyGetInputSchema, dataRoomPreviewGetInputSchema } from '../catalog/data-room-shown';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
-import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
+import { personAdministratorUpdateInputSchema, personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyInvoiceListInputSchema, companyTopUpGetInputSchema } from '../catalog/billing';
@@ -296,6 +296,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	calendar_subscription_delete: recordTool(calendarSubscriptionInputSchema, nobody, (context) => calendarSubscriptionDelete(context)),
 	person_list: recordTool(personListInputSchema, everyone, (context, input) => personList(context, input), undefined, true),
 	person_update: recordTool(personUpdateInputSchema, everyone, (context, input, { bearer }) => personUpdate(context, input, bearer), undefined, true),
+	person_administrator_update: recordTool(personAdministratorUpdateInputSchema, everyone, (context, input) => personAdministratorUpdate(context, input), personTarget, true),
 	person_time_zone_update: recordTool(personTimeZoneUpdateInputSchema, nobody, (context, input) => personTimeZoneUpdate(context, input)),
 	person_picture_set: recordTool(personPictureSetInputSchema, nobody, (context, input, { place }) => personPictureSet(context, input, place?.environment ?? {})),
 	person_invite: recordTool(personInviteInputSchema, requester, (context, input, { bearer }) => personInvite(context, input, bearer)),

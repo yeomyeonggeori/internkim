@@ -63,7 +63,7 @@ const billed = { ...environment, STRIPE_SECRET_KEY: 'sk_test_unused', STRIPE_TOP
 
 async function calledBy(caller: Caller, name: string, input: Record<string, unknown>, asked: Record<string, string> = billed) {
 	const place = { environment: asked, appAddress: 'https://intern.example.test' };
-	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'read', tokenName: 'laptop' };
+	const bearer: ToolBearer = { accessToken: caller.accessToken, permission: 'read', tokenName: 'laptop', isAgentSession: false };
 	return heldToTheContract(
 		name,
 		await runToolOverTheRecord(
