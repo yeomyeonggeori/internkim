@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -137,6 +138,68 @@ func TestAnEntryCannotBeWrittenThroughASymlinkTheArchivePlanted(t *testing.T) {
 	if _, statError := os.Stat(filepath.Join(outside, "planted")); statError == nil {
 		t.Fatal("the planted file landed outside the root")
 	}
+}
+
+func TestWhatChangedBetweenAFileAndADirectoryIsReplaced(t *testing.T) {
+	before := workspaceHolding(t, map[string]string{"notes/first": "in a directory", "plan": "a file"})
+	after := workspaceHolding(t, map[string]string{"notes": "one file now", "plan/second": "in a directory now"})
+	destination := resolvedTemporaryDirectory(t)
+	roots := []FileRoot{{Role: "workspace", Path: destination}}
+	if _, errorValue := ExtractFiles(before, roots); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	extracted, errorValue := ExtractFiles(after, roots)
+
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	notes, _ := os.ReadFile(filepath.Join(destination, "notes"))
+	plan, _ := os.ReadFile(filepath.Join(destination, "plan", "second"))
+	if string(notes) != "one file now" || string(plan) != "in a directory now" {
+		t.Fatalf("notes holds %q and plan/second holds %q", notes, plan)
+	}
+	if !slices.Equal(extracted.Removed, []string{filepath.Join(destination, "notes")}) {
+		t.Fatalf("the report names %v removed, so what the directory held would still wait for its owner", extracted.Removed)
+	}
+}
+
+func TestAFileNamedLikeAWholeRootIsRefused(t *testing.T) {
+	var archived bytes.Buffer
+	writer := tar.NewWriter(&archived)
+	writer.WriteHeader(&tar.Header{Name: "workspace", Typeflag: tar.TypeReg, Mode: 0o600, Size: 1})
+	writer.Write([]byte("x"))
+	writer.Close()
+	destination := t.TempDir()
+	if errorValue := os.WriteFile(filepath.Join(destination, "kept"), []byte("kept"), 0o600); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	_, errorValue := ExtractFiles(&archived, []FileRoot{{Role: "workspace", Path: destination}})
+
+	if _, statError := os.Stat(filepath.Join(destination, "kept")); errorValue == nil || statError != nil {
+		t.Fatalf("a file replaced the whole root: refused with %v, and what it held: %v", errorValue, statError)
+	}
+}
+
+func workspaceHolding(t *testing.T, files map[string]string) *bytes.Buffer {
+	t.Helper()
+	source := t.TempDir()
+	writeTree(t, source, files)
+	var archived bytes.Buffer
+	if _, errorValue := WriteFiles(&archived, []FileRoot{{Role: "workspace", Path: source}}, SQLiteSnapshots{ScratchDirectoryPath: t.TempDir()}); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return &archived
+}
+
+func resolvedTemporaryDirectory(t *testing.T) string {
+	t.Helper()
+	resolved, errorValue := filepath.EvalSymlinks(t.TempDir())
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return resolved
 }
 
 func TestAnEntryThatClimbsOutOfItsRootIsRefused(t *testing.T) {

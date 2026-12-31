@@ -32,15 +32,16 @@ var (
 )
 
 type Entry struct {
-	Version   int       `json:"version"`
-	Sequence  int64     `json:"sequence"`
-	CreatedAt time.Time `json:"createdAt"`
-	IsFull    bool      `json:"isFull"`
-	Roles     []string  `json:"roles"`
-	Removed   []string  `json:"removed"`
-	Chunks    []string  `json:"chunks"`
-	Size      int64     `json:"size"`
-	SHA256    string    `json:"sha256"`
+	Version   int                       `json:"version"`
+	Sequence  int64                     `json:"sequence"`
+	CreatedAt time.Time                 `json:"createdAt"`
+	IsFull    bool                      `json:"isFull"`
+	Roles     []string                  `json:"roles"`
+	Names     []hostbackup.ArchivedName `json:"names"`
+	Removed   []string                  `json:"removed"`
+	Chunks    []string                  `json:"chunks"`
+	Size      int64                     `json:"size"`
+	SHA256    string                    `json:"sha256"`
 }
 
 func (entry Entry) name() string {

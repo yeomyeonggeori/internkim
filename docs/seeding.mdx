@@ -44,6 +44,10 @@ folders
 and only the holder may write them, by the `box_backup_*_by_the_holder` policies
 on `public.my_box_holds_the_company()`.
 
+An entry names the files it holds and when each was modified. A holder that
+starts again compares that with its disk and keeps what was written, moved or
+deleted while nothing followed its files (`internal/filestream/catch_up.go`).
+
 A message counts once the store holds its piece. A commit to the messenger's
 database waits for the WAL stream, which acknowledges a position only after its
 upload (`internal/walstream/follower.go`). The agent's database commits without

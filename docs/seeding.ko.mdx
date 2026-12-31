@@ -39,6 +39,10 @@ icon: Share2
 쓸 수 있는 것은 `public.my_box_holds_the_company()`를 묻는
 `box_backup_*_by_the_holder` 정책에 따라 회사를 맡은 박스뿐입니다.
 
+항목은 담고 있는 파일의 이름과 고친 시각을 적습니다. 회사를 맡은 박스는 다시 시작할 때 이것을 자기
+디스크와 비교해, 아무도 파일을 따라가지 않는 동안 쓰거나 옮기거나 지운 것을 기록합니다
+(`internal/filestream/catch_up.go`).
+
 메시지는 저장소가 그 조각을 가져야 저장된 것입니다. 메신저 데이터베이스의 커밋은 WAL 스트림을
 기다리고, 스트림은 올리기를 마친 위치만 확인해 줍니다(`internal/walstream/follower.go`).
 에이전트의 데이터베이스는 기다리지 않고 커밋합니다(`internal/companyhost/databases.go`). 두
