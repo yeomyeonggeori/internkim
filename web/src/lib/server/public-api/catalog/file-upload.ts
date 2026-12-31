@@ -31,7 +31,7 @@ export const fileUploadToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Record,
     privacyClass: 'workspace_document',
     policyResource: 'tool:file_upload',
-    description: "Upload files that are on the computer you run on, so that a tool taking attachments can carry them: an email, a message, an import, a web page. This API cannot read a path on your computer. Give the file names, PUT each file's bytes to its uploadURL with the headers answered and the file's own Content-Type, as curl --upload-file does, then name each answered attachment in the attachments of the tool that sends it. Only the requester can read or send an uploaded file, and it is deleted after a day; a file to keep goes to the data room with company_document_upload.",
+    description: "Upload files that are on the computer you run on, so that a tool taking attachments can carry them: an email, a message, an import, a web page. This API cannot read a path on your computer. Give the file names, PUT each file's bytes to its uploadURL with the headers answered and the file's own Content-Type, as curl --globoff --upload-file does, then name each answered attachment in the attachments of the tool that sends it. Only the requester can read or send an uploaded file, and it is deleted after a day; a file to keep goes to the data room with company_document_upload.",
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     modelVisibility: CapabilityModelVisibility.Hidden,
