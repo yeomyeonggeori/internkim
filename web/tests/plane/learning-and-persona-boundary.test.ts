@@ -105,3 +105,31 @@ test('only an administrator reads the existing history through the public API an
 	const answer = z.object({ outcome: z.literal('succeeded'), result: z.object({ document: z.string() }) }).parse(await toolResponse.json());
 	expect(JSON.stringify(JSON.parse(answer.result.document))).toBe(JSON.stringify(existingDocument));
 });
+
+function invokeAsMember(toolName: string, input: Record<string, unknown>, memberIndex = 0): Promise<Response> {
+	return requestAsMember(`/api/v1/tools/${toolName}/invoke`, memberIndex, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ input })
+	});
+}
+
+test('a member lists their own runs, memory and schedules, and an administrator lists what is everyone\'s', async () => {
+	const listed = z.object({ outcome: z.literal('succeeded'), result: z.object({ totalCount: z.number() }) });
+	for (const [toolName, input, memberIndex] of [
+		['host_run_list', {}, 1],
+		['memory_fact_list', {}, 1],
+		['schedule_list', {}, 1],
+		['host_run_list', { scope: 'all', includeCosts: true }, 0],
+		['persona_skill_list', {}, 0]
+	] as const) {
+		const answer = await invokeAsMember(toolName, input, memberIndex);
+		const said = await answer.text();
+		expect(answer.status, `${toolName}: ${said}`).toBe(200);
+		expect(listed.safeParse(JSON.parse(said)).error, `${toolName}: ${said}`).toBeUndefined();
+	}
+	for (const [toolName, input] of [['host_run_list', { scope: 'all' }], ['persona_skill_list', {}]] as const) {
+		const refused = await (await invokeAsMember(toolName, input, 1)).text();
+		expect(refused, toolName).toContain('"outcome":"denied"');
+	}
+});

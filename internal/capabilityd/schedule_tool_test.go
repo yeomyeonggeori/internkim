@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestScheduleListReachesAdmindAsRequesterAndKeepsExactResult(t *testing.T) {
 		reachedRequester = request.Header.Get(admindRequesterEmailHeader)
 		reachedBody = string(body)
 		responseWriter.Header().Set("Content-Type", "application/json")
-		_, _ = responseWriter.Write([]byte(`{"schedules":[{"scheduleID":"schedule-1","taskInstruction":"full instruction","cadence":"cron","status":"failed"}],"totalCount":1}`))
+		_, _ = responseWriter.Write([]byte(`{"schedules":[{"scheduleID":"schedule-1","taskInstruction":"full instruction","cadence":"cron","kind":"cron","status":"failed"}],"totalCount":1}`))
 	}))
 	service := Service{Configuration: Configuration{AdmindSocketPath: socketPath}}
 
@@ -88,7 +89,7 @@ func TestScheduleCreateCarriesTheConversationItWasAskedIn(t *testing.T) {
 }
 
 func TestWritingAScheduleAsksItsRequesterAndCancellingOneDoesNot(t *testing.T) {
-	for toolName, isAsked := range map[string]bool{"schedule_create": true, "schedule_update": true, "schedule_cancel": false} {
+	for toolName, isAsked := range map[string]bool{"schedule_create": true, "schedule_update": true, "schedule_cancel": false, "schedule_delete": true} {
 		if descriptorForCapabilityToolTest(t, toolName).RequiresApproval != isAsked {
 			t.Fatalf("%s asks its requester=%v, expected %v: a schedule is asked for once, when it is written, and its runs never ask", toolName, !isAsked, isAsked)
 		}
@@ -107,6 +108,33 @@ func TestScheduleCreateOutsideAConversationBindsNothing(t *testing.T) {
 		if _, isBound := carried[field]; isBound {
 			t.Fatalf("a call outside any conversation bound %s: %s", field, reachedBody)
 		}
+	}
+}
+
+func TestAScheduleAskedOutsideTheMessengerArrivesInTheAgentsDirectConversation(t *testing.T) {
+	var reachedPath, reachedBody, openedWith string
+	chatd := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		body, _ := io.ReadAll(request.Body)
+		openedWith = request.URL.Path + " " + string(body)
+		_, _ = responseWriter.Write([]byte(`{"conversationID":"buzz:direct-1","replyTargetID":"buzz:direct-1:"}`))
+	}))
+	defer chatd.Close()
+	service := Service{Configuration: Configuration{AdmindSocketPath: admindWritingASchedule(t, &reachedPath, &reachedBody), ChatdEndpoint: chatd.URL, ChatdPlatform: "buzz"}}
+	request := recordRequestOf("schedule_create", `{"taskInstruction":"주간 보고서를 정리해 올린다","kind":"once","runAt":"2026-09-21T09:00:00+09:00"}`)
+	request.Context.OrderedBy = capabilities.OrderedByRequester
+	request.Context.RequesterPlatformUserID = "requester-key"
+
+	answer, errorValue := service.invokeScheduleTool(context.Background(), request)
+
+	if errorValue != nil || answer.Outcome != capabilities.ToolOutcomeSucceeded {
+		t.Fatalf("a schedule from a connected client answered %+v (%v)", answer, errorValue)
+	}
+	if !strings.HasSuffix(openedWith, `/dm.open {"externalUserID":"requester-key"}`) {
+		t.Fatalf("the messenger was asked %q", openedWith)
+	}
+	carried := scheduleBodyReaching(t, reachedBody)
+	if carried["platform"] != "buzz" || carried["conversationID"] != "buzz:direct-1" || carried["replyTargetID"] != "buzz:direct-1:" {
+		t.Fatalf("the schedule was bound to %s", reachedBody)
 	}
 }
 

@@ -9,6 +9,8 @@ import {
 } from './protocol';
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 import { hostUpdateResultSchema, hostVersionGetResultSchema, releaseTagSchema } from '$lib/host/host-version';
+import { dailyRunCostSchema, listedRunSchema, runContentStates, runDecisions, runDetailSchema, runOutcomeSchema, runStatuses } from '$lib/host/run';
+import { listCursorSchema, listLimitSchema, listNextCursorSchema, listTotalCountSchema } from './list-page';
 
 export const hostVersionGetInputSchema = z.strictObject({});
 
@@ -38,8 +40,6 @@ export const hostUpdateInputSchema = z.strictObject({
     .optional(),
 });
 
-export const runContentStates = ['requested', 'shared', 'declined'] as const;
-
 export const hostRunContentRequestInputSchema = z.strictObject({
   taskRunID: z.string().trim().min(1).describe("The exact ID of somebody else's run, as the work history lists it."),
 });
@@ -56,6 +56,46 @@ export const hostRunContentResultSchema = z.strictObject({
   isChanged: z.boolean().describe('False when it already stood there, and nobody was told again.'),
   requesterEmail: z.string().describe('The person who asked for the run, and who decides.'),
   readerEmail: z.string().describe('The administrator who asked to read it.'),
+});
+
+const runIDSchema = z.string().trim().min(1).describe('The exact ID of a run, as host_run_list gives it.');
+
+export const hostRunListInputSchema = z.strictObject({
+  status: z.enum(runStatuses).describe('Only runs in this status. waiting_approval lists the calls that wait for the requester.').optional(),
+  scope: z.enum(['all']).describe("Set to all to read everyone's runs, which only an administrator may. Omit it for the requester's own.").optional(),
+  includeCosts: z.boolean().describe('True to add what each run cost and the daily totals. The answer takes longer.').optional(),
+  limit: listLimitSchema('runs').optional(),
+  cursor: listCursorSchema('host_run_list').optional(),
+  offset: z.number().int().nonnegative().describe('How many runs to skip, for a numbered page. Use cursor to read every run, since a new run shifts every offset.').optional(),
+});
+
+export const hostRunListResultSchema = z.strictObject({
+  runs: z.array(listedRunSchema).describe('Newest first. A run that waits for approval carries heldCall; host_run_get adds the input it would run with.'),
+  totalCount: listTotalCountSchema('runs'),
+  nextCursor: listNextCursorSchema('runs').optional(),
+  dailyCosts: z.array(dailyRunCostSchema).optional().describe('Cost by day, newest first, across the runs that match and not only this page.'),
+  dailyCostRunCount: z.number().int().optional().describe('How many of the newest matching runs dailyCosts adds up. Below totalCount when there are more than it covers.'),
+});
+
+export const hostRunGetInputSchema = z.strictObject({ taskRunID: runIDSchema });
+
+export const hostRunApproveInputSchema = z.strictObject({
+  taskRunID: runIDSchema,
+  holdID: z.string().trim().min(1).describe('The holdID of the heldCall that was read. Refused when the run waits on another call by now.'),
+  decision: z.enum(runDecisions).describe('approve runs the held call exactly as heldCall shows it. reject tells the agent not to, and the run goes on without it.'),
+});
+
+export const hostRunApproveResultSchema = runOutcomeSchema.extend({
+  status: z.enum(runStatuses).describe('The status after the answer. A run still working says running; read host_run_get for how it ends.'),
+});
+
+export const hostRunRetryResultSchema = runOutcomeSchema.extend({
+  taskRunID: z.string().describe('The new run, which starts the failed one over.'),
+});
+
+export const hostRunDeleteResultSchema = z.strictObject({
+  taskRunID: z.string(),
+  status: z.literal('deleted'),
 });
 
 export const hostRunStopInputSchema = z.strictObject({
@@ -146,6 +186,79 @@ export const hostToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: hostRunContentDecideInputSchema.partial(),
     result: { schema: hostRunContentResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Updated, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_list',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_list',
+    description: "List the runs of the agent on the company's host: every piece of work it was given, with its status, what was asked and what came of it. A run that waits for approval says which call it holds and what permission answering it takes. A member reads their own runs. An administrator may read everyone's, without the content of a run its requester has not shared.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: hostRunListInputSchema,
+    result: { schema: hostRunListResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_get',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_get',
+    description: "Get one run of the agent on the company's host: its status, request, answer and cost, the tools it called, and the exact input of the call it holds when it waits for approval. Poll it to follow a run that is still working. A member reads their own runs, an administrator anyone's, without the content its requester has not shared.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: hostRunGetInputSchema,
+    result: { schema: runDetailSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_approve',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_approve',
+    description: "Approve or reject the call a run on the company's host holds. Only the person who asked for the run may, with a token that carries the permission heldCall names, because approving carries the call out. The agent cannot answer its own question. Read host_run_get first and show the person the question and the input.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    inputSchema: hostRunApproveInputSchema,
+    inputIntentSchema: hostRunApproveInputSchema.partial(),
+    result: { schema: hostRunApproveResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Updated, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_retry',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_retry',
+    description: "Retry a failed run on the company's host. The request starts over as a new run for the person who made it, and the failed one stays on record. Retrying the same failure again answers the run already started. A member retries their own runs, an administrator anyone's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    inputSchema: hostRunGetInputSchema,
+    inputIntentSchema: hostRunGetInputSchema.partial(),
+    result: { schema: hostRunRetryResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Created, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'host_run_delete',
+    namespace: 'host',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_company',
+    policyResource: 'tool:host_run_delete',
+    description: "Delete the record of a run on the company's host for good. Only a run that has completed, failed, been cancelled or been blocked; host_run_stop ends one that is still working. What the run already did stays done. A member deletes their own runs, an administrator anyone's.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: hostRunGetInputSchema,
+    inputIntentSchema: hostRunGetInputSchema.partial(),
+    result: { schema: hostRunDeleteResultSchema, effects: [{ objectType: 'run', effect: ResourceMutationEffect.Deleted, resultField: 'taskRunID', effectIdentity: ResourceEffectIdentity.ID }] },
+    sideEffect: CapabilitySideEffect.Destructive,
   },
   {
     modelVisibility: CapabilityModelVisibility.Hidden,

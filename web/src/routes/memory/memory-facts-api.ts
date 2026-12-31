@@ -4,41 +4,9 @@ import { callCompanyApp } from '$lib/host-bridge';
 import { invokeTool } from '$lib/public-api-call';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { circleListResultSchema, type ListedCircle } from '$lib/data-room/schemas';
+import { memoryFactSchema, memoryIndexSchema, memoryLayerSchema, memoryScopeTypes } from '$lib/memory/memory-fact';
 import type { MemoryChange } from './memory-change';
 import { MemoryReadError } from './memory-read-error';
-
-export const memoryScopeTypes = ['person', 'circle', 'workspace'] as const;
-
-const timestamp = z.iso.datetime({ offset: true });
-
-export const memoryFactSchema = z.object({
-	factID: z.string().min(1),
-	originID: z.string(),
-	scopeType: z.enum(memoryScopeTypes),
-	scopeID: z.string().optional(),
-	isStatic: z.boolean(),
-	content: z.string().min(1),
-	occurredAt: timestamp.optional(),
-	occurredUntil: timestamp.optional(),
-	validUntil: timestamp.optional(),
-	importance: z.number().int(),
-	storageStrength: z.number(),
-	createdAt: timestamp,
-	lastRecalledAt: timestamp.optional(),
-	coldSince: timestamp.optional(),
-	triggerPhrases: z.array(z.string())
-});
-
-export const memoryIndexSchema = z.object({
-	embeddingModel: z.string(),
-	current: z.number().int(),
-	stale: z.number().int()
-});
-
-export const memoryLayerSchema = z.object({
-	scopeType: z.enum(memoryScopeTypes),
-	scopeID: z.string().optional()
-});
 
 export const memoryFactsResponseSchema = z.object({
 	personID: z.string(),
@@ -59,8 +27,7 @@ export const memoryRecallResponseSchema = z.object({
 	degradedReason: z.string().optional()
 });
 
-export type MemoryFact = z.infer<typeof memoryFactSchema>;
-export type MemoryLayer = z.infer<typeof memoryLayerSchema>;
+export type { MemoryFact, MemoryLayer } from '$lib/memory/memory-fact';
 export type MemoryFactsResponse = z.infer<typeof memoryFactsResponseSchema>;
 export type MemoryRecallResponse = z.infer<typeof memoryRecallResponseSchema>;
 

@@ -27,6 +27,7 @@ var blueclawHostTaskEventNamePaths = []string{
 
 var taskEventNameConsumerPaths = []string{
 	"../../web/src/routes/runs/runs-api.ts",
+	"../../internal/admind/run_tool_calls.go",
 }
 
 var (
