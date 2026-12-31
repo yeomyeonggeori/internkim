@@ -202,6 +202,16 @@ Mac에서는 저장소가 `$(brew --prefix)/var/cache/internkim/host-assets`에 
 함께 `failure`에 이유를 적습니다. 저장소는 최근 설치한 세 버전의 모델을 남기므로,
 모델을 바꾸는 업데이트 뒤에는 0.86 GB보다 많이 차지할 수 있습니다.
 
+음성은 JetPack 6의 CUDA 라이브러리가 있는 Jetson Orin과 Apple silicon Mac에서는 GPU로,
+다른 컴퓨터에서는 CPU로 돌아갑니다. 음성 서비스는 시작할 때마다 GPU를 찾습니다.
+`sudo apt install nvidia-jetpack`으로 라이브러리를 설치했다면 서비스를 다시 시작하고
+무엇을 찾았는지 확인하세요.
+
+```bash
+sudo systemctl restart internkim-speech
+sudo -u internkim-speech /opt/internkim/audio.cpp/audiocpp_server --list-devices
+```
+
 ## 컴퓨터가 가진 것 [#what-the-computer-has]
 
 박스 서비스 `internkim-box`는 세 가지 일을 각각 필요한 것을 가진 Linux 컴퓨터에서만 합니다.

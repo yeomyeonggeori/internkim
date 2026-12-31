@@ -207,8 +207,9 @@ func librariesLinkedAndNotCarried(packaged []packagedFile) ([]blueclaw.LinkedLib
 			return nil, errorValue
 		}
 		for _, path := range paths {
-			carried[filepath.Base(path.InstalledPath)] = true
-			if path.IsSymlink {
+			name := filepath.Base(path.InstalledPath)
+			carried[name] = true
+			if path.IsSymlink || name == blueclaw.SpeechServerGPUModuleName {
 				continue
 			}
 			facts, isELF, errorValue := inspectELF(path.SourcePath)

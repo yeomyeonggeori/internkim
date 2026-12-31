@@ -9,7 +9,7 @@ source_repository="https://github.com/0xShug0/audio.cpp"
 
 # Bump this when the cmake line or the files kept change, so an artifact built
 # the old way is rebuilt rather than trusted.
-build_recipe="cpu-all-variants-deployment-static-libstdcxx-gcc14-1"
+build_recipe="cpu-all-variants-deployment-static-libstdcxx-gcc14-jetson-cuda12.6-1"
 built_revision="$pinned_tag+$pinned_revision+$build_recipe"
 
 # audio.cpp publishes no Linux arm64 build, and its x64 one is built on a newer
@@ -20,6 +20,15 @@ built_revision="$pinned_tag+$pinned_revision+$build_recipe"
 # which tools/linux-server-toolchain.Containerfile builds and this pins by digest.
 # A Mac keeps the prebuilt tarball, which tools/verify-vendored-downloads probes.
 toolchain_image="ghcr.io/yeomyeonggeori/llama-server-toolchain@sha256:129024762c2685cc7db1e6eec5f8c77f5bcf62981f1edbe35d3ff2c5501f8b71"
+
+# JetPack 6 installs CUDA 12.6 on a Jetson, and the module loads that copy.
+cuda_source="https://developer.download.nvidia.com/compute/cuda/redist"
+cuda_archives="
+cuda_nvcc/linux-aarch64/cuda_nvcc-linux-aarch64-12.6.85-archive.tar.xz ef9dfb2c7327e196f8601ed216908de56911578f26e6ab9ac13c3e7dfff784f9
+cuda_cudart/linux-aarch64/cuda_cudart-linux-aarch64-12.6.77-archive.tar.xz d5b8f6f5a2ab34066c267daf5f73f25d2f24ea25d8fa3dce427c196ff07504e7
+libcublas/linux-aarch64/libcublas-linux-aarch64-12.6.4.1-archive.tar.xz 3324e0a995794704874c71397964c4739667c279d3e3cb183e482476df9b57ed
+cuda_cccl/linux-aarch64/cuda_cccl-linux-aarch64-12.6.77-archive.tar.xz ab8bd5c346ca69c96ac9afb9d317e8cbc0ec8fc32629ca17b38c14b3dede2fb7
+"
 target=""
 case "${1:-}" in
   --target) target="$2"; shift 2 ;;
@@ -40,6 +49,7 @@ esac
 
 source_directory="$artifact_directory/src"
 built_directory="$artifact_directory/built"
+cuda_directory="$artifact_directory/cuda"
 server_directory="$artifact_directory/audio.cpp"
 revision_file="$artifact_directory/REVISION"
 
@@ -81,6 +91,46 @@ container run --rm --platform "$container_platform" --memory 8G \
     cmake --build build --target audiocpp_server -j "$(nproc)"
     cp -a build/bin/audiocpp_server build/bin/lib*.so* /built/
   '
+
+fetch_cuda() {
+  local archive checksum archive_path="$artifact_directory/cuda-archive.tar.xz"
+  rm -rf "$cuda_directory"
+  mkdir -p "$cuda_directory"
+  while read -r archive checksum; do
+    [ -n "$archive" ] || continue
+    curl -fsSL --retry 3 -o "$archive_path" "$cuda_source/$archive"
+    printf '%s  %s\n' "$checksum" "$archive_path" | shasum -a 256 -c - >/dev/null
+    tar -xf "$archive_path" -C "$cuda_directory" --strip-components 1
+  done <<< "$cuda_archives"
+  ln -s lib "$cuda_directory/lib64"
+  rm -f "$archive_path"
+}
+
+# ggml loads libggml-cuda.so from beside the server, and uses the CPU where the
+# module does not load. NVIDIA lists the Orin's compute capability as 8.7.
+build_jetson_gpu_module() {
+  fetch_cuda
+  container run --rm --platform "$container_platform" --memory 12G \
+    -v "$source_directory:/source:ro" -v "$cuda_directory:/cuda:ro" -v "$built_directory:/built" -w /build "$toolchain_image" \
+    bash -c '
+      set -euo pipefail
+      cp -a /source/external/ggml/. /build
+      cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF -DGGML_CPU=OFF -DGGML_OPENMP=OFF \
+        -DGGML_BUILD_TESTS=OFF -DGGML_BUILD_EXAMPLES=OFF -DGGML_CCACHE=OFF \
+        -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=87 -DCUDAToolkit_ROOT=/cuda \
+        -DCMAKE_CUDA_COMPILER=/cuda/bin/nvcc -DCMAKE_CUDA_HOST_COMPILER=g++ \
+        -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH="\$ORIGIN" \
+        -DCMAKE_MODULE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+      cmake --build build --target ggml-cuda -j "$(nproc)"
+      cp build/bin/libggml-cuda.so /built/
+    '
+  rm -rf "$cuda_directory"
+}
+
+if [ "$target" = linux-arm64 ]; then
+  build_jetson_gpu_module
+fi
 
 rm -rf "$revision_file" "$server_directory"
 mv "$built_directory" "$server_directory"

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -16,7 +17,7 @@ func TestTheSpeechServerServesEachModelFromItsBlobOnLoopbackAndLoadsItLazily(t *
 		blueclaw.SpeechRecognitionModelID: "/store/blobs/b/cohere-transcribe-2.0-nano-q8_0.gguf",
 	}
 
-	configuration, errorValue := speechServerConfigurationFor(modelPaths, blueclaw.SpeechListenAddress, "linux", 6)
+	configuration, errorValue := speechServerConfigurationFor(modelPaths, blueclaw.SpeechListenAddress, "cuda", 6)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
@@ -25,7 +26,7 @@ func TestTheSpeechServerServesEachModelFromItsBlobOnLoopbackAndLoadsItLazily(t *
 	written := map[string]any{}
 	_ = json.Unmarshal(document, &written)
 	for key, expected := range map[string]any{
-		"host": "127.0.0.1", "port": 18096.0, "backend": "cpu", "threads": 6.0,
+		"host": "127.0.0.1", "port": 18096.0, "backend": "cuda", "threads": 6.0,
 		"lazy_load": true, "idle_unload_ms": 600000.0, "ui": false,
 	} {
 		if written[key] != expected {
@@ -42,10 +43,22 @@ func TestTheSpeechServerServesEachModelFromItsBlobOnLoopbackAndLoadsItLazily(t *
 	}
 }
 
-func TestAMacRunsTheSpeechServerOnMetal(t *testing.T) {
-	configuration, _ := speechServerConfigurationFor(map[string]string{}, blueclaw.SpeechListenAddress, "darwin", 8)
-	if configuration.Backend != "metal" {
-		t.Fatalf("a Mac runs the speech server on %s", configuration.Backend)
+func TestSpeechRunsOnTheGPUTheServerListsAndOnTheCPUWithoutOne(t *testing.T) {
+	const processor = `{"backend":"cpu","type":"cpu"}`
+	for name, server := range map[string]struct{ script, backend string }{
+		"a Jetson":                {`echo '{"devices":[{"backend":"cuda","type":"gpu"},` + processor + `]}'`, "cuda"},
+		"a Mac":                   {`echo '{"devices":[{"backend":"metal","type":"gpu"},{"backend":null,"type":"accel"},` + processor + `]}'`, "metal"},
+		"no GPU":                  {`echo '{"devices":[` + processor + `]}'`, "cpu"},
+		"a GPU without memory":    {"exit 134", "cpu"},
+		"a listing nobody parses": {"echo available_devices=1", "cpu"},
+	} {
+		serverPath := filepath.Join(t.TempDir(), blueclaw.SpeechServerProgramName)
+		if errorValue := os.WriteFile(serverPath, []byte("#!/bin/sh\n"+server.script+"\n"), 0o755); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		if backend := speechBackendOf(context.Background(), serverPath); backend != server.backend {
+			t.Errorf("%s runs speech on %s, not %s", name, backend, server.backend)
+		}
 	}
 }
 
