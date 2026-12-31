@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test';
+import { ONBOARDING_COMPLETED_KEY } from '../../../src/lib/onboarding/first-run-state';
+
+async function pastTheFirstRunTour(page: Page) {
+	await page.addInitScript((completedKey) => {
+		if (location.origin !== 'null') localStorage.setItem(completedKey, '1');
+	}, ONBOARDING_COMPLETED_KEY);
+}
 
 async function insideTheTauriApp(page: Page, platform: string) {
+	await pastTheFirstRunTour(page);
 	await page.addInitScript((shellPlatform) => {
 		type ChannelCallback = (message: { message: unknown; index: number }) => void;
 		type InvokedArgs = { isAllowed?: boolean; address?: string; onProgress?: { id: number } };
