@@ -334,7 +334,9 @@ the model comes back as OpenRouter gave it.
 
 `DELETE /v1/token?name=<name>` forgets the token by that name, and the next
 call carrying it is refused. A token cannot revoke itself; revoke it with
-whichever token replaced it.
+whichever token replaced it. `person_token_delete` revokes one by the same rule,
+and `person_connected_app_delete` disconnects an app with every token made
+through it.
 
 ## The served reference [#the-served-reference]
 

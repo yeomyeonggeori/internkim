@@ -27377,6 +27377,576 @@
       "worksOffline": false
     },
     {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_token_list",
+      "description": "List the requester's own personal access tokens, the keys scripts and other programs call this API with: each one's name, what it may do, when it expires and when it was last used. A token's value is shown once, where it is made in the app's settings, and nothing reads it again.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous person_token_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum tokens to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_token_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_token_list",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more tokens match.",
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "expiresAt": {
+                  "type": "string"
+                },
+                "isMakingThisCall": {
+                  "type": "boolean"
+                },
+                "lastUsedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When a call last carried it, to the minute. Null when none has."
+                },
+                "madeThroughClientID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The clientID of the connected app it was made through, which ends it when that app is disconnected. Null when the person made it in the app."
+                },
+                "permission": {
+                  "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                  "enum": [
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "type": "string"
+                },
+                "tokenName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tokenName",
+                "permission",
+                "expiresAt",
+                "lastUsedAt",
+                "madeThroughClientID",
+                "isMakingThisCall"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many tokens match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tokens",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_token_list",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more tokens match.",
+              "type": "string"
+            },
+            "tokens": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "expiresAt": {
+                    "type": "string"
+                  },
+                  "isMakingThisCall": {
+                    "type": "boolean"
+                  },
+                  "lastUsedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When a call last carried it, to the minute. Null when none has."
+                  },
+                  "madeThroughClientID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The clientID of the connected app it was made through, which ends it when that app is disconnected. Null when the person made it in the app."
+                  },
+                  "permission": {
+                    "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                    "enum": [
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "type": "string"
+                  },
+                  "tokenName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "tokenName",
+                  "permission",
+                  "expiresAt",
+                  "lastUsedAt",
+                  "madeThroughClientID",
+                  "isMakingThisCall"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "totalCount": {
+              "description": "How many tokens match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "tokens",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_token_delete",
+      "description": "Revoke one of the requester's own personal access tokens: whatever calls with it is refused from the next call on. The token making this call is refused, since it cannot revoke itself. A revoked token does not come back; the person makes another in the app's settings.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "description": "The exact name of the token, as person_token_list answers it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "description": "The exact name of the token, as person_token_list answers it.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "tokenName"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_token_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_token_delete",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "tokenName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tokenName"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_token_delete",
+      "privacyClass": "user_preference",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "personal_access_token",
+            "resultField": "tokenName"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "tokenName": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tokenName"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_connected_app_list",
+      "description": "List the apps the requester connected to their own account by signing in and allowing them, such as a coding agent: each one's name, what it may do and when it was allowed. The person raises or lowers what an app may do in the app's settings.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous person_connected_app_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum apps to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_connected_app_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_connected_app_list",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "apps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "clientID": {
+                  "type": "string"
+                },
+                "grantedAt": {
+                  "description": "When the person allowed it.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The name the app registered itself under. Two connections of one app share it.",
+                  "type": "string"
+                },
+                "permission": {
+                  "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                  "enum": [
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "clientID",
+                "name",
+                "permission",
+                "grantedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more apps match.",
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many apps match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apps",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_connected_app_list",
+      "privacyClass": "user_preference",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "apps": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "clientID": {
+                    "type": "string"
+                  },
+                  "grantedAt": {
+                    "description": "When the person allowed it.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The name the app registered itself under. Two connections of one app share it.",
+                    "type": "string"
+                  },
+                  "permission": {
+                    "description": "What it may do. Each reaches everything before it: read, write, delete.",
+                    "enum": [
+                      "read",
+                      "write",
+                      "delete"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "clientID",
+                  "name",
+                  "permission",
+                  "grantedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more apps match.",
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many apps match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "apps",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "person_connected_app_delete",
+      "description": "Disconnect one app from the requester's own account: its next call is refused, and so is every personal access token made through it. Disconnecting the app that makes this call ends its own access. The person connects an app again by signing in from it.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "appHint": {
+            "description": "The connected app to disconnect: its exact clientID, or its CURRENT name as person_connected_app_list answers it. A name two connections share is refused with both to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "appHint": {
+            "description": "The connected app to disconnect: its exact clientID, or its CURRENT name as person_connected_app_list answers it. A name two connections share is refused with both to choose between.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "person_connected_app_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "person_connected_app_delete",
+      "namespace": "person",
+      "namespaceSummary": "The company directory: who works here, what it holds about them, inviting someone new, resetting a password, and taking someone out.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "clientID": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:person_connected_app_delete",
+      "privacyClass": "user_preference",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "connected_app",
+            "resultField": "clientID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "clientID": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "clientID",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
       "answeredBy": "company",
       "availability": {
         "state": "ok"

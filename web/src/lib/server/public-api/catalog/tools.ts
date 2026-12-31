@@ -27,6 +27,7 @@ import { conversationToolDefinitions } from './conversation';
 import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
+import { personAccessToolDefinitions } from './person-access';
 import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
 import { taskReportToolDefinitions } from './task-report';
@@ -2269,6 +2270,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,
   ...personAccountToolDefinitions,
+  ...personAccessToolDefinitions,
   ...webToolDefinitions,
   ...fileToolDefinitions,
   ...browserToolDefinitions,

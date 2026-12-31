@@ -22,10 +22,7 @@
    },
    "src/lib/connected-apps.ts": {
     "auth.oauth.getAuthorizationDetails": 1,
-    "auth.getSession": 1,
-    "auth.oauth": 1,
-    "auth.oauth.listGrants": 1,
-    "auth.oauth.revokeGrant": 1
+    "auth.oauth": 1
    },
    "src/lib/host-bridge.ts": {
     "auth.getSession": 1,

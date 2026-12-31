@@ -9,7 +9,7 @@ import type {
 } from '@modelcontextprotocol/sdk/shared/auth.js';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { newUploadPath } from '../../src/lib/file-store/address';
-import { addMember, asMember, controlPlane, provisionCompany } from '../../src/lib/server/control-plane';
+import { addMember, asMember, controlPlane, issuePersonalAccessToken, provisionCompany } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
 mock.module('$env/dynamic/private', () => ({
@@ -22,6 +22,8 @@ const { GET: readResourceMetadata } = await import(
 	'../../src/routes/.well-known/oauth-protected-resource/[...resource]/+server'
 );
 const { PUT: chooseConnectedAppPermission } = await import('../../src/routes/api/member/connected-app/+server');
+const { POST: mintToken } = await import('../../src/routes/api/v1/token/+server');
+const { fallback: reachTheAPI } = await import('../../src/routes/api/v1/[...path]/+server');
 
 const networkHookTimeout = 60_000;
 const record = controlPlane({ projectURL, serviceRoleKey });
@@ -33,6 +35,7 @@ const toolServer = new URL(`${planeOrigin}/v1/mcp`);
 const readOnlyServer = new URL(`${toolServer.href}/read-only`);
 
 let companyID = '';
+let memberID = '';
 const registeredClientIDs: string[] = [];
 
 beforeAll(async () => {
@@ -43,7 +46,7 @@ beforeAll(async () => {
 	);
 	companyID = provisioned.companyID;
 
-	const memberID = await addMember(record, companyID, memberEmail);
+	memberID = await addMember(record, companyID, memberEmail);
 	const { data: account } = await record.auth.admin.createUser({
 		email: memberEmail,
 		password: memberPassword,
@@ -327,6 +330,102 @@ describe('an MCP client with no credential', () => {
 				new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane })
 			)
 		).rejects.toBeInstanceOf(UnauthorizedError);
+	}, networkHookTimeout);
+});
+
+async function connectedAppOf(address = toolServer): Promise<{ clientID: string; token: string }> {
+	const provider = new RememberingClient();
+	const transport = () => new StreamableHTTPClientTransport(address, { authProvider: provider, fetch: reachingThePlane });
+	await expect(new Client({ name: 'mcp-authorization-test', version: '1' }).connect(transport())).rejects.toBeInstanceOf(UnauthorizedError);
+	if (!provider.authorizationAddress) throw new Error('the client was never sent to sign in');
+	await transport().finishAuth(await consentAsTheMember(provider.authorizationAddress));
+	return { clientID: provider.clientInformation()?.client_id ?? '', token: provider.tokens()?.access_token ?? '' };
+}
+
+async function sessionOfTheMember(): Promise<string> {
+	const { data } = await (await theMemberInTheirBrowser()).auth.getSession();
+	return data.session?.access_token ?? '';
+}
+
+type Answered = { status: number; body: Record<string, unknown> };
+
+async function posted(path: string, bearer: string, body: unknown, reachRoute: (event: unknown) => Response | Promise<Response>): Promise<Answered> {
+	const request = new Request(`${planeOrigin}/api/v1${path}`, {
+		method: 'POST',
+		headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+		body: JSON.stringify(body)
+	});
+	const event = { request, url: new URL(request.url), params: { path: path.slice(1) }, platform: undefined };
+	const answered = await answerOfRoute(() => reachRoute(event));
+	return { status: answered.status, body: (await answered.json()) as Record<string, unknown> };
+}
+
+function invoke(name: string, bearer: string, input: Record<string, unknown> = {}): Promise<Answered> {
+	return posted(`/tools/${name}/invoke`, bearer, { input }, (event) => reachTheAPI(event as Parameters<typeof reachTheAPI>[0]));
+}
+
+function tokenMadeWith(bearer: string, body: Record<string, unknown>): Promise<Answered> {
+	return posted('/token', bearer, body, (event) => mintToken(event as Parameters<typeof mintToken>[0]));
+}
+
+function personalAccessTokenOf(answered: Answered): string {
+	expect(answered.status).toBe(200);
+	return String(answered.body.token);
+}
+
+describe('a token a connected app makes', () => {
+	test('may do no more than the app, and ends with the connection while the member\'s own stays', async () => {
+		const session = await sessionOfTheMember();
+		const ownToken = await issuePersonalAccessToken(record, memberID, 'my own', 'write');
+		const app = await connectedAppOf();
+		expect((await tokenMadeWith(app.token, { name: 'unchosen', permission: 'read' })).status).toBe(403);
+
+		expect(await choosePermissionWith(session, app.clientID, 'write')).toBe(200);
+		expect((await tokenMadeWith(app.token, { name: 'deleting', permission: 'delete' })).status).toBe(403);
+		const made = personalAccessTokenOf(await tokenMadeWith(app.token, { name: 'made by the app', permission: 'write', expiresInDays: 365 }));
+		const madeByIt = personalAccessTokenOf(await tokenMadeWith(made, { name: 'made by its token', permission: 'read', expiresInDays: 365 }));
+		expect((await invoke('person_time_zone_update', made, { timeZone: 'Asia/Seoul' })).status).toBe(200);
+		expect((await invoke('person_list', madeByIt)).status).toBe(200);
+
+		const listed = (await invoke('person_token_list', session)).body.result as { tokens: { tokenName: string; madeThroughClientID: string | null }[] };
+		expect(Object.fromEntries(listed.tokens.map((token) => [token.tokenName, token.madeThroughClientID]))).toEqual({
+			'made by its token': app.clientID,
+			'made by the app': app.clientID,
+			'my own': null
+		});
+
+		expect(await choosePermissionWith(session, app.clientID, 'read')).toBe(200);
+		expect((await invoke('person_time_zone_update', made, { timeZone: 'Asia/Seoul' })).status).toBe(403);
+		expect((await invoke('person_list', made)).status).toBe(200);
+
+		const disconnected = await invoke('person_connected_app_delete', session, { appHint: app.clientID });
+		expect(disconnected.body.result).toEqual({ clientID: app.clientID, name: 'MCP authorization test' });
+		for (const ended of [app.token, made, madeByIt]) expect((await invoke('person_list', ended)).status).toBe(401);
+		expect((await invoke('person_list', ownToken)).status).toBe(200);
+	}, networkHookTimeout);
+});
+
+describe('the apps a member connected', () => {
+	test('are listed to the member and to an app of theirs, which disconnects one only when it may delete', async () => {
+		const session = await sessionOfTheMember();
+		const [coding, reporting] = [await connectedAppOf(), await connectedAppOf()];
+		expect(await choosePermissionWith(session, coding.clientID, 'write')).toBe(200);
+
+		const listed = (await invoke('person_connected_app_list', coding.token)).body.result as { apps: { clientID: string; permission: string }[] };
+		const permissions = Object.fromEntries(listed.apps.map((app) => [app.clientID, app.permission]));
+		expect(permissions).toMatchObject({ [coding.clientID]: 'write', [reporting.clientID]: 'read' });
+
+		const byName = await invoke('person_connected_app_delete', session, { appHint: 'MCP authorization test' });
+		expect(byName).toMatchObject({ status: 409, body: { errorCode: 'interaction_required' } });
+
+		expect((await invoke('person_connected_app_delete', coding.token, { appHint: reporting.clientID })).status).toBe(403);
+		expect(await choosePermissionWith(session, coding.clientID, 'delete')).toBe(200);
+		expect((await invoke('person_connected_app_delete', coding.token, { appHint: reporting.clientID })).status).toBe(200);
+		expect((await invoke('person_list', reporting.token)).status).toBe(401);
+		expect((await invoke('person_list', coding.token)).status).toBe(200);
+
+		const { data: kept } = await record.from('credential').select('name').eq('member_id', memberID).eq('kind', 'oauth_client');
+		expect(kept?.map((credential) => credential.name)).not.toContain(reporting.clientID);
 	}, networkHookTimeout);
 });
 

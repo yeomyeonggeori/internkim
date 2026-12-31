@@ -1210,6 +1210,42 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"hasConsented":true`)
 			},
 		},
+		"person_token_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_token_list","result":{"tokens":[{"tokenName":"sample report","permission":"read","expiresAt":"2027-03-01T00:00:00Z","lastUsedAt":null,"madeThroughClientID":null,"isMakingThisCall":false}],"totalCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"tokenName":"sample report"`)
+			},
+		},
+		"person_token_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_token_delete","result":{"tokenName":"sample report"}}`)},
+			input:   `{"tokenName":"sample report"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"tokenName":"sample report"`)
+			},
+		},
+		"person_connected_app_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_connected_app_list","result":{"apps":[{"clientID":"client-1","name":"Sample app","grantedAt":"2026-12-01T00:00:00Z","permission":"read"}],"totalCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"clientID":"client-1"`)
+			},
+		},
+		"person_connected_app_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_connected_app_delete","result":{"clientID":"client-1","name":"Sample app"}}`)},
+			input:   `{"appHint":"Sample app"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"clientID":"client-1"`)
+			},
+		},
 		"person_account_delete": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_account_delete","result":{"personID":"person-1"}}`)},

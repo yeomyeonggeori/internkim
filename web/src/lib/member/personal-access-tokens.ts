@@ -1,5 +1,7 @@
 import { supabase } from '$lib/supabase';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
+import { invokeTool } from '$lib/public-api-call';
+import { everyPageOf } from '$lib/record/every-page';
 
 export type PersonalAccessToken = {
 	name: string;
@@ -7,6 +9,8 @@ export type PersonalAccessToken = {
 	expiresAt: string;
 	lastUsedAt: string | null;
 };
+
+type TokenPage = { tokens: (Omit<PersonalAccessToken, 'name'> & { tokenName: string })[]; nextCursor?: string };
 
 async function signedInHeaders(): Promise<Record<string, string>> {
 	const { data } = await supabase().auth.getSession();
@@ -34,10 +38,10 @@ async function answerOf(response: Response): Promise<unknown> {
 }
 
 export async function personalAccessTokens(): Promise<PersonalAccessToken[]> {
-	const answer = (await answerOf(
-		await fetch('/api/v1/tokens', { headers: await signedInHeaders() })
-	)) as { tokens?: PersonalAccessToken[] };
-	return answer.tokens ?? [];
+	const pages = await everyPageOf<TokenPage>('person_token_list', {});
+	return pages.flatMap((page) =>
+		page.tokens.map(({ tokenName, permission, expiresAt, lastUsedAt }) => ({ name: tokenName, permission, expiresAt, lastUsedAt }))
+	);
 }
 
 export async function issuePersonalAccessToken(name: string, permission: PublicAPIPermission): Promise<string> {
@@ -52,10 +56,5 @@ export async function issuePersonalAccessToken(name: string, permission: PublicA
 }
 
 export async function forgetPersonalAccessToken(name: string): Promise<void> {
-	await answerOf(
-		await fetch(`/api/v1/token?name=${encodeURIComponent(name)}`, {
-			method: 'DELETE',
-			headers: await signedInHeaders()
-		})
-	);
+	await invokeTool('person_token_delete', { tokenName: name });
 }

@@ -316,7 +316,9 @@ wire_api = "responses"
 
 `DELETE /v1/token?name=<이름>`은 그 이름의 토큰을 잊습니다. 그 토큰을 든 다음
 호출부터 거부됩니다. 토큰은 자기 자신을 폐기하지 못합니다. 그 자리를 대신한 토큰으로
-폐기하세요.
+폐기하세요. `person_token_delete`도 같은 규칙으로 폐기하고,
+`person_connected_app_delete`는 앱의 연결을 끊으면서 그 앱을 통해 만든 토큰을 모두
+폐기합니다.
 
 ## 서빙되는 레퍼런스 [#the-served-reference]
 

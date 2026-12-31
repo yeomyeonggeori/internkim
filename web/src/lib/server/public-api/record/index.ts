@@ -81,6 +81,7 @@ import {
 	notificationSettingsGet,
 	notificationSettingsSet
 } from './notification-tools';
+import { personConnectedAppDelete, personConnectedAppList, personTokenDelete, personTokenList } from './person-access-tools';
 import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
 import { speechSettingsGetInputSchema, speechSettingsSetInputSchema } from '../catalog/speech';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
@@ -142,6 +143,7 @@ import { personInviteInputSchema, personListInputSchema, personPasswordResetInpu
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
+import { personConnectedAppDeleteInputSchema, personConnectedAppListInputSchema, personTokenDeleteInputSchema, personTokenListInputSchema } from '../catalog/person-access';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
 import { fileUploadInputSchema } from '../catalog/file-upload';
 import { mailConnectionUpdateInputSchema } from '../catalog/mail';
@@ -258,6 +260,11 @@ function peopleAnAttendanceChangeReads(input: { undoOnly?: boolean }): PeopleRea
 function placeTheAppAnswersAt(name: string, place: ToolPlace | undefined): ToolPlace {
 	if (!place) throw new Error(`${name} names an address in the app, and this call did not say where the app answers`);
 	return place;
+}
+
+function theBearerOf(name: string, bearer: ToolBearer | undefined): ToolBearer {
+	if (!bearer) throw new Error(`${name} answers by what the caller holds, and this call did not say`);
+	return bearer;
 }
 
 const toolsOverTheRecord: Record<string, RecordTool> = {
@@ -389,6 +396,14 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	conversation_block_list: recordTool(conversationBlockListInputSchema, everyone, (context, input) => conversationBlockList(context, input)),
 	person_consent_get: recordTool(personConsentGetInputSchema, nobody, (context) => personConsentGet(context)),
 	person_consent_add: recordTool(personConsentAddInputSchema, nobody, (context) => personConsentAdd(context)),
+	person_token_list: recordTool(personTokenListInputSchema, nobody, (context, input, { bearer }) =>
+		personTokenList(context, input, theBearerOf('person_token_list', bearer))),
+	person_token_delete: recordTool(personTokenDeleteInputSchema, nobody, (context, input, { bearer }) =>
+		personTokenDelete(context, input, theBearerOf('person_token_delete', bearer))),
+	person_connected_app_list: recordTool(personConnectedAppListInputSchema, nobody, (context, input, { bearer, place }) =>
+		personConnectedAppList(context, input, theBearerOf('person_connected_app_list', bearer), placeTheAppAnswersAt('person_connected_app_list', place))),
+	person_connected_app_delete: recordTool(personConnectedAppDeleteInputSchema, nobody, (context, input, { bearer, place }) =>
+		personConnectedAppDelete(context, input, theBearerOf('person_connected_app_delete', bearer), placeTheAppAnswersAt('person_connected_app_delete', place))),
 	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
