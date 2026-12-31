@@ -49,6 +49,7 @@ async function memberCallingWithAClient(name: string): Promise<CallingMember> {
 		tokenName: 'laptop',
 		isConnectedClient: true,
 		connectionID: null,
+		isAgentSession: false,
 		recordChanged: new Set()
 	};
 }
