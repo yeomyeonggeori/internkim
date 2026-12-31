@@ -107,6 +107,7 @@ import { taskAdd, taskDelete, taskGet, taskList, taskBoard, taskRelationshipGet,
 import { taskReportGet } from './task-report';
 import { leaveWorkingDaysGet } from './leave-working-days';
 import { attendanceWorkStatusGet } from './work-status';
+import { currencyConversionGet, currencyList } from './currency-tools';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -130,6 +131,7 @@ import { taskVocabularySetInputSchema } from '../catalog/labels';
 import { taskReportGetInputSchema } from '../catalog/task-report';
 import { leaveWorkingDaysGetInputSchema } from '../catalog/leave-working-days';
 import { attendanceWorkStatusGetInputSchema } from '../catalog/work-status';
+import { currencyConversionGetInputSchema, currencyListInputSchema } from '../catalog/currency';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -351,6 +353,9 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	dataroom_get: recordTool(dataRoomGetInputSchema, nobody, (context) => companyDataRoomGet(context)),
 	dataroom_links_get: recordTool(dataRoomLinksGetInputSchema, nobody, (context) => companyDataRoomLinksGet(context)),
 	dataroom_link_add: recordTool(dataRoomLinkInputSchema, nobody, (context, input) => companyDataRoomLinkCreate(context, input)),
+	currency_list: recordTool(currencyListInputSchema, nobody, (_context, _input, { place }) => currencyList(exchangeRatesOf(place?.environment ?? {}))),
+	currency_conversion_get: recordTool(currencyConversionGetInputSchema, nobody, (_context, input, { place }) =>
+		currencyConversionGet(exchangeRatesOf(place?.environment ?? {}), input)),
 	dataroom_link_delete: recordTool(dataRoomLinkRevokeSchema, nobody, (context, input) => companyDataRoomLinkRevoke(context, input)),
 	dataroom_category_update: recordTool(dataRoomCategorySetInputSchema, nobody, (context, input) => companyDataRoomCategorySet(context, input)),
 	dataroom_field_update: recordTool(dataRoomFieldSetInputSchema, nobody, (context, input) => companyDataRoomFieldSet(context, input)),

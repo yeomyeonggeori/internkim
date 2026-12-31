@@ -1,4 +1,4 @@
-import { loadConvertedAmount } from '$lib/currency/converted-amount';
+import { loadConvertedAmountForAnyone } from '$lib/currency/converted-amount';
 import { moneySchema, roundedMoney, type Money } from '$lib/money';
 import type { DataRoomCompany } from './company';
 
@@ -19,7 +19,7 @@ export function recordedCurrencies(company: DataRoomCompany): string[] {
 
 export async function loadExchangeRates(currencies: string[], to: string): Promise<ExchangeRates> {
 	const loaded = await Promise.all(
-		currencies.filter((from) => from !== to).map(async (from) => [from, await loadConvertedAmount({ amount: 1, currency: from }, to)] as const)
+		currencies.filter((from) => from !== to).map(async (from) => [from, await loadConvertedAmountForAnyone({ amount: 1, currency: from }, to)] as const)
 	);
 	return new Map(loaded.flatMap(([from, converted]) => (converted ? [[pairOf(from, to), { rate: converted.rate, asOf: converted.asOf }] as const] : [])));
 }

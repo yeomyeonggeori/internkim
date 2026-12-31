@@ -120,6 +120,23 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"shareableCircleIDs":["finance"]`)
 			},
 		},
+		"currency_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"currency_list","result":{"currencies":[{"code":"KRW","name":"South Korean Won"}]}}`)},
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"code":"KRW"`)
+			},
+		},
+		"currency_conversion_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"currency_conversion_get","result":{"amount":{"amount":15000,"currency":"KRW"},"rate":1500,"asOf":"2026-10-06"}}`)},
+			input:   `{"amount":10,"from":"USD","to":"KRW"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"rate":1500`)
+			},
+		},
 		"dataroom_link_add": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"dataroom_link_add","result":{"linkID":"62000000-0000-4000-8000-000000000001","accessCode":"123456"}}`)},

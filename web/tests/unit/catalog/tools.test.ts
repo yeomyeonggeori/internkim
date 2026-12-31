@@ -183,6 +183,8 @@ describe('canonical capability tools', () => {
       'crm_record_import',
       'crm_vocabulary_get',
       'crm_vocabulary_set',
+      'currency_conversion_get',
+      'currency_list',
       'dataroom_category_update',
       'dataroom_field_name_update',
       'dataroom_field_update',

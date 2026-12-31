@@ -7118,6 +7118,238 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "currency_list",
+      "description": "List every currency an amount can be recorded or converted in, by code and English name.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "currency_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "currency_list",
+      "namespace": "currency",
+      "namespaceSummary": "The currencies an amount can be in, and what it is worth in another one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "currencies": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "description": "The three-letter code every amount of money names its currency with.",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "currencies"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:currency_list",
+      "privacyClass": "public",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "currencies": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "description": "The three-letter code every amount of money names its currency with.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "currencies"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "currency_conversion_get",
+      "description": "Get an amount in another currency at the latest published reference rate, with the rate and its day. It is the conversion the CRM screens show; a deal that is won keeps the amount it was settled at, which crm_opportunity_list answers.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "from": {
+            "description": "The currency the amount is in, as a three-letter code such as USD.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "to": {
+            "description": "The currency to read it in, as a three-letter code.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "currency_conversion_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "currency_conversion_get",
+      "namespace": "currency",
+      "namespaceSummary": "The currencies an amount can be in, and what it is worth in another one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "additionalProperties": false,
+            "description": "Rounded to the smallest unit of its currency.",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "type": "object"
+          },
+          "asOf": {
+            "description": "The day the rate was published.",
+            "type": "string"
+          },
+          "rate": {
+            "description": "How much of the second currency one unit of the first is worth.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "amount",
+          "rate",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:currency_conversion_get",
+      "privacyClass": "public",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "additionalProperties": false,
+              "description": "Rounded to the smallest unit of its currency.",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "currency"
+              ],
+              "type": "object"
+            },
+            "asOf": {
+              "description": "The day the rate was published.",
+              "type": "string"
+            },
+            "rate": {
+              "description": "How much of the second currency one unit of the first is worth.",
+              "type": "number"
+            }
+          },
+          "required": [
+            "amount",
+            "rate",
+            "asOf"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "person_list",
       "description": "Everyone who works here, with their exact name, email and mention, and what the company directory holds about them: their job title, their organization, who they report to, and when they started. Call this when somebody asks who a person is or who works here, and when a person hint was refused with a list of candidates to choose between. Do not call it to turn a fragment into a name before another call: person hints take the fragment as it was written and the server resolves it, so a name given partly or by a given name alone is already enough. requesterID names which of them is asking. A nextCursor in the result means more people match than this page holds: read the next page before concluding that somebody is not here.",
       "estimatedLatency": "low",

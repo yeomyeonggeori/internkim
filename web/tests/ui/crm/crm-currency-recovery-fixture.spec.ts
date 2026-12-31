@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { prepareWorkspaceLoading, WorkspaceLoadingFixture } from '../shell/workspace-loading-fixture';
 
 class CurrencyFixture extends WorkspaceLoadingFixture {
@@ -7,21 +7,24 @@ class CurrencyFixture extends WorkspaceLoadingFixture {
 
 	override tool(name: string, input: Record<string, unknown>): unknown {
 		if (name === 'company_settings_get') return { currencyCode: this.baseCurrency, timeZone: 'Asia/Seoul', name: '예시 회사' };
+		if (name === 'currency_list') return { currencies: [
+			{ code: 'KRW', name: 'Korean Won' },
+			{ code: 'USD', name: 'US Dollar' },
+			{ code: 'EUR', name: 'Euro' }
+		] };
 		return super.tool(name, input);
 	}
 }
 
+function conversionAskedBy(request: Request): { from: string; to: string } {
+	const { input }: { input: { from: string; to: string } } = request.postDataJSON();
+	return input;
+}
+
 async function openDeals(page: Page, fixture: CurrencyFixture) {
 	await prepareWorkspaceLoading(page, fixture);
-	await page.route('**/api/currencies', route => route.fulfill({ json: { currencies: [
-		{ code: 'KRW', name: 'Korean Won' },
-		{ code: 'USD', name: 'US Dollar' },
-		{ code: 'EUR', name: 'Euro' }
-	] } }));
-	await page.route('**/api/currencies/conversion?**', async route => {
-		const parameters = new URL(route.request().url()).searchParams;
-		const from = parameters.get('from') ?? '';
-		const to = parameters.get('to') ?? '';
+	await page.route('**/api/v1/tools/currency_conversion_get/invoke', async route => {
+		const { from, to } = conversionAskedBy(route.request());
 		const pair = `${from}:${to}`;
 		await fixture.waitFor(pair);
 		if (fixture.refused.has(pair)) {
@@ -30,7 +33,7 @@ async function openDeals(page: Page, fixture: CurrencyFixture) {
 		}
 		const rate = fixture.rates[pair];
 		if (rate === undefined) throw new Error(`Unexpected conversion request: ${pair}`);
-		await route.fulfill({ json: { amount: { amount: 1000000 * rate, currency: to }, rate, asOf: '2026-10-06' } });
+		await route.fulfill({ json: { result: { amount: { amount: 1000000 * rate, currency: to }, rate, asOf: '2026-10-06' } } });
 	});
 	await page.goto('/example-co/crm');
 	await expect(page.locator('[data-crm-ready="true"]')).toBeVisible();
@@ -101,7 +104,7 @@ test('the latest currency choice wins when an older response arrives afterward',
 	await choose(page, 'EUR');
 	await expect(currency).toHaveText('EUR');
 	await expect(amount).toHaveText('€1.2천');
-	const olderResponse = page.waitForResponse(response => response.url().includes('/api/currencies/conversion?') && new URL(response.url()).searchParams.get('to') === 'USD');
+	const olderResponse = page.waitForResponse(response => response.url().includes('/currency_conversion_get/') && conversionAskedBy(response.request()).to === 'USD');
 	fixture.release('KRW:USD');
 	await olderResponse;
 	await expect(currency).toHaveText('EUR');
@@ -135,7 +138,7 @@ test('cancelling a pending choice keeps the previous conversion after its late r
 	await panel.getByRole('button', { name: '취소', exact: true }).click();
 	await expect(currency).toHaveText('KRW');
 	await expect(currency).toHaveAttribute('aria-busy', 'false');
-	const olderResponse = page.waitForResponse(response => response.url().includes('/api/currencies/conversion?') && new URL(response.url()).searchParams.get('to') === 'USD');
+	const olderResponse = page.waitForResponse(response => response.url().includes('/currency_conversion_get/') && conversionAskedBy(response.request()).to === 'USD');
 	fixture.release('KRW:USD');
 	await olderResponse;
 	await expect(currency).toHaveText('KRW');
