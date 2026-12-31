@@ -11,7 +11,8 @@ import {
 	type FileTransferDependencies
 } from './file-transfer';
 import { FileCopies } from './file-copies';
-import { lenderAt, servedLentSource, serveFileSending, serveMessengerAttachment } from './file-sends';
+import { lenderAt, servedLentSource, serveFileSending } from './file-sends';
+import { serveToolFile } from './tool-files';
 import type { RangedSource } from './transfer-store';
 import { fileRecordInMemory } from './file-record-in-memory';
 import { uploadChunkBytes } from '../../web/src/lib/file-store/store';
@@ -576,16 +577,18 @@ describe('opening a file of a message for the person who asks', () => {
 			}
 		});
 		record.kept.set(digest, { path: filePath, sizeBytes: 91 });
-		const open = (requester: string, path = mediaURL) => serveMessengerAttachment(values, { requester, path, contentType: 'application/pdf' });
+		const open = (requester: string, path = mediaURL) =>
+			serveToolFile(values, '/files/attachment', { requester, path, filename: '견적서.pdf', contentType: 'application/pdf' });
 		return { open, calls, readers };
 	}
 
-	test('answers a signed address once the messenger lets that person read it', async () => {
+	test('answers an address that saves under the name of the file once the messenger lets that person read it', async () => {
 		const { open, readers } = openingAsked({ 'sample@example.test': 206 });
 
 		const answer = await open('Sample@example.test');
 
-		expect(await answer.json()).toEqual({ file: { address: `${projectURL}/storage/v1/object/sign/asset/${filePath}?token=t`, sizeBytes: 91 } });
+		const address = `${projectURL}/storage/v1/object/sign/asset/${filePath}?token=t&download=${encodeURIComponent('견적서.pdf')}`;
+		expect(await answer?.json()).toEqual({ transfer: { state: 'ready', address, sizeBytes: 91 } });
 		expect(readers).toEqual(['sample@example.test']);
 	});
 
@@ -594,22 +597,22 @@ describe('opening a file of a message for the person who asks', () => {
 
 		const answer = await open('colleague@example.test');
 
-		expect(answer.status).toBe(404);
-		expect(await answer.json()).toMatchObject({ error: 'not yours', kind: 'not_found' });
+		expect(answer?.status).toBe(404);
+		expect(await answer?.json()).toMatchObject({ error: 'not yours', kind: 'not_found' });
 		expect(calls).toEqual([]);
 	});
 
 	test('is refused to someone with no messenger credential before the messenger is asked', async () => {
 		const { open, readers } = openingAsked({});
 
-		expect((await open('stranger@example.test')).status).toBe(403);
+		expect((await open('stranger@example.test'))?.status).toBe(403);
 		expect(readers).toEqual([]);
 	});
 
 	test('is refused for an address that names no blob', async () => {
 		const { open, readers } = openingAsked({ 'sample@example.test': 206 });
 
-		expect((await open('sample@example.test', 'https://relay.test/media/report.pdf')).status).toBe(400);
+		expect((await open('sample@example.test', 'https://relay.test/media/report.pdf'))?.status).toBe(400);
 		expect(readers).toEqual([]);
 	});
 });

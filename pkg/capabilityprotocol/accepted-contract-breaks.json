@@ -1755,6 +1755,21 @@
 		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and this field together"
 	},
 	{
+		"path": "message_attachment_download.result.attachments[].downloadURL",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
+		"path": "message_attachment_download.result.attachments[].isReady",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
+		"path": "message_attachment_download.result.attachments[].copiedBytes",
+		"reason": "A large attachment takes longer to copy than one call may wait, so the answer says isReady and how much is copied, and carries the address once it is there, as file_download does.",
+		"release": "no release has carried message_attachment_download yet; the next host release brings the tool and these fields together"
+	},
+	{
 		"path": "conversation_list.result.conversations[].unreadCount",
 		"reason": "The conversation list on the messenger screen shows what is unread, whether a channel is private, what it is for and which conversations are hidden, and the tool answered none of it.",
 		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"

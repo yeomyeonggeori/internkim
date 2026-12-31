@@ -488,8 +488,9 @@ The call is held until the copy is ready and then answers its address. After a
 second it answers `pending` with the bytes copied so far, and the browser asks
 again. An ask for a copy being made for the same member joins it, so a dropped
 connection loses nothing. A copy that fails answers the reason. The tools
-`file_download` and `mail_attachment_download` make the same copies and hold a
-call for up to 50 seconds, so most files are answered in one.
+`file_download`, `mail_attachment_download` and `message_attachment_download` make
+the same copies and hold a call for up to 50 seconds, so most files are answered
+in one.
 
 To send one, the browser uploads it into its member's `upload/` prefix with a
 resumable upload of its own, then calls `person.media.upload` or

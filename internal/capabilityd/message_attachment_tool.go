@@ -3,8 +3,10 @@ package capabilityd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/yeomyeonggeori/internkim/internal/capabilities"
 )
@@ -19,9 +21,15 @@ type messageAttachmentDownloadInput struct {
 	FileName  string `json:"fileName"`
 }
 
+type downloadableAttachment struct {
+	downloadableFile
+	ContentType string `json:"contentType"`
+	Digest      string `json:"digest,omitempty"`
+}
+
 type messageAttachmentDownloadResult struct {
 	MessageID   string                   `json:"messageID"`
-	Attachments []messageAttachmentShown `json:"attachments"`
+	Attachments []downloadableAttachment `json:"attachments"`
 }
 
 func (service Service) invokeMessageAttachmentDownloadTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -44,15 +52,11 @@ func (service Service) invokeMessageAttachmentDownloadTool(ctx context.Context, 
 	if errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("attachment_not_found", "attachment_resolve", errorValue.Error())), nil
 	}
-	opened := make([]messageAttachmentShown, 0, len(wanted))
-	for _, attachment := range wanted {
-		file, errorValue := service.openedMessageAttachment(ctx, request.Context.RequesterEmail, attachment)
-		if errorValue != nil {
-			return platformToolErrorResponse(request.ToolName, platformToolStaticFailure(failureCodeOf(errorValue), "attachment_open", errorValue.Error())), nil
-		}
-		opened = append(opened, file)
+	downloadable, errorValue := service.downloadableAttachments(ctx, request.Context.RequesterEmail, wanted)
+	if errorValue != nil {
+		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure(failureCodeOf(errorValue), "attachment_open", errorValue.Error())), nil
 	}
-	return platformToolSuccessResponse(request.ToolName, "ok", messageAttachmentDownloadResult{MessageID: message.ID, Attachments: opened})
+	return platformToolSuccessResponse(request.ToolName, "ok", messageAttachmentDownloadResult{MessageID: message.ID, Attachments: downloadable})
 }
 
 func attachmentsNamed(message requesterMessage, fileName string) ([]requesterMessageAttachment, error) {
@@ -76,19 +80,24 @@ func attachmentsNamed(message requesterMessage, fileName string) ([]requesterMes
 	return named, nil
 }
 
-func (service Service) openedMessageAttachment(ctx context.Context, requesterEmail string, attachment requesterMessageAttachment) (messageAttachmentShown, error) {
-	var opened struct {
-		File struct {
-			Address   string `json:"address"`
-			SizeBytes int64  `json:"sizeBytes"`
-		} `json:"file"`
+func (service Service) downloadableAttachments(ctx context.Context, requesterEmail string, attachments []requesterMessageAttachment) ([]downloadableAttachment, error) {
+	downloadable := make([]downloadableAttachment, len(attachments))
+	refusals := make([]error, len(attachments))
+	var asking sync.WaitGroup
+	for position, attachment := range attachments {
+		asking.Go(func() {
+			downloadable[position], refusals[position] = service.downloadableAttachment(ctx, requesterEmail, attachment)
+		})
 	}
-	asked := relayFileAsked{Requester: requesterEmail, Path: attachment.Address, ContentType: attachment.ContentType}
-	if errorValue := service.askTheRelayAboutAFile(ctx, relayFileAttachmentPath, asked, &opened); errorValue != nil {
-		return messageAttachmentShown{}, errorValue
-	}
-	shown := attachment.shown()
-	shown.SizeBytes = opened.File.SizeBytes
-	shown.DownloadURL = opened.File.Address
-	return shown, nil
+	asking.Wait()
+	return downloadable, errors.Join(refusals...)
+}
+
+func (service Service) downloadableAttachment(ctx context.Context, requesterEmail string, attachment requesterMessageAttachment) (downloadableAttachment, error) {
+	file, errorValue := service.downloadableThroughTheRelay(ctx, requesterEmail, relayFileAttachmentPath, attachment.Filename, map[string]string{
+		"path":        attachment.Address,
+		"filename":    attachment.Filename,
+		"contentType": attachment.ContentType,
+	})
+	return downloadableAttachment{downloadableFile: file, ContentType: attachment.ContentType, Digest: attachment.Digest}, errorValue
 }

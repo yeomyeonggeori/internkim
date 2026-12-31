@@ -449,19 +449,16 @@ describe('a file larger than the old frame, base64 and bucket limits, through th
 	}, transferTimeout);
 
 	test('an attachment a tool opens is read as the person who asked, and refused to a colleague the messenger does not show it to', async () => {
-		const opened = (member: Member) =>
-			fetch(`http://127.0.0.1:${arrivalsPort}/files/attachment`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ requester: member.email, path: `http://direct.media.test/media/${sourceDigest}.mp4`, contentType: 'video/mp4' })
-			});
+		const path = `http://direct.media.test/media/${sourceDigest}.mp4`;
+		const asked = { path, filename: '현장 영상.mp4', contentType: 'video/mp4' };
 
-		const { file } = (await (await opened(owner)).json()) as { file: { address: string } };
-		expect(await readAt(file.address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
+		const { transfer } = await handedToATool('/files/attachment', owner, asked);
+		const address = transfer?.address ?? '';
+		expect(await readAt(address)).toEqual({ digest: sourceDigest, sizeBytes: fileBytes });
+		const saved = await fetch(address, { headers: { Range: 'bytes=0-0' } });
+		expect(saved.headers.get('content-disposition')).toContain(encodeURIComponent('현장 영상.mp4'));
 
-		const refused = await opened(colleague);
-		expect(refused.status).toBe(404);
-		expect(await refused.json()).toMatchObject({ kind: 'not_found' });
+		expect(await handedToATool('/files/attachment', colleague, asked)).toMatchObject({ status: 404, kind: 'not_found', file: path });
 	}, transferTimeout);
 
 	test('the same attachment again is answered from the copy, the messenger only being asked whether they may', async () => {

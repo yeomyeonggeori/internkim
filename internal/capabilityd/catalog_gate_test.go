@@ -2182,7 +2182,7 @@ func reachingAMessageAsTheRequester(message string) map[gateBackend]*standingIn 
 	reaches := reachingTheMessengerAsTheRequester()
 	reaches[chatdOverHTTP] = answeringPerCall(showingTheMessage(message))
 	reaches[blueclawOverHTTP] = answeringPolicyAndAwaited(capabilities.AwaitedCall{})
-	reaches[relayOverHTTP] = answering(`{"file":{"address":"http://store.test/signed","sizeBytes":20}}`)
+	reaches[relayOverHTTP] = answering(`{"transfer":{"state":"ready","address":"http://store.test/signed","sizeBytes":20}}`)
 	return reaches
 }
 

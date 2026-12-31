@@ -35,10 +35,9 @@ type keptMessengerAttachment struct {
 }
 
 type relayFileAsked struct {
-	Requester   string             `json:"requester"`
-	Path        string             `json:"path"`
-	SentAs      messengerFileOwner `json:"sentAs,omitempty"`
-	ContentType string             `json:"contentType,omitempty"`
+	Requester string             `json:"requester"`
+	Path      string             `json:"path"`
+	SentAs    messengerFileOwner `json:"sentAs,omitempty"`
 }
 
 func (service Service) askTheRelayAboutAFile(ctx context.Context, relayPath string, asked relayFileAsked, answer any) error {

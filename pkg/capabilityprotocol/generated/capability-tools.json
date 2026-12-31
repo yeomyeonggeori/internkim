@@ -23226,7 +23226,7 @@
         "state": "ok"
       },
       "canonicalName": "message_attachment_download",
-      "description": "Download the files attached to a message the requester can read. Answers a downloadURL for each, which anyone holding it can GET for one hour, so do not post it anywhere.",
+      "description": "Download the files attached to a message the requester can read: the answer gives each file an address that opens it for one hour. Most files are answered in one call. One that needs longer answers isReady false: call again with the same input.",
       "estimatedLatency": "high",
       "idempotency": {
         "required": false,
@@ -23291,31 +23291,40 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "copiedBytes": {
+                  "description": "How much is copied so far, while isReady is false.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
                 "digest": {
                   "description": "The SHA-256 of the file.",
                   "minLength": 1,
                   "type": "string"
                 },
                 "downloadURL": {
-                  "description": "Where to GET the file, without a token, for one hour.",
-                  "minLength": 1,
+                  "description": "Where to GET the bytes, with no other credential, for one hour. Anyone holding it can read the file, so do not post it. Present once isReady is true.",
                   "type": "string"
                 },
                 "fileName": {
-                  "minLength": 1,
                   "type": "string"
                 },
+                "isReady": {
+                  "description": "False only while a file too large for one call is still being copied. Call again with the same input until it is true.",
+                  "type": "boolean"
+                },
                 "sizeBytes": {
+                  "description": "The size of the file. 0 while it is not known yet.",
                   "maximum": 9007199254740991,
-                  "minimum": 0,
+                  "minimum": -9007199254740991,
                   "type": "integer"
                 }
               },
               "required": [
                 "fileName",
-                "contentType",
+                "isReady",
                 "sizeBytes",
-                "downloadURL"
+                "contentType"
               ],
               "type": "object"
             },
@@ -23352,31 +23361,40 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "copiedBytes": {
+                    "description": "How much is copied so far, while isReady is false.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "digest": {
                     "description": "The SHA-256 of the file.",
                     "minLength": 1,
                     "type": "string"
                   },
                   "downloadURL": {
-                    "description": "Where to GET the file, without a token, for one hour.",
-                    "minLength": 1,
+                    "description": "Where to GET the bytes, with no other credential, for one hour. Anyone holding it can read the file, so do not post it. Present once isReady is true.",
                     "type": "string"
                   },
                   "fileName": {
-                    "minLength": 1,
                     "type": "string"
                   },
+                  "isReady": {
+                    "description": "False only while a file too large for one call is still being copied. Call again with the same input until it is true.",
+                    "type": "boolean"
+                  },
                   "sizeBytes": {
+                    "description": "The size of the file. 0 while it is not known yet.",
                     "maximum": 9007199254740991,
-                    "minimum": 0,
+                    "minimum": -9007199254740991,
                     "type": "integer"
                   }
                 },
                 "required": [
                   "fileName",
-                  "contentType",
+                  "isReady",
                   "sizeBytes",
-                  "downloadURL"
+                  "contentType"
                 ],
                 "type": "object"
               },

@@ -105,7 +105,7 @@ func (service Service) invokeFileAddTool(ctx context.Context, request capabiliti
 	if errorValue != nil {
 		return fileToolRefused(request.ToolName, errorValue), nil
 	}
-	transfer, errorValue := service.transferThroughTheRelay(ctx, request, relayFileWorkspacePath, map[string]string{"path": strings.TrimSpace(input.Attachments[0]), "directoryPath": folderPath})
+	transfer, errorValue := service.transferThroughTheRelay(ctx, request.Context.RequesterEmail, relayFileWorkspacePath, map[string]string{"path": strings.TrimSpace(input.Attachments[0]), "directoryPath": folderPath})
 	if errorValue != nil {
 		return fileToolRefused(request.ToolName, errorValue), nil
 	}
@@ -116,22 +116,30 @@ func (service Service) invokeFileAddTool(ctx context.Context, request capabiliti
 }
 
 func (service Service) downloadThroughTheRelay(ctx context.Context, request capabilities.ToolInvokeRequest, relayPath string, fileName string, asked map[string]string) (capabilities.ToolInvokeResponse, error) {
-	transfer, errorValue := service.transferThroughTheRelay(ctx, request, relayPath, asked)
+	file, errorValue := service.downloadableThroughTheRelay(ctx, request.Context.RequesterEmail, relayPath, fileName, asked)
 	if errorValue != nil {
 		return fileToolRefused(request.ToolName, errorValue), nil
 	}
-	if !transfer.isReady() {
-		return platformToolSuccessResponse(request.ToolName, "ok", downloadableFile{FileName: fileName, SizeBytes: transfer.TotalBytes, CopiedBytes: transfer.CopiedBytes})
-	}
-	return platformToolSuccessResponse(request.ToolName, "ok", downloadableFile{FileName: fileName, IsReady: true, DownloadURL: transfer.Address, SizeBytes: transfer.SizeBytes})
+	return platformToolSuccessResponse(request.ToolName, "ok", file)
 }
 
-func (service Service) transferThroughTheRelay(ctx context.Context, request capabilities.ToolInvokeRequest, relayPath string, asked map[string]string) (relayTransfer, error) {
-	asked["requester"] = strings.ToLower(strings.TrimSpace(request.Context.RequesterEmail))
+func (service Service) downloadableThroughTheRelay(ctx context.Context, requesterEmail string, relayPath string, fileName string, asked map[string]string) (downloadableFile, error) {
+	transfer, errorValue := service.transferThroughTheRelay(ctx, requesterEmail, relayPath, asked)
+	if errorValue != nil {
+		return downloadableFile{}, errorValue
+	}
+	if !transfer.isReady() {
+		return downloadableFile{FileName: fileName, SizeBytes: transfer.TotalBytes, CopiedBytes: transfer.CopiedBytes}, nil
+	}
+	return downloadableFile{FileName: fileName, IsReady: true, DownloadURL: transfer.Address, SizeBytes: transfer.SizeBytes}, nil
+}
+
+func (service Service) transferThroughTheRelay(ctx context.Context, requesterEmail string, relayPath string, asked map[string]string) (relayTransfer, error) {
+	asked["requester"] = strings.ToLower(strings.TrimSpace(requesterEmail))
 	var answered struct {
 		Transfer relayTransfer `json:"transfer"`
 	}
-	errorValue := service.askTheRelayForAFile(ctx, relayPath, asked["path"], asked, &answered)
+	errorValue := service.askTheRelayForAFile(ctx, relayPath, firstNonEmpty(asked["filename"], asked["path"]), asked, &answered)
 	return answered.Transfer, errorValue
 }
 

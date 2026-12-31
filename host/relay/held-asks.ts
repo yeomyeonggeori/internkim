@@ -41,7 +41,7 @@ export class HeldAsks {
 	}
 }
 
-function refusalAnswerOf(failure: unknown): Answered {
+export function refusalAnswerOf(failure: unknown): Answered {
 	const status = failure instanceof TransferFailed && failure.status >= 400 ? failure.status : 502;
 	return { status, body: { error: reasonOf(failure) } };
 }

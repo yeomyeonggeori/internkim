@@ -39,7 +39,6 @@ type messageAttachmentShown struct {
 	ContentType string `json:"contentType"`
 	SizeBytes   int64  `json:"sizeBytes"`
 	Digest      string `json:"digest,omitempty"`
-	DownloadURL string `json:"downloadURL,omitempty"`
 }
 
 type messageQuestionOptionShown struct {
