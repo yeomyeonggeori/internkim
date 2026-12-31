@@ -1,7 +1,7 @@
 {
 	"name": "Intern Kim",
 	"short_name": "Intern Kim",
-	"start_url": "/attendance/",
+	"start_url": "/assistant/",
 	"scope": "/",
 	"display": "standalone",
 	"orientation": "portrait-primary",

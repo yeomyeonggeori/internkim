@@ -12,14 +12,14 @@ function documentsLoadedBy(page: Page): string[] {
 	return documents;
 }
 
-test('a signed-in member who opens the zone root reaches attendance on the document that was first loaded', async ({ page }) => {
+test('a signed-in member who opens the zone root reaches Intern Kim on the document that was first loaded', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`);
 	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
 
 	const documents = documentsLoadedBy(page);
 	await page.goto('/');
-	await expect(page).toHaveURL(new RegExp(`/${exampleCompanySlug}/attendance/?$`));
+	await expect(page).toHaveURL(new RegExp(`/${exampleCompanySlug}/assistant/?$`));
 	expect(documents).toEqual(['/']);
 });
 

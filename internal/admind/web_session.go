@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	webHomePath               = "/attendance/"
+	webHomePath               = "/assistant/"
 	webLogoutMarkerCookieName = "internkim_logged_out"
 	webLogoutMarkerDuration   = 365 * 24 * time.Hour
 	webSessionCookieName      = "internkim_session"
