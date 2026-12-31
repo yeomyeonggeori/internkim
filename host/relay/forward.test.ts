@@ -1296,7 +1296,7 @@ describe('a file the plane uploaded for whoever sent it', () => {
 		expect(served.status).toBe(200);
 		expect(served.body).toEqual({
 			file: {
-				path: '/workspace/private/people/person-1/inbox/api/mascot.png',
+				path: '/workspace/private/people/person-1/inbox/api/1f0e/mascot.png',
 				sizeBytes: 'kept bytes'.length
 			}
 		});
@@ -1305,9 +1305,18 @@ describe('a file the plane uploaded for whoever sent it', () => {
 				operation: 'writeUploadIntoWorkspace',
 				memberID: '',
 				requester: 'sample@example.test',
-				body: { uploaded, path: '/workspace/private/people/person-1/inbox/api/mascot.png' }
+				body: { uploaded, path: '/workspace/private/people/person-1/inbox/api/1f0e/mascot.png' }
 			}
 		]);
+	});
+
+	test('of the same name as an earlier one is written beside it, never over it', async () => {
+		const { dispatch, transfers } = dispatchWithHome('/workspace/private/people/person-1');
+
+		await servePublicAPIFile(dispatch, uploaded);
+		await servePublicAPIFile(dispatch, { ...uploaded, object: 'company-1/person/member-1/upload/2a3b' });
+
+		expect(new Set(writtenPathsOf(transfers)).size).toBe(2);
 	});
 
 	test('carries the leaf of the name offered, so a caller cannot climb out of the directory', async () => {
@@ -1315,7 +1324,7 @@ describe('a file the plane uploaded for whoever sent it', () => {
 
 		await servePublicAPIFile(dispatch, { ...uploaded, filename: '../../../etc/passwd' });
 
-		expect(writtenPathsOf(transfers)).toEqual(['/workspace/private/people/person-1/inbox/api/passwd']);
+		expect(writtenPathsOf(transfers)).toEqual(['/workspace/private/people/person-1/inbox/api/1f0e/passwd']);
 	});
 
 	test('is refused when the address the key resolved to has no home, before anything is uploaded', async () => {

@@ -3,7 +3,7 @@ import { x25519 } from '@noble/curves/ed25519.js';
 import { z } from 'zod';
 import { sealedSecretSchema, type SealedSecret } from '../../src/lib/company/box';
 import { base64URLOf } from '../../src/lib/company/seal-to-box';
-import { addMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
+import { addMember, controlPlane, issuePersonalAccessToken, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { imapConnectionOf, mailPasswordPurpose } from '../../src/lib/server/mail-account';
 import { keepMemberCredential } from '../../src/lib/server/member-credential';
 import { mailAccountCredentialKind } from '../../src/lib/server/public-api/catalog/credential';
@@ -87,6 +87,11 @@ async function writeAs(company: Company, body: Record<string, unknown>): Promise
 		typeof writeOwnAccount
 	>[0]);
 	return answeredAccount.parse(await response.json()).account;
+}
+
+function writtenWithAToken(token: string): () => Promise<unknown> {
+	const request = requestBearing(token, '/api/member/mail-account', { method: 'PUT', body: JSON.stringify(written) });
+	return () => Promise.resolve(writeOwnAccount({ request, platform: { env: environment } } as unknown as Parameters<typeof writeOwnAccount>[0]));
 }
 
 async function readAs(company: Company): Promise<Record<string, unknown>> {
@@ -203,6 +208,16 @@ describe('a company with a box keeps its mail passwords sealed to it', () => {
 
 		expect(refused.status).toBe(400);
 		expect(refused.message).toContain('enter the IMAP password again');
+		expect(await storedSecretOf(boxed.memberID)).toBe(before);
+	});
+
+	test('a personal access token changes nothing, however much it may do', async () => {
+		const before = await storedSecretOf(boxed.memberID);
+		const token = await issuePersonalAccessToken(client, boxed.memberID, 'laptop', 'delete');
+
+		const refused = await refusalOf(writtenWithAToken(token));
+
+		expect(refused.status).toBe(403);
 		expect(await storedSecretOf(boxed.memberID)).toBe(before);
 	});
 

@@ -19,6 +19,7 @@ export const GET: RequestHandler = async ({ request, platform }) => {
 export const PUT: RequestHandler = async ({ request, platform }) => {
 	const member = await callingMember(request, environmentOf(platform));
 	refuseUnlessTheCallerWrites(member);
+	if (member.isConnectedClient) error(403, 'a mail account is set up in the app, where its password is typed');
 	const { record, memberID, companyID, email } = member;
 
 	const written = (await request.json().catch(() => ({}))) as MailAccountAsWritten;
