@@ -195,15 +195,23 @@ export async function signedUploadURL(access: StoreAccess, path: string): Promis
 	return storeURL(access, signed.url.replace(/^\//, ''));
 }
 
-export async function moveWithinStore(access: StoreAccess, sourcePath: string, destinationPath: string): Promise<void> {
-	const response = await askTheStore(access, 'POST', 'object/move', {
-		bucketId: assetBucket,
-		sourceKey: sourcePath,
-		destinationKey: destinationPath
-	});
-	if (response.ok) return;
-	throw new TransferFailed(response.status, `the store would not move ${sourcePath} to ${destinationPath}: ${await response.text()}`);
+type StoreRelocation = (access: StoreAccess, sourcePath: string, destinationPath: string) => Promise<void>;
+
+function relocationBy(verb: 'move' | 'copy'): StoreRelocation {
+	return async (access, sourcePath, destinationPath) => {
+		const response = await askTheStore(access, 'POST', `object/${verb}`, {
+			bucketId: assetBucket,
+			sourceKey: sourcePath,
+			destinationKey: destinationPath
+		});
+		if (response.ok) return;
+		throw new TransferFailed(response.status, `the store would not ${verb} ${sourcePath} to ${destinationPath}: ${await response.text()}`);
+	};
 }
+
+export const moveWithinStore = relocationBy('move');
+
+export const copyWithinStore = relocationBy('copy');
 
 export async function removeFromStore(access: StoreAccess, path: string): Promise<void> {
 	const response = await askTheStore(access, 'DELETE', `object/${assetBucket}`, { prefixes: [path] });

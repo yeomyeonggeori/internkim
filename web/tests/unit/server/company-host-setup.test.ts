@@ -63,6 +63,7 @@ function companyHostMember(data: HostData): CallingMember {
 		email: 'admin@example.com',
 		permission: fullPublicAPIPermission,
 		tokenName: '',
+		isConnectedClient: false,
 		recordChanged: new Set()
 	};
 }

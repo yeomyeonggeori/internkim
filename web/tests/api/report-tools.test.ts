@@ -105,6 +105,7 @@ async function calledThroughTheAPI(name: string, caller: Caller, input: Record<s
 		email: caller.email,
 		permission: fullPublicAPIPermission,
 		tokenName: '',
+		isConnectedClient: false,
 		recordChanged: new Set<never>()
 	};
 	return toolCalledByMember({ environment: {}, appAddress: 'https://example.test' }, member, name, { input });

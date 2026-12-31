@@ -67,10 +67,31 @@ MCP 인증이 없는 클라이언트는 계정 설정에서 발급한 개인 액
   적습니다. `/Users/sample/Pictures/photo.png`처럼 적으면 김인턴이 그 컴퓨터에서
   파일을 열고, 웹 페이지에도 직접 넣습니다.
 - **이미 회사에 있는 파일**은 `attachments`에 워크스페이스 경로를 적습니다.
-- **그 밖의 파일**은 먼저 `POST /v1/files`로 맡기고([파일 맡기기](/ko/api#keeping-a-file))
-  답으로 받은 경로를 `attachments`에 적거나, 메신저에서 직접 첨부합니다.
+- **코딩 에이전트가 도는 컴퓨터에 있는 파일**은 코딩 에이전트가 `file_upload`로
+  올리고, 답으로 받은 `attachment`를 `attachments`에 적습니다.
 
-`attachments`는 회사 컴퓨터에서 읽으므로, 내 컴퓨터의 경로를 적으면 거절됩니다.
+`attachments`는 회사 컴퓨터에서 읽으므로 내 컴퓨터의 경로는 거절되고, 거절하는
+답이 `file_upload`를 알려 줍니다.
+
+## 내 컴퓨터의 파일 보내기 [#send-a-file]
+
+코딩 에이전트에게 파일을 메일이나 메시지로 보내 달라고 하면 다음을 알아서 합니다.
+
+1. `file_upload`에 파일 이름을 주면 파일마다 `uploadURL`, 함께 보낼 `headers`,
+   그리고 `attachment`를 답합니다.
+2. 각 `uploadURL`에 파일 내용을 `PUT`으로 올립니다. 주소는 두 시간 동안 한 번만
+   쓸 수 있습니다.
+3. 파일을 보내는 도구의 `attachments`에 `attachment`를 적습니다.
+   `mail_message_send`, `message_send`, `crm_record_import`를 비롯해 이 필드가
+   있는 모든 도구가 같습니다.
+
+```bash
+curl --fail --upload-file report.pdf \
+  --header "x-metadata: <값>" --header "Content-Type: application/pdf" "<uploadURL>"
+```
+
+올린 파일은 나만 읽고 보낼 수 있으며 하루 뒤 지워집니다. 그동안 여러 도구에 쓸 수
+있습니다. 메일 한 통에는 모두 합해 25 MB까지 담깁니다.
 
 여기서 하는 검색은 채널을 포함해 모두 내 계정으로 읽습니다. 메신저가 나에게
 보여 주는 만큼, 곧 내가 들어가 있는 방과 공개 채널이 보입니다. 메신저에서

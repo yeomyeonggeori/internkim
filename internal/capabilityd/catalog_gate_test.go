@@ -1306,6 +1306,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"storagePath":"company-1/dataroom/Q/QQ/`)
 			},
 		},
+		"file_upload": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"file_upload","result":{"uploads":[{"fileName":"report.pdf","uploadURL":"https://example.test/storage/v1/object/upload/sign/asset/company-1/person/member-1/upload/file-1?token=signed","headers":[{"name":"x-metadata","value":"e30="}],"attachment":"company-1/person/member-1/upload/file-1"}]}}`)},
+			input:   `{"fileNames":["report.pdf"]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"attachment":"company-1/person/member-1/upload/file-1"`)
+			},
+		},
 		"company_image_upload": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_image_upload","result":{"storagePath":"company-1/dataroom/C/CR/seal.2026-10-04.document-1.png","uploadURL":"https://example.test/storage/v1/object/upload/sign/asset/company-1/dataroom/C/CR/seal.2026-10-04.document-1.png?token=signed"}}`)},

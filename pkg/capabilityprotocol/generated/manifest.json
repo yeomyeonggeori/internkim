@@ -1,8 +1,8 @@
 {
-  "aggregateHash": "791eaa77152e8f9417858f9beac4308fd18d84fd81d0a5f284166d7d413ca865",
+  "aggregateHash": "50dd9c6f59b3f95616cfe96eb7a4e6cbe2c4550fb1886ead5c8ca1e605d04873",
   "capabilityToolCatalog": {
     "fileName": "capability-tools.json",
-    "hash": "03fa5a9b3d29f6df47680615b5214887992520e3797215943b7bf01087f0c631"
+    "hash": "93affefa5436eeba4491be5afacab7ed50141251a22473fc2ed8f996ccf12c5a"
   },
   "protocolVersion": "0.4.0",
   "schemas": [

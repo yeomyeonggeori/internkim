@@ -5,6 +5,7 @@ import {
   CapabilityEstimatedLatency,
   CapabilitySideEffect,
 } from './protocol';
+import { attachedFileNaming, attachmentsSchema } from './attachments';
 import { commandLinesResultSchema, commandLinesSchema } from './command-lines';
 import { handoffReasonSchema, notTheirsBecauseItIsHard } from './handoff';
 
@@ -20,8 +21,8 @@ const browserReadInputSchema = z.strictObject({
 
 const browserActInputSchema = z.strictObject({
   commands: commandLinesSchema('agent-browser command lines without the program name, one word per entry, run in order in this one call: [["open", "https://example.com/form"], ["fill", "@e3", "이샘플"], ["select", "@e5", "sales"], ["click", "@e7"]]. The first word of each line is the command; a ref is copied exactly from the latest snapshot.'),
-  attachments: z.array(z.string().min(1))
-    .describe('Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: ["upload", "@e4", "photo.png"]. A file already on the requester\'s computer is not listed here: while the browser runs there, the line names its full path on that computer.')
+  attachments: attachmentsSchema
+    .describe(`Files an upload line puts in the page, each named ${attachedFileNaming}. They are carried to the computer the browser runs on, and the line names one by its file name: ["upload", "@e4", "photo.png"]. A file already on the requester\'s computer is not listed here: while the browser runs there, the line names its full path on that computer.`)
     .optional(),
 });
 

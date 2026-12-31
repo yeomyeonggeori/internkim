@@ -15662,7 +15662,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to upload with the message, copied exactly from the attachment catalog or a file tool result. Use this to deliver an original file, such as an inbound image, to the target.",
+            "description": "Files to send with the message, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. Use this to deliver an original file, such as an inbound image, to the target.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -15732,7 +15732,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to upload with the message, copied exactly from the attachment catalog or a file tool result. Use this to deliver an original file, such as an inbound image, to the target.",
+            "description": "Files to send with the message, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. Use this to deliver an original file, such as an inbound image, to the target.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -15963,7 +15963,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to upload into the edited message, copied exactly from the attachment catalog or a file tool result. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.",
+            "description": "Files to add to the edited message, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -16001,7 +16001,7 @@
         "minProperties": 2,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to upload into the edited message, copied exactly from the attachment catalog or a file tool result. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.",
+            "description": "Files to add to the edited message, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -20526,7 +20526,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
+            "description": "Files an upload line puts in the page, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -20554,7 +20554,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace files an upload line puts in the page, each as its exact workspace path from the attachment catalog or a file tool result. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
+            "description": "Files an upload line puts in the page, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. They are carried to the computer the browser runs on, and the line names one by its file name: [\"upload\", \"@e4\", \"photo.png\"]. A file already on the requester's computer is not listed here: while the browser runs there, the line names its full path on that computer.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -36301,7 +36301,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "The CSV to import, as its exact workspace path from the attachment catalog or a file tool result. It is read where it is, as the person asking, so its lines never go into rows.",
+            "description": "The CSV to import, named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. It is read where it is, as the person asking, so its lines never go into rows.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -36500,7 +36500,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "The CSV to import, as its exact workspace path from the attachment catalog or a file tool result. It is read where it is, as the person asking, so its lines never go into rows.",
+            "description": "The CSV to import, named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. It is read where it is, as the person asking, so its lines never go into rows.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -46243,6 +46243,191 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "file_upload",
+      "description": "Upload files that are on the computer you run on, so that a tool taking attachments can carry them: an email, a message, an import, a web page. This API cannot read a path on your computer. Give the file names, PUT each file's bytes to its uploadURL with the headers answered and the file's own Content-Type, as curl --upload-file does, then name each answered attachment in the attachments of the tool that sends it. Only the requester can read or send an uploaded file, and it is deleted after a day; a file to keep goes to the data room with company_document_upload.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fileNames": {
+            "description": "The name of each file with its extension, as whoever receives it should see it, such as report.pdf. A folder in front of the name is dropped.",
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "fileNames": {
+            "description": "The name of each file with its extension, as whoever receives it should see it, such as report.pdf. A folder in front of the name is dropped.",
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "fileNames"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "file_upload",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "file_upload",
+      "namespace": "file",
+      "namespaceSummary": "Files on a caller's own computer, uploaded so that a tool's attachments can carry them.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "uploads": {
+            "description": "One place for each name, in the order asked.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attachment": {
+                  "description": "What names the file in attachments once its bytes are there.",
+                  "type": "string"
+                },
+                "fileName": {
+                  "type": "string"
+                },
+                "headers": {
+                  "description": "The headers the PUT carries. They keep the name of the file.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "uploadURL": {
+                  "description": "Where to PUT the bytes, once, within two hours.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "fileName",
+                "uploadURL",
+                "headers",
+                "attachment"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "uploads"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:file_upload",
+      "privacyClass": "workspace_document",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "uploads": {
+              "description": "One place for each name, in the order asked.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "attachment": {
+                    "description": "What names the file in attachments once its bytes are there.",
+                    "type": "string"
+                  },
+                  "fileName": {
+                    "type": "string"
+                  },
+                  "headers": {
+                    "description": "The headers the PUT carries. They keep the name of the file.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "uploadURL": {
+                    "description": "Where to PUT the bytes, once, within two hours.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fileName",
+                  "uploadURL",
+                  "headers",
+                  "attachment"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "uploads"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "notification_settings_get",
       "description": "The notification settings: what the requester is told about, category by category, and the conversations they have muted. The kinds of thing a person is told about: message for something somebody wrote them, task for work assigned to them, attendance for their own clock, leave for the requests colleagues send, calendar for an event about to start, and mail for a new message in a connected mailbox. A category the requester may not choose is answered with isChoosable false, so a change to it would be refused. Whose clocking in and out the requester is told about while attendance is on: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, one supervisor's supervisor after another, and team for their own team alone. Whose finished work the requester is told about while task is on, beyond the tasks they requested or take part in: everyone for the whole company, teamAndSupervisors for their own team and every supervisor above them, team for their own team alone, and involved for nobody else's.",
       "estimatedLatency": "low",
@@ -46898,7 +47083,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "The recording, a 16-bit PCM WAV, as the exact path the file upload answered. It is read where it is, as the person asking.",
+            "description": "The recording, a 16-bit PCM WAV, named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. It is read where it is, as the person asking.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -48922,7 +49107,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
+            "description": "Files to attach, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -48988,7 +49173,7 @@
         "additionalProperties": false,
         "properties": {
           "attachments": {
-            "description": "Workspace file paths to attach, copied exactly from the attachment catalog or a file tool result. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
+            "description": "Files to attach, each named by the exact workspace path the attachment catalog or a file tool result gave, or by the attachment a file upload answered. An image the html cites as cid:<its file name> shows inside the body instead of as a file.",
             "items": {
               "minLength": 1,
               "type": "string"

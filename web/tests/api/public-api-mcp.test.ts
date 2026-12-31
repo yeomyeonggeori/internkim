@@ -7,6 +7,7 @@ import {
 	controlPlane,
 	issuePersonalAccessToken,
 	provisionCompany,
+	sessionForMember,
 } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
 
@@ -17,7 +18,7 @@ mock.module('$env/dynamic/private', () => ({
 const { fallback: reachTheAPI } = await import('../../src/routes/api/v1/[...path]/+server');
 const { POST: reachMCP } = await import('../../src/routes/api/v1/mcp/+server');
 const { descriptorMetaKey } = await import('../../src/lib/server/public-api/mcp');
-const { isSeenByAModel } = await import('../../src/lib/server/public-api/catalog');
+const { isKeptInTheApp, isSeenByAModel } = await import('../../src/lib/server/public-api/catalog');
 const { default: catalogDocument } = await import('../../../pkg/capabilityprotocol/generated/capability-tools.json');
 const { assetBucket } = await import('../../src/lib/file-store/address');
 const { capabilityAnsweredFilesMetaKey } = await import('../../src/lib/server/public-api/catalog/protocol');
@@ -30,6 +31,7 @@ const address = 'https://space.example.test/api/v1';
 let companyID = '';
 let holdersToken = '';
 let readersToken = '';
+let agentsSession = '';
 
 beforeAll(async () => {
 	const provisioned = await provisionCompany(
@@ -48,6 +50,7 @@ beforeAll(async () => {
 
 	holdersToken = await issuePersonalAccessToken(client, memberID, 'holder', 'delete');
 	readersToken = await issuePersonalAccessToken(client, memberID, 'reader', 'read');
+	agentsSession = (await sessionForMember({ projectURL, serviceRoleKey, signingKey }, memberID)).accessToken;
 }, networkHookTimeout);
 
 afterAll(async () => {
@@ -132,7 +135,7 @@ function descriptorCarriedBy(tool: Tool): ListedTool {
 }
 
 describe('the tools this token reaches', () => {
-	test('are over MCP the ones on the discovery endpoint a model sees, with the same schemas', async () => {
+	test('are over MCP the ones on the discovery endpoint, with the same schemas', async () => {
 		const connected = await anMCPClient(holdersToken);
 		try {
 			const overMCP = (await connected.listTools()).tools;
@@ -140,8 +143,10 @@ describe('the tools this token reaches', () => {
 
 			expect(overMCP.length).toBeGreaterThan(30);
 			expect(overMCP.map((tool) => tool.name).sort()).toEqual(
-				overHTTP.map((tool) => tool.name).filter(isSeenByAModel).sort()
+				overHTTP.map((tool) => tool.name).sort()
 			);
+			expect(overMCP.some((tool) => !isSeenByAModel(tool.name))).toBe(true);
+			expect(overMCP.filter((tool) => isKeptInTheApp(tool.name))).toEqual([]);
 
 			const listedByName = new Map(overHTTP.map((tool) => [tool.name, tool]));
 			for (const tool of overMCP) {
@@ -159,9 +164,21 @@ describe('the tools this token reaches', () => {
 		const connected = await anMCPClient(readersToken);
 		try {
 			const overMCP = (await connected.listTools()).tools.map((tool) => tool.name).sort();
-			const overHTTP = (await toolsOverHTTP(readersToken)).map((tool) => tool.name).filter(isSeenByAModel).sort();
+			const overHTTP = (await toolsOverHTTP(readersToken)).map((tool) => tool.name).sort();
 			expect(overMCP).toEqual(overHTTP);
 			expect(overMCP).not.toContain('task_add');
+			expect(overMCP).not.toContain('file_upload');
+		} finally {
+			await connected.close();
+		}
+	}, networkHookTimeout);
+
+	test("are for the agent's own session only the ones a model sees", async () => {
+		const connected = await anMCPClient(agentsSession);
+		try {
+			const offered = (await connected.listTools()).tools.map((tool) => tool.name);
+			expect(offered).toContain('task_add');
+			expect(offered.filter((name) => !isSeenByAModel(name))).toEqual([]);
 		} finally {
 			await connected.close();
 		}
@@ -205,14 +222,28 @@ describe('a tool called over MCP', () => {
 		}
 	}, networkHookTimeout);
 
-	test('refuses a hidden tool that is no recall source', async () => {
+	test("refuses the agent's own session a hidden tool that is no recall source", async () => {
 		const hidden = catalogDocument.tools.find((tool) => tool.modelVisibility === 'hidden' && !('recallSource' in tool && tool.recallSource === true) && tool.answeredBy === 'record');
 		if (!hidden) throw new Error('the catalog hides no tool to refuse');
-		const connected = await anMCPClient(holdersToken);
+		const connected = await anMCPClient(agentsSession);
 		try {
 			const overMCP = await connected.callTool({ name: hidden.name, arguments: {} });
 			expect(overMCP.isError).toBe(true);
 			expect(JSON.stringify(overMCP.structuredContent)).toContain('no tool here goes by');
+		} finally {
+			await connected.close();
+		}
+	}, networkHookTimeout);
+
+	test('is refused with the reason when it is kept in the app, over MCP and HTTP alike', async () => {
+		const connected = await anMCPClient(holdersToken);
+		try {
+			const overMCP = await connected.callTool({ name: 'person_account_delete', arguments: {} });
+			const overHTTP = await invoke(holdersToken, 'person_account_delete', {});
+
+			expect(overHTTP.status).toBe(400);
+			expect(overHTTP.body).toMatchObject({ errorCode: 'tool_out_of_reach' });
+			expect(overMCP.structuredContent).toEqual(overHTTP.body as Record<string, unknown>);
 		} finally {
 			await connected.close();
 		}

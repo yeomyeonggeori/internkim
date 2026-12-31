@@ -32,7 +32,7 @@ export const sendings: Record<string, Sending> = {
 	'/files/open': async (dependencies, { requester, path }) => Response.json({ file: await openToSend(dependencies, requester, path) }),
 	'/files/messenger': async (dependencies, { requester, path, sentAs }) => {
 		const actor = sentAs === sentAsTheRequester ? await requesterCredentialOf(dependencies, requester) : undefined;
-		return Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path, { actor }) });
+		return Response.json({ attachment: await keepInTheMessenger(dependencies, requester, path, { actor, staysUploaded: true }) });
 	}
 };
 

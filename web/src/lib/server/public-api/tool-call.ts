@@ -10,7 +10,9 @@ import { taskChangesAnnouncedAs } from './task-announcement';
 import { attendanceAnnouncedAs } from './attendance-announcement';
 import { fullPublicAPIPermission, reachesPermission } from '$lib/public-api-permission';
 import { announceRecordChanged, callCompany } from '$lib/server/public-api/company-call';
-import { answererOfTool, objectTypesWrittenBy, permissionForTool, toolReachableBy } from '$lib/server/public-api/catalog';
+import { answererOfTool, isKeptInTheApp, objectTypesWrittenBy, permissionForTool, toolReachableBy } from '$lib/server/public-api/catalog';
+import { toolsKeptInTheApp } from '$lib/server/public-api/catalog/kept-in-the-app';
+import { refuseAttachmentsOutOfReach, uploadsNamedIn } from '$lib/server/public-api/named-attachments';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { previewToolOverTheRecord, recordRunsTheTool, runToolOverTheRecord } from '$lib/server/public-api/record';
 import type { ToolPlace } from '$lib/server/public-api/record/company';
@@ -18,7 +20,7 @@ import { taskLabelGetToolName } from '$lib/server/public-api/catalog/labels';
 import { messageReportedDeleteToolName } from '$lib/server/public-api/catalog/reports-and-blocks';
 import { decidedTaskLabelsOf, type TaskLabelDecider } from '$lib/server/public-api/record/task-labels';
 import { inputOfTheCall, inputTheHostWillRead } from '$lib/server/public-api/tool-input';
-import { filesCarriedBy } from '$lib/server/public-api/carried-files';
+import { filesCarriedBy, type CarriedFile } from '$lib/server/public-api/carried-files';
 import { assetStoreCredentialsOf } from '$lib/server/public-api/files';
 import type { CallingMember } from '$lib/server/member-request';
 import type { Environment } from '$lib/server/agent-request';
@@ -74,8 +76,14 @@ export function toolPreviewedByMember(
 	return answerOrRefusal(() => toolPreviewed(environment, member, name, payload));
 }
 
-function filesTheCallCarries(environment: Environment, payload: Record<string, unknown>) {
-	return filesCarriedBy(payload, assetStoreCredentialsOf(environment).projectURL);
+function refuseAToolKeptInTheApp(name: string, member: Pick<CallingMember, 'isConnectedClient'>): void {
+	if (!member.isConnectedClient || !isKeptInTheApp(name)) return;
+	throw new ToolOutOfReach(`${name} is not called from here. ${toolsKeptInTheApp[name]}`);
+}
+
+async function filesTheCallCarries(environment: Environment, member: CallingMember, payload: Record<string, unknown>): Promise<CarriedFile[]> {
+	const carried = filesCarriedBy(payload, assetStoreCredentialsOf(environment).projectURL);
+	return carried.length > 0 ? carried : uploadsNamedIn(member.caller, member, payload.input);
 }
 
 async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promise<ToolCallAnswer> {
@@ -88,11 +96,13 @@ async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promis
 	}
 }
 
-function toolPreviewed(environment: Environment, member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
+async function toolPreviewed(environment: Environment, member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
 	refuseAToolOnlyTheServerCalls(name);
+	refuseAToolKeptInTheApp(name, member);
 	descriptorTheTokenReaches(name, member);
+	refuseAttachmentsOutOfReach(member, payload.input);
 	return previewToolOverTheRecord(member.caller, member.record, member.memberID, name,
-		payload.input, new Date(), filesTheCallCarries(environment, payload), member.company);
+		payload.input, new Date(), await filesTheCallCarries(environment, member, payload), member.company);
 }
 
 async function toolAnswered(
@@ -105,7 +115,9 @@ async function toolAnswered(
 	const { environment } = place;
 	refuseALocalTool(name);
 	refuseAToolOnlyTheServerCalls(name);
+	refuseAToolKeptInTheApp(name, member);
 	descriptorTheTokenReaches(name, member);
+	refuseAttachmentsOutOfReach(member, payload.input);
 
 	if (!recordRunsTheTool(name)) return companyToolAnswered(environment, member, name, payload, query);
 
@@ -124,7 +136,7 @@ async function toolAnswered(
 				payload.input,
 				new Date(),
 				taskLabelsDecidedByTheCompany(environment, member),
-				filesTheCallCarries(environment, payload),
+				await filesTheCallCarries(environment, member, payload),
 				place,
 				taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 				attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),

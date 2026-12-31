@@ -30,6 +30,7 @@ export type CallingMember = {
 	email: string;
 	permission: PublicAPIPermission;
 	tokenName: string;
+	isConnectedClient: boolean;
 	company?: RecordCompany;
 	recordChanged: Set<RecordSubject>;
 };
@@ -38,6 +39,7 @@ export type MemberCall = {
 	accessToken: string;
 	permission: PublicAPIPermission;
 	tokenName: string;
+	isConnectedClient: boolean;
 	memberID: string | null;
 };
 
@@ -55,6 +57,7 @@ async function resolveMemberCall(
 			accessToken: presented,
 			permission: await permissionOfSession(credentials, presented),
 			tokenName: '',
+			isConnectedClient: isConnectedAppToken(presented),
 			memberID: null,
 			resolvedMember: null,
 		};
@@ -66,6 +69,7 @@ async function resolveMemberCall(
 		accessToken: session.accessToken,
 		permission: session.permission,
 		tokenName: session.tokenName,
+		isConnectedClient: true,
 		memberID: session.memberID,
 		resolvedMember: session.hasAccount
 			? { id: session.memberID, company_id: session.companyID, email: session.email }
@@ -77,8 +81,8 @@ export async function memberAccessTokenOf(
 	request: Request,
 	credentials: SigningCredentials,
 ): Promise<MemberCall> {
-	const { accessToken, permission, tokenName, memberID } = await resolveMemberCall(request, credentials);
-	return { accessToken, permission, tokenName, memberID };
+	const { accessToken, permission, tokenName, isConnectedClient, memberID } = await resolveMemberCall(request, credentials);
+	return { accessToken, permission, tokenName, isConnectedClient, memberID };
 }
 
 function presentedTokenOf(request: Request): string {
@@ -203,7 +207,7 @@ export async function callingMember(request: Request, environment: Environment):
 	const plane = planeCredentialsOf(environment);
 	if (!plane) error(500, 'the control plane is not configured');
 
-	const { accessToken, permission, tokenName, memberID, resolvedMember } = await resolveMemberCall(request, plane);
+	const { accessToken, permission, tokenName, isConnectedClient, memberID, resolvedMember } = await resolveMemberCall(request, plane);
 	const recordChanged = new Set<RecordSubject>();
 	const caller = asMember(plane, accessToken, recordChanged);
 	const member =
@@ -222,6 +226,7 @@ export async function callingMember(request: Request, environment: Environment):
 		email: member.email ?? '',
 		permission,
 		tokenName,
+		isConnectedClient,
 		...(company ? { company } : {}),
 		recordChanged
 	};

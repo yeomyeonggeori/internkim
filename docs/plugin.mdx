@@ -71,12 +71,31 @@ When the work needs a file, where the file is decides how to hand it over:
   full path in the message, such as `/Users/sample/Pictures/photo.png`. The agent
   opens it there and can put it in a web page itself.
 - **In the company already**, name its workspace path in `attachments`.
-- **Anywhere else**, keep it first with `POST /v1/files`
-  ([Keeping a file](/api#keeping-a-file)) and put the path it answers in
-  `attachments`, or attach the file yourself in the messenger.
+- **On the computer your coding agent runs on**, it uploads the file with
+  `file_upload` and puts the attachment that answers in `attachments`.
 
-A path on your computer is refused in `attachments`, which is read on the
-company's computer.
+`attachments` is read on the company's computer, so a path on yours is refused
+there, and the refusal names `file_upload`.
+
+## Send a file from your computer [#send-a-file]
+
+Ask your coding agent to mail or message a file, and it does this itself:
+
+1. `file_upload` with the file names answers, for each, an `uploadURL`, the
+   `headers` to send and an `attachment`.
+2. A `PUT` of the bytes to each `uploadURL` uploads the file. The address
+   works once, for two hours.
+3. The tool that sends the file takes each `attachment` in `attachments`:
+   `mail_message_send`, `message_send`, `crm_record_import`, or any other tool
+   with that field.
+
+```bash
+curl --fail --upload-file report.pdf \
+  --header "x-metadata: <value>" --header "Content-Type: application/pdf" "<uploadURL>"
+```
+
+Only you can read or send what you uploaded, and it is deleted after a day. One
+upload can go to several tools in that time. An email carries 25 MB in all.
 
 Every search from here reads with your account, channels included, so it shows
 what the messenger shows you: the rooms you are in and the open ones. Asked

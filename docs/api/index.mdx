@@ -65,7 +65,6 @@ replacement has to answer before the token it replaces goes away.
 3. `DELETE /v1/token?name=<old>` with the new token.
 
 Naming the presented token in either call answers `409`.
-
 ## Authentication [#authentication]
 
 Every other endpoint takes the token as a bearer header:
@@ -240,6 +239,18 @@ content type and an optional `?filename=`. The company's store holds the file
 for a day, or until the workspace takes it, and the answer names the path a
 later call can reach it by. A reading token is refused here, because keeping
 bytes anywhere is a write.
+
+An MCP client, which holds its token where a shell cannot use it, calls
+`file_upload` and PUTs the bytes to the signed address it answers
+([Send a file from your computer](/plugin#send-a-file)).
+
+## What a client is offered [#offered]
+
+A personal access token and a connected app are offered every tool their
+permission opens, over MCP and HTTP alike, including the ones only the app's
+screens used to call. The few kept in the app are listed with their reasons in
+`web/src/lib/server/public-api/catalog/kept-in-the-app.ts`, and calling one
+answers `tool_out_of_reach` with that reason.
 
 ## Sending email with a Resend SDK [#resend]
 

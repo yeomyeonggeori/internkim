@@ -2,7 +2,7 @@ import { environmentOf, type Environment } from '$lib/server/agent-request';
 import { callingMember, type CallingMember } from '$lib/server/member-request';
 import { createServerTiming } from '$lib/server/server-timing';
 import { theAppAddressAnswering } from '$lib/server/company-host-redirect';
-import { baseCatalogAnswer, liveParameter, toolReachableBy } from '$lib/server/public-api/catalog';
+import { baseCatalogAnswer, isKeptInTheApp, liveParameter, toolReachableBy } from '$lib/server/public-api/catalog';
 import { callCompany } from '$lib/server/public-api/company-call';
 import { memberPicturePath } from '$lib/profile/member-picture';
 import { keepMemberPicture } from '$lib/server/public-api/picture-keep';
@@ -94,12 +94,12 @@ async function runHere(
 }
 
 function discoveryAnswer(path: string, member: CallingMember): Response | null {
-	if (path === '/tools') return catalogResponse(baseCatalogAnswer(member.permission), 200);
+	if (path === '/tools') return catalogResponse(baseCatalogAnswer(member.permission, member.isConnectedClient), 200);
 	if (!path.startsWith('/tools/')) return null;
 	const name = path.slice('/tools/'.length);
 	if (name === '' || name.includes('/')) return null;
 	const descriptor = toolReachableBy(name, member.permission);
-	if (!descriptor) return catalogResponse({ error: 'not found' }, 404);
+	if (!descriptor || (member.isConnectedClient && isKeptInTheApp(name))) return catalogResponse({ error: 'not found' }, 404);
 	return catalogResponse(descriptor, 200);
 }
 

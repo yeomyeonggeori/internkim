@@ -3,7 +3,12 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { CallToolRequest, CallToolResult, Tool, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { capabilityAnsweredFilesMetaKey, capabilityDescriptorMetaKey } from './catalog/protocol';
-import { isCalledByAnAgent, permissionForTool, toolsAModelReachesWith } from '$lib/server/public-api/catalog';
+import {
+	isCalledByAnAgent,
+	permissionForTool,
+	toolsAConnectedClientReachesWith,
+	toolsAModelReachesWith
+} from '$lib/server/public-api/catalog';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { toolCalledByMember } from '$lib/server/public-api/tool-call';
 import type { CallingMember } from '$lib/server/member-request';
@@ -21,11 +26,13 @@ const serverInstructions =
 	'A message_send with targetType directMessage and no personHint is that person writing to the agent, ' +
 	'which is how work is handed to it; message_search with scope directMessage reads the answer. ' +
 	'A follow-up, or the answer to a question the agent asked, names that message in replyToMessageID. ' +
+	'A file on your own computer goes into any tool that takes attachments through file_upload. ' +
 	'The tools that delete are listed only when the person let this app delete, which they choose for it under ' +
 	'connected apps in their settings; from here they run at once, with no second question.';
 
 export function toolsOfferedTo(member: CallingMember): Tool[] {
-	return toolsAModelReachesWith(member.permission).map(mcpToolOf);
+	const reached = member.isConnectedClient ? toolsAConnectedClientReachesWith : toolsAModelReachesWith;
+	return reached(member.permission).map(mcpToolOf);
 }
 
 const readOnlyTools = toolsAModelReachesWith('read').flatMap((descriptor) => {
@@ -105,7 +112,7 @@ async function answerToolCall(
 	member: CallingMember,
 	call: CallToolRequest['params']
 ): Promise<CallToolResult> {
-	if (!isCalledByAnAgent(call.name)) {
+	if (!member.isConnectedClient && !isCalledByAnAgent(call.name)) {
 		return toolResultOf(404, { message: `no tool here goes by ${call.name}` });
 	}
 	const answered = await toolCalledByMember(place, member, call.name, { input: call.arguments ?? {} });

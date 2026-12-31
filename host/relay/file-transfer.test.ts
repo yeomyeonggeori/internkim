@@ -70,7 +70,7 @@ function storeTakingUploads(): StoreCall[] {
 		if (method === 'PATCH') return new Response(null, { status: 204 });
 		const signed = url.split('/storage/v1/object/sign/asset/')[1];
 		if (signed !== undefined) return Response.json({ signedURL: `/object/sign/asset/${signed}?token=t` });
-		if (method === 'DELETE' || url.endsWith('/object/move')) return Response.json([]);
+		if (method === 'DELETE' || /\/object\/(move|copy)$/.test(url)) return Response.json([]);
 		if (url.includes('/storage/v1/object/info/') && url.includes('/upload/')) return Response.json({ size: 12 });
 		return new Response('unexpected', { status: 599 });
 	}) as typeof fetch;
@@ -459,6 +459,19 @@ describe('a file the messenger takes', () => {
 
 		expect(record.kept.size).toBe(0);
 		expect(calls.filter((call) => call.method === 'DELETE')).toHaveLength(1);
+	});
+
+	test.each([
+		['unchanged', mediaKept('9f2c.mp4', 'video/mp4')],
+		['converted', mediaKept('7a1b.mp4', 'video/mp4', 'mov0')]
+	])('%s for a tool stays where it was uploaded, for the next tool that sends it', async (_, kept) => {
+		const calls = storeTakingUploads();
+		const { values } = dependencies({ uploadMedia: async () => kept });
+
+		const answer = await serveFileSending(values, '/files/messenger', { requester: 'sample@example.test', path: object });
+
+		expect(answer?.status).toBe(200);
+		expect(calls.filter((call) => call.method === 'DELETE' || call.url.endsWith('/object/move'))).toEqual([]);
 	});
 
 	test('of a kind it does not take fails as exactly that, and is kept nowhere else', async () => {

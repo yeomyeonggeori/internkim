@@ -7,6 +7,7 @@ import {
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
+import { attachedFileNaming, attachmentsSchema } from './attachments';
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 
 export const speechVoices = ['M1', 'M2', 'M3', 'M4', 'M5', 'F1', 'F2', 'F3', 'F4', 'F5'] as const;
@@ -24,7 +25,7 @@ export const longestSpokenText = 4000;
 const speechSettingVoiceSchema = z.enum(speechSettingVoices).describe('M2 is a man\'s voice and F1 a woman\'s.');
 
 export const speechTranscribeInputSchema = z.strictObject({
-  attachments: z.array(z.string().min(1)).length(1).describe('The recording, a 16-bit PCM WAV, as the exact path the file upload answered. It is read where it is, as the person asking.'),
+  attachments: attachmentsSchema.length(1).describe(`The recording, a 16-bit PCM WAV, named ${attachedFileNaming}. It is read where it is, as the person asking.`),
   language: z.enum(speechLanguages).describe('The language spoken, which the recording is heard in. Left out, it is guessed. Only a computer whose speech_status_get names languages takes it.').optional(),
 });
 
