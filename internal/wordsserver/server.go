@@ -11,10 +11,12 @@ import (
 )
 
 const (
-	largestRequestBytes  = 1 << 20
-	longestAnswerTokens  = 1024
-	defaultUnloadedAfter = 10 * time.Minute
+	largestRequestBytes = 1 << 20
+	longestAnswerTokens = 1024
+	defaultIdleAfter    = 10 * time.Minute
 )
+
+var errStartingOver = errors.New("the server is starting over")
 
 type ModelFile interface {
 	Path() (string, bool)
@@ -22,24 +24,31 @@ type ModelFile interface {
 }
 
 type Server struct {
-	Model         ModelFile
-	Open          func(modelPath string) (Engine, error)
-	HasRoom       func() error
-	UnloadedAfter time.Duration
-	turn          chan *slot
+	Model     ModelFile
+	Open      func(modelPath string) (Engine, error)
+	HasRoom   func() error
+	IdleAfter time.Duration
+	turn      chan *slot
+	spent     chan string
 }
 
 type slot struct {
-	engine   Engine
-	unloadAt *time.Timer
-	usedAt   time.Time
+	engine  Engine
+	idle    *time.Timer
+	usedAt  time.Time
+	isSpent bool
 }
 
 func NewServer(model ModelFile, open func(modelPath string) (Engine, error), hasRoom func() error) *Server {
-	server := &Server{Model: model, Open: open, HasRoom: hasRoom, UnloadedAfter: defaultUnloadedAfter, turn: make(chan *slot, 1)}
+	server := &Server{Model: model, Open: open, HasRoom: hasRoom, IdleAfter: defaultIdleAfter, turn: make(chan *slot, 1), spent: make(chan string, 1)}
 	server.turn <- &slot{}
 	return server
 }
+
+// Spent yields why this process should end and a new one take its place.
+// LiteRT-LM 0.21.0 kept about 330 MB each time its engine was deleted, so only
+// the end of the process gives a loaded model's memory back.
+func (server *Server) Spent() <-chan string { return server.spent }
 
 func (server *Server) Handler() http.Handler {
 	routes := http.NewServeMux()
@@ -123,15 +132,18 @@ func (server *Server) completeInTurn(ctx context.Context, modelPath string, requ
 	if ctx.Err() != nil {
 		return Completion{}, ctx.Err()
 	}
+	if held.isSpent {
+		return Completion{}, errStartingOver
+	}
 	if errorValue := server.load(held, modelPath); errorValue != nil {
 		return Completion{}, errorValue
 	}
 	completion, errorValue := held.engine.Complete(request)
 	if errorValue != nil && !errors.Is(errorValue, litertlm.ErrInputRefused) {
-		held.unload()
+		server.retire(held, "the engine failed: "+errorValue.Error())
 		return Completion{}, errorValue
 	}
-	server.unloadOnceIdle(held)
+	server.retireOnceIdle(held)
 	return completion, errorValue
 }
 
@@ -150,21 +162,21 @@ func (server *Server) load(held *slot, modelPath string) error {
 	return nil
 }
 
-func (held *slot) unload() {
-	held.engine.Close()
-	held.engine = nil
+func (server *Server) retire(held *slot, reason string) {
+	held.isSpent = true
+	server.spent <- reason
 }
 
-func (server *Server) unloadOnceIdle(held *slot) {
+func (server *Server) retireOnceIdle(held *slot) {
 	held.usedAt = time.Now()
-	if held.unloadAt != nil {
-		held.unloadAt.Stop()
+	if held.idle != nil {
+		held.idle.Stop()
 	}
-	held.unloadAt = time.AfterFunc(server.UnloadedAfter, func() {
+	held.idle = time.AfterFunc(server.IdleAfter, func() {
 		idle := <-server.turn
 		defer func() { server.turn <- idle }()
-		if idle.engine != nil && time.Since(idle.usedAt) >= server.UnloadedAfter {
-			idle.unload()
+		if !idle.isSpent && time.Since(idle.usedAt) >= server.IdleAfter {
+			server.retire(idle, "nobody asked for "+server.IdleAfter.String())
 		}
 	})
 }
@@ -173,7 +185,7 @@ func statusOf(failure error) int {
 	switch {
 	case errors.Is(failure, litertlm.ErrInputRefused):
 		return http.StatusBadRequest
-	case errors.Is(failure, ErrNoRoom), errors.Is(failure, context.Canceled), errors.Is(failure, context.DeadlineExceeded):
+	case errors.Is(failure, ErrNoRoom), errors.Is(failure, errStartingOver), errors.Is(failure, context.Canceled), errors.Is(failure, context.DeadlineExceeded):
 		return http.StatusServiceUnavailable
 	}
 	return http.StatusInternalServerError

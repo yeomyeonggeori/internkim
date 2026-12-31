@@ -326,9 +326,10 @@ func companyHostWordsService(layout CompanyHostLayout) CompanyHostService {
 			"-store", layout.WordsModelStorePath(),
 			"-cache", layout.WordsCachePath(),
 		},
-		Account:               WordsUserName,
-		RestartAfterSeconds:   30,
-		WaitsForTheFileAtPath: CompanyHostEnvironmentPath,
+		Account:                  WordsUserName,
+		RestartAfterSeconds:      5,
+		RestartsEvenOnACleanExit: true,
+		WaitsForTheFileAtPath:    CompanyHostEnvironmentPath,
 	}
 }
 
