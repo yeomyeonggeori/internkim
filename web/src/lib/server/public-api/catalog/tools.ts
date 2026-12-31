@@ -63,6 +63,7 @@ import { secretToolDefinitions } from './secret';
 import { pluginToolDefinitions } from './plugin';
 import { reportAndBlockToolDefinitions } from './reports-and-blocks';
 import { connectionToolDefinitions } from './connection';
+import { billingToolDefinitions } from './billing';
 import { creditsToolDefinitions } from './credits';
 import { fileStorageToolDefinitions } from './file-storage';
 import { fileUploadToolDefinitions } from './file-upload';
@@ -2288,6 +2289,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...reportAndBlockToolDefinitions,
   ...connectionToolDefinitions,
   ...creditsToolDefinitions,
+  ...billingToolDefinitions,
   ...fileStorageToolDefinitions,
   ...fileUploadToolDefinitions,
   ...workspaceFileToolDefinitions,

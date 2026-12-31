@@ -21,6 +21,7 @@ import {
 	companySettingsUpdate
 } from './company-tools';
 import { companyImageUpload } from './service-files';
+import { companyInvoiceList, companyTopUpGet } from './billing-tools';
 import { companyCreditsGet } from './company-credits';
 import { companyFileStorageGet } from './company-file-storage';
 import { fileUpload } from './file-upload';
@@ -143,6 +144,7 @@ import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscriptio
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
 import { attendanceTeamPageInputSchema } from '$lib/attendance/team-page';
 import { attendanceLeavePolicyGetInputSchema, attendanceLeavePolicySetInputSchema, attendanceWorkPolicyGetInputSchema, attendanceWorkPolicySetInputSchema, companyHolidayAddInputSchema, companyHolidayDeleteInputSchema, companyHolidayListInputSchema, companyHolidayUpdateInputSchema, companySettingsGetInputSchema, companySettingsUpdateInputSchema } from '../catalog/settings';
+import { companyInvoiceListInputSchema, companyTopUpGetInputSchema } from '../catalog/billing';
 import { companyCreditsGetInputSchema } from '../catalog/credits';
 import { personConnectedAppDeleteInputSchema, personConnectedAppListInputSchema, personTokenDeleteInputSchema, personTokenListInputSchema } from '../catalog/person-access';
 import { companyFileStorageGetInputSchema } from '../catalog/file-storage';
@@ -407,6 +409,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 		personConnectedAppList(context, input, theBearerOf('person_connected_app_list', bearer), placeTheAppAnswersAt('person_connected_app_list', place))),
 	person_connected_app_delete: recordTool(personConnectedAppDeleteInputSchema, nobody, (context, input, { bearer, place }) =>
 		personConnectedAppDelete(context, input, theBearerOf('person_connected_app_delete', bearer), placeTheAppAnswersAt('person_connected_app_delete', place))),
+	company_invoice_list: recordTool(companyInvoiceListInputSchema, nobody, (context, input, { place }) =>
+		companyInvoiceList(context, input, placeTheAppAnswersAt('company_invoice_list', place))),
+	company_top_up_get: recordTool(companyTopUpGetInputSchema, nobody, (context, _input, { place }) =>
+		companyTopUpGet(context, placeTheAppAnswersAt('company_top_up_get', place))),
 	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),

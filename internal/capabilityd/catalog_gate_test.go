@@ -904,6 +904,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"myCreditsUsed":2300`)
 			},
 		},
+		"company_invoice_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_invoice_list","result":{"invoices":[{"id":"in_1","issuedAt":"2026-12-05T00:00:00.000Z","description":"2 × InternKim seat","amount":40000,"currency":"krw","status":"paid","receiptURL":null}],"unbilledSeats":{"amount":0,"currency":null}}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"status":"paid"`)
+			},
+		},
+		"company_top_up_get": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_top_up_get","result":{"setting":{"enabled":true,"thresholdCredits":3000,"amount":30000},"currency":"krw","offers":[{"amount":30000,"credits":18000}],"latestTopUp":null}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"thresholdCredits":3000`)
+			},
+		},
 		"company_file_storage_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"company_file_storage_get","result":{"keptBytes":1200,"countedAt":"2026-12-05T00:00:00.000Z","capacityBytes":100000000000,"subscriptionEndedAt":"","keptUntil":""}}`)},

@@ -248,6 +248,10 @@ MCP 클라이언트의 토큰은 셸에서 쓸 수 없으므로, `file_upload`�
 `web/src/lib/server/public-api/catalog/kept-in-the-app.ts`에 이유와 함께 있고,
 부르면 그 이유를 담아 `tool_out_of_reach`로 답합니다.
 
+관리자의 클라이언트는 `company_invoice_list`와 `company_top_up_get`으로 회사 결제
+내역을 읽습니다. 구독을 시작하고, 결제 관리 화면을 열고, 자동 충전을 바꾸는 일은 모두
+돈을 내기로 약속하는 일이라 앱의 결제 설정에서만 합니다.
+
 ## Resend SDK로 메일 보내기 [#resend]
 
 `POST /emails`, `POST /emails/batch`, `GET /emails/{id}`는 Resend의 요청과 응답

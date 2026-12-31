@@ -7,10 +7,7 @@ mock.module('$env/dynamic/private', () => ({
 	env: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey, SUPABASE_PUBLISHABLE_KEY: publishableKey, SUPABASE_JWT_SIGNING_KEY: signingKey }
 }));
 
-const { GET: readInvoices } = await import('../../src/routes/api/stripe/invoices/+server');
 const { POST: openPortal } = await import('../../src/routes/api/stripe/portal/+server');
-const { GET: readUnbilledSeats } = await import('../../src/routes/api/stripe/unbilled/+server');
-
 const networkHookTimeout = 60_000;
 const plane = {
 	SUPABASE_URL: projectURL,
@@ -75,30 +72,20 @@ async function answerOf(handler: Handler, request: Request, environment: Record<
 	}
 }
 
-describe('the invoices and the payment portal', () => {
-	test('answer 503 while Stripe billing is not configured', async () => {
-		expect((await answerOf(readInvoices, asking('invoices', 'GET', `Bearer ${adminToken}`), plane)).status).toBe(503);
+describe('the payment portal', () => {
+	test('answers 503 while Stripe billing is not configured', async () => {
 		expect((await answerOf(openPortal, asking('portal', 'POST', `Bearer ${adminToken}`), plane)).status).toBe(503);
-		expect((await answerOf(readUnbilledSeats, asking('unbilled', 'GET', `Bearer ${adminToken}`), plane)).status).toBe(503);
 	});
 
-	test('ask for a sign-in', async () => {
-		expect((await answerOf(readInvoices, asking('invoices', 'GET', ''))).status).toBe(401);
+	test('asks for a sign-in', async () => {
 		expect((await answerOf(openPortal, asking('portal', 'POST', ''))).status).toBe(401);
-		expect((await answerOf(readUnbilledSeats, asking('unbilled', 'GET', ''))).status).toBe(401);
 	});
 
-	test('refuse a member who is not an admin', async () => {
-		expect((await answerOf(readInvoices, asking('invoices', 'GET', `Bearer ${colleagueToken}`))).status).toBe(403);
+	test('refuses a member who is not an admin', async () => {
 		expect((await answerOf(openPortal, asking('portal', 'POST', `Bearer ${colleagueToken}`))).status).toBe(403);
-		expect((await answerOf(readUnbilledSeats, asking('unbilled', 'GET', `Bearer ${colleagueToken}`))).status).toBe(403);
 	});
 
-	test('show an admin of a company that never paid no invoices and no portal', async () => {
-		const invoices = await answerOf(readInvoices, asking('invoices', 'GET', `Bearer ${adminToken}`));
-		expect(invoices).toEqual({ status: 200, body: { invoices: [] } });
+	test('is closed to an admin of a company that never paid', async () => {
 		expect((await answerOf(openPortal, asking('portal', 'POST', `Bearer ${adminToken}`))).status).toBe(409);
-		const unbilled = await answerOf(readUnbilledSeats, asking('unbilled', 'GET', `Bearer ${adminToken}`));
-		expect(unbilled).toEqual({ status: 200, body: { amount: 0, currency: null } });
 	});
 });

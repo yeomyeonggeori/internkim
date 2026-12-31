@@ -262,6 +262,11 @@ screens used to call. The few kept in the app are listed with their reasons in
 `web/src/lib/server/public-api/catalog/kept-in-the-app.ts`, and calling one
 answers `tool_out_of_reach` with that reason.
 
+An administrator's client reads the company's billing with
+`company_invoice_list` and `company_top_up_get`. Subscribing, the payment portal
+and the automatic top-up are changed only in the app's billing settings, because
+each agrees to a charge.
+
 ## Sending email with a Resend SDK [#resend]
 
 `POST /emails`, `POST /emails/batch` and `GET /emails/{id}` take and answer

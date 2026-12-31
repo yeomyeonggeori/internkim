@@ -1,15 +1,14 @@
-import { billingPortalURL, subscriptionCheckoutURL, unbilledSeatCharges, type UnbilledSeatCharges } from '$lib/company/credits';
+import { billingPortalURL, subscriptionCheckoutURL } from '$lib/company/credits';
 import { goToPageOutsideTheApp, openPageOutsideTheAppInNewTab } from '$lib/native-shell/external-links';
 import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import type { billingText } from './billing-text';
 
-type PlanText = Pick<(typeof billingText)['ko'], 'loadFailed' | 'managePaymentFailed' | 'subscribeFailed'>;
+type PlanText = Pick<(typeof billingText)['ko'], 'managePaymentFailed' | 'subscribeFailed'>;
 
 export class BillingPlanState {
 	isOpeningCheckout = $state(false);
 	isOpeningPortal = $state(false);
-	unbilledSeats = $state<UnbilledSeatCharges | null>(null);
 
 	private readonly text: PlanText;
 
@@ -36,13 +35,4 @@ export class BillingPlanState {
 			toast.error(userFacingFailure('settings billing plan card request failed', error, { failed: this.text.managePaymentFailed }));
 			this.isOpeningPortal = false;
 		}
-	}
-
-	async loadUnbilledSeats(): Promise<void> {
-		try {
-			this.unbilledSeats = await unbilledSeatCharges();
-		} catch (error) {
-			toast.error(error instanceof Error ? error.message : this.text.loadFailed);
-		}
-	}
-}
+	}}

@@ -1,4 +1,5 @@
-import { saveCreditTopUpSetting, type CreditTopUpSetting } from '$lib/company/credits';
+import type { CreditTopUpSetting } from '$lib/company/billing-contract';
+import { saveCreditTopUpSetting } from '$lib/company/credits';
 import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import type { billingText } from './billing-text';

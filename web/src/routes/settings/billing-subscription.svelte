@@ -2,6 +2,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import type { UnbilledSeatCharges } from '$lib/company/billing-contract';
 	import type { CompanyCredits } from '$lib/company/credits';
 	import { isSubscriptionPaying } from '$lib/company/credits-contract';
 	import { currentLocale } from '$lib/i18n/locale.svelte';
@@ -16,7 +17,11 @@
 	import SettingsRow from './settings-row.svelte';
 	import { shortDay } from './short-day';
 
-	let { credits, isPayerChangeWaiting }: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null | undefined } = $props();
+	let {
+		credits,
+		isPayerChangeWaiting,
+		unbilledSeats
+	}: { credits: CompanyCredits; isPayerChangeWaiting: boolean | null | undefined; unbilledSeats: UnbilledSeatCharges | undefined } = $props();
 
 	const text = createPageText(billingText);
 	const plan = new BillingPlanState(text);
@@ -39,13 +44,8 @@
 		credits.periodEndsAt ? filled(text.subscriptionRenews, { date: shortDay(credits.periodEndsAt, currentLocale.value) }) : ''
 	);
 	const unbilledAmount = $derived.by(() => {
-		const charges = plan.unbilledSeats;
-		if (!billsThroughStripe || !charges || charges.currency === null || charges.amount <= 0) return '';
-		return invoiceAmount({ amount: charges.amount, currency: charges.currency }, currentLocale.value);
-	});
-
-	$effect(() => {
-		if (billsThroughStripe) void plan.loadUnbilledSeats();
+		if (!billsThroughStripe || !unbilledSeats || unbilledSeats.currency === null || unbilledSeats.amount <= 0) return '';
+		return invoiceAmount({ amount: unbilledSeats.amount, currency: unbilledSeats.currency }, currentLocale.value);
 	});
 </script>
 
