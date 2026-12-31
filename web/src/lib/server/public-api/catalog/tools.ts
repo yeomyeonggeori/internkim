@@ -24,6 +24,7 @@ import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
 import { channelToolDefinitions } from './channel';
 import { conversationToolDefinitions } from './conversation';
+import { messageAttachmentSchema, messageDetailFields } from './message-reading';
 import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
@@ -781,7 +782,7 @@ const uniqueMessageIDArraySchema = z.array(resourceIDSchema)
 export const messageContextInputSchema = z.strictObject({});
 
 export const messageSearchInputSchema = z.strictObject({
-  messageIDs: uniqueMessageIDArraySchema.describe('Exact message IDs to read in full instead of searching. Returns each message\'s complete text rather than a preview. Use this before rewriting a long message.').optional(),
+  messageIDs: uniqueMessageIDArraySchema.describe('Exact message IDs to read in full instead of searching, wherever they are. Use this before rewriting a long message.').optional(),
   scope: z.enum(MessageSearchScope)
     .describe('Where to search. Current conversation scopes use the channel or thread this request is running in. directMessage is the requester\'s direct conversation with the agent, or with personHint theirs with that person.')
     .optional(),
@@ -789,7 +790,10 @@ export const messageSearchInputSchema = z.strictObject({
   channelID: resourceIDSchema.describe('Exact channel ID from message_context or a prior result.').optional(),
   personHint: z.string().describe(describePersonHint('The direct-message counterpart')).optional(),
   authoredBy: z.enum(MessageAuthor).describe('Message author filter. Defaults to anyone.').optional(),
-  queries: z.array(z.string().min(1)).describe('Keyword queries matched against message content.').optional(),
+  threadMessageID: resourceIDSchema.describe('Any message of the one thread to read or search. It names the conversation by itself, so give no channel and no person with it.').optional(),
+  threadRootsOnly: z.boolean().describe('true lists only the messages that start threads, each with its reply count and its last reply. Takes no queries.').optional(),
+  changedSince: z.string().describe('An RFC 3339 time, such as readAt of an earlier result. Answers only what was posted, edited or reacted to since then, and names what was deleted in withdrawnMessageIDs.').optional(),
+  queries: z.array(z.string().min(1)).describe('Keyword queries matched against message content. Omit to read the messages as they come.').optional(),
   limit: z.number().int().min(1).max(25).describe('Maximum messages to return. Defaults to 20.').optional(),
   cursor: z.string().describe('nextCursor from a previous message_search result, to read what that page did not hold. Repeat every other field as it was.').optional(),
 });
@@ -863,10 +867,7 @@ export const messageAttachmentDownloadInputSchema = z.strictObject({
 
 export const messageAttachmentDownloadResultSchema = z.strictObject({
   messageID: resourceIDSchema,
-  attachments: z.array(z.strictObject({
-    fileName: z.string().min(1),
-    contentType: z.string().min(1),
-    sizeBytes: z.number().int().nonnegative(),
+  attachments: z.array(messageAttachmentSchema.extend({
     downloadURL: z.string().min(1).describe('Where to GET the file, without a token, for one hour.'),
   })).min(1),
 });
@@ -899,8 +900,9 @@ const messageSearchCandidateSchema = z.strictObject({
   createdAt: z.number().int().nonnegative(),
   text: z.string().optional(),
   preview: z.string().optional(),
+  ...messageDetailFields,
   editable: z.boolean().optional(),
-  deletable: z.boolean(),
+  deletable: z.boolean().optional(),
   protectedReason: z.string().optional(),
 });
 
@@ -927,6 +929,8 @@ export const messageSearchResultSchema = z.strictObject({
   candidates: z.array(messageSearchCandidateSchema),
   nextCursor: z.string().optional(),
   hasMore: z.boolean(),
+  readAt: z.string().describe('When the first page was read. Pass it as changedSince later to read only what changed after it; a message near that moment may come twice.').optional(),
+  withdrawnMessageIDs: z.array(resourceIDSchema).describe('Messages deleted since changedSince.').optional(),
 });
 
 const messageDeliveryFailureSchema = z.strictObject({
@@ -1673,7 +1677,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'platform_message',
     policyResource: 'tool:message_search',
-    description: 'Find messages in an exact conversation scope, or read known ones in full. Searching by queries returns message IDs with a short preview around the match. Passing messageIDs instead returns those messages complete, which is what you need before rewriting or summarising a long message rather than a phrase inside it. Through the agent this reads only conversations both the requester and the agent can open; the requester\'s own API call reads everything the requester can. A search reads the conversation newest first, a window at a time; a nextCursor means older messages remain, so read on before concluding a message is not there.',
+    description: 'Find messages in an exact conversation scope, read a conversation or one of its threads, or read known messages in full. Searching by queries returns message IDs with a short preview around the match. Without queries the messages come complete, newest first, and so do the ones messageIDs names, which is what you need before rewriting or summarising a long message rather than a phrase inside it. Each says who wrote it and carries its files, reactions, mentions and the question the agent asked with it. Through the agent this reads only conversations both the requester and the agent can open; the requester\'s own API call reads everything the requester can. A search reads the conversation newest first, a window at a time; a nextCursor means older messages remain, so read on before concluding a message is not there.',
     version: '2',
     estimatedLatency: CapabilityEstimatedLatency.Low,
     inputSchema: messageSearchInputSchema,

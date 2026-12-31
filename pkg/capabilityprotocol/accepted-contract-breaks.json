@@ -1678,5 +1678,75 @@
 		"path": "desktop_handoff.input.because",
 		"reason": "A handoff named no reason, so a step the tools could not do was handed over beside the ones only a person may do. The reason is one of a closed list, and picking a file or a failed command is none of them.",
 		"release": "the next host release carries this catalog with the capabilityd that reads it; the agent on a host reads the descriptors its own build embeds, so an older host keeps asking without the field and its own capabilityd still answers"
+	},
+	{
+		"path": "message_search.result.candidates[].author",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].editedAt",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].attachments",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].reactions",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].mentions",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].question",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].answeredMessageIDs",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].isCheckpoint",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].isFailure",
+		"reason": "A connected app read a message as its text alone. The messenger screen shows who wrote it, its files, reactions, mentions, edits and the question the agent asked with it, and the tool answers the same.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].replyCount",
+		"reason": "threadRootsOnly lists the threads of a conversation, and a thread is told apart by how many replies it has and when the last one came.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].lastReplyAt",
+		"reason": "threadRootsOnly lists the threads of a conversation, and a thread is told apart by how many replies it has and when the last one came.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.readAt",
+		"reason": "changedSince reads what changed after an earlier reading, so a reading says when it was made and names the messages deleted since.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.withdrawnMessageIDs",
+		"reason": "changedSince reads what changed after an earlier reading, so a reading says when it was made and names the messages deleted since.",
+		"release": "the next host release answers it with the capabilityd that writes it; the web app reads it as absent from an older host, and every field is optional"
+	},
+	{
+		"path": "message_search.result.candidates[].deletable",
+		"reason": "The agent reads this answer on most turns, and most messages in it are ones the requester may not delete. A field that is false is left out, as editable already was.",
+		"release": "the next host release leaves it out with the capabilityd that writes it; the web app that reads it as absent deploys before a host, and an older host keeps answering it"
 	}
 ]

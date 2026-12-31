@@ -19,16 +19,9 @@ type messageAttachmentDownloadInput struct {
 	FileName  string `json:"fileName"`
 }
 
-type downloadableAttachment struct {
-	FileName    string `json:"fileName"`
-	ContentType string `json:"contentType"`
-	SizeBytes   int64  `json:"sizeBytes"`
-	DownloadURL string `json:"downloadURL"`
-}
-
 type messageAttachmentDownloadResult struct {
 	MessageID   string                   `json:"messageID"`
-	Attachments []downloadableAttachment `json:"attachments"`
+	Attachments []messageAttachmentShown `json:"attachments"`
 }
 
 func (service Service) invokeMessageAttachmentDownloadTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
@@ -51,7 +44,7 @@ func (service Service) invokeMessageAttachmentDownloadTool(ctx context.Context, 
 	if errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("attachment_not_found", "attachment_resolve", errorValue.Error())), nil
 	}
-	opened := make([]downloadableAttachment, 0, len(wanted))
+	opened := make([]messageAttachmentShown, 0, len(wanted))
 	for _, attachment := range wanted {
 		file, errorValue := service.openedMessageAttachment(ctx, request.Context.RequesterEmail, attachment)
 		if errorValue != nil {
@@ -83,7 +76,7 @@ func attachmentsNamed(message requesterMessage, fileName string) ([]requesterMes
 	return named, nil
 }
 
-func (service Service) openedMessageAttachment(ctx context.Context, requesterEmail string, attachment requesterMessageAttachment) (downloadableAttachment, error) {
+func (service Service) openedMessageAttachment(ctx context.Context, requesterEmail string, attachment requesterMessageAttachment) (messageAttachmentShown, error) {
 	var opened struct {
 		File struct {
 			Address   string `json:"address"`
@@ -92,12 +85,10 @@ func (service Service) openedMessageAttachment(ctx context.Context, requesterEma
 	}
 	asked := relayFileAsked{Requester: requesterEmail, Path: attachment.Address, ContentType: attachment.ContentType}
 	if errorValue := service.askTheRelayAboutAFile(ctx, relayFileAttachmentPath, asked, &opened); errorValue != nil {
-		return downloadableAttachment{}, errorValue
+		return messageAttachmentShown{}, errorValue
 	}
-	return downloadableAttachment{
-		FileName:    attachment.Filename,
-		ContentType: attachment.ContentType,
-		SizeBytes:   opened.File.SizeBytes,
-		DownloadURL: opened.File.Address,
-	}, nil
+	shown := attachment.shown()
+	shown.SizeBytes = opened.File.SizeBytes
+	shown.DownloadURL = opened.File.Address
+	return shown, nil
 }

@@ -165,9 +165,14 @@ security가 정합니다. 수량은 숫자 `days`이고 종류는 회사가 등�
 
 <ToolCatalog namespace="message" language="ko" />
 
-`internal/capabilityd/platform_message_tool.go`에 구현되어 있습니다. `message_search`에는 두 모드가 있습니다. 키워드
+`internal/capabilityd/platform_message_tool.go`에 구현되어 있습니다. `message_search`는 세 가지로 읽습니다. 키워드
 `queries`는 매치 주변 미리보기와 함께 ID를 돌려주고, `messageIDs`는 그
-메시지들을 전문으로 돌려줍니다. `message_update`는 에이전트나 요청자가 쓴
+메시지들을 전문으로 돌려주며, 둘 다 없으면 대화의 메시지를 최근 순으로 전문
+그대로 돌려줍니다. `threadMessageID`는 스레드 하나로 좁히고, `threadRootsOnly`는
+스레드 목록을 주고, `changedSince`는 그 시각 뒤에 올라오거나 고쳐지거나 반응이
+달리거나 지워진 것을 답합니다. 메시지마다 쓴 사람, 파일, 반응, 멘션, 에이전트가 그
+메시지로 물은 질문이 붙습니다. 질문을 그리는 카드는 `messageIDs`로 읽을 때만
+옵니다. `message_update`는 에이전트나 요청자가 쓴
 메시지를 고칩니다. `oldText`와 `newText`는 정확히 한 번 나타나는 한 구간만
 바꾸고, `text`는 메시지 전체를 바꿉니다. `message_reaction_add`,
 `message_reaction_delete`, `conversation_hide`, `conversation_reveal`은 메신저

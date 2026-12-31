@@ -32,7 +32,12 @@ type platformMessageSearchInput struct {
 	Limit       int      `json:"limit"`
 	Cursor      string   `json:"cursor"`
 
+	ThreadMessageID string `json:"threadMessageID"`
+	ThreadRootsOnly bool   `json:"threadRootsOnly"`
+	ChangedSince    string `json:"changedSince"`
+
 	DeliveryTarget     platformMessageDeliveryTarget `json:"-"`
+	Thread             messageThread                 `json:"-"`
 	RequesterPubkeyHex string                        `json:"-"`
 }
 
@@ -118,10 +123,12 @@ type platformMessageSearchCandidateResult struct {
 	UserID          string `json:"userID"`
 	AuthoredBy      string `json:"authoredBy"`
 	CreatedAt       int64  `json:"createdAt"`
-	Preview         string `json:"preview"`
+	Preview         string `json:"preview,omitempty"`
 	Editable        bool   `json:"editable,omitempty"`
-	Deletable       bool   `json:"deletable"`
+	Deletable       bool   `json:"deletable,omitempty"`
 	ProtectedReason string `json:"protectedReason,omitempty"`
+
+	messageDetailsShown
 }
 
 type platformMessageSearchResult struct {
@@ -132,6 +139,9 @@ type platformMessageSearchResult struct {
 	Candidates []platformMessageSearchCandidateResult `json:"candidates"`
 	NextCursor string                                 `json:"nextCursor,omitempty"`
 	HasMore    bool                                   `json:"hasMore"`
+	ReadAt     string                                 `json:"readAt,omitempty"`
+
+	WithdrawnMessageIDs []string `json:"withdrawnMessageIDs,omitempty"`
 }
 
 type platformMessageFailureResult struct {
@@ -254,11 +264,16 @@ func decodePlatformMessageSearchInput(document json.RawMessage) (platformMessage
 	input.Queries = normalizePlatformMessageSearchQueries(input.Queries)
 	input.MessageIDs = uniqueTrimmedPlatformMessageIDs(input.MessageIDs)
 	input.Cursor = strings.TrimSpace(input.Cursor)
+	input.ThreadMessageID = strings.TrimSpace(input.ThreadMessageID)
+	input.ChangedSince = strings.TrimSpace(input.ChangedSince)
 	input.DeliveryTarget = normalizePlatformMessageDeliveryTarget(platformMessageDeliveryTarget{
 		ChannelID:   input.ChannelID,
 		ChannelName: input.ChannelName,
 		PersonHint:  input.PersonHint,
 	})
+	if errorValue := refusedMessageReading(input); errorValue != nil {
+		return platformMessageSearchInput{}, errorValue
+	}
 	if !isValidPlatformMessageScope(input.Scope) {
 		return platformMessageSearchInput{}, fmt.Errorf("scope must be currentThread, currentChannel, directMessage, or channel")
 	}

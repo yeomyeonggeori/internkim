@@ -433,7 +433,7 @@ func gateCases() map[string]catalogGateCase {
 		},
 		"message_search": {
 			kind: provesBehaviour,
-			reaches: reachingTheMessenger(answering(
+			reaches: reachingTheMessengerWithNames(answering(
 				`{"channelID":"channel-1","candidates":[{"messageID":"post-1","channelID":"channel-1","text":"분기 보고 올립니다","authorPubkeyHex":"person-1","createdAt":1788000000000,"deletable":true}]}`)),
 			input:   `{"queries":["분기"]}`,
 			arrives: inAChannel,
@@ -2079,6 +2079,12 @@ func reachingAMessageAsTheRequester(message string) map[gateBackend]*standingIn 
 	reaches[chatdOverHTTP] = answeringPerCall(showingTheMessage(message))
 	reaches[blueclawOverHTTP] = answeringPolicyAndAwaited(capabilities.AwaitedCall{})
 	reaches[relayOverHTTP] = answering(`{"file":{"address":"http://store.test/signed","sizeBytes":20}}`)
+	return reaches
+}
+
+func reachingTheMessengerWithNames(chatd *standingIn) map[gateBackend]*standingIn {
+	reaches := reachingTheMessenger(chatd)
+	reaches[admindOverHTTP] = answeringPerCall(answeringTheDirectory)
 	return reaches
 }
 
