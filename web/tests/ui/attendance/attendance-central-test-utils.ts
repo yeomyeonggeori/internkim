@@ -80,6 +80,7 @@ async function holidayDatesBetween(request: APIRequestContext, from: string, to:
 	});
 	if (!response.ok()) throw new Error(`company_holiday_list answered ${response.status()}: ${await response.text()}`);
 	const answered: { result: DaysOff } = await response.json();
+	if (answered.result.missesNationalHolidays) throw new Error('the source of public holidays did not answer');
 	return new Set(answered.result.daysOff.map((day) => day.date));
 }
 
