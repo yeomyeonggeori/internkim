@@ -61,6 +61,8 @@ var capabilityToolRoutes = []capabilityToolRoute{
 	{ToolName: hostRunContentDecideToolName, Handler: Service.invokeHostRunContentDecideTool},
 	{ToolName: hostRunStopToolName, Handler: Service.invokeHostRunStopTool},
 	{ToolName: hostSessionStopToolName, Handler: Service.invokeHostSessionStopTool},
+	{ToolName: hostHandoffListToolName, Handler: Service.invokeHostHandoffListTool},
+	{ToolName: hostHandoffUpdateToolName, Handler: Service.invokeHostHandoffUpdateTool},
 	{ToolName: pluginAddToolName, Handler: Service.invokePluginAddTool},
 	{ToolName: pluginUpdateToolName, Handler: Service.invokePluginUpdateTool},
 	{ToolName: pluginDirectoryListToolName, Handler: Service.invokePluginDirectoryListTool},

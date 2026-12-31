@@ -8,6 +8,8 @@ import type { EndedHandoff, HandoffClaim, HandoffConversation } from './acp-sess
 import { writeDurably } from './durable-write';
 
 export const handoffsPath = '/browser-handoffs';
+export const waitingHandoffsPath = `${handoffsPath}/waiting`;
+export const handoffEndingPath = `${handoffsPath}/ending`;
 export const handoffWatchCapability = 'person.browser.handoff.watch';
 export const handoffInputCapability = 'person.browser.handoff.input';
 export const handoffFinishCapability = 'person.browser.handoff.finish';
@@ -73,6 +75,16 @@ export type BrowserHandoffSettings = {
 
 export type Served = { status: number; body: unknown };
 
+type WaitingHandoff = {
+	handoffID: string;
+	kind: 'browser' | 'desktop' | 'secret' | 'connection';
+	step: string;
+	subject: string;
+	expiresAt: string;
+	pageURL: string;
+	canBeMarkedDone: boolean;
+};
+
 type LiveHandoff = {
 	registration: HandoffRegistration;
 	expiry: ReturnType<typeof setTimeout> | null;
@@ -86,6 +98,7 @@ const windowedBrowserName = 'Chrome';
 const noLongerOpenMessage = 'this browser hand-over is no longer open';
 const handoffPlaces: HandoffPlace[] = ['company', 'requester', 'desktop', 'secret', 'redirect'];
 const finishedStatuses = new Set<HandoffStatus>(['done', 'abandoned', 'expired']);
+const askedOutcomes = ['done', 'abandoned'] as const;
 
 export class BrowserHandoffs {
 	private readonly handoffs = new Map<string, LiveHandoff>();
@@ -144,6 +157,34 @@ export class BrowserHandoffs {
 		await this.finish(handoff, 'abandoned');
 	}
 
+	waitingFor(offered: unknown): Served {
+		const requesterEmail = textOf(recordOf(offered).requesterEmail).toLowerCase();
+		if (!requesterEmail) return { status: 400, body: { error: 'name whose hand-overs to list' } };
+		const handoffs = [...this.handoffs.values()]
+			.map((handoff) => handoff.registration)
+			.filter((registration) => registration.status === 'open' && registration.requesterEmail === requesterEmail)
+			.sort((one, other) => one.expiresAt - other.expiresAt)
+			.map((registration) => this.waitingHandoffOf(registration));
+		return { status: 200, body: { handoffs } };
+	}
+
+	async endAsAsked(offered: unknown): Promise<Served> {
+		const asked = recordOf(offered);
+		const outcome = askedOutcomes.find((candidate) => candidate === asked.outcome);
+		if (!outcome) return { status: 400, body: { error: 'a hand-over ends done or abandoned' } };
+		const handoff = this.handoffs.get(textOf(asked.handoffID));
+		const requesterEmail = textOf(asked.requesterEmail).toLowerCase();
+		if (handoff?.registration.status !== 'open' || handoff.registration.requesterEmail !== requesterEmail) {
+			return { status: 404, body: { error: 'no hand-over with this id is waiting for the requester' } };
+		}
+		if (outcome === 'done' && !canBeMarkedDone(handoff.registration)) {
+			const pageURL = this.linkOf(handoff.registration.handoffID);
+			return { status: 409, body: { error: `this step is finished on its own page, ${pageURL}` } };
+		}
+		await this.end(handoff, outcome);
+		return { status: 200, body: { handoffID: handoff.registration.handoffID, outcome } };
+	}
+
 	async serve(capability: string, body: Record<string, unknown>, memberID: string): Promise<Served> {
 		const handoff = this.handoffs.get(textOf(body.handoffID));
 		if (!handoff) return { status: 404, body: { error: noLongerOpenMessage } };
@@ -167,6 +208,17 @@ export class BrowserHandoffs {
 			if (handoff.expiry) clearTimeout(handoff.expiry);
 			handoff.stream?.frames.stop();
 		}
+	}
+
+	private waitingHandoffOf(registration: HandoffRegistration): WaitingHandoff {
+		return {
+			handoffID: registration.handoffID,
+			...whatWaitsIn(registration),
+			step: registration.step,
+			expiresAt: new Date(registration.expiresAt).toISOString(),
+			pageURL: this.linkOf(registration.handoffID),
+			canBeMarkedDone: canBeMarkedDone(registration)
+		};
 	}
 
 	private keep(registration: HandoffRegistration): void {
@@ -284,6 +336,18 @@ export class BrowserHandoffs {
 			return [];
 		}
 	}
+}
+
+function whatWaitsIn(registration: HandoffRegistration): Pick<WaitingHandoff, 'kind' | 'subject'> {
+	const { place, isWindowed, app, signInOrigin, requirement, redirect } = registration;
+	if (place === 'secret') return { kind: 'secret', subject: requirement?.name ?? '' };
+	if (place === 'redirect') return { kind: 'connection', subject: redirect?.server ?? '' };
+	if (place === 'desktop') return { kind: 'desktop', subject: app };
+	return { kind: isWindowed ? 'desktop' : 'browser', subject: signInOrigin };
+}
+
+function canBeMarkedDone({ place, isWindowed, isTakenOver }: HandoffRegistration): boolean {
+	return place === 'desktop' || (browserPlaceOf(place) !== null && (isWindowed || isTakenOver));
 }
 
 function conversationOf({ conversation }: HandoffRegistration): { conversation?: HandoffConversation } {

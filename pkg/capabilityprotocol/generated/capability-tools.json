@@ -61407,6 +61407,293 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "host_handoff_list",
+      "description": "List the hand-overs waiting for the requester: steps the agent stopped at because only they may take them, such as a sign-in, a password or a permission. Each says what to do, until when, and the page to do it on. It answers the requester's own and nobody else's, and never a password, a code or a picture of the screen.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_handoff_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_handoff_list",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "canBeMarkedDone": {
+                  "description": "Whether host_handoff_update takes done for it. A step taken on pageURL ends there.",
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "description": "When it ends by itself, undone.",
+                  "type": "string"
+                },
+                "handoffID": {
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "What is waiting. browser: a step on a web page the agent has open. desktop: a step in an app or a browser window on the requester's own computer. secret: a password or key to type on a page of the app. connection: a sign-in to another service.",
+                  "enum": [
+                    "browser",
+                    "desktop",
+                    "secret",
+                    "connection"
+                  ],
+                  "type": "string"
+                },
+                "pageURL": {
+                  "description": "The page of the app where the requester does the step, after signing in.",
+                  "type": "string"
+                },
+                "step": {
+                  "description": "What the agent asks the requester to do.",
+                  "type": "string"
+                },
+                "subject": {
+                  "description": "What it is about: the site, the app, the secret or the service. Empty when the agent named none.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "handoffID",
+                "kind",
+                "step",
+                "subject",
+                "expiresAt",
+                "pageURL",
+                "canBeMarkedDone"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "handoffs"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_handoff_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "handoffs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "canBeMarkedDone": {
+                    "description": "Whether host_handoff_update takes done for it. A step taken on pageURL ends there.",
+                    "type": "boolean"
+                  },
+                  "expiresAt": {
+                    "description": "When it ends by itself, undone.",
+                    "type": "string"
+                  },
+                  "handoffID": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "What is waiting. browser: a step on a web page the agent has open. desktop: a step in an app or a browser window on the requester's own computer. secret: a password or key to type on a page of the app. connection: a sign-in to another service.",
+                    "enum": [
+                      "browser",
+                      "desktop",
+                      "secret",
+                      "connection"
+                    ],
+                    "type": "string"
+                  },
+                  "pageURL": {
+                    "description": "The page of the app where the requester does the step, after signing in.",
+                    "type": "string"
+                  },
+                  "step": {
+                    "description": "What the agent asks the requester to do.",
+                    "type": "string"
+                  },
+                  "subject": {
+                    "description": "What it is about: the site, the app, the secret or the service. Empty when the agent named none.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "handoffID",
+                  "kind",
+                  "step",
+                  "subject",
+                  "expiresAt",
+                  "pageURL",
+                  "canBeMarkedDone"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "handoffs"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_handoff_update",
+      "description": "End one hand-over waiting for the requester, so the agent goes on: say they finished a step on their own computer, or give up any of them. A sign-in, a secret or a connection is finished only on its own page. Only the person it waits for may, and saying done for a step nobody took misleads the agent.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "description": "The exact ID of the hand-over, from host_handoff_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "outcome": {
+            "description": "done: the requester says they finished the step, taken only where canBeMarkedDone is true. abandoned: they will not do it, and the agent goes on without it.",
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "description": "The exact ID of the hand-over, from host_handoff_list.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "outcome": {
+            "description": "done: the requester says they finished the step, taken only where canBeMarkedDone is true. abandoned: they will not do it, and the agent goes on without it.",
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoffID",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_handoff_update",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_handoff_update",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "handoffID": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "done",
+              "abandoned"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoffID",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_handoff_update",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "handoff",
+            "resultField": "handoffID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "handoffID": {
+              "type": "string"
+            },
+            "outcome": {
+              "enum": [
+                "done",
+                "abandoned"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "handoffID",
+            "outcome"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "persona_identity_get",
       "description": "Read the agent's persona identity: every name it answers to, the first being the one it introduces itself with, and its handle, role, creature, emoji and introduction. There is one for the whole company, and any member may read it.",
       "estimatedLatency": "low",

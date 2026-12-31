@@ -279,6 +279,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"nextRunAt":"2026-09-21T00:00:00Z"`)
 			},
 		},
+		"host_handoff_list": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"handoffs":[{"handoffID":"handoff-1","kind":"desktop","step":"allow screen recording","subject":"Finder","expiresAt":"2026-12-31T03:00:00.000Z","pageURL":"https://intern.example.com/handoff/handoff-1","canBeMarkedDone":true}]}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"handoffID":"handoff-1"`)
+			},
+		},
+		"host_handoff_update": {
+			kind:    provesBehaviour,
+			reaches: map[gateBackend]*standingIn{relayOverHTTP: answering(`{"handoffID":"handoff-1","outcome":"done"}`)},
+			input:   `{"handoffID":"handoff-1","outcome":"done"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"outcome":"done"`)
+			},
+		},
 		"host_computer_list": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"host_computer_list","result":{"computers":[{"computerID":"computer-1","name":"sample-office","shortID":"c3d4","site":"본사","state":"ready","lastSeenAt":"2026-12-30T00:00:00Z","companyDataShare":1,"isCloudKim":false}],"newestBackupAt":null,"modelsPaidBy":"subscription","connectionFile":{"isIssued":true,"lastSeenAt":null}}}`)},

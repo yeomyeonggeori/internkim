@@ -23,6 +23,7 @@ import { calendarSubscriptionToolDefinitions } from './calendar-subscription';
 import { circleToolDefinitions } from './circle';
 import { hostToolDefinitions } from './host';
 import { hostComputerToolDefinitions } from './host-computer';
+import { hostHandoffToolDefinitions } from './host-handoff';
 import { channelToolDefinitions } from './channel';
 import { conversationToolDefinitions } from './conversation';
 import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
@@ -2300,6 +2301,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...mailToolDefinitions,
   ...hostToolDefinitions,
   ...hostComputerToolDefinitions,
+  ...hostHandoffToolDefinitions,
   ...personaToolDefinitions,
   ...personaLearningToolDefinitions,
 ];

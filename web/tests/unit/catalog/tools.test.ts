@@ -216,6 +216,8 @@ describe('canonical capability tools', () => {
       'host_computer_list',
       'host_computer_update',
       'host_diagnostics_get',
+      'host_handoff_list',
+      'host_handoff_update',
       'host_run_content_decide',
       'host_run_content_request',
       'host_run_stop',
