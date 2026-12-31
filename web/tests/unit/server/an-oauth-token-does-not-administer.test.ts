@@ -4,7 +4,8 @@ import { signedInAccessTokenOf } from '../../../src/lib/server/member-request';
 const credentials = {
 	projectURL: 'https://project.example.test',
 	serviceRoleKey: 'service-role',
-	signingKey: '{}'
+	signingKey: '{}',
+	publishableKey: 'publishable-key'
 };
 
 function encodedPart(value: unknown): string {
