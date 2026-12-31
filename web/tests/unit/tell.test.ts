@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { homePath } from '../../src/lib/home-path';
 import { tell, tellCapability, type Telling } from '../../src/lib/server/tell';
 import type { CompanyCallTransport } from '../../src/lib/server/public-api/company-call';
 
@@ -91,7 +92,7 @@ describe('tell', () => {
 			category: 'leave',
 			title: '결재 요청',
 			body: '이샘플님의 연차 신청이 기다립니다',
-			openPath: '/attendance/'
+			openPath: homePath
 		});
 	});
 

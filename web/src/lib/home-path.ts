@@ -1,1 +1,1 @@
-export const homePath = '/attendance/';
+export const homePath = '/assistant/';

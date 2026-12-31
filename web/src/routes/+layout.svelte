@@ -21,6 +21,7 @@
 	import { MoreBackSwipe, moreBackSwipeRegistry } from '$lib/components/more-back-swipe.svelte';
 	import { moreBackTargetOf, moreNavigationDirection, type MoreBackTarget } from '$lib/components/more-navigation';
 	import { currentInPageBack, isBackSwipeHandledByPage } from '$lib/components/page-back.svelte';
+	import { takePagePicture, type PagePicture } from '$lib/components/page-picture';
 	import { IsMobile } from '$lib/hooks/is-mobile.svelte';
 	import { focusAskAgent } from '$lib/components/ask-agent-focus';
 	import { appRailMode } from '$lib/components/app-rail-mode.svelte';
@@ -87,6 +88,7 @@
 	const appUpdateReadyDialog = createLazyComponent(() => import('$lib/native-shell/app-update-ready-dialog.svelte'));
 	const missedClockOutDialog = createLazyComponent(() => import('$lib/attendance/missed-clock-out-dialog.svelte'));
 	const earlyReturnDialog = createLazyComponent(() => import('$lib/attendance/early-return-dialog.svelte'));
+	const moreBackUnderlay = createLazyComponent(() => import('./more/more-back-underlay.svelte'));
 	const firstRunOnboarding = createLazyComponent(() => import('$lib/onboarding/first-run-onboarding.svelte'));
 
 
@@ -112,7 +114,12 @@
 	const isMobile = new IsMobile();
 	const moreBackSwipe = new MoreBackSwipe();
 	let isNavigatingFromMoreSwipe = false;
+	let leftPagePicture: PagePicture | undefined;
 	const moreSwipeTarget = $derived(isMobile.current && !isBackSwipeHandledByPage() ? moreBackTarget : undefined);
+	const pictureBehind = $derived(moreBackTarget?.kind === 'in-page' ? currentInPageBack()?.pictureBehind() : moreBackSwipe.previousPagePicture);
+	$effect(() => {
+		if (moreSwipeTarget) moreBackUnderlay.preload();
+	});
 	$effect(() => {
 		moreBackSwipeRegistry.isHandlingSwipe = moreSwipeTarget !== undefined;
 		return () => {
@@ -125,12 +132,14 @@
 			navigation.from?.url.pathname,
 			navigation.to?.url.pathname,
 			navigation.type,
-			moreItemHrefs
+			moreItemHrefs,
+			leftPagePicture
 		);
+		leftPagePicture = undefined;
 	});
 	function goBackOneStep(target: MoreBackTarget) {
 		if (target.kind === 'in-page') {
-			currentInPageBack()?.();
+			currentInPageBack()?.goBack();
 			return;
 		}
 		if (target.kind === 'previous-page' && moreBackSwipe.hasSectionHistory) {
@@ -139,6 +148,7 @@
 		}
 		void goto(target.href).finally(() => {
 			isNavigatingFromMoreSwipe = false;
+			moreBackSwipe.reset();
 		});
 	}
 	function goBackOneStepBySwipe(target: MoreBackTarget) {
@@ -147,6 +157,7 @@
 	}
 
 	onNavigate((navigation) => {
+		leftPagePicture = moreBackTarget && isMobile.current && navigation.type !== 'popstate' ? takePagePicture() : undefined;
 		if (navigation.to && isPreviewRequested(navigation.to.url.search)) {
 			isOnboardingPreviewDismissed = false;
 		}
@@ -548,14 +559,18 @@
 					</header>
 				{/if}
 				{#each pageNotices.shown as notice (notice)}<NoticeStrip {...notice} />{/each}
-				<div class={['relative flex min-h-0 flex-1', moreBackSwipe.isSwiping && 'overflow-x-hidden']}>
+				<div class={['relative flex min-h-0 flex-1', moreBackSwipe.isSwiping && 'overflow-hidden']}>
+					{#if moreBackSwipe.isSwiping && moreBackTarget}
+						<LazyComponentView loader={moreBackUnderlay} props={{ target: moreBackTarget, picture: pictureBehind, style: moreBackSwipe.underlayStyle }} />
+					{/if}
 					<div
 						bind:this={moreBackSwipe.containerElement}
 						data-app-shell-scroll
+						data-app-page-frame
 						data-more-page={moreBackTarget ? true : undefined}
 						style={moreBackSwipe.contentStyle}
 						use:followFingerSwipe={moreBackSwipe.swipeOptions(moreSwipeTarget, goBackOneStepBySwipe)}
-						class="flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0"
+						class={['flex min-h-0 flex-1 flex-col overflow-y-auto *:shrink-0', moreBackSwipe.isSwiping && 'bg-background z-10']}
 					>
 						{#if usesWebAuthGate(page.url.pathname)}
 							<WebAuthGate session={data.session} returnPath={currentReturnPath()}>
@@ -565,7 +580,7 @@
 							{@render contained()}
 						{/if}
 					</div>
-					{#if moreBackTarget}<AppMoreBackBar target={moreBackTarget} goBack={goBackOneStep} />{/if}
+					{#if moreBackTarget}<AppMoreBackBar target={moreBackTarget} goBack={goBackOneStep} swipeStyle={moreBackSwipe.backCircleStyle} />{/if}
 				</div>
 				{#if !isEmbeddedFrame()}
 					<AppFloatingActionButton />

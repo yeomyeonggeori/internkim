@@ -6,7 +6,7 @@
 	import FloatingCircleButton from '$lib/components/floating-circle-button.svelte';
 	import type { MoreBackTarget } from '$lib/components/more-navigation';
 
-	let { target, goBack }: { target: MoreBackTarget; goBack: (target: MoreBackTarget) => void } = $props();
+	let { target, goBack, swipeStyle }: { target: MoreBackTarget; goBack: (target: MoreBackTarget) => void; swipeStyle: string } = $props();
 
 	const text = createPageText(appShellText);
 	const defaultTop = 'calc(var(--app-page-top, 0px) + 12px)';
@@ -52,7 +52,7 @@
 	href={target.kind === 'in-page' ? undefined : target.href}
 	label={target.kind === 'more' ? text.backToMore : text.goBack}
 	onclick={goBackInstead}
-	style="top: {top}"
+	style="top: {top}; {target.kind === 'more' ? swipeStyle : ''}"
 	class="left-3"
 >
 	<ArrowLeftIcon />
