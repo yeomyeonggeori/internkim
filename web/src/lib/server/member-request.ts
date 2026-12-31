@@ -7,6 +7,7 @@ import {
 	appConnectionFor,
 	asMember,
 	controlPlane,
+	isAgentSession,
 	isPersonalAccessToken,
 	planeCredentialsOf,
 	sessionForPersonalAccessToken,
@@ -33,6 +34,7 @@ export type CallingMember = {
 	tokenName: string;
 	isConnectedClient: boolean;
 	connectionID: string | null;
+	isAgentSession: boolean;
 	company?: RecordCompany;
 	recordChanged: Set<RecordSubject>;
 };
@@ -240,6 +242,7 @@ export async function callingMember(request: Request, environment: Environment):
 		tokenName,
 		isConnectedClient,
 		connectionID,
+		isAgentSession: isAgentSession(accessToken),
 		...(company ? { company } : {}),
 		recordChanged
 	};

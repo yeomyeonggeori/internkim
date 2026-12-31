@@ -24,12 +24,20 @@ var scheduleToolUpstreams = map[string]scheduleToolUpstream{
 	"schedule_create": {admindPath: "/memory/api/schedules/tool-create", writesASchedule: true},
 	"schedule_update": {admindPath: "/memory/api/schedules/tool-update"},
 	"schedule_cancel": {admindPath: "/memory/api/schedules/tool-cancel"},
+	"schedule_delete": {admindPath: "/memory/api/schedules/tool-delete"},
 }
 
 func (service Service) invokeScheduleTool(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
 	upstream, isRouted := scheduleToolUpstreams[request.ToolName]
 	if !isRouted {
 		return capabilities.ToolInvokeResponse{}, fmt.Errorf("schedule tool is not configured: %s", request.ToolName)
+	}
+	if upstream.writesASchedule {
+		conversation, failure, hasFailure := service.conversationAScheduleArrivesIn(ctx, request.Context)
+		if hasFailure {
+			return platformToolErrorResponse(request.ToolName, failure), nil
+		}
+		request.Context = conversation
 	}
 	body, errorValue := scheduleToolBody(request, upstream)
 	if errorValue != nil {
@@ -38,10 +46,24 @@ func (service Service) invokeScheduleTool(ctx context.Context, request capabilit
 	return service.answerThroughAdmindAsTheRequester(ctx, request, upstream.admindPath, body)
 }
 
-// A schedule answers where it was asked for. A call arriving outside any
-// conversation carries nothing to bind to, so the fields stay absent and the
-// record refuses the schedule rather than delivering its runs somewhere nobody
-// chose.
+func (service Service) conversationAScheduleArrivesIn(ctx context.Context, toolContext capabilities.ToolInvokeContext) (capabilities.ToolInvokeContext, platformToolFailure, bool) {
+	if strings.TrimSpace(toolContext.ConversationID) != "" || !isOrderedByTheRequesterDirectly(toolContext) || !service.chatdServesTheMessenger() {
+		return toolContext, platformToolFailure{}, false
+	}
+	requesterPubkeyHex, errorValue := service.requesterKey(ctx, toolContext)
+	if errorValue != nil {
+		return toolContext, requesterNotAddressable(toolContext, errorValue), true
+	}
+	var opened chatdOpenedDirectMessage
+	if errorValue := service.chatdRequest(ctx, "dm.open", map[string]string{"externalUserID": requesterPubkeyHex}, &opened); errorValue != nil {
+		return toolContext, platformToolFailureForError("conversation_resolve", "platform_unavailable", errorValue), true
+	}
+	toolContext.Platform = service.companyMessenger()
+	toolContext.ConversationID = opened.ConversationID
+	toolContext.ReplyTargetID = opened.ReplyTargetID
+	return toolContext, platformToolFailure{}, false
+}
+
 func scheduleToolBody(request capabilities.ToolInvokeRequest, upstream scheduleToolUpstream) ([]byte, error) {
 	input := request.Input
 	if len(bytes.TrimSpace(input)) == 0 {

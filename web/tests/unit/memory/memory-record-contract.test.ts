@@ -1,14 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import {
-	factForgetRequest,
-	memoryFactSchema,
-	memoryFactsResponseSchema,
-	memoryIndexSchema,
-	memoryLayerSchema,
-	memoryRecalledSchema,
-	memoryRecallResponseSchema
-} from '../../../src/routes/memory/memory-facts-api';
+import { memoryFactSchema, memoryIndexSchema, memoryLayerSchema } from '../../../src/lib/memory/memory-fact';
+import { memoryFactListResultSchema } from '../../../src/lib/server/public-api/catalog/memory';
+import { factForgetRequest, memoryFactsResponseSchema, memoryRecalledSchema, memoryRecallResponseSchema } from '../../../src/routes/memory/memory-facts-api';
 
 const blueclawSample: unknown = blueclawAnswer('memory_facts.json');
 const blueclawRecallSample: unknown = blueclawAnswer('memory_recall.json');
@@ -36,14 +30,19 @@ function fieldsAcross(documents: unknown[]): string[] {
 }
 
 describe('the memory blueclaw answers with', () => {
-	test('is read whole by the schema the screen parses', () => {
-		const sample = memoryFactsResponseSchema.parse(blueclawSample);
+	test('is an answer memory_fact_list may give', () => {
+		const sample = memoryFactListResultSchema.parse(blueclawSample);
 		expect(sample.facts.map((fact) => fact.scopeType).sort()).toEqual(['circle', 'person', 'workspace']);
 		expect(sample.layers.map((layer) => layer.scopeType)).toEqual(['person', 'circle', 'workspace']);
 	});
 
-	test('names exactly the fields the screen knows, so a field added or renamed on either side fails here', () => {
-		expect(keysOf(blueclawSample).sort()).toEqual(Object.keys(memoryFactsResponseSchema.shape).sort());
+	test('is read whole by the schema the screen parses', () => {
+		const { totalCount, nextCursor, ...shown } = memoryFactListResultSchema.parse(blueclawSample);
+		expect(memoryFactsResponseSchema.parse(blueclawSample)).toEqual(shown);
+	});
+
+	test('names exactly the fields the tool declares, so a field added or renamed on either side fails here', () => {
+		expect(keysOf(blueclawSample).sort()).toEqual(Object.keys(memoryFactListResultSchema.shape).sort());
 		expect(keysOf(indexOf(blueclawSample)).sort()).toEqual(Object.keys(memoryIndexSchema.shape).sort());
 		expect(fieldsAcross(arrayAt(blueclawSample, 'facts'))).toEqual(Object.keys(memoryFactSchema.shape).sort());
 		expect(fieldsAcross(arrayAt(blueclawSample, 'layers'))).toEqual(Object.keys(memoryLayerSchema.shape).sort());

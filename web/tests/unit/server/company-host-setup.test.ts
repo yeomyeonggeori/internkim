@@ -65,6 +65,7 @@ function companyHostMember(data: HostData): CallingMember {
 		tokenName: '',
 		isConnectedClient: false,
 		connectionID: null,
+		isAgentSession: false,
 		recordChanged: new Set()
 	};
 }

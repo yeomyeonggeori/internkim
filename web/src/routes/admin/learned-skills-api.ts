@@ -63,11 +63,15 @@ export async function fetchLearnedSkillHistory(id: string): Promise<LearnedSkill
 	if (isSupabaseConfigured()) {
 		const response = await callCompanyApp({ capability: 'person.agent_learning.skills.get', body: { id, includeHistory: true } });
 		if (response.status >= 400) throw new SkillReadError(`Learned skill history request returned ${response.status}`, response.status);
-		return readArray(readRecord(response.body)?.skills, readLearnedSkill);
+		return versionsOf(id, response.body);
 	}
 	const response = await adminApiFetch(`/agent-learning/api/skills/${encodeURIComponent(id)}?includeHistory=true`);
 	if (!response.ok) throw new SkillReadError(`Learned skill history request returned ${response.status}`, response.status);
-	return readArray(readRecord(await response.json())?.skills, readLearnedSkill);
+	return versionsOf(id, await response.json());
+}
+
+export function versionsOf(id: string, document: unknown): LearnedSkill[] {
+	return readArray(readRecord(document)?.skills, readLearnedSkill).filter((skill) => skill.id === id);
 }
 
 async function askDevice(): Promise<unknown> {

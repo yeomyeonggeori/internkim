@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { savedAttendanceEventSchema } from '$lib/attendance/recorded-attendance';
 import { currentAttendanceSchema } from '$lib/attendance/current-attendance';
 import { attendanceTeamPageInputSchema, attendanceTeamPageSchema } from '$lib/attendance/team-page';
+import { listedScheduleSchema, repeatPolicies, scheduleKinds, scheduleStatuses } from '$lib/schedule/scheduled-task';
 import { taskSizes } from '$lib/task/task-sizes';
 
 import {
@@ -54,6 +55,8 @@ import {
   type CapabilityToolDefinition,
 } from './definition';
 import { mailToolDefinitions } from './mail';
+import { memoryToolDefinitions } from './memory';
+import { changedIdentitiesSchema } from './changed-identities';
 import { notificationToolDefinitions } from './notifications';
 import { speechToolDefinitions } from './speech';
 import { peopleToolDefinitions } from './people';
@@ -218,10 +221,11 @@ export enum ScheduleToolName {
   Create = 'schedule_create',
   Update = 'schedule_update',
   Cancel = 'schedule_cancel',
+  Delete = 'schedule_delete',
 }
 
 const scheduleListInputSchema = z.strictObject({
-  status: z.enum(['active', 'failed', 'expired']).optional(),
+  status: z.enum(scheduleStatuses).optional(),
   limit: listLimitSchema('schedules').optional(),
   cursor: listCursorSchema('schedule_list').optional(),
 });
@@ -241,17 +245,17 @@ const scheduleCadenceFields = {
   cronExpression: z.string().describe('Five-field cron expression for a cron schedule, read in timeZone.').optional(),
   timeZone: z.string().min(1).regex(/\S/).describe('IANA time zone the schedule is read in, such as Asia/Seoul. Omit for the company time zone.').optional(),
   maxRunCount: z.int().min(1).describe('How many times a finite schedule runs before it stops, at least 1.').optional(),
-  repeatPolicy: z.enum(['finite', 'unbounded']).describe('Required for interval and cron: finite stops at expiresAt or maxRunCount, unbounded keeps running.').optional(),
+  repeatPolicy: z.enum(repeatPolicies).describe('Required for interval and cron: finite stops at expiresAt or maxRunCount, unbounded keeps running.').optional(),
 };
 
 const scheduleHintSchema = z.string().min(1).max(256).describe(
-  'Identifies the schedule to act on: its exact schedule ID, or the exact CURRENT description of one of your own schedules as schedule_list shows it. Never a new or intended description. Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.',
+  'Identifies the schedule to act on: its exact schedule ID, or the exact CURRENT description of one of your own open schedules as schedule_list shows it. Never a new or intended description. Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.',
 );
 
 export const scheduleCreateInputSchema = z.strictObject({
   taskInstruction: z.string().min(1).regex(/\S/).describe(scheduleTaskInstructionDescription),
   description: scheduleDescriptionSchema,
-  kind: z.enum(['once', 'interval', 'cron']).describe(scheduleKindDescription),
+  kind: z.enum(scheduleKinds).describe(scheduleKindDescription),
   ...scheduleCadenceFields,
 });
 
@@ -261,7 +265,7 @@ const scheduleUpdateObjectSchema = z.strictObject({
   scheduleHint: scheduleHintSchema,
   taskInstruction: z.string().min(1).regex(/\S/).describe(`New instruction. ${scheduleTaskInstructionDescription}`).optional(),
   description: scheduleDescriptionSchema,
-  kind: z.enum(['once', 'interval', 'cron']).describe(`New cadence. ${scheduleKindDescription}`).optional(),
+  kind: z.enum(scheduleKinds).describe(`New cadence. ${scheduleKindDescription}`).optional(),
   ...scheduleCadenceFields,
 });
 
@@ -286,12 +290,27 @@ export const scheduleCancelInputSchema = z.strictObject({
 
 export const scheduleCancelInputIntentSchema = z.strictObject({});
 
+const scheduleDeleteInputSchema = z.strictObject({
+  scheduleHints: z.array(z.string().min(1).max(256))
+    .min(1)
+    .meta({ uniqueItems: true })
+    .describe('The schedules to delete, open or closed. Each one is an exact schedule ID, or the exact current description of one of your own schedules as schedule_list shows it. Every hint resolves before anything is deleted, and a hint that does not uniquely resolve fails the call with a candidates list to retry against.'),
+});
+
+const scheduleDeleteResultSchema = z.strictObject({
+  scheduleIDs: changedIdentitiesSchema('The schedules that were deleted.'),
+  deleted: z.array(z.strictObject({
+    scheduleID: z.string().min(1),
+    description: z.string(),
+  })),
+});
+
 export const scheduleMutationResultSchema = z.strictObject({
   scheduleID: z.string().min(1),
   description: z.string(),
   taskInstruction: z.string().min(1).regex(/\S/),
   timeZone: z.string().min(1).regex(/\S/),
-  kind: z.enum(['once', 'interval', 'cron']),
+  kind: z.enum(scheduleKinds),
   runAt: z.string().meta({ format: 'date-time' }).optional(),
   intervalSecond: z.int().min(1).optional(),
   cronExpression: z.string().optional(),
@@ -304,31 +323,15 @@ export const scheduleMutationResultSchema = z.strictObject({
 });
 
 export const scheduleCancelResultSchema = z.strictObject({
-  scheduleIDs: z.array(z.string().min(1))
-    .min(1)
-    .refine(identities => new Set(identities).size === identities.length, 'schedule identities are unique')
-    .meta({ uniqueItems: true })
-    .describe('The schedules that were cancelled.'),
+  scheduleIDs: changedIdentitiesSchema('The schedules that were cancelled.'),
   cancelled: z.array(z.strictObject({
     scheduleID: z.string().min(1),
     description: z.string(),
   })),
 });
 
-const scheduleListItemSchema = z.strictObject({
-  scheduleID: z.string().min(1),
-  taskInstruction: z.string().min(1).regex(/\S/),
-  description: z.string().optional(),
-  cadence: z.string(),
-  cronExpression: z.string().optional(),
-  runAt: z.string().meta({ format: 'date-time' }).optional(),
-  status: z.enum(['active', 'failed', 'expired']),
-  nextRunAt: z.string().meta({ format: 'date-time' }).optional(),
-  lastRunAt: z.string().meta({ format: 'date-time' }).optional(),
-});
-
 const scheduleListResultSchema = z.strictObject({
-  schedules: z.array(scheduleListItemSchema),
+  schedules: z.array(listedScheduleSchema),
   totalCount: listTotalCountSchema('schedules'),
   nextCursor: listNextCursorSchema('schedules').optional(),
 });
@@ -353,7 +356,7 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_schedule',
     policyResource: 'tool:schedule_create',
-    description: 'Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, so it can only be created from one. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. Use schedule_update to change one that already exists.',
+    description: 'Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, or in the direct conversation with the agent when it was asked in none. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. Use schedule_update to change one that already exists.',
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: scheduleCreateInputSchema,
@@ -419,6 +422,29 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
     },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
     completionEvidence: { mode: 'success', action: 'write_schedule', targetKind: 'schedule' },
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: ScheduleToolName.Delete,
+    namespace: 'schedule',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_schedule',
+    policyResource: 'tool:schedule_delete',
+    description: "Delete schedules the requester set up, so that they stop and leave schedule_list. It cannot be undone. schedule_cancel stops one and keeps it on the list.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    inputSchema: scheduleDeleteInputSchema,
+    inputIntentSchema: scheduleCancelInputIntentSchema,
+    result: {
+      schema: scheduleDeleteResultSchema,
+      effects: [{
+        objectType: 'schedule',
+        effect: ResourceMutationEffect.Deleted,
+        resultField: 'scheduleIDs',
+        effectIdentity: ResourceEffectIdentity.ID,
+      }],
+    },
+    sideEffect: CapabilitySideEffect.Destructive,
   },
 ];
 
@@ -2255,6 +2281,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
 
 const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...scheduleToolDefinitions,
+  ...memoryToolDefinitions,
   ...taskToolDefinitions,
   ...taskReportToolDefinitions,
   ...leaveWorkingDaysToolDefinitions,

@@ -33,8 +33,9 @@ func TestMemoryAPIUsesMattermostSessionUserFacts(t *testing.T) {
 			return memoryDirectoryForTest().respond(t, request)
 		}
 		if request.URL.Path == "/admin/api/memory/facts" && request.Method == http.MethodGet {
-			if request.URL.Query().Get("readerPersonID") != "user:person-1" {
-				t.Fatalf("readerPersonID = %q", request.URL.Query().Get("readerPersonID"))
+			query := request.URL.Query()
+			if query.Get("readerPersonID") != "user:person-1" || query.Get("scopeType") != "circle" || query.Get("limit") != "10" || query.Get("cursor") != "page-2" {
+				t.Fatalf("the read asked Blueclaw for %s", request.URL.RawQuery)
 			}
 			return jsonResponse(http.StatusOK, `{"personID":"person-1","profile":{"identityLines":[],"currentLines":[]},"facts":[]}`, nil), nil
 		}
@@ -42,7 +43,7 @@ func TestMemoryAPIUsesMattermostSessionUserFacts(t *testing.T) {
 		return nil, nil
 	})}
 
-	request := httptest.NewRequest(http.MethodGet, "/memory/api/facts?limit=10", nil)
+	request := httptest.NewRequest(http.MethodGet, "/memory/api/facts?limit=10&cursor=page-2&scopeType=circle&readerPersonID=user:someone-else", nil)
 	request.RemoteAddr = "198.51.100.10:443"
 	request.Header.Set("Cf-Access-Authenticated-User-Email", "member@example.com")
 	response := httptest.NewRecorder()
@@ -633,6 +634,7 @@ func TestScheduleToolWritesRefuseADocumentTheContractRefuses(t *testing.T) {
 		{"/memory/api/schedules/tool-create", `{"taskInstruction":"주간 보고서","kind":"once","creatorPersonID":"spoofed-person"}`},
 		{"/memory/api/schedules/tool-update", `{"scheduleHint":"주간 보고"}{"intervalSecond":3600}`},
 		{"/memory/api/schedules/tool-cancel", `{"scheduleIDs":["schedule-1"]}`},
+		{"/memory/api/schedules/tool-delete", `{"scheduleIDs":["schedule-1"]}`},
 	} {
 		request := httptest.NewRequest(http.MethodPost, refused.path, strings.NewReader(refused.document))
 		request.Header.Set(requesterEmailHeader, "member@example.com")
@@ -644,7 +646,14 @@ func TestScheduleToolWritesRefuseADocumentTheContractRefuses(t *testing.T) {
 	}
 }
 
-func TestScheduleToolCancelPassesBlueclawsRefusalThrough(t *testing.T) {
+func TestScheduleToolHintsPassBlueclawsRefusalThrough(t *testing.T) {
+	for _, action := range []string{"tool-cancel", "tool-delete"} {
+		t.Run(action, func(t *testing.T) { requireScheduleRefusalPassedThrough(t, action) })
+	}
+}
+
+func requireScheduleRefusalPassedThrough(t *testing.T, action string) {
+	t.Helper()
 	refusal := `{"error":"주간 보고 is the description of two schedules","errorCode":"interaction_required","candidates":[{"scheduleID":"schedule-1"},{"scheduleID":"schedule-2"}]}`
 	service := NewService(Configuration{
 		APIBaseURL:      "https://api.example.test",
@@ -657,19 +666,19 @@ func TestScheduleToolCancelPassesBlueclawsRefusalThrough(t *testing.T) {
 		if isCompanyDirectoryRequest(request) {
 			return memoryDirectoryForTest().respond(t, request)
 		}
-		if request.URL.Path != "/admin/api/schedule/tool-cancel" || request.Method != http.MethodPost {
+		if request.URL.Path != "/admin/api/schedule/"+action || request.Method != http.MethodPost {
 			t.Fatalf("unexpected request %s %s", request.Method, request.URL.String())
 		}
 		return jsonResponse(http.StatusConflict, refusal, nil), nil
 	})}
 
-	request := httptest.NewRequest(http.MethodPost, "/memory/api/schedules/tool-cancel", strings.NewReader(`{"scheduleHints":["주간 보고"]}`))
+	request := httptest.NewRequest(http.MethodPost, "/memory/api/schedules/"+action, strings.NewReader(`{"scheduleHints":["주간 보고"]}`))
 	request.Header.Set(requesterEmailHeader, "member@example.com")
 	response := httptest.NewRecorder()
 	service.router().ServeHTTP(response, arrivingOnTheRequesterSocket(request))
 
 	if response.Code != http.StatusConflict || response.Body.String() != refusal {
-		t.Fatalf("schedule cancel response = %d %s", response.Code, response.Body.String())
+		t.Fatalf("schedule hint response = %d %s", response.Code, response.Body.String())
 	}
 }
 

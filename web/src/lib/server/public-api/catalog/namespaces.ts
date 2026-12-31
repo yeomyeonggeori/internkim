@@ -17,6 +17,7 @@ export const capabilityNamespaceSummaries = {
   image: 'Look at an image, or generate a new one.',
   leave: 'Leave requests and balances: file, correct, approve, and set yearly entitlements.',
   mail: "The requester's email: connect an account, then read, search, file, and send.",
+  memory: 'What the agent remembers for the requester, for their circles and for the whole company.',
   message: 'Messages in the company messenger: read a conversation, search, send, edit, delete, react, and hide a direct conversation.',
   notification: 'What the requester is told about, and which conversations are muted.',
   persona: "Who the agent is to the whole company, and how it works with the requester: what it calls them, their language and tone, and their morning briefing and weekly report.",

@@ -62,17 +62,50 @@
                 "cadence": {
                   "type": "string"
                 },
+                "completedRunCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
                 "cronExpression": {
                   "type": "string"
                 },
                 "description": {
                   "type": "string"
                 },
+                "expiresAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "failureCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "intervalSecond": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "kind": {
+                  "enum": [
+                    "once",
+                    "interval",
+                    "cron"
+                  ],
+                  "type": "string"
+                },
                 "lastRunAt": {
                   "format": "date-time",
                   "type": "string"
                 },
+                "maxRunCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
                 "nextRunAt": {
+                  "description": "Absent when the schedule has ended.",
                   "format": "date-time",
                   "type": "string"
                 },
@@ -95,6 +128,9 @@
                 "taskInstruction": {
                   "minLength": 1,
                   "pattern": "\\S",
+                  "type": "string"
+                },
+                "timeZone": {
                   "type": "string"
                 }
               },
@@ -142,17 +178,50 @@
                   "cadence": {
                     "type": "string"
                   },
+                  "completedRunCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "cronExpression": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
+                  "expiresAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "failureCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "intervalSecond": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "enum": [
+                      "once",
+                      "interval",
+                      "cron"
+                    ],
+                    "type": "string"
+                  },
                   "lastRunAt": {
                     "format": "date-time",
                     "type": "string"
                   },
+                  "maxRunCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
                   "nextRunAt": {
+                    "description": "Absent when the schedule has ended.",
                     "format": "date-time",
                     "type": "string"
                   },
@@ -175,6 +244,9 @@
                   "taskInstruction": {
                     "minLength": 1,
                     "pattern": "\\S",
+                    "type": "string"
+                  },
+                  "timeZone": {
                     "type": "string"
                   }
                 },
@@ -220,7 +292,7 @@
         "mode": "success",
         "targetKind": "schedule"
       },
-      "description": "Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, so it can only be created from one. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. Use schedule_update to change one that already exists.",
+      "description": "Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, or in the direct conversation with the agent when it was asked in none. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. Use schedule_update to change one that already exists.",
       "estimatedLatency": "medium",
       "idempotency": {
         "required": false,
@@ -675,7 +747,7 @@
             "type": "string"
           },
           "scheduleHint": {
-            "description": "Identifies the schedule to act on: its exact schedule ID, or the exact CURRENT description of one of your own schedules as schedule_list shows it. Never a new or intended description. Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.",
+            "description": "Identifies the schedule to act on: its exact schedule ID, or the exact CURRENT description of one of your own open schedules as schedule_list shows it. Never a new or intended description. Resolved server-side; if it does not uniquely resolve, the call fails with a candidates list to retry against.",
             "maxLength": 256,
             "minLength": 1,
             "type": "string"
@@ -1030,6 +1102,690 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "schedule_delete",
+      "description": "Delete schedules the requester set up, so that they stop and leave schedule_list. It cannot be undone. schedule_cancel stops one and keeps it on the list.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "scheduleHints": {
+            "description": "The schedules to delete, open or closed. Each one is an exact schedule ID, or the exact current description of one of your own schedules as schedule_list shows it. Every hint resolves before anything is deleted, and a hint that does not uniquely resolve fails the call with a candidates list to retry against.",
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "scheduleHints"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "schedule_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "schedule_delete",
+      "namespace": "schedule",
+      "namespaceSummary": "Reminders and recurring work done later, once or on a repeat.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "scheduleID": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scheduleID",
+                "description"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scheduleIDs": {
+            "description": "The schedules that were deleted.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "scheduleIDs",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:schedule_delete",
+      "privacyClass": "workspace_schedule",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "schedule",
+            "resultField": "scheduleIDs"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "deleted": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "scheduleID": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "scheduleID",
+                  "description"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "scheduleIDs": {
+              "description": "The schedules that were deleted.",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "scheduleIDs",
+            "deleted"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "memory_fact_list",
+      "description": "List every fact in the agent's memory that the requester may read: their own, those of the circles they belong to, and the company's. Each fact says when it was learned and how firmly it is held. Use it to see what the agent knows and to find the factID to delete.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous memory_fact_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum facts to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scopeType": {
+            "description": "Only the memory of this kind: person for the requester's own, circle for their circles', workspace for the company's. Omit it for all three.",
+            "enum": [
+              "person",
+              "circle",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "memory_fact_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "memory_fact_list",
+      "namespace": "memory",
+      "namespaceSummary": "What the agent remembers for the requester, for their circles and for the whole company.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "facts": {
+            "description": "Newest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "coldSince": {
+                  "description": "Set when the fact has gone unused so long that it no longer comes to mind.",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "factID": {
+                  "type": "string"
+                },
+                "importance": {
+                  "description": "From 1 to 5.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "isStatic": {
+                  "description": "True for a standing fact, such as a preference; false for something that happened.",
+                  "type": "boolean"
+                },
+                "lastRecalledAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "occurredUntil": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "originID": {
+                  "description": "Names what the fact was learned from. Facts learned at once share it.",
+                  "type": "string"
+                },
+                "scopeID": {
+                  "description": "The person or the circle it belongs to. Absent for workspace.",
+                  "type": "string"
+                },
+                "scopeType": {
+                  "description": "Who the memory belongs to: person is the requester's own, circle is shared by one circle, workspace by the whole company.",
+                  "enum": [
+                    "person",
+                    "circle",
+                    "workspace"
+                  ],
+                  "type": "string"
+                },
+                "storageStrength": {
+                  "description": "How firmly it is held. Recalling a fact strengthens it.",
+                  "type": "number"
+                },
+                "triggerPhrases": {
+                  "description": "The situations that bring the fact to mind.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "validUntil": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "factID",
+                "originID",
+                "scopeType",
+                "isStatic",
+                "content",
+                "importance",
+                "storageStrength",
+                "createdAt",
+                "triggerPhrases"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "index": {
+            "additionalProperties": false,
+            "description": "How many facts can be found by meaning with the current model, and how many wait to be indexed again.",
+            "properties": {
+              "current": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "embeddingModel": {
+                "type": "string"
+              },
+              "stale": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "embeddingModel",
+              "current",
+              "stale"
+            ],
+            "type": "object"
+          },
+          "layers": {
+            "description": "Every memory the requester reads, nearest first, empty ones included.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "scopeID": {
+                  "description": "The person or the circle it belongs to. Absent for workspace.",
+                  "type": "string"
+                },
+                "scopeType": {
+                  "description": "Who the memory belongs to: person is the requester's own, circle is shared by one circle, workspace by the whole company.",
+                  "enum": [
+                    "person",
+                    "circle",
+                    "workspace"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "scopeType"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more facts match.",
+            "type": "string"
+          },
+          "personID": {
+            "type": "string"
+          },
+          "totalCount": {
+            "description": "How many facts match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personID",
+          "layers",
+          "index",
+          "facts",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:memory_fact_list",
+      "privacyClass": "workspace_memory",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "facts": {
+              "description": "Newest first.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "coldSince": {
+                    "description": "Set when the fact has gone unused so long that it no longer comes to mind.",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "content": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "factID": {
+                    "type": "string"
+                  },
+                  "importance": {
+                    "description": "From 1 to 5.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "isStatic": {
+                    "description": "True for a standing fact, such as a preference; false for something that happened.",
+                    "type": "boolean"
+                  },
+                  "lastRecalledAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "occurredAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "occurredUntil": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "originID": {
+                    "description": "Names what the fact was learned from. Facts learned at once share it.",
+                    "type": "string"
+                  },
+                  "scopeID": {
+                    "description": "The person or the circle it belongs to. Absent for workspace.",
+                    "type": "string"
+                  },
+                  "scopeType": {
+                    "description": "Who the memory belongs to: person is the requester's own, circle is shared by one circle, workspace by the whole company.",
+                    "enum": [
+                      "person",
+                      "circle",
+                      "workspace"
+                    ],
+                    "type": "string"
+                  },
+                  "storageStrength": {
+                    "description": "How firmly it is held. Recalling a fact strengthens it.",
+                    "type": "number"
+                  },
+                  "triggerPhrases": {
+                    "description": "The situations that bring the fact to mind.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "validUntil": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "factID",
+                  "originID",
+                  "scopeType",
+                  "isStatic",
+                  "content",
+                  "importance",
+                  "storageStrength",
+                  "createdAt",
+                  "triggerPhrases"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "index": {
+              "additionalProperties": false,
+              "description": "How many facts can be found by meaning with the current model, and how many wait to be indexed again.",
+              "properties": {
+                "current": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "embeddingModel": {
+                  "type": "string"
+                },
+                "stale": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "embeddingModel",
+                "current",
+                "stale"
+              ],
+              "type": "object"
+            },
+            "layers": {
+              "description": "Every memory the requester reads, nearest first, empty ones included.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "scopeID": {
+                    "description": "The person or the circle it belongs to. Absent for workspace.",
+                    "type": "string"
+                  },
+                  "scopeType": {
+                    "description": "Who the memory belongs to: person is the requester's own, circle is shared by one circle, workspace by the whole company.",
+                    "enum": [
+                      "person",
+                      "circle",
+                      "workspace"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "scopeType"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more facts match.",
+              "type": "string"
+            },
+            "personID": {
+              "type": "string"
+            },
+            "totalCount": {
+              "description": "How many facts match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "personID",
+            "layers",
+            "index",
+            "facts",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "memory_fact_delete",
+      "description": "Delete facts from the agent's memory, so that it no longer recalls them. It cannot be undone. The requester may delete their own facts and those shared with them. A fact of a circle or of the company is gone for everyone who shares it, so check its scopeType before deleting one.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "factIDs": {
+            "description": "The exact factIDs to delete, as memory_fact_list gives them.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "reason": {
+            "description": "Why the agent should forget them, kept with the deletion.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "factIDs": {
+            "description": "The exact factIDs to delete, as memory_fact_list gives them.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "reason": {
+            "description": "Why the agent should forget them, kept with the deletion.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "factIDs"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "memory_fact_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "memory_fact_delete",
+      "namespace": "memory",
+      "namespaceSummary": "What the agent remembers for the requester, for their circles and for the whole company.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "factIDs": {
+            "description": "The facts that were deleted. One left out was already gone, or is not in a memory the requester reads.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "factIDs"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:memory_fact_delete",
+      "privacyClass": "workspace_memory",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "memory_fact",
+            "resultField": "factIDs"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "factIDs": {
+              "description": "The facts that were deleted. One left out was already gone, or is not in a memory the requester reads.",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "factIDs"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
       "timeoutSecond": 300,
       "version": "1",
       "worksOffline": false
@@ -60524,6 +61280,1303 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "host_run_list",
+      "description": "List the runs of the agent on the company's host: every piece of work it was given, with its status, what was asked and what came of it. A run that waits for approval says which call it holds and what permission answering it takes. A member reads their own runs. An administrator may read everyone's, without the content of a run its requester has not shared.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous host_run_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "includeCosts": {
+            "description": "True to add what each run cost and the daily totals. The answer takes longer.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum runs to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many runs to skip, for a numbered page. Use cursor to read every run, since a new run shifts every offset.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "description": "Set to all to read everyone's runs, which only an administrator may. Omit it for the requester's own.",
+            "enum": [
+              "all"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Only runs in this status. waiting_approval lists the calls that wait for the requester.",
+            "enum": [
+              "planned",
+              "running",
+              "waiting_user_input",
+              "waiting_approval",
+              "blocked",
+              "interrupted",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_list",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "dailyCostRunCount": {
+            "description": "How many of the newest matching runs dailyCosts adds up. Below totalCount when there are more than it covers.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "dailyCosts": {
+            "description": "Cost by day, newest first, across the runs that match and not only this page.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "costUSD": {
+                  "type": "number"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "llmCallCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "taskRunCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "date",
+                "costUSD",
+                "taskRunCount",
+                "llmCallCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more runs match.",
+            "type": "string"
+          },
+          "runs": {
+            "description": "Newest first. A run that waits for approval carries heldCall; host_run_get adds the input it would run with.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "failureReason": {
+                  "type": "string"
+                },
+                "heldCall": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "holdID": {
+                      "description": "Names this held call. host_run_approve takes it, so that an answer reaches the call it was given for.",
+                      "type": "string"
+                    },
+                    "offersChoices": {
+                      "description": "True when the question offers options to pick from. Picking one happens in the messenger; from here the call can only be rejected.",
+                      "type": "boolean"
+                    },
+                    "permission": {
+                      "description": "The permission a token needs to approve or reject the call.",
+                      "enum": [
+                        "read",
+                        "write",
+                        "delete"
+                      ],
+                      "type": "string"
+                    },
+                    "question": {
+                      "description": "What the agent asked the person, in the words it used.",
+                      "type": "string"
+                    },
+                    "toolName": {
+                      "description": "The tool that runs if the call is approved.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "holdID",
+                    "toolName",
+                    "question",
+                    "permission",
+                    "offersChoices"
+                  ],
+                  "type": "object"
+                },
+                "isContentWithheld": {
+                  "description": "True for somebody else's run whose content they have not shared: what was asked, answered and held is left out.",
+                  "type": "boolean"
+                },
+                "llmCallCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "llmCostUSD": {
+                  "description": "What the model calls of the run cost.",
+                  "type": "number"
+                },
+                "originConversationID": {
+                  "description": "The messenger conversation the run was asked in.",
+                  "type": "string"
+                },
+                "originReplyTargetID": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "description": "What was asked.",
+                  "type": "string"
+                },
+                "requesterDisplayName": {
+                  "type": "string"
+                },
+                "requesterPersonID": {
+                  "description": "The person who asked for the run.",
+                  "type": "string"
+                },
+                "result": {
+                  "description": "What the agent answered, or the question it waits on.",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "waiting_approval waits on heldCall, waiting_user_input on an answer in the conversation. completed, failed, cancelled and blocked have ended.",
+                  "enum": [
+                    "planned",
+                    "running",
+                    "waiting_user_input",
+                    "waiting_approval",
+                    "blocked",
+                    "interrupted",
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                "taskRunID": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "taskRunID",
+                "status",
+                "requesterPersonID",
+                "isContentWithheld",
+                "createdAt",
+                "updatedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many runs match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_list",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "dailyCostRunCount": {
+              "description": "How many of the newest matching runs dailyCosts adds up. Below totalCount when there are more than it covers.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "dailyCosts": {
+              "description": "Cost by day, newest first, across the runs that match and not only this page.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "costUSD": {
+                    "type": "number"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "llmCallCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "taskRunCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "date",
+                  "costUSD",
+                  "taskRunCount",
+                  "llmCallCount"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more runs match.",
+              "type": "string"
+            },
+            "runs": {
+              "description": "Newest first. A run that waits for approval carries heldCall; host_run_get adds the input it would run with.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "failureReason": {
+                    "type": "string"
+                  },
+                  "heldCall": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "holdID": {
+                        "description": "Names this held call. host_run_approve takes it, so that an answer reaches the call it was given for.",
+                        "type": "string"
+                      },
+                      "offersChoices": {
+                        "description": "True when the question offers options to pick from. Picking one happens in the messenger; from here the call can only be rejected.",
+                        "type": "boolean"
+                      },
+                      "permission": {
+                        "description": "The permission a token needs to approve or reject the call.",
+                        "enum": [
+                          "read",
+                          "write",
+                          "delete"
+                        ],
+                        "type": "string"
+                      },
+                      "question": {
+                        "description": "What the agent asked the person, in the words it used.",
+                        "type": "string"
+                      },
+                      "toolName": {
+                        "description": "The tool that runs if the call is approved.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "holdID",
+                      "toolName",
+                      "question",
+                      "permission",
+                      "offersChoices"
+                    ],
+                    "type": "object"
+                  },
+                  "isContentWithheld": {
+                    "description": "True for somebody else's run whose content they have not shared: what was asked, answered and held is left out.",
+                    "type": "boolean"
+                  },
+                  "llmCallCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "llmCostUSD": {
+                    "description": "What the model calls of the run cost.",
+                    "type": "number"
+                  },
+                  "originConversationID": {
+                    "description": "The messenger conversation the run was asked in.",
+                    "type": "string"
+                  },
+                  "originReplyTargetID": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "description": "What was asked.",
+                    "type": "string"
+                  },
+                  "requesterDisplayName": {
+                    "type": "string"
+                  },
+                  "requesterPersonID": {
+                    "description": "The person who asked for the run.",
+                    "type": "string"
+                  },
+                  "result": {
+                    "description": "What the agent answered, or the question it waits on.",
+                    "type": "string"
+                  },
+                  "status": {
+                    "description": "waiting_approval waits on heldCall, waiting_user_input on an answer in the conversation. completed, failed, cancelled and blocked have ended.",
+                    "enum": [
+                      "planned",
+                      "running",
+                      "waiting_user_input",
+                      "waiting_approval",
+                      "blocked",
+                      "interrupted",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "taskRunID": {
+                    "type": "string"
+                  },
+                  "updatedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "taskRunID",
+                  "status",
+                  "requesterPersonID",
+                  "isContentWithheld",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "totalCount": {
+              "description": "How many runs match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "runs",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_get",
+      "description": "Get one run of the agent on the company's host: its status, request, answer and cost, the tools it called, and the exact input of the call it holds when it waits for approval. Poll it to follow a run that is still working. A member reads their own runs, an administrator anyone's, without the content its requester has not shared.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_get",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "answerMessageID": {
+            "description": "The agent's latest answer.",
+            "type": "string"
+          },
+          "canAskForContent": {
+            "description": "True when the caller may ask for the content with host_run_content_request.",
+            "type": "boolean"
+          },
+          "contentReaders": {
+            "description": "The administrators who asked to read the run, and what they were told.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "displayName": {
+                  "type": "string"
+                },
+                "personID": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "requested",
+                    "shared",
+                    "declined"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "personID",
+                "state"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string"
+          },
+          "heldCall": {
+            "additionalProperties": false,
+            "properties": {
+              "holdID": {
+                "description": "Names this held call. host_run_approve takes it, so that an answer reaches the call it was given for.",
+                "type": "string"
+              },
+              "input": {
+                "description": "Exactly what toolName would be called with, as JSON text.",
+                "type": "string"
+              },
+              "offersChoices": {
+                "description": "True when the question offers options to pick from. Picking one happens in the messenger; from here the call can only be rejected.",
+                "type": "boolean"
+              },
+              "permission": {
+                "description": "The permission a token needs to approve or reject the call.",
+                "enum": [
+                  "read",
+                  "write",
+                  "delete"
+                ],
+                "type": "string"
+              },
+              "question": {
+                "description": "What the agent asked the person, in the words it used.",
+                "type": "string"
+              },
+              "toolName": {
+                "description": "The tool that runs if the call is approved.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "holdID",
+              "toolName",
+              "question",
+              "permission",
+              "offersChoices"
+            ],
+            "type": "object"
+          },
+          "isContentWithheld": {
+            "description": "True for somebody else's run whose content they have not shared: what was asked, answered and held is left out.",
+            "type": "boolean"
+          },
+          "isOwn": {
+            "description": "True when the caller asked for this run.",
+            "type": "boolean"
+          },
+          "llmCallCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "llmCostUSD": {
+            "description": "What the model calls of the run cost.",
+            "type": "number"
+          },
+          "originConversationID": {
+            "description": "The messenger conversation the run was asked in.",
+            "type": "string"
+          },
+          "originReplyTargetID": {
+            "type": "string"
+          },
+          "prompt": {
+            "description": "What was asked.",
+            "type": "string"
+          },
+          "requestMessageID": {
+            "description": "The message the run was asked in.",
+            "type": "string"
+          },
+          "requesterDisplayName": {
+            "type": "string"
+          },
+          "requesterPersonID": {
+            "description": "The person who asked for the run.",
+            "type": "string"
+          },
+          "result": {
+            "description": "What the agent answered, or the question it waits on.",
+            "type": "string"
+          },
+          "status": {
+            "description": "waiting_approval waits on heldCall, waiting_user_input on an answer in the conversation. completed, failed, cancelled and blocked have ended.",
+            "enum": [
+              "planned",
+              "running",
+              "waiting_user_input",
+              "waiting_approval",
+              "blocked",
+              "interrupted",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "taskRunID": {
+            "type": "string"
+          },
+          "toolCalls": {
+            "description": "The tools the run called, in order.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "endedAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "failure": {
+                  "type": "string"
+                },
+                "startedAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "running",
+                    "succeeded",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                "toolName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "toolName",
+                "status",
+                "startedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "status",
+          "requesterPersonID",
+          "isContentWithheld",
+          "createdAt",
+          "updatedAt",
+          "isOwn",
+          "toolCalls",
+          "contentReaders",
+          "canAskForContent"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_get",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "answerMessageID": {
+              "description": "The agent's latest answer.",
+              "type": "string"
+            },
+            "canAskForContent": {
+              "description": "True when the caller may ask for the content with host_run_content_request.",
+              "type": "boolean"
+            },
+            "contentReaders": {
+              "description": "The administrators who asked to read the run, and what they were told.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "requested",
+                      "shared",
+                      "declined"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personID",
+                  "state"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "createdAt": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            },
+            "failureReason": {
+              "type": "string"
+            },
+            "heldCall": {
+              "additionalProperties": false,
+              "properties": {
+                "holdID": {
+                  "description": "Names this held call. host_run_approve takes it, so that an answer reaches the call it was given for.",
+                  "type": "string"
+                },
+                "input": {
+                  "description": "Exactly what toolName would be called with, as JSON text.",
+                  "type": "string"
+                },
+                "offersChoices": {
+                  "description": "True when the question offers options to pick from. Picking one happens in the messenger; from here the call can only be rejected.",
+                  "type": "boolean"
+                },
+                "permission": {
+                  "description": "The permission a token needs to approve or reject the call.",
+                  "enum": [
+                    "read",
+                    "write",
+                    "delete"
+                  ],
+                  "type": "string"
+                },
+                "question": {
+                  "description": "What the agent asked the person, in the words it used.",
+                  "type": "string"
+                },
+                "toolName": {
+                  "description": "The tool that runs if the call is approved.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "holdID",
+                "toolName",
+                "question",
+                "permission",
+                "offersChoices"
+              ],
+              "type": "object"
+            },
+            "isContentWithheld": {
+              "description": "True for somebody else's run whose content they have not shared: what was asked, answered and held is left out.",
+              "type": "boolean"
+            },
+            "isOwn": {
+              "description": "True when the caller asked for this run.",
+              "type": "boolean"
+            },
+            "llmCallCount": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "llmCostUSD": {
+              "description": "What the model calls of the run cost.",
+              "type": "number"
+            },
+            "originConversationID": {
+              "description": "The messenger conversation the run was asked in.",
+              "type": "string"
+            },
+            "originReplyTargetID": {
+              "type": "string"
+            },
+            "prompt": {
+              "description": "What was asked.",
+              "type": "string"
+            },
+            "requestMessageID": {
+              "description": "The message the run was asked in.",
+              "type": "string"
+            },
+            "requesterDisplayName": {
+              "type": "string"
+            },
+            "requesterPersonID": {
+              "description": "The person who asked for the run.",
+              "type": "string"
+            },
+            "result": {
+              "description": "What the agent answered, or the question it waits on.",
+              "type": "string"
+            },
+            "status": {
+              "description": "waiting_approval waits on heldCall, waiting_user_input on an answer in the conversation. completed, failed, cancelled and blocked have ended.",
+              "enum": [
+                "planned",
+                "running",
+                "waiting_user_input",
+                "waiting_approval",
+                "blocked",
+                "interrupted",
+                "completed",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "taskRunID": {
+              "type": "string"
+            },
+            "toolCalls": {
+              "description": "The tools the run called, in order.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "endedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "failure": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "running",
+                      "succeeded",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "toolName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "toolName",
+                  "status",
+                  "startedAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "status",
+            "requesterPersonID",
+            "isContentWithheld",
+            "createdAt",
+            "updatedAt",
+            "isOwn",
+            "toolCalls",
+            "contentReaders",
+            "canAskForContent"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_approve",
+      "description": "Approve or reject the call a run on the company's host holds. Only the person who asked for the run may, with a token that carries the permission heldCall names, because approving carries the call out. The agent cannot answer its own question. Read host_run_get first and show the person the question and the input.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "description": "approve runs the held call exactly as heldCall shows it. reject tells the agent not to, and the run goes on without it.",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "holdID": {
+            "description": "The holdID of the heldCall that was read. Refused when the run waits on another call by now.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "description": "approve runs the held call exactly as heldCall shows it. reject tells the agent not to, and the run goes on without it.",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "holdID": {
+            "description": "The holdID of the heldCall that was read. Refused when the run waits on another call by now.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "holdID",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_approve",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_approve",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "The status after the answer. A run still working says running; read host_run_get for how it ends.",
+            "enum": [
+              "planned",
+              "running",
+              "waiting_user_input",
+              "waiting_approval",
+              "blocked",
+              "interrupted",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "taskRunID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "status"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_approve",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "updated",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "description": "The status after the answer. A run still working says running; read host_run_get for how it ends.",
+              "enum": [
+                "planned",
+                "running",
+                "waiting_user_input",
+                "waiting_approval",
+                "blocked",
+                "interrupted",
+                "completed",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "taskRunID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "status"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_retry",
+      "description": "Retry a failed run on the company's host. The request starts over as a new run for the person who made it, and the failed one stays on record. Retrying the same failure again answers the run already started. A member retries their own runs, an administrator anyone's.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_retry",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_retry",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "planned",
+              "running",
+              "waiting_user_input",
+              "waiting_approval",
+              "blocked",
+              "interrupted",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "taskRunID": {
+            "description": "The new run, which starts the failed one over.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "status"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_retry",
+      "privacyClass": "workspace_company",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "created",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "planned",
+                "running",
+                "waiting_user_input",
+                "waiting_approval",
+                "blocked",
+                "interrupted",
+                "completed",
+                "failed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "taskRunID": {
+              "description": "The new run, which starts the failed one over.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "status"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "workspace_write",
+      "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "host_run_delete",
+      "description": "Delete the record of a run on the company's host for good. Only a run that has completed, failed, been cancelled or been blocked; host_run_stop ends one that is still working. What the run already did stays done. A member deletes their own runs, an administrator anyone's.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "taskRunID": {
+            "description": "The exact ID of a run, as host_run_list gives it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "host_run_delete",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "host_run_delete",
+      "namespace": "host",
+      "namespaceSummary": "The company's host: its recorded work and diagnostics, which internkim release it runs, and updating it.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "deleted",
+            "type": "string"
+          },
+          "taskRunID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskRunID",
+          "status"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:host_run_delete",
+      "privacyClass": "workspace_company",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "run",
+            "resultField": "taskRunID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "deleted",
+              "type": "string"
+            },
+            "taskRunID": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskRunID",
+            "status"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "host_run_stop",
       "description": "Stop a run the agent is still working on. Its record stays, marked cancelled, and scheduled repeats are left alone. A member may stop their own runs, an administrator anyone's.",
       "estimatedLatency": "low",
@@ -64341,6 +66394,499 @@
       },
       "sideEffect": "workspace_write",
       "sideEffectClass": "workspace_write",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "persona_skill_list",
+      "description": "List the skills installed for the agent's persona: the instructions it can follow, where each one is kept, and for a skill it cannot use, what this company's computer is missing. Only an administrator may. The skills it learned from corrections are in persona_learning_get.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "Pagination cursor from a previous persona_skill_list result. Omit on the first call.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum skills to return. Defaults to 50.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "persona_skill_list",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "persona_skill_list",
+      "namespace": "persona",
+      "namespaceSummary": "Who the agent is to the whole company, and how it works with the requester: what it calls them, their language and tone, and their morning briefing and weekly report.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "description": "Cursor for the next page. Absent when no more skills match.",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "isLoaded": {
+                  "description": "True when the agent can follow the skill. False when something it needs is missing here.",
+                  "type": "boolean"
+                },
+                "missingAnyFilePaths": {
+                  "description": "Files of which the skill needs at least one, and none is there.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "missingEnvironmentVariables": {
+                  "description": "Settings the skill needs and this computer lacks.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Where the skill's instructions are on the company's computer.",
+                  "type": "string"
+                },
+                "toolReferences": {
+                  "description": "The tools its instructions name.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "isLoaded"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalCount": {
+            "description": "How many skills match the filters across every page.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skills",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:persona_skill_list",
+      "privacyClass": "workspace_persona",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "nextCursor": {
+              "description": "Cursor for the next page. Absent when no more skills match.",
+              "type": "string"
+            },
+            "skills": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "type": "string"
+                  },
+                  "isLoaded": {
+                    "description": "True when the agent can follow the skill. False when something it needs is missing here.",
+                    "type": "boolean"
+                  },
+                  "missingAnyFilePaths": {
+                    "description": "Files of which the skill needs at least one, and none is there.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "missingEnvironmentVariables": {
+                    "description": "Settings the skill needs and this computer lacks.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "description": "Where the skill's instructions are on the company's computer.",
+                    "type": "string"
+                  },
+                  "toolReferences": {
+                    "description": "The tools its instructions name.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name",
+                  "path",
+                  "isLoaded"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "totalCount": {
+              "description": "How many skills match the filters across every page.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "skills",
+            "totalCount"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "company",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "persona_learned_skill_get",
+      "description": "Get one learned skill of the agent's persona with every earlier version of it: what each version told the agent to do, why it was learned and how it was checked. A member reads the skills learned for them, for their circles and for the company.",
+      "estimatedLatency": "low",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The id of the learned skill, as persona_learning_get lists it.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "persona_learned_skill_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "persona_learned_skill_get",
+      "namespace": "persona",
+      "namespaceSummary": "Who the agent is to the whole company, and how it works with the requester: what it calls them, their language and tone, and their morning briefing and weekly report.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "versions": {
+            "description": "Every version kept, newest first. The first is the one in force.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "audience": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "evidenceIDs": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "instruction": {
+                  "type": "string"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "retiredAt": {
+                  "type": "string"
+                },
+                "state": {
+                  "description": "offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.",
+                  "enum": [
+                    "offered",
+                    "unverified",
+                    "retired"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "trials": {
+                  "description": "The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "reason": {
+                        "type": "string"
+                      },
+                      "role": {
+                        "enum": [
+                          "evidence",
+                          "regression"
+                        ],
+                        "type": "string"
+                      },
+                      "taskID": {
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "enum": [
+                          "helped",
+                          "same",
+                          "hurt",
+                          "unrehearsed"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "taskID",
+                      "role",
+                      "verdict",
+                      "reason"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {
+                  "type": "string"
+                },
+                "verification": {
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "audience",
+                "description",
+                "instruction",
+                "status",
+                "protected"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:persona_learned_skill_get",
+      "privacyClass": "workspace_persona",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "versions": {
+              "description": "Every version kept, newest first. The first is the one in force.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "audience": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "evidenceIDs": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "instruction": {
+                    "type": "string"
+                  },
+                  "protected": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "retiredAt": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.",
+                    "enum": [
+                      "offered",
+                      "unverified",
+                      "retired"
+                    ],
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "trials": {
+                    "description": "The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "reason": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "enum": [
+                            "evidence",
+                            "regression"
+                          ],
+                          "type": "string"
+                        },
+                        "taskID": {
+                          "type": "string"
+                        },
+                        "verdict": {
+                          "enum": [
+                            "helped",
+                            "same",
+                            "hurt",
+                            "unrehearsed"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "taskID",
+                        "role",
+                        "verdict",
+                        "reason"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  },
+                  "verification": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "version",
+                  "audience",
+                  "description",
+                  "instruction",
+                  "status",
+                  "protected"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "versions"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
       "timeoutSecond": 300,
       "version": "1",
       "worksOffline": false

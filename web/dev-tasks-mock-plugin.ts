@@ -98,7 +98,7 @@ function createDevTaskRuns(): TaskRunSummary[] {
 		const taskNumber = index + 1;
 		const status = taskRunStatuses[index % taskRunStatuses.length];
 		const requester = index % taskRunStatuses.length === 1 ? devColleague : devViewer;
-		const updatedAt = new Date(Date.UTC(2026, 5, 17, 1, 0, 0) - index * 12 * 60 * 1000).toISOString();
+		const updatedAt = new Date(Date.UTC(2026, 5, 17, 1, 0, 0) - index * 2 * 60 * 60 * 1000).toISOString();
 		return {
 			taskRunID: `dev-task-run-${String(taskNumber).padStart(3, '0')}`,
 			requesterPersonID: requester.personID,

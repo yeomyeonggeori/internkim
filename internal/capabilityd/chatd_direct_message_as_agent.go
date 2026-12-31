@@ -16,7 +16,8 @@ type directoryBuzzKeyRequest struct {
 }
 
 type chatdOpenedDirectMessage struct {
-	ReplyTargetID string `json:"replyTargetID"`
+	ConversationID string `json:"conversationID"`
+	ReplyTargetID  string `json:"replyTargetID"`
 }
 
 func (service Service) postChatdDirectMessageAsTheAgent(ctx context.Context, request capabilities.ToolInvokeRequest, recipient directoryPerson, input platformMessageSendInput, attachments []keptMessengerAttachment) (string, platformDMFailure, bool) {

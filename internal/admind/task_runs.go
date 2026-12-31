@@ -27,6 +27,14 @@ func (service *Service) handleTaskRuns(responseWriter http.ResponseWriter, reque
 		service.proxyScopedTaskList(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/detail":
 		service.proxyScopedTaskDetail(responseWriter, request, viewerEmail, isViewerAdmin)
+	case runListPath:
+		service.listRuns(responseWriter, request, viewerEmail, isViewerAdmin)
+	case runDetailPath:
+		service.getRun(responseWriter, request, viewerEmail, isViewerAdmin)
+	case runHeldCallPath:
+		service.getHeldCall(responseWriter, request, viewerEmail, isViewerAdmin)
+	case runDeletePath:
+		service.deleteRun(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/approve":
 		service.proxyScopedTaskApproval(responseWriter, request, viewerEmail, isViewerAdmin)
 	case "/runs/api/retry":
@@ -48,32 +56,18 @@ func (service *Service) handleTaskRuns(responseWriter http.ResponseWriter, reque
 	}
 }
 
-type taskRetryRequest struct {
-	TaskRunID string `json:"taskRunID"`
-}
-
-type trustedTaskRetryRequest struct {
+type trustedNamedRunRequest struct {
 	TaskRunID     string `json:"taskRunID"`
 	ViewerEmail   string `json:"viewerEmail"`
 	ViewerIsAdmin bool   `json:"viewerIsAdmin"`
 }
 
 func (service *Service) proxyScopedTaskRetry(responseWriter http.ResponseWriter, request *http.Request, viewerEmail string, isViewerAdmin bool) {
-	if request.Method != http.MethodPost {
-		http.NotFound(responseWriter, request)
+	taskRunID, isNamed := readNamedRunID(responseWriter, request)
+	if !isNamed {
 		return
 	}
-	var retryRequest taskRetryRequest
-	if json.NewDecoder(request.Body).Decode(&retryRequest) != nil {
-		http.Error(responseWriter, "invalid task retry request", http.StatusBadRequest)
-		return
-	}
-	taskRunID := strings.TrimSpace(retryRequest.TaskRunID)
-	if taskRunID == "" {
-		http.Error(responseWriter, "taskRunID is required", http.StatusBadRequest)
-		return
-	}
-	blueclawRequest := trustedTaskRetryRequest{
+	blueclawRequest := trustedNamedRunRequest{
 		TaskRunID:     taskRunID,
 		ViewerEmail:   viewerEmail,
 		ViewerIsAdmin: isViewerAdmin,
@@ -82,7 +76,7 @@ func (service *Service) proxyScopedTaskRetry(responseWriter http.ResponseWriter,
 }
 
 func (service *Service) answerAsBlueclawDid(ctx context.Context, responseWriter http.ResponseWriter, blueclawPath string, body any) {
-	status, responseBody, contentType, errorValue := service.blueclawPassThroughRequest(ctx, blueclawPath, body)
+	status, responseBody, contentType, errorValue := service.blueclawPassThroughRequest(ctx, http.MethodPost, blueclawPath, body)
 	if errorValue != nil {
 		http.Error(responseWriter, errorValue.Error(), http.StatusServiceUnavailable)
 		return
@@ -94,13 +88,13 @@ func (service *Service) answerAsBlueclawDid(ctx context.Context, responseWriter 
 	_, _ = responseWriter.Write(responseBody)
 }
 
-func (service *Service) blueclawPassThroughRequest(ctx context.Context, blueclawPath string, body any) (int, []byte, string, error) {
+func (service *Service) blueclawPassThroughRequest(ctx context.Context, method string, blueclawPath string, body any) (int, []byte, string, error) {
 	document, errorValue := json.Marshal(body)
 	if errorValue != nil {
 		return 0, nil, "", errorValue
 	}
 	requestURL := strings.TrimRight(service.Configuration.BlueclawBaseURL, "/") + blueclawPath
-	blueclawRequest, errorValue := http.NewRequestWithContext(ctx, http.MethodPost, requestURL, strings.NewReader(string(document)))
+	blueclawRequest, errorValue := http.NewRequestWithContext(ctx, method, requestURL, strings.NewReader(string(document)))
 	if errorValue != nil {
 		return 0, nil, "", errorValue
 	}
@@ -110,7 +104,7 @@ func (service *Service) blueclawPassThroughRequest(ctx context.Context, blueclaw
 		return 0, nil, "", fmt.Errorf("Blueclaw %s unavailable: %w", blueclawPath, errorValue)
 	}
 	defer response.Body.Close()
-	responseBody, errorValue := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	responseBody, errorValue := io.ReadAll(io.LimitReader(response.Body, 4<<20))
 	if errorValue != nil {
 		return 0, nil, "", fmt.Errorf("reading Blueclaw %s response: %w", blueclawPath, errorValue)
 	}
@@ -236,11 +230,13 @@ func scopedTaskDetailPath(taskRunID string, viewerEmail string, isViewerAdmin bo
 
 type taskApprovalRequest struct {
 	TaskRunID string `json:"taskRunID"`
+	HoldID    string `json:"holdID"`
 	Decision  string `json:"decision"`
 }
 
 type trustedTaskApprovalRequest struct {
 	TaskRunID     string `json:"taskRunID"`
+	HoldID        string `json:"holdID,omitempty"`
 	Decision      string `json:"decision"`
 	ApproverEmail string `json:"approverEmail"`
 }
@@ -266,6 +262,7 @@ func (service *Service) proxyScopedTaskApproval(responseWriter http.ResponseWrit
 	}
 	service.answerAsBlueclawDid(request.Context(), responseWriter, "/admin/api/run/approve", trustedTaskApprovalRequest{
 		TaskRunID:     taskRunID,
+		HoldID:        strings.TrimSpace(approvalRequest.HoldID),
 		Decision:      strings.TrimSpace(approvalRequest.Decision),
 		ApproverEmail: viewerEmail,
 	})

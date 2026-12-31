@@ -55,7 +55,7 @@ type scheduleToolUpdateInput struct {
 	RepeatPolicy    *string `json:"repeatPolicy"`
 }
 
-type scheduleToolCancelInput struct {
+type scheduleToolHintsInput struct {
 	ScheduleHints []string `json:"scheduleHints"`
 }
 
@@ -147,7 +147,11 @@ func (service *Service) writeUserScheduleToolUpdate(responseWriter http.Response
 }
 
 func (service *Service) writeUserScheduleToolCancel(responseWriter http.ResponseWriter, request *http.Request) {
-	service.forwardScheduleTool(responseWriter, request, "/admin/api/schedule/tool-cancel", &scheduleToolCancelInput{})
+	service.forwardScheduleTool(responseWriter, request, "/admin/api/schedule/tool-cancel", &scheduleToolHintsInput{})
+}
+
+func (service *Service) writeUserScheduleToolDelete(responseWriter http.ResponseWriter, request *http.Request) {
+	service.forwardScheduleTool(responseWriter, request, "/admin/api/schedule/tool-delete", &scheduleToolHintsInput{})
 }
 
 // Blueclaw owns what a schedule write means, including which hint resolved and

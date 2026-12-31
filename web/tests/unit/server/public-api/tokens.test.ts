@@ -20,7 +20,7 @@ describe('the rungs of the ladder', () => {
 });
 
 describe('making a token', () => {
-	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedClient: true, connectionID: null };
+	const caller = { permission: 'write' as const, tokenName: 'laptop', isConnectedClient: true, isAgentSession: false, connectionID: null };
 
 	test('is allowed at or below the rung the caller holds', () => {
 		expect(issueRefusal(caller, 'phone', 'write', [])).toBeNull();
@@ -40,10 +40,15 @@ describe('making a token', () => {
 	});
 
 	test('lets a session, which holds no token name, use any name', () => {
-		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedClient: false, connectionID: null }, '', 'delete', [])).toBeNull();
+		expect(issueRefusal({ permission: 'delete', tokenName: '', isConnectedClient: false, isAgentSession: false, connectionID: null }, '', 'delete', [])).toBeNull();
 	});
 
-	const app = { permission: 'delete' as const, tokenName: '', isConnectedClient: true, connectionID: 'connection-1' };
+	test('is refused to the agent, which would answer its own question with it', () => {
+		const agent = { permission: 'delete' as const, tokenName: '', isConnectedClient: false, isAgentSession: true, connectionID: null };
+		expect(issueRefusal(agent, 'phone', 'read', [])?.status).toBe(403);
+	});
+
+	const app = { permission: 'delete' as const, tokenName: '', isConnectedClient: true, isAgentSession: false, connectionID: 'connection-1' };
 
 	test('is refused to a connected app when the token would delete', () => {
 		expect(issueRefusal(app, 'phone', 'delete', [])?.status).toBe(403);
@@ -56,7 +61,7 @@ describe('making a token', () => {
 });
 
 describe('a name another token holds', () => {
-	const reader = { permission: 'read' as const, tokenName: 'laptop', isConnectedClient: true, connectionID: null };
+	const reader = { permission: 'read' as const, tokenName: 'laptop', isConnectedClient: true, isAgentSession: false, connectionID: null };
 	const held = [{ name: 'server', permission: 'delete' as const }, { name: 'phone', permission: 'read' as const }];
 
 	test('is neither replaced nor revoked by a token that may do less', () => {

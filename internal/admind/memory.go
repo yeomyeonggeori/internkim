@@ -22,7 +22,7 @@ type memoryPolicyPerson struct {
 func (service *Service) handleMemory(responseWriter http.ResponseWriter, request *http.Request) {
 	path := strings.TrimPrefix(request.URL.Path, "/memory/api")
 	if request.Method == http.MethodGet && path == "/facts" {
-		service.writeUserMemoryRead(responseWriter, request, "/admin/api/memory/facts", "limit")
+		service.writeUserMemoryRead(responseWriter, request, "/admin/api/memory/facts", "scopeType", "limit", "cursor")
 		return
 	}
 	if request.Method == http.MethodGet && path == "/recall" {
@@ -51,6 +51,10 @@ func (service *Service) handleMemory(responseWriter http.ResponseWriter, request
 	}
 	if request.Method == http.MethodPost && path == "/schedules/tool-cancel" {
 		service.writeUserScheduleToolCancel(responseWriter, request)
+		return
+	}
+	if request.Method == http.MethodPost && path == "/schedules/tool-delete" {
+		service.writeUserScheduleToolDelete(responseWriter, request)
 		return
 	}
 	if request.Method == http.MethodPost && path == "/schedules/cancel" {
@@ -87,14 +91,20 @@ func (service *Service) writeUserMemoryRead(responseWriter http.ResponseWriter, 
 		return
 	}
 
-	var answer map[string]any
 	path := upstreamPath + "?" + memoryReadQuery(request, personID, passedParameters)
-	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodGet, path, nil, &answer); errorValue != nil {
-		log.Printf("memory read %s upstream failed: %v", upstreamPath, errorValue)
-		http.Error(responseWriter, "memory unavailable", http.StatusBadGateway)
+	service.answerMemoryAsBlueclawDid(responseWriter, request, http.MethodGet, path, nil, "memory unavailable")
+}
+
+func (service *Service) answerMemoryAsBlueclawDid(responseWriter http.ResponseWriter, request *http.Request, method string, path string, body any, unavailable string) {
+	status, answer, contentType, errorValue := service.blueclawPassThroughRequest(request.Context(), method, path, body)
+	if errorValue != nil || status >= http.StatusInternalServerError {
+		log.Printf("memory upstream %s %s failed with status %d: %v", method, request.URL.Path, status, errorValue)
+		http.Error(responseWriter, unavailable, http.StatusBadGateway)
 		return
 	}
-	service.writeJSON(responseWriter, answer)
+	responseWriter.Header().Set("Content-Type", contentType)
+	responseWriter.WriteHeader(status)
+	_, _ = responseWriter.Write(answer)
 }
 
 func (service *Service) writeUserMemoryMutation(responseWriter http.ResponseWriter, request *http.Request, upstreamPath string) {
@@ -121,13 +131,7 @@ func (service *Service) writeUserMemoryMutation(responseWriter http.ResponseWrit
 	}
 	body["readerPersonID"] = personID
 
-	var response map[string]any
-	if errorValue := service.blueclawJSONRequest(request.Context(), http.MethodPost, upstreamPath, body, &response); errorValue != nil {
-		log.Printf("memory mutation upstream failed: %v", errorValue)
-		http.Error(responseWriter, "memory mutation unavailable", http.StatusBadGateway)
-		return
-	}
-	service.writeJSON(responseWriter, response)
+	service.answerMemoryAsBlueclawDid(responseWriter, request, http.MethodPost, upstreamPath, body, "memory mutation unavailable")
 }
 
 func (service *Service) memoryActorEmail(request *http.Request) string {

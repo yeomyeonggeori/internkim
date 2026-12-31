@@ -58,7 +58,11 @@
 	let deletingTaskRunIDs = $state<Set<string>>(new Set());
 	let taskPageCount = $derived(Math.max(1, Math.ceil(totalTaskRunCount / taskPageSize)));
 	let hasNextTaskPage = $derived(taskPageIndex + 1 < taskPageCount);
-	let dailyCostRows = $derived(dailyCostSummaries.slice(0, 4));
+	const shownDailyCostCount = 4;
+	const reservedDailyCostRows = Array.from({ length: shownDailyCostCount }, (_, index) => index);
+	let dailyCostRows = $derived(dailyCostSummaries.slice(0, shownDailyCostCount));
+	const isKnownToHaveNoRuns = $derived(answeredStatusFilter === statusFilter && taskRuns.length === 0);
+	const isAwaitingDailyCosts = $derived(isCostPending && !loadError && !isKnownToHaveNoRuns);
 
 	const statusFilters = $derived([
 		{ value: '', label: text.statusAll },
@@ -105,7 +109,7 @@
 				status: activeStatus || undefined,
 				limit: taskPageSize,
 				offset: pageIndex * taskPageSize,
-				includeTotal: false,
+				includeTotal: true,
 				includeCost: true,
 				dailyCostTaskRunLimit
 			});
@@ -303,9 +307,9 @@
 {/snippet}
 
 <main class="grid min-h-full w-full self-start content-start gap-5 px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
-	{#if dailyCostRows.length > 0}
-	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3">
-		<p class="text-xs text-muted-foreground">{text.dailyCostTitle} · {dailyCostScopeLabel(dailyCostScope)}</p>
+	{#if dailyCostRows.length > 0 || isAwaitingDailyCosts}
+	<section class="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3" aria-busy={dailyCostRows.length === 0}>
+		<p class="text-xs text-muted-foreground">{text.dailyCostTitle}{#if dailyCostRows.length > 0} · {dailyCostScopeLabel(dailyCostScope)}{/if}</p>
 		<div class="grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-2 gap-y-2 text-sm tabular-nums sm:w-fit sm:grid-cols-[auto_auto_auto_auto] sm:gap-x-8 sm:gap-y-1">
 			<span class="text-xs text-muted-foreground">{text.dailyCostDateColumn}</span>
 			<span class="text-right text-xs text-muted-foreground">{text.columnCost}</span>
@@ -316,6 +320,13 @@
 				<span class="text-right font-medium">{formatCostUSD(summary.costUSD)}</span>
 				<span class="text-right">{summary.taskRunCount.toLocaleString()}</span>
 				<span class="text-right">{summary.llmCallCount.toLocaleString()}</span>
+			{:else}
+				{#each reservedDailyCostRows as row (row)}
+					<span aria-hidden="true" class="flex h-5 items-center"><Skeleton class="h-3 w-20" /></span>
+					<span aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-3 w-10" /></span>
+					<span aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-3 w-6" /></span>
+					<span aria-hidden="true" class="flex h-5 items-center justify-end"><Skeleton class="h-3 w-6" /></span>
+				{/each}
 			{/each}
 		</div>
 	</section>

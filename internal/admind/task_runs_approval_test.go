@@ -78,7 +78,7 @@ func TestApprovalAsksBlueclawWhetherTheViewerMaySeeTheRunFirst(t *testing.T) {
 	service := NewService(Configuration{BlueclawBaseURL: blueclaw.URL})
 
 	recorder := httptest.NewRecorder()
-	service.proxyScopedTaskApproval(recorder, approvalRequest(`{"taskRunID":"run-1","decision":"approve"}`), "member@example.com", false)
+	service.proxyScopedTaskApproval(recorder, approvalRequest(`{"taskRunID":"run-1","holdID":"hold-1","decision":"approve"}`), "member@example.com", false)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("a run the viewer may see answered %d, want 200", recorder.Code)
@@ -96,7 +96,7 @@ func TestApprovalAsksBlueclawWhetherTheViewerMaySeeTheRunFirst(t *testing.T) {
 	if errorValue := json.Unmarshal([]byte(recorded.approveBodies[0]), &forwarded); errorValue != nil {
 		t.Fatalf("the forwarded decision was unreadable: %v", errorValue)
 	}
-	if forwarded != (trustedTaskApprovalRequest{TaskRunID: "run-1", Decision: "approve", ApproverEmail: "member@example.com"}) {
+	if forwarded != (trustedTaskApprovalRequest{TaskRunID: "run-1", HoldID: "hold-1", Decision: "approve", ApproverEmail: "member@example.com"}) {
 		t.Fatalf("the forwarded decision was %+v", forwarded)
 	}
 }

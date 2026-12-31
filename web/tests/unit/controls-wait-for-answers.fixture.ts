@@ -165,8 +165,14 @@ async function runCosts() {
 	const { setCachedRuns } = await import('../../src/routes/runs/runs-cache');
 	const costedRun = { ...waitingRun, taskRunID: 'run-2', llmCostUSD: 1.5, llmCallCount: 3 };
 	setCachedRuns('example-co', { taskRuns: [waitingRun, costedRun], totalTaskRunCount: 2, dailyCostSummaries: [], dailyCostScope: undefined });
-	const costs = heldAnswer<HostAnswer>();
-	answerHost = async (_capability, body) => (body.includeCost ? costs.answer : { status: 200, body: { taskRuns: [waitingRun, costedRun], totalCount: 2 } });
+	const listed = { taskRuns: [waitingRun, costedRun], totalCount: 2 };
+	const dailyCostSummaries = [{ date: '2026-10-06', costUSD: 1.5, taskRunCount: 1, llmCallCount: 3 }];
+	const costs = heldAnswer<void>();
+	answerHost = async (_capability, body) => {
+		if (!body.includeCost) return { status: 200, body: listed };
+		await costs.answer;
+		return { status: 200, body: body.includeTotal ? { ...listed, dailyCostSummaries } : listed.taskRuns };
+	};
 	const component = mount(Harness, { target, props: { screen: 'runs' } });
 	await settle();
 	const costCells = () => [...target.querySelectorAll('tbody tr')].map((row) => {
@@ -174,11 +180,12 @@ async function runCosts() {
 		return cell.querySelector('[data-slot=skeleton]') ? 'pending' : (cell.textContent ?? '').trim();
 	});
 	const remembered = costCells();
-	costs.release({ status: 200, body: { taskRuns: [waitingRun, costedRun] } });
+	costs.release();
 	await settle();
 	const answered = costCells();
+	const isDailyCostShown = shows('날짜별 비용');
 	await unmount(component);
-	return { remembered, answered };
+	return { remembered, answered, isDailyCostShown };
 }
 
 const scenarios: Record<string, () => Promise<unknown>> = { approvals, runDetail, schedules, shareLinks, runCosts };

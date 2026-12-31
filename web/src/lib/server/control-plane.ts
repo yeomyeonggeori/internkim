@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { decodeJwt, errors } from 'jose';
 import {
 	fullPublicAPIPermission,
 	lesserPermission,
@@ -506,9 +507,21 @@ async function openAccountFor(client: SupabaseClient, memberID: string, email: s
 	return data.user.id;
 }
 
+const agentSessionMetadata = { held_by: 'agent' };
+
+export function isAgentSession(accessToken: string): boolean {
+	try {
+		return z.object({ app_metadata: z.object({ held_by: z.literal(agentSessionMetadata.held_by) }) }).safeParse(decodeJwt(accessToken)).success;
+	} catch (failure) {
+		if (failure instanceof errors.JWTInvalid) return false;
+		throw failure;
+	}
+}
+
 export async function sessionForMember(
 	credentials: SigningCredentials,
 	memberID: string,
+	appMetadata?: Record<string, string>,
 ): Promise<MemberSession> {
 	const client = controlPlane(credentials);
 	const member = await memberAccountOf(client, memberID);
@@ -519,6 +532,7 @@ export async function sessionForMember(
 	const token = await recordTokenFor(credentials.signingKey, credentials.projectURL, {
 		userID,
 		email: member.email,
+		appMetadata,
 	});
 	return { memberID, ...token };
 }
@@ -841,7 +855,7 @@ export async function sessionForPlatformIdentity(
 			: (await membersOfCompanyByExternalID(client, companyID, kind)).get(externalID);
 	if (!memberID) throw new Error(`no member here has ${kind} identity ${externalID}`);
 
-	return sessionForMember(credentials, memberID);
+	return sessionForMember(credentials, memberID, agentSessionMetadata);
 }
 
 export type HostSession = {

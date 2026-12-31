@@ -3,13 +3,16 @@ import { z } from 'zod';
 import {
   CapabilityAnsweredBy,
   CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
 import { ResourceMutationEffect, type CapabilityToolDefinition } from './definition';
 import { personaSoulChangeSchema, personaSoulSchema } from '$lib/persona/persona-schema';
 import { personaGetInputSchema } from './persona';
-import { learnedSkillStates, learnedSkillTrialRoles, learnedSkillTrialVerdicts } from '$lib/persona/learned-skill';
+import { installedSkillSchema } from '$lib/persona/installed-skill';
+import { learnedSkillVersionsSchema, learningOverviewSchema, learningSettingsSchema } from '$lib/persona/learned-skill';
+import { listCursorSchema, listLimitSchema, listNextCursorSchema, listTotalCountSchema } from './list-page';
 
 const soulRevisionSchema = z.strictObject({
   version: z.number().int().describe('The revision number. The first revision is 1 and each change adds one.'),
@@ -21,40 +24,6 @@ const soulRevisionSchema = z.strictObject({
 });
 
 const soulHistorySchema = z.strictObject({ history: z.array(soulRevisionSchema).describe('Every revision, oldest first. The last one is in force.') });
-
-const learningSettingsSchema = z.strictObject({
-  enabled: z.boolean(),
-  activeLimit: z.number().int(),
-});
-
-const learnedSkillSchema = z.strictObject({
-  id: z.string(),
-  version: z.number().int(),
-  audience: z.string(),
-  description: z.string(),
-  instruction: z.string(),
-  evidenceIDs: z.array(z.string()).nullish(),
-  reason: z.string().optional(),
-  verification: z.string().optional(),
-  status: z.string(),
-  protected: z.boolean(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-  retiredAt: z.string().optional(),
-  state: z.enum(learnedSkillStates).optional().describe('offered: the agent uses it. unverified: learned before rehearsal checks existed, so it is not used. retired: taken out of use.'),
-  trials: z.array(z.strictObject({
-    taskID: z.string(),
-    role: z.enum(learnedSkillTrialRoles),
-    verdict: z.enum(learnedSkillTrialVerdicts),
-    reason: z.string(),
-  })).optional().describe('The past requests re-run with and without the skill before it was adopted, each with the verdict and the reason.'),
-});
-
-const learningOverviewSchema = z.strictObject({
-  skills: z.array(learnedSkillSchema),
-  settings: learningSettingsSchema,
-  activeCount: z.number().int(),
-});
 
 const principlesRevertInputSchema = z.strictObject({
   version: z.number().int().min(1).describe('The revision number to bring back, as persona_principles_get lists it. It is written as a new revision on top, so the history keeps everything.'),
@@ -76,6 +45,21 @@ const learnedSkillUpdateResultSchema = z.strictObject({
   id: z.string(),
   action: z.string(),
   ok: z.boolean(),
+});
+
+const learnedSkillGetInputSchema = z.strictObject({
+  id: z.string().min(1).describe('The id of the learned skill, as persona_learning_get lists it.'),
+});
+
+const skillListInputSchema = z.strictObject({
+  limit: listLimitSchema('skills').optional(),
+  cursor: listCursorSchema('persona_skill_list').optional(),
+});
+
+const skillListResultSchema = z.strictObject({
+  skills: z.array(installedSkillSchema),
+  totalCount: listTotalCountSchema('skills'),
+  nextCursor: listNextCursorSchema('skills').optional(),
 });
 
 const principlesEffect = { objectType: 'persona_principles', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton };
@@ -148,6 +132,34 @@ export const personaLearningToolDefinitions: CapabilityToolDefinition[] = [
     inputIntentSchema: learningSettingsChangeSchema,
     result: { schema: learningSettingsSchema, effects: [{ objectType: 'persona_learning_settings', effect: ResourceMutationEffect.Updated, effectIdentity: ResourceEffectIdentity.Singleton }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'persona_skill_list',
+    namespace: 'persona',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_persona',
+    policyResource: 'tool:persona_skill_list',
+    description: "List the skills installed for the agent's persona: the instructions it can follow, where each one is kept, and for a skill it cannot use, what this company's computer is missing. Only an administrator may. The skills it learned from corrections are in persona_learning_get.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: skillListInputSchema,
+    result: { schema: skillListResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
+  },
+  {
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    name: 'persona_learned_skill_get',
+    namespace: 'persona',
+    answeredBy: CapabilityAnsweredBy.Company,
+    privacyClass: 'workspace_persona',
+    policyResource: 'tool:persona_learned_skill_get',
+    description: "Get one learned skill of the agent's persona with every earlier version of it: what each version told the agent to do, why it was learned and how it was checked. A member reads the skills learned for them, for their circles and for the company.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Low,
+    inputSchema: learnedSkillGetInputSchema,
+    result: { schema: learnedSkillVersionsSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.Read,
   },
   {
     name: 'persona_learned_skill_update',

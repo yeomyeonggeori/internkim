@@ -816,6 +816,28 @@ describe('a tool the company machine runs', () => {
 	});
 });
 
+describe('what the agent did and remembers', () => {
+	const run = { taskRunID: 'run-1' };
+
+	test('is read through the company machine by any token', async () => {
+		for (const [name, input] of [['host_run_list', { status: 'waiting_approval' }], ['host_run_get', run], ['memory_fact_list', { scopeType: 'person' }], ['persona_skill_list', {}], ['persona_learned_skill_get', { id: 'skill-1' }]] as const) {
+			expect([name, (await invoke(name, readersToken, input)).status]).toEqual([name, 503]);
+		}
+	});
+
+	test('is changed only by a token whose permission reaches the change', async () => {
+		const writersToken = await issuePersonalAccessToken(client, memberID, 'writer', 'write');
+		for (const [name, input] of [['host_run_retry', run], ['host_run_approve', { ...run, holdID: 'hold-1', decision: 'reject' }]] as const) {
+			expect([name, (await invoke(name, readersToken, input)).status]).toEqual([name, 403]);
+			expect([name, (await invoke(name, writersToken, input)).status]).toEqual([name, 503]);
+		}
+		for (const [name, input] of [['host_run_delete', run], ['memory_fact_delete', { factIDs: ['fact-1'] }], ['schedule_delete', { scheduleHints: ['schedule-1'] }]] as const) {
+			expect([name, (await invoke(name, writersToken, input)).status]).toEqual([name, 403]);
+			expect([name, (await invoke(name, holdersToken, input)).status]).toEqual([name, 503]);
+		}
+	});
+});
+
 describe('a channel changed in the messenger', () => {
 	test('is carried to the company machine as the requester, never answered here', async () => {
 		const answered = await invoke('channel_member_delete', holdersToken, {

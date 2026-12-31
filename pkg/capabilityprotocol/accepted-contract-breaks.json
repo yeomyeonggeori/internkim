@@ -1818,5 +1818,40 @@
 		"path": "mail_connection_status.result.signInFailure",
 		"reason": "Beside a canSignIn that is false, signInFailure is an optional string saying what the mail server or the network answered. Only host code shipped with this catalog sends it.",
 		"release": "the next host release carries this catalog with the code that signs in; the web/API catalog accepts the optional field before any host sends it"
+	},
+	{
+		"path": "schedule_list.result.schedules[].kind",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: kind says whether a schedule runs once, at an interval or by a cron expression. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends kind; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].intervalSecond",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: intervalSecond is the interval an interval schedule repeats at. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends intervalSecond; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].timeZone",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: timeZone is the zone a cron expression is read in. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends timeZone; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].expiresAt",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: expiresAt is when a schedule stops by itself. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends expiresAt; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].maxRunCount",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: maxRunCount is how often a finite schedule runs. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends maxRunCount; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].completedRunCount",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: completedRunCount is how often it has run. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends completedRunCount; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
+	},
+	{
+		"path": "schedule_list.result.schedules[].failureCount",
+		"reason": "The schedules screen showed more of a schedule than the tool answered: failureCount is how often it failed in a row. Only host code shipped with this catalog sends it.",
+		"release": "the next host release carries this catalog with the code that sends failureCount; the web/API catalog deploys before it, and the field is optional so an older host's answer still validates"
 	}
 ]

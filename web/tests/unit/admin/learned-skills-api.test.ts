@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readLearnedSkillInventory } from '../../../src/routes/admin/learned-skills-api';
+import { readLearnedSkillInventory, versionsOf } from '../../../src/routes/admin/learned-skills-api';
 
 describe('learned skill inventory', () => {
 	test('keeps valid skills and reports malformed entries', () => {
@@ -31,5 +31,11 @@ describe('learned skill inventory', () => {
 		expect(inventory.skills.map((skill) => skill.id)).toEqual(['skill:adopted']);
 		expect(inventory.skills[0]?.trials).toEqual([{ taskID: 'task-1', role: 'evidence', verdict: 'helped', reason: '후속조치로 기록했습니다.' }]);
 		expect(inventory.invalidSkillCount).toBe(2);
+	});
+
+	test('shows the history of the skill that was opened, although the company computer answers with every skill', () => {
+		const skill = { id: 'skill:opened', version: 1, audience: 'company', description: 'Purpose', instruction: 'Do the work.', evidenceIDs: [], verification: 'rehearsed', status: 'active', state: 'offered', protected: false, createdAt: '2026-01-01', updatedAt: '2026-01-01' };
+		const answered = { skills: [skill, { ...skill, id: 'skill:other' }, { ...skill, version: 2 }] };
+		expect(versionsOf('skill:opened', answered).map(({ id, version }) => [id, version])).toEqual([['skill:opened', 1], ['skill:opened', 2]]);
 	});
 });

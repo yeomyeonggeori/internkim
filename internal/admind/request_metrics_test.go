@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -66,6 +67,45 @@ func TestProxyScopedTaskDeleteForwardsViewerContext(t *testing.T) {
 	responseRecorder := httptest.NewRecorder()
 
 	service.proxyScopedTaskDelete(responseRecorder, request, "member@example.com", true)
+
+	if responseRecorder.Code != http.StatusOK {
+		t.Fatalf("status = %d body = %s", responseRecorder.Code, responseRecorder.Body.String())
+	}
+	var body map[string]any
+	if errorValue := json.NewDecoder(responseRecorder.Body).Decode(&body); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if body["status"] != "deleted" || body["taskRunID"] != "task-1" {
+		t.Fatalf("unexpected response = %#v", body)
+	}
+}
+
+func TestDeleteRunForwardsViewerContext(t *testing.T) {
+	blueclawServer := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodPost {
+			t.Fatalf("method = %s", request.Method)
+		}
+		if request.URL.String() != "/admin/api/run/delete" {
+			t.Fatalf("blueclaw task delete URL = %s", request.URL.String())
+		}
+		var body map[string]any
+		if errorValue := json.NewDecoder(request.Body).Decode(&body); errorValue != nil {
+			t.Fatal(errorValue)
+		}
+		if body["taskRunID"] != "task-1" || body["viewerEmail"] != "member@example.com" || body["viewerIsAdmin"] != true {
+			t.Fatalf("unexpected delete body = %#v", body)
+		}
+		responseWriter.Header().Set("Content-Type", "application/json")
+		responseWriter.WriteHeader(http.StatusOK)
+		_, _ = responseWriter.Write([]byte(`{"status":"deleted","taskRunID":"task-1"}`))
+	}))
+	t.Cleanup(blueclawServer.Close)
+
+	service := NewService(Configuration{BlueclawBaseURL: blueclawServer.URL})
+	request := httptest.NewRequest(http.MethodPost, runDeletePath, strings.NewReader(`{"taskRunID":"task-1","viewerEmail":"forged@example.com"}`))
+	responseRecorder := httptest.NewRecorder()
+
+	service.deleteRun(responseRecorder, request, "member@example.com", true)
 
 	if responseRecorder.Code != http.StatusOK {
 		t.Fatalf("status = %d body = %s", responseRecorder.Code, responseRecorder.Body.String())

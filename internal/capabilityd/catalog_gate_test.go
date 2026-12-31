@@ -247,7 +247,7 @@ func gateCases() map[string]catalogGateCase {
 		"schedule_list": {
 			kind: provesBehaviour,
 			reaches: map[gateBackend]*standingIn{
-				admindOverTheSocket: answering(`{"schedules":[{"scheduleID":"schedule-1","taskInstruction":"prepare the daily report","cadence":"cron","status":"failed"}],"totalCount":1}`),
+				admindOverTheSocket: answering(`{"schedules":[{"scheduleID":"schedule-1","taskInstruction":"prepare the daily report","cadence":"cron","kind":"cron","status":"failed"}],"totalCount":1}`),
 			},
 			input: `{"status":"failed","limit":1}`,
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
@@ -355,6 +355,121 @@ func gateCases() map[string]catalogGateCase {
 			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
 				expectSucceeded(t, answered)
 				expectResultHolds(t, answered, `"isStopped":true`)
+			},
+		},
+		"host_run_list": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(aRunPage),
+			},
+			input: `{"status":"waiting_approval"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"permission":"delete"`)
+				expectResultHolds(t, answered, `"totalCount":1`)
+			},
+		},
+		"host_run_get": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(aRunHoldingACall),
+			},
+			input: `{"taskRunID":"run-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"input":"{\"taskHint\":\"지난 보고서\"}"`)
+				expectResultHolds(t, answered, `"isOwn":true`)
+			},
+		},
+		"host_run_approve": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answeringPerCall(answeringAHeldCallAndItsApproval),
+			},
+			input:   `{"taskRunID":"run-1","holdID":"hold-1","decision":"approve"}`,
+			arrives: asTheRequesterWhoMayDelete,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"status":"running"`)
+			},
+		},
+		"host_run_retry": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"taskRunID":"run-2","status":"planned"}`),
+			},
+			input: `{"taskRunID":"run-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"taskRunID":"run-2"`)
+			},
+		},
+		"host_run_delete": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"taskRunID":"run-1","status":"deleted"}`),
+			},
+			input: `{"taskRunID":"run-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"status":"deleted"`)
+			},
+		},
+		"memory_fact_list": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(aFactPage),
+			},
+			input: `{"scopeType":"circle"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"content":"회의는 화요일에 한다"`)
+				expectResultHolds(t, answered, `"totalCount":1`)
+			},
+		},
+		"memory_fact_delete": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"forgottenFactIDs":["fact-1"]}`),
+			},
+			input: `{"factIDs":["fact-1"]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"factIDs":["fact-1"]`)
+			},
+		},
+		"persona_skill_list": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(aSkillInventory),
+			},
+			input: `{"limit":1}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"totalCount":3`)
+				expectResultHolds(t, answered, `"nextCursor"`)
+			},
+		},
+		"persona_learned_skill_get": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(threeVersionsOfALearnedSkill),
+			},
+			input: `{"id":"skill-1"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"version":3`)
+			},
+		},
+		"schedule_delete": {
+			kind: provesBehaviour,
+			reaches: map[gateBackend]*standingIn{
+				admindOverTheSocket: answering(`{"scheduleIDs":["schedule-1"],"deleted":[{"scheduleID":"schedule-1","description":"주간 보고"}]}`),
+			},
+			input: `{"scheduleHints":["schedule-1"]}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"scheduleIDs":["schedule-1"]`)
 			},
 		},
 		"host_session_stop": {

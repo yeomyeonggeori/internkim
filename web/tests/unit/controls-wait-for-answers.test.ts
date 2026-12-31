@@ -31,6 +31,6 @@ test('revoking a link after the circles were refused reads the circles again', a
 	expect(await outcome('shareLinks')).toEqual({ isRefusalShown: true, skeletons: 0, canCreate: true });
 }, ownProcessTimeoutMilliseconds);
 
-test('a remembered run without a cost waits for the answer before it says there is none', async () => {
-	expect(await outcome('runCosts')).toEqual({ remembered: ['pending', '$1.50'], answered: ['—', '$1.50'] });
+test('a remembered run without a cost waits for the answer, which also fills the daily costs', async () => {
+	expect(await outcome('runCosts')).toEqual({ remembered: ['pending', '$1.50'], answered: ['—', '$1.50'], isDailyCostShown: true });
 }, ownProcessTimeoutMilliseconds);

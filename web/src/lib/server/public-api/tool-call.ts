@@ -11,7 +11,7 @@ import { attendanceAnnouncedAs } from './attendance-announcement';
 import { fullPublicAPIPermission, reachesPermission } from '$lib/public-api-permission';
 import { announceRecordChanged, callCompany } from '$lib/server/public-api/company-call';
 import { answererOfTool, isKeptInTheApp, objectTypesWrittenBy, permissionForTool, timeoutSecondOfTool, toolReachableBy } from '$lib/server/public-api/catalog';
-import { toolsKeptInTheApp } from '$lib/server/public-api/catalog/kept-in-the-app';
+import { toolsKeptInTheApp, toolsThePersonCallsThemself } from '$lib/server/public-api/catalog/kept-in-the-app';
 import { refuseAttachmentsOutOfReach, uploadsNamedIn } from '$lib/server/public-api/named-attachments';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
 import { previewToolOverTheRecord, recordRunsTheTool, runToolOverTheRecord } from '$lib/server/public-api/record';
@@ -87,6 +87,11 @@ function refuseAToolKeptInTheApp(name: string, member: Pick<CallingMember, 'isCo
 	throw new ToolOutOfReach(`${name} is not called from here. ${toolsKeptInTheApp[name]}`);
 }
 
+function refuseTheAgentInThePersonsPlace(name: string, member: Pick<CallingMember, 'isAgentSession'>): void {
+	if (!member.isAgentSession || !Object.hasOwn(toolsThePersonCallsThemself, name)) return;
+	throw new AccessRefused(toolsThePersonCallsThemself[name]);
+}
+
 async function filesTheCallCarries(environment: Environment, member: CallingMember, payload: Record<string, unknown>): Promise<CarriedFile[]> {
 	const carried = filesCarriedBy(payload, assetStoreCredentialsOf(environment).projectURL);
 	return carried.length > 0 ? carried : uploadsNamedIn(member.caller, member, payload.input);
@@ -105,6 +110,7 @@ async function answerOrRefusal(answering: () => Promise<ToolCallAnswer>): Promis
 async function toolPreviewed(environment: Environment, member: CallingMember, name: string, payload: Record<string, unknown>): Promise<ToolCallAnswer> {
 	refuseAToolOnlyTheServerCalls(name);
 	refuseAToolKeptInTheApp(name, member);
+	refuseTheAgentInThePersonsPlace(name, member);
 	descriptorTheTokenReaches(name, member);
 	refuseAttachmentsOutOfReach(member, payload.input);
 	return previewToolOverTheRecord(member.caller, member.record, member.memberID, name,
@@ -122,6 +128,7 @@ async function toolAnswered(
 	refuseALocalTool(name);
 	refuseAToolOnlyTheServerCalls(name);
 	refuseAToolKeptInTheApp(name, member);
+	refuseTheAgentInThePersonsPlace(name, member);
 	descriptorTheTokenReaches(name, member);
 	refuseAttachmentsOutOfReach(member, payload.input);
 
