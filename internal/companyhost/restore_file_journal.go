@@ -88,7 +88,7 @@ func ApplyingTheFileJournalOnto(roots []hostbackup.FileRoot, extracted *hostback
 		extracted.Files += report.Files
 		extracted.Bytes += report.Bytes
 		extracted.LogsLeftOut = append(extracted.LogsLeftOut, report.LogsLeftOut...)
-		for _, removedPath := range report.LogsRemoved {
+		for _, removedPath := range report.Removed {
 			extracted.Unresolved = ownershipsOutside(extracted.Unresolved, removedPath)
 		}
 		extracted.Unresolved = append(extracted.Unresolved, report.Unresolved...)

@@ -25,7 +25,7 @@ type ExtractionReport struct {
 	Bytes       int64
 	Unresolved  []Ownership
 	LogsLeftOut []string
-	LogsRemoved []string
+	Removed     []string
 }
 
 type extraction struct {
@@ -135,22 +135,20 @@ func (extracting *extraction) extract(header *tar.Header, reader io.Reader) erro
 }
 
 func (extracting *extraction) extractDirectory(destination string, header *tar.Header) error {
-	if errorValue := os.Mkdir(destination, 0o700); errorValue != nil && !errors.Is(errorValue, fs.ErrExist) {
-		return errorValue
-	}
-	information, errorValue := os.Lstat(destination)
-	if errorValue != nil {
-		return errorValue
-	}
-	if !information.IsDir() {
-		return fmt.Errorf("%s already exists and is not a directory", destination)
+	if information, errorValue := os.Lstat(destination); errorValue != nil || !information.IsDir() {
+		if errorValue := extracting.makeWayFor(destination); errorValue != nil {
+			return errorValue
+		}
+		if errorValue := os.Mkdir(destination, 0o700); errorValue != nil {
+			return errorValue
+		}
 	}
 	extracting.verified[destination] = true
 	return extracting.own(destination, header, false)
 }
 
 func (extracting *extraction) extractSymlink(destination string, header *tar.Header) error {
-	if errorValue := removeExisting(destination); errorValue != nil {
+	if errorValue := extracting.makeWayFor(destination); errorValue != nil {
 		return errorValue
 	}
 	if errorValue := os.Symlink(header.Linkname, destination); errorValue != nil {
@@ -167,7 +165,7 @@ func (extracting *extraction) extractHardLink(destination string, header *tar.He
 	if !isRestored {
 		return fmt.Errorf("it is a hard link to %s, which its root excludes", header.Linkname)
 	}
-	if errorValue := removeExisting(destination); errorValue != nil {
+	if errorValue := extracting.makeWayFor(destination); errorValue != nil {
 		return errorValue
 	}
 	return os.Link(target, destination)
@@ -178,7 +176,7 @@ func (extracting *extraction) extractFile(destination string, header *tar.Header
 		extracting.report.LogsLeftOut = append(extracting.report.LogsLeftOut, destination)
 		return nil
 	}
-	if errorValue := removeExisting(destination); errorValue != nil {
+	if errorValue := extracting.makeWayFor(destination); errorValue != nil {
 		return errorValue
 	}
 	file, errorValue := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -218,12 +216,12 @@ func (extracting *extraction) removeTheLogsOfAReplacedDatabase(destination strin
 		if errorValue != nil {
 			return errorValue
 		}
-		extracting.report.LogsRemoved = append(extracting.report.LogsRemoved, destination+suffix)
+		extracting.report.Removed = append(extracting.report.Removed, destination+suffix)
 	}
 	return nil
 }
 
-func removeExisting(destination string) error {
+func (extracting *extraction) makeWayFor(destination string) error {
 	information, errorValue := os.Lstat(destination)
 	if errors.Is(errorValue, fs.ErrNotExist) {
 		return nil
@@ -231,10 +229,23 @@ func removeExisting(destination string) error {
 	if errorValue != nil {
 		return errorValue
 	}
-	if information.IsDir() {
-		return fmt.Errorf("%s already exists as a directory", destination)
+	if !information.IsDir() {
+		return os.Remove(destination)
 	}
-	return os.Remove(destination)
+	if extracting.isARoot(destination) {
+		return fmt.Errorf("%s is one of the places being restored, and the backup holds a file under its name", destination)
+	}
+	extracting.report.Removed = append(extracting.report.Removed, destination)
+	return os.RemoveAll(destination)
+}
+
+func (extracting *extraction) isARoot(destination string) bool {
+	for _, root := range extracting.roots {
+		if root.Path == destination {
+			return true
+		}
+	}
+	return false
 }
 
 func (extracting *extraction) own(destination string, header *tar.Header, isLink bool) error {
