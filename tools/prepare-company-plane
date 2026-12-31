@@ -17,6 +17,7 @@ cd "$repositoryRoot"
 mkdir -p "$binaryDirectory"
 chmod 755 "$(dirname "$binaryDirectory")" "$binaryDirectory"
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$binaryDirectory/internkim-capabilityd" ./cmd/internkim-capabilityd
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$binaryDirectory/internkim-embedding" ./cmd/internkim-embedding
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$binaryDirectory/internkim-admind" ./cmd/internkim-admind
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$binaryDirectory/describe-company-host" ./cmd/describe-company-host
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$binaryDirectory/internkim-host" ./cmd/internkim-host
@@ -27,20 +28,24 @@ go run ./cmd/describe-company-host "$planeDirectory"
 rm -rf "$planeDirectory/postgresql"
 cp -a "$repositoryRoot/.dependency/postgresql-linux-arm64/postgresql" "$planeDirectory/postgresql"
 
-# The plane runs the embedding server the packaged host runs: the same build, the same weights.
-"$repositoryRoot/tools/prepare-llama-server" --target linux-arm64
-rm -rf "$planeDirectory/llama.cpp"
-cp -a "$repositoryRoot/.dependency/llama-server-linux-arm64/llama.cpp" "$planeDirectory/llama.cpp"
-modelFileName="$(jq -r .fileName "$planeDirectory/embedding-model.json")"
-modelURL="$(jq -r .url "$planeDirectory/embedding-model.json")"
-modelChecksum="$(jq -r .sha256 "$planeDirectory/embedding-model.json")"
-modelCachePath="$repositoryRoot/.dependency/host-payload/$modelFileName"
-mkdir -p "$(dirname "$modelCachePath")" "$planeDirectory/models"
-if [ "$(shasum -a 256 "$modelCachePath" 2>/dev/null | cut -d' ' -f1)" != "$modelChecksum" ]; then
-  curl -fL --retry 3 -o "$modelCachePath" "$modelURL"
-  [ "$(shasum -a 256 "$modelCachePath" | cut -d' ' -f1)" = "$modelChecksum" ] || { echo "$modelFileName does not hash to the pin" >&2; exit 1; }
-fi
-cp "$modelCachePath" "$planeDirectory/models/$modelFileName"
+fetchPinned() {
+  local description="$planeDirectory/$1"
+  local cachePath="$repositoryRoot/.dependency/host-payload/$(jq -r .fileName "$description")"
+  local checksum="$(jq -r .sha256 "$description")"
+  mkdir -p "$(dirname "$cachePath")"
+  if [ "$(shasum -a 256 "$cachePath" 2>/dev/null | cut -d' ' -f1)" != "$checksum" ]; then
+    curl -fL --retry 3 -o "$cachePath" "$(jq -r .url "$description")"
+    [ "$(shasum -a 256 "$cachePath" | cut -d' ' -f1)" = "$checksum" ] || { echo "$cachePath does not hash to the pin" >&2; return 1; }
+  fi
+  printf '%s\n' "$cachePath"
+}
+
+# The plane embeds with what the packaged host embeds with: the same library, the same weights.
+runtimeArchive="$(fetchPinned embedding-runtime.json)"
+modelPath="$(fetchPinned embedding-model.json)"
+mkdir -p "$planeDirectory/litert-lm" "$planeDirectory/models"
+unzip -p "$runtimeArchive" "$(jq -r .pathInsideArchive "$planeDirectory/embedding-runtime.json")" > "$planeDirectory/litert-lm/liblitert-lm"
+cp "$modelPath" "$planeDirectory/models/$(basename "$modelPath")"
 resolverArchive="$repositoryRoot/.dependency/host-payload/uv-aarch64-unknown-linux-gnu.tar.gz"
 [ -f "$resolverArchive" ] || { echo "no uv for linux-arm64 at $resolverArchive: build the host package once to fetch its payload" >&2; exit 1; }
 tar -xzf "$resolverArchive" -C "$binaryDirectory" --strip-components 1 uv-aarch64-unknown-linux-gnu/uv

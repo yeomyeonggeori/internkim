@@ -73,22 +73,3 @@ export function theArgumentsThatStart(
 	});
 	return [...fromThePackage, ...Object.entries(sandboxOnly).flat()];
 }
-
-export function theCommandThatStarts(
-	program: string,
-	programPaths: Record<string, string>,
-	valueFlags: Record<string, string>
-): string[] {
-	const service = theServices().find((candidate) => candidate.arguments.some((token) => basename(token) === program));
-	if (!service) throw new Error(`the package's units start no ${program}`);
-	for (const name of Object.keys(valueFlags)) {
-		if (!service.arguments.includes(name)) {
-			throw new Error(`this sandbox starts ${program} with ${name} as if the package did, and it does not`);
-		}
-	}
-	return service.arguments.map((token, index) => {
-		const flag = service.arguments[index - 1];
-		if (flag !== undefined && flag in valueFlags) return valueFlags[flag];
-		return programPaths[basename(token)] ?? token;
-	});
-}

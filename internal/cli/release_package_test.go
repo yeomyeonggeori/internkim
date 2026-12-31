@@ -154,11 +154,13 @@ func TestTheAdministratorGroupIsDeclared(t *testing.T) {
 	}
 }
 
-func TestTheSpeechAccountJoinsTheGroupsThatOwnAGPU(t *testing.T) {
+func TestTheAccountsThatUseAGPUJoinTheGroupsThatOwnIt(t *testing.T) {
 	declared := blueclaw.CompanyHostSysusersFile()
-	for _, group := range []string{"video", "render"} {
-		if !strings.Contains(declared, "m "+blueclaw.SpeechUserName+" "+group+"\n") {
-			t.Errorf("sysusers does not put %s in %s:\n%s", blueclaw.SpeechUserName, group, declared)
+	for _, account := range []string{blueclaw.EmbeddingUserName, blueclaw.SpeechUserName} {
+		for _, group := range []string{"video", "render"} {
+			if !strings.Contains(declared, "m "+account+" "+group+"\n") {
+				t.Errorf("sysusers does not put %s in %s:\n%s", account, group, declared)
+			}
 		}
 	}
 }

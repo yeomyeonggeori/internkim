@@ -18,7 +18,7 @@ func embeddingServerRecording(t *testing.T, received *[]map[string]any) *httptes
 			t.Error(errorValue)
 		}
 		*received = append(*received, document)
-		io.WriteString(responseWriter, `{"model":"embeddinggemma-2-Q8_0.gguf","data":[{"embedding":[0.1,0.2]}]}`)
+		io.WriteString(responseWriter, `{"model":"google/embeddinggemma-2","data":[{"embedding":[0.1,0.2]}]}`)
 	}))
 	t.Cleanup(server.Close)
 	return server

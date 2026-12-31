@@ -16,6 +16,7 @@ type CompanyHostOwnedDirectory struct {
 func (layout CompanyHostLayout) ServiceOwnedDirectories() []CompanyHostOwnedDirectory {
 	return []CompanyHostOwnedDirectory{
 		{Path: layout.HostAssetStorePath(), Owner: HostAssetsUserName, Mode: 0o755},
+		{Path: layout.EmbeddingCachePath(), Owner: EmbeddingUserName, Mode: 0o755},
 	}
 }
 

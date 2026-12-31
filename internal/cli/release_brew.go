@@ -310,13 +310,6 @@ func fetchBrewVendoredPrograms(repositoryRootPath string, libraryPath string, ou
 	}
 	layout := blueclaw.MacCompanyHostLayout("")
 	for _, download := range downloads {
-		if download.DirectoryInsideArchive != "" {
-			serverPath := filepath.Join(libraryPath, strings.TrimPrefix(layout.EmbeddingServerDirectory(), layout.LibraryRoot))
-			if errorValue := fetchVendoredDirectory(repositoryRootPath, download, serverPath, output); errorValue != nil {
-				return errorValue
-			}
-			continue
-		}
 		destination := filepath.Join(libraryPath, strings.TrimPrefix(layout.PayloadProgramPath(download.ProgramName), layout.LibraryRoot))
 		if errorValue := os.MkdirAll(filepath.Dir(destination), 0o755); errorValue != nil {
 			return errorValue

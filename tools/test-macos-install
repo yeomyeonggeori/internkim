@@ -317,7 +317,7 @@ def step_three_every_program_the_services_start_is_there_and_runs(keg):
     missing = [name for name in programs_the_plists_name() if not (library / name).is_file()]
     if missing:
         raise RigFailure(f"the keg carries no {', '.join(missing)}, and the plists start them by absolute path")
-    model = library / "models/embeddinggemma-2-Q8_0.gguf"
+    model = library / "models/embeddinggemma-2-text-270m.litertlm"
     if not model.is_file():
         raise RigFailure(f"the keg carries no {model.name}, and the embedding server loads it by absolute path")
     unrunnable = []
@@ -346,7 +346,7 @@ def programs_the_plists_name():
         "blueclaw", "blueclaw-posix-helper", "internkim-admind", "internkim-capabilityd",
         "internkim-maild", "internkim-relay", "chatd", "buzz-relay", "buzz-admin",
         "versitygw", "moli", "agent-browser", "bun", "uv",
-        "llama.cpp/llama-server", "audio.cpp/audiocpp_server", "render-company-runtime",
+        "internkim-embedding", "litert-lm/liblitert-lm", "audio.cpp/audiocpp_server", "render-company-runtime",
     ]
 
 

@@ -60,7 +60,7 @@ func TestInstallWaitsForTheEmbeddingServerBeforeTheAgentIsAskedAnything(t *testi
 		case blueclaw.EmbeddingServiceName:
 			embeddingIndex = index
 			if !strings.HasSuffix(strings.Join(probe.Command, " "), blueclaw.EmbeddingListenAddress+blueclaw.EmbeddingHealthPath) {
-				t.Fatalf("the embedding server probe asks %v, not llama-server's health route", probe.Command)
+				t.Fatalf("the embedding server probe asks %v, not the server's health route", probe.Command)
 			}
 		case blueclaw.BlueclawServiceName:
 			agentIndex = index
