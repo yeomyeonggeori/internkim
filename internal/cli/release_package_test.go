@@ -132,18 +132,18 @@ func TestEveryFormatsPostInstallDeclaresAccountsAndDirectoriesToSystemd(t *testi
 	}
 }
 
-func TestTheDeclaredAccountsAreTheSevenServiceAccountsWithNoLogin(t *testing.T) {
+func TestTheDeclaredAccountsAreTheServiceAccountsWithNoLogin(t *testing.T) {
 	declared := blueclaw.CompanyHostSysusersFile()
 	for _, account := range []string{
 		blueclaw.BlueclawUser, blueclaw.RelayUserName, blueclaw.EmbeddingUserName,
-		blueclaw.HostAssetsUserName, blueclaw.SpeechUserName,
+		blueclaw.HostAssetsUserName, blueclaw.SpeechUserName, blueclaw.WordsUserName,
 		blueclaw.CompanyHostDatabaseUser, blueclaw.CompanyHostCacheUser,
 	} {
 		if !strings.Contains(declared, "u "+account+" - ") {
 			t.Errorf("sysusers does not declare %s:\n%s", account, declared)
 		}
 	}
-	if strings.Count(declared, "/usr/sbin/nologin") != 7 {
+	if strings.Count(declared, "/usr/sbin/nologin") != 8 {
 		t.Errorf("an account can log in:\n%s", declared)
 	}
 }
@@ -156,7 +156,7 @@ func TestTheAdministratorGroupIsDeclared(t *testing.T) {
 
 func TestTheAccountsThatUseAGPUJoinTheGroupsThatOwnIt(t *testing.T) {
 	declared := blueclaw.CompanyHostSysusersFile()
-	for _, account := range []string{blueclaw.EmbeddingUserName, blueclaw.SpeechUserName} {
+	for _, account := range []string{blueclaw.EmbeddingUserName, blueclaw.SpeechUserName, blueclaw.WordsUserName} {
 		for _, group := range []string{"video", "render"} {
 			if !strings.Contains(declared, "m "+account+" "+group+"\n") {
 				t.Errorf("sysusers does not put %s in %s:\n%s", account, group, declared)

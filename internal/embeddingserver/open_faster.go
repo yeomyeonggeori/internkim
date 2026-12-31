@@ -3,6 +3,8 @@ package embeddingserver
 import (
 	"fmt"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 )
 
 const (
@@ -14,12 +16,12 @@ const (
 // still answer as if it had one: Mesa's software rasterizer is a Vulkan driver
 // (https://docs.mesa3d.org/drivers/llvmpipe.html).
 func OpenFaster(open Opener, report func(format string, values ...any)) (Engine, error) {
-	onGPU, gpuPace, gpuError := openAndTime(open, GPU)
+	onGPU, gpuPace, gpuError := openAndTime(open, litertlm.GPU)
 	if gpuError != nil {
 		report("embedding on the CPU, because no GPU does it here: %v", gpuError)
-		return open(CPU)
+		return open(litertlm.CPU)
 	}
-	onCPU, cpuPace, cpuError := openAndTime(open, CPU)
+	onCPU, cpuPace, cpuError := openAndTime(open, litertlm.CPU)
 	if cpuError != nil {
 		report("embedding on the GPU, because the CPU does not: %v", cpuError)
 		return onGPU, nil
@@ -34,7 +36,7 @@ func OpenFaster(open Opener, report func(format string, values ...any)) (Engine,
 	return onGPU, nil
 }
 
-func openAndTime(open Opener, accelerator Accelerator) (Engine, time.Duration, error) {
+func openAndTime(open Opener, accelerator litertlm.Accelerator) (Engine, time.Duration, error) {
 	engine, errorValue := open(accelerator)
 	if errorValue != nil {
 		return nil, 0, errorValue

@@ -94,6 +94,11 @@ func ReadStatus(storePath string) (Status, error) {
 	return status, nil
 }
 
+func HasKeptAnything(storePath string) bool {
+	_, errorValue := os.Stat(filepath.Join(storePath, statusFileName))
+	return errorValue == nil
+}
+
 func statusBeforeAnyFetch(assets []blueclaw.HostAsset) Status {
 	statuses := []AssetStatus{}
 	for _, asset := range assets {

@@ -153,7 +153,13 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 				isRawFailure: true,
 				failureCause: 'no_credits'
 			}),
-			agentMessage('asks-reader', 14, {
+			agentMessage('answered-in-words', 14, {
+				body: '영업이익은 **영업으로 번 돈**입니다.',
+				isFailure: true,
+				isWordsOnlyAnswer: true,
+				failureCause: 'usage_limit'
+			}),
+			agentMessage('asks-reader', 15, {
 				body: '주간 회의 시간을 정해야 해요.\n\n언제가 좋을까요?\n\n1. 오전 10시\n2. 오후 3시',
 				ask: {
 					interactionID: 'interaction-reader',
@@ -179,7 +185,7 @@ class ChoiceCardFixture extends WorkspaceLoadingFixture {
 	send(body: Record<string, unknown>): { status: number; body: unknown } {
 		if (this.isRefusingToSend) return { status: 503, body: { error: 'Fixture send refused' } };
 		this.sent.push(body);
-		const reply = { ...agentMessage('reply', 15, { body: body.body, parentID: body.parentID }), authorExternalID: 'pk-reader' };
+		const reply = { ...agentMessage('reply', 16, { body: body.body, parentID: body.parentID }), authorExternalID: 'pk-reader' };
 		if (body.parentID) this.replies.push(reply);
 		return { status: 200, body: reply };
 	}
@@ -296,6 +302,16 @@ test('a failure the agent could not word shows its cause and keeps the reason fo
 	await transient.getByRole('button', { name: '기술 정보' }).click();
 
 	await expect(reason).toBeVisible();
+});
+
+test('an answer from the words-only model reads as an ordinary message under the limit it was given under', async ({ page }) => {
+	await openChannel(page, everyScreen[0]);
+	const answered = messageOf(page, 'answered-in-words');
+
+	await expect(answered.getByRole('note')).toContainText('이번 달 사용 한도에 도달해 회사 컴퓨터의 작은 모델이 답했습니다.');
+	await expect(answered.getByRole('note')).not.toContainText('영업이익');
+	await expect(answered.locator('strong')).toHaveText('영업으로 번 돈');
+	await expect(answered.getByText('요청을 처리하지 못했습니다')).toHaveCount(0);
 });
 
 for (const width of everyScreen) {

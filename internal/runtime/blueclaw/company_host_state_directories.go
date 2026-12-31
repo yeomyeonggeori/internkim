@@ -17,6 +17,8 @@ func (layout CompanyHostLayout) ServiceOwnedDirectories() []CompanyHostOwnedDire
 	return []CompanyHostOwnedDirectory{
 		{Path: layout.HostAssetStorePath(), Owner: HostAssetsUserName, Mode: 0o755},
 		{Path: layout.EmbeddingCachePath(), Owner: EmbeddingUserName, Mode: 0o755},
+		{Path: layout.WordsModelStorePath(), Owner: WordsUserName, Mode: 0o755},
+		{Path: layout.WordsCachePath(), Owner: WordsUserName, Mode: 0o755},
 	}
 }
 

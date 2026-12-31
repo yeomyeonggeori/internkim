@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 )
 
 type pacedEngine struct {
@@ -21,8 +23,8 @@ func (engine *pacedEngine) Close() { engine.isClosed = true }
 
 func ignoreReport(string, ...any) {}
 
-func openerOf(engines map[Accelerator]*pacedEngine) Opener {
-	return func(accelerator Accelerator) (Engine, error) {
+func openerOf(engines map[litertlm.Accelerator]*pacedEngine) Opener {
+	return func(accelerator litertlm.Accelerator) (Engine, error) {
 		engine, isThere := engines[accelerator]
 		if !isThere {
 			return nil, errors.New("this computer has none")
@@ -35,12 +37,12 @@ func TestTheFasterOfTheGPUAndTheCPUIsKeptAndTheOtherClosed(t *testing.T) {
 	const quick, slow = time.Millisecond, 20 * time.Millisecond
 	for name, paces := range map[string]struct {
 		gpu, cpu time.Duration
-		kept     Accelerator
+		kept     litertlm.Accelerator
 	}{
-		"a real GPU":                  {gpu: quick, cpu: slow, kept: GPU},
-		"a GPU the CPU only imitates": {gpu: slow, cpu: quick, kept: CPU},
+		"a real GPU":                  {gpu: quick, cpu: slow, kept: litertlm.GPU},
+		"a GPU the CPU only imitates": {gpu: slow, cpu: quick, kept: litertlm.CPU},
 	} {
-		engines := map[Accelerator]*pacedEngine{GPU: {pace: paces.gpu}, CPU: {pace: paces.cpu}}
+		engines := map[litertlm.Accelerator]*pacedEngine{litertlm.GPU: {pace: paces.gpu}, litertlm.CPU: {pace: paces.cpu}}
 
 		kept, errorValue := OpenFaster(openerOf(engines), ignoreReport)
 		if errorValue != nil {
@@ -61,7 +63,7 @@ func TestTheFasterOfTheGPUAndTheCPUIsKeptAndTheOtherClosed(t *testing.T) {
 func TestAComputerWithoutAGPUEmbedsOnItsCPU(t *testing.T) {
 	onCPU := &pacedEngine{}
 
-	kept, errorValue := OpenFaster(openerOf(map[Accelerator]*pacedEngine{CPU: onCPU}), ignoreReport)
+	kept, errorValue := OpenFaster(openerOf(map[litertlm.Accelerator]*pacedEngine{litertlm.CPU: onCPU}), ignoreReport)
 
 	if errorValue != nil || kept != Engine(onCPU) || onCPU.isClosed {
 		t.Fatalf("kept %v, closed %v: %v", kept, onCPU.isClosed, errorValue)
@@ -71,7 +73,7 @@ func TestAComputerWithoutAGPUEmbedsOnItsCPU(t *testing.T) {
 func TestAGPUThatOpensTheModelAndCannotEmbedIsClosedForTheCPU(t *testing.T) {
 	broken, onCPU := &pacedEngine{failure: errors.New("device lost")}, &pacedEngine{}
 
-	kept, errorValue := OpenFaster(openerOf(map[Accelerator]*pacedEngine{GPU: broken, CPU: onCPU}), ignoreReport)
+	kept, errorValue := OpenFaster(openerOf(map[litertlm.Accelerator]*pacedEngine{litertlm.GPU: broken, litertlm.CPU: onCPU}), ignoreReport)
 
 	if errorValue != nil || kept != Engine(onCPU) || !broken.isClosed {
 		t.Fatalf("kept %v, the broken one closed %v: %v", kept, broken.isClosed, errorValue)

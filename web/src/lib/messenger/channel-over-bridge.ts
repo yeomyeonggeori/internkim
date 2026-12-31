@@ -91,6 +91,7 @@ type Message = {
 	isCheckpoint?: boolean;
 	isError?: boolean;
 	isRawError?: boolean;
+	isWordsOnlyAnswer?: boolean;
 	failureCause?: FailureCause;
 	isTemporary?: boolean;
 	lastReplyAt?: string;
@@ -357,6 +358,7 @@ function messageOf(post: MessengerPost, people: MessengerPeople, viewer: Viewer)
 		isCheckpoint: post.isCheckpoint,
 		isError: post.isError,
 		isRawError: post.isRawError,
+		isWordsOnlyAnswer: post.isWordsOnlyAnswer,
 		failureCause: post.failureCause,
 		isTemporary: post.isTemporary,
 		lastReplyAt: post.lastReplyAt,

@@ -1,4 +1,4 @@
-package embeddingserver
+package litertlm
 
 import (
 	"os"
@@ -15,7 +15,7 @@ func TestAnEarlierRunsCacheIsNotKeptBesideTheNextOnes(t *testing.T) {
 		t.Fatal(errorValue)
 	}
 
-	if errorValue := emptyDirectory(directory); errorValue != nil {
+	if errorValue := EmptyDirectory(directory); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
@@ -26,7 +26,7 @@ func TestAnEarlierRunsCacheIsNotKeptBesideTheNextOnes(t *testing.T) {
 
 func TestALibraryThatIsNotThereIsNamed(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "liblitert-lm")
-	if _, errorValue := LiteRTOpener(LiteRTConfiguration{LibraryPath: missing}); errorValue == nil {
+	if _, errorValue := Load(missing, nil); errorValue == nil {
 		t.Fatal("a library that is not there was loaded")
 	}
 }

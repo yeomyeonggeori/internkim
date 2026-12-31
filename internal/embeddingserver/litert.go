@@ -3,23 +3,16 @@ package embeddingserver
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
 	"unsafe"
 
-	"github.com/ebitengine/purego"
+	"github.com/yeomyeonggeori/internkim/internal/litertlm"
 )
 
-// The values LiteRT-LM's C API 1.2.0 gives these names, in c/engine.h,
-// c/embedding_engine.h and c/error_reporter.h.
+// The values LiteRT-LM's C API 1.2.0 gives these names, in c/engine.h and
+// c/embedding_engine.h.
 const (
-	statusOK              = 0
-	statusInvalidArgument = 3
-	inputIsText           = 0
-	overflowIsAveraged    = 0
-	logErrorsOnly         = 4
+	inputIsText        = 0
+	overflowIsAveraged = 0
 )
 
 const longestInputTokens = 2048
@@ -36,34 +29,16 @@ func LiteRTOpener(configuration LiteRTConfiguration) (Opener, error) {
 	if errorValue != nil {
 		return nil, errorValue
 	}
-	library.setLogLevel(logErrorsOnly)
-	if errorValue := emptyDirectory(configuration.CachePath); errorValue != nil {
+	if errorValue := litertlm.EmptyDirectory(configuration.CachePath); errorValue != nil {
 		return nil, errorValue
 	}
-	return func(accelerator Accelerator) (Engine, error) {
+	return func(accelerator litertlm.Accelerator) (Engine, error) {
 		return library.open(configuration, accelerator)
 	}, nil
 }
 
-// LiteRT-LM names a cached file after the model file's size and modification
-// time (runtime/util/file_util.cc), so a package that lands the same model again
-// would leave the earlier copy behind.
-func emptyDirectory(path string) error {
-	entries, errorValue := os.ReadDir(path)
-	if errorValue != nil {
-		return errorValue
-	}
-	for _, entry := range entries {
-		if errorValue := os.RemoveAll(filepath.Join(path, entry.Name())); errorValue != nil {
-			return errorValue
-		}
-	}
-	return nil
-}
-
 type liteRT struct {
-	setLogLevel       func(level int32) int32
-	lastErrorMessage  func() string
+	*litertlm.Library
 	createSettings    func(modelPath string, backend string, visionBackend uintptr, audioBackend uintptr, settings *uintptr) int32
 	deleteSettings    func(settings uintptr)
 	setThreads        func(settings uintptr, threads int32) int32
@@ -84,8 +59,6 @@ type liteRT struct {
 
 func (library *liteRT) functionsByName() map[string]any {
 	return map[string]any{
-		"litert_lm_set_min_log_level":                              &library.setLogLevel,
-		"litert_lm_get_last_error_message":                         &library.lastErrorMessage,
 		"litert_lm_embedding_engine_settings_create":               &library.createSettings,
 		"litert_lm_embedding_engine_settings_delete":               &library.deleteSettings,
 		"litert_lm_embedding_engine_settings_set_num_threads":      &library.setThreads,
@@ -106,64 +79,42 @@ func (library *liteRT) functionsByName() map[string]any {
 }
 
 func loadLiteRT(path string) (*liteRT, error) {
-	handle, errorValue := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_LOCAL)
-	if errorValue != nil {
-		return nil, fmt.Errorf("load LiteRT-LM from %s: %w", path, errorValue)
-	}
 	library := &liteRT{}
-	for name, function := range library.functionsByName() {
-		address, errorValue := purego.Dlsym(handle, name)
-		if errorValue != nil {
-			return nil, fmt.Errorf("%s has no %s: %w", path, name, errorValue)
-		}
-		purego.RegisterFunc(function, address)
+	loaded, errorValue := litertlm.Load(path, library.functionsByName())
+	if errorValue != nil {
+		return nil, errorValue
 	}
+	library.Library = loaded
 	return library, nil
 }
 
-func (library *liteRT) open(configuration LiteRTConfiguration, accelerator Accelerator) (Engine, error) {
-	defer library.keepErrorsOnThisThread()()
+func (library *liteRT) open(configuration LiteRTConfiguration, accelerator litertlm.Accelerator) (Engine, error) {
+	defer library.KeepErrorsOnThisThread()()
 	var settings uintptr
-	if errorValue := library.check(library.createSettings(configuration.ModelPath, string(accelerator), 0, 0, &settings)); errorValue != nil {
+	if errorValue := library.Check(library.createSettings(configuration.ModelPath, string(accelerator), 0, 0, &settings)); errorValue != nil {
 		return nil, fmt.Errorf("open %s: %w", configuration.ModelPath, errorValue)
 	}
 	defer library.deleteSettings(settings)
 	if errorValue := errors.Join(
-		library.check(library.setThreads(settings, int32(max(1, configuration.ProcessorCores/2)))),
-		library.check(library.setCachePath(settings, configuration.CachePath)),
-		library.check(library.setLongestInput(settings, longestInputTokens)),
+		library.Check(library.setThreads(settings, int32(max(1, configuration.ProcessorCores/2)))),
+		library.Check(library.setCachePath(settings, configuration.CachePath)),
+		library.Check(library.setLongestInput(settings, longestInputTokens)),
 	); errorValue != nil {
 		return nil, errorValue
 	}
 	opened := &liteRTEngine{library: library}
-	if errorValue := library.check(library.createEngine(settings, &opened.engine)); errorValue != nil {
+	if errorValue := library.Check(library.createEngine(settings, &opened.engine)); errorValue != nil {
 		return nil, errorValue
 	}
-	if errorValue := library.check(library.createOptions(&opened.options)); errorValue != nil {
+	if errorValue := library.Check(library.createOptions(&opened.options)); errorValue != nil {
 		opened.Close()
 		return nil, errorValue
 	}
-	if errorValue := library.check(library.setOverflow(opened.options, overflowIsAveraged)); errorValue != nil {
+	if errorValue := library.Check(library.setOverflow(opened.options, overflowIsAveraged)); errorValue != nil {
 		opened.Close()
 		return nil, errorValue
 	}
 	return opened, nil
-}
-
-func (library *liteRT) keepErrorsOnThisThread() func() {
-	runtime.LockOSThread()
-	return runtime.UnlockOSThread
-}
-
-func (library *liteRT) check(status int32) error {
-	if status == statusOK {
-		return nil
-	}
-	message := strings.Join(strings.Fields(library.lastErrorMessage()), " ")
-	if status == statusInvalidArgument {
-		return fmt.Errorf("%w: %s", ErrInputRefused, message)
-	}
-	return fmt.Errorf("LiteRT-LM answered status %d: %s", status, message)
 }
 
 type liteRTEngine struct {
@@ -181,14 +132,14 @@ func (opened *liteRTEngine) Close() {
 
 func (opened *liteRTEngine) Embed(text string) ([]float32, error) {
 	library := opened.library
-	defer library.keepErrorsOnThisThread()()
+	defer library.KeepErrorsOnThisThread()()
 	var input uintptr
-	if errorValue := library.check(library.createInput(inputIsText, text, uintptr(len(text)), &input)); errorValue != nil {
+	if errorValue := library.Check(library.createInput(inputIsText, text, uintptr(len(text)), &input)); errorValue != nil {
 		return nil, errorValue
 	}
 	defer library.deleteInput(input)
 	var response uintptr
-	if errorValue := library.check(library.computeEmbedding(opened.engine, &input, 1, opened.options, &response)); errorValue != nil {
+	if errorValue := library.Check(library.computeEmbedding(opened.engine, &input, 1, opened.options, &response)); errorValue != nil {
 		return nil, errorValue
 	}
 	defer library.deleteResponse(response)
@@ -197,11 +148,11 @@ func (opened *liteRTEngine) Embed(text string) ([]float32, error) {
 
 func (library *liteRT) valuesOf(response uintptr) ([]float32, error) {
 	var size uintptr
-	if errorValue := library.check(library.getEmbeddingSize(response, &size)); errorValue != nil {
+	if errorValue := library.Check(library.getEmbeddingSize(response, &size)); errorValue != nil {
 		return nil, errorValue
 	}
 	var values unsafe.Pointer
-	if errorValue := library.check(library.getEmbeddingValue(response, &values)); errorValue != nil {
+	if errorValue := library.Check(library.getEmbeddingValue(response, &values)); errorValue != nil {
 		return nil, errorValue
 	}
 	if size == 0 || values == nil {

@@ -7,10 +7,11 @@
 // how the processes are started. So this starts them.
 
 import { SQL } from 'bun';
-import { existsSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
 import { addMember, claimMemberFor, provisionCompany } from '../../src/lib/server/control-plane';
 import {
 	aConnectorNobodyRuns,
@@ -56,8 +57,29 @@ type PlaneRequest = {
 	disagreeAbout?: 'capabilityd' | 'admind';
 	/** Which path admits an inbound message. The relay starts either way. */
 	inbound?: 'connectors' | 'acp';
+	/** Models the agent reaches instead of the stand-in every plane starts with. */
+	languageModel?: PlaneLanguageModel;
 	keepRunDirectory?: boolean;
 };
+
+type PlaneModelEndpoint = { endpoint: string; model: string };
+
+export type PlaneLanguageModel = {
+	everyTier: PlaneModelEndpoint;
+	decision: PlaneModelEndpoint;
+	wordsOnly: PlaneModelEndpoint;
+};
+
+const renderedRuntimeSchema = z.looseObject({
+	languageModel: z.looseObject({ tiers: z.record(z.string(), z.unknown()) })
+});
+
+function reachOtherModels(runtimeConfigurationPath: string, { everyTier, decision, wordsOnly }: PlaneLanguageModel): void {
+	const rendered = renderedRuntimeSchema.parse(JSON.parse(readFileSync(runtimeConfigurationPath, 'utf8')));
+	const tiers = Object.fromEntries(Object.keys(rendered.languageModel.tiers).map((tier) => [tier, [everyTier]]));
+	const languageModel = { ...rendered.languageModel, tiers, decision, wordsOnly };
+	writeFileSync(runtimeConfigurationPath, JSON.stringify({ ...rendered, languageModel }));
+}
 
 type CapabilitydPlaneArguments = {
 	socketPath: string;
@@ -531,6 +553,7 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 		if (render.exitCode !== 0) {
 			throw new Error(`render-company-runtime failed: ${render.stderr.toString()}`);
 		}
+		if (request.languageModel) reachOtherModels(runtimeConfigurationPath, request.languageModel);
 
 		started.push(
 			Bun.spawn(
