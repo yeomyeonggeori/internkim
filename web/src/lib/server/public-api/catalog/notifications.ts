@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   CapabilityAnsweredBy,
   CapabilityEstimatedLatency,
+  CapabilityModelVisibility,
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
@@ -82,6 +83,12 @@ export const conversationMuteResultSchema = z.strictObject({
   mutedConversationIDs: z.array(z.string()),
 });
 
+export const notificationTestSendInputSchema = z.strictObject({});
+
+export const notificationTestSendResultSchema = z.strictObject({
+  reachedCount: z.number().int().describe("How many of the requester's devices took it. Zero when no device of theirs has notifications turned on."),
+});
+
 export const notificationToolDefinitions: CapabilityToolDefinition[] = [
   {
     name: 'notification_settings_get',
@@ -138,7 +145,23 @@ export const notificationToolDefinitions: CapabilityToolDefinition[] = [
     result: { schema: conversationMuteResultSchema, effects: [{ objectType: 'conversation', effect: ResourceMutationEffect.Updated, resultField: 'conversationID', effectIdentity: ResourceEffectIdentity.ID }] },
     sideEffect: CapabilitySideEffect.WorkspaceWrite,
   },
+  {
+    name: 'notification_test_send',
+    namespace: 'notification',
+    answeredBy: CapabilityAnsweredBy.Record,
+    privacyClass: 'user_notification',
+    policyResource: 'tool:notification_test_send',
+    description: "Send a test notification to the requester's own devices, to check that notifications reach them. Its wording is fixed and says that it is a test; it reaches nobody else.",
+    version: '1',
+    estimatedLatency: CapabilityEstimatedLatency.Medium,
+    modelVisibility: CapabilityModelVisibility.Hidden,
+    inputSchema: notificationTestSendInputSchema,
+    result: { schema: notificationTestSendResultSchema, effects: [] },
+    sideEffect: CapabilitySideEffect.ExternalSend,
+    approval: { required: false, because: "It reaches only the requester's own devices, in wording nobody chooses." },
+  },
 ];
 
+export type NotificationTestSendResult = z.infer<typeof notificationTestSendResultSchema>;
 export type NotificationSettingsResult = z.infer<typeof notificationSettingsResultSchema>;
 export type ConversationMuteResult = z.infer<typeof conversationMuteResultSchema>;

@@ -1210,6 +1210,15 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"hasConsented":true`)
 			},
 		},
+		"notification_test_send": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"notification_test_send","result":{"reachedCount":1}}`)},
+			input:   `{}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"reachedCount":1`)
+			},
+		},
 		"person_token_list": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"person_token_list","result":{"tokens":[{"tokenName":"sample report","permission":"read","expiresAt":"2027-03-01T00:00:00Z","lastUsedAt":null,"madeThroughClientID":null,"isMakingThisCall":false}],"totalCount":1}}`)},

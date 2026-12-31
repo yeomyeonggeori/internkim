@@ -79,7 +79,8 @@ import {
 	conversationMute,
 	conversationUnmute,
 	notificationSettingsGet,
-	notificationSettingsSet
+	notificationSettingsSet,
+	notificationTestSend
 } from './notification-tools';
 import { personConnectedAppDelete, personConnectedAppList, personTokenDelete, personTokenList } from './person-access-tools';
 import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
@@ -157,7 +158,7 @@ import { recallSourceInputSchema } from '../catalog/protocol';
 import { circleChannelAddInputSchema, circleChannelDeleteInputSchema, circleListInputSchema, circleMemberSetInputSchema, circleSetInputSchema } from '../catalog/circle';
 import { dataRoomCategorySetInputSchema, dataRoomFieldNameSetInputSchema, dataRoomFieldSetInputSchema, dataRoomGetInputSchema, dataRoomLinksGetInputSchema, dataRoomPublicationUpdateInputSchema } from '../catalog/data-room';
 import { dataRoomLinkInputSchema, dataRoomLinkRevokeSchema } from '$lib/data-room/links';
-import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema } from '../catalog/notifications';
+import { conversationMuteInputSchema, notificationSettingsGetInputSchema, notificationSettingsSetInputIntentSchema, notificationTestSendInputSchema } from '../catalog/notifications';
 import { channelOrderGetInputSchema, channelOrderSetInputSchema, channelPinInputSchema } from '../catalog/channel-order';
 import { personConsentAddInputSchema, personConsentGetInputSchema } from '../catalog/consent';
 import { personAccountDeleteInputSchema } from '../catalog/person-account';
@@ -384,6 +385,8 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	dataroom_publication_update: recordTool(dataRoomPublicationUpdateInputSchema, nobody, (context, input) => companyDataRoomPublicationUpdate(context, input)),
 	notification_settings_get: recordTool(notificationSettingsGetInputSchema, requester, (context) => notificationSettingsGet(context)),
 	notification_settings_set: recordTool(notificationSettingsSetInputIntentSchema, requester, (context, input) => notificationSettingsSet(context, input)),
+	notification_test_send: recordTool(notificationTestSendInputSchema, nobody, (_context, _input, { bearer, place }) =>
+		notificationTestSend(theBearerOf('notification_test_send', bearer), placeTheAppAnswersAt('notification_test_send', place))),
 	conversation_mute: recordTool(conversationMuteInputSchema, nobody, (context, input) => conversationMute(context, input)),
 	speech_settings_get: recordTool(speechSettingsGetInputSchema, nobody, (context) => speechSettingsGet(context)),
 	speech_settings_set: recordTool(speechSettingsSetInputSchema, nobody, (context, input) => speechSettingsSet(context, input)),

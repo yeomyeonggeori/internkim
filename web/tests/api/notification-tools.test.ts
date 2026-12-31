@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
 import { addMember, asMember, controlPlane, provisionCompany, sessionForMember } from '../../src/lib/server/control-plane';
 import { projectURL, publishableKey, serviceRoleKey, signingKey } from '../support/supabase-environment';
+import { whileAnswering } from '../support/stand-in-service';
 import { heldToTheContract } from './tool-answers';
+import type { ToolBearer, ToolPlace } from '../../src/lib/server/public-api/record/company';
 import { leavesTaskLabelsUndecided } from '../../src/lib/server/public-api/record/task-labels';
 
 mock.module('$env/dynamic/private', () => ({
@@ -54,8 +56,14 @@ afterAll(async () => {
 	}
 }, networkHookTimeout);
 
-async function asSample(name: string, input: Record<string, unknown> = {}) {
-	return heldToTheContract(name, await runToolOverTheRecord(sample, client, sampleID, name, input, now, leavesTaskLabelsUndecided));
+async function asSample(name: string, input: Record<string, unknown> = {}, place?: ToolPlace, bearer?: ToolBearer) {
+	return heldToTheContract(
+		name,
+		await runToolOverTheRecord(
+			sample, client, sampleID, name, input, now, leavesTaskLabelsUndecided,
+			[], place, undefined, undefined, undefined, bearer
+		)
+	);
 }
 
 async function asAdmin(name: string, input: Record<string, unknown> = {}) {
@@ -182,5 +190,34 @@ describe('a conversation the requester stopped being told about', () => {
 		expect(colleague.mutedConversationIDs).toEqual([]);
 
 		await asSample('conversation_unmute', { conversationID: 'conversation-2' });
+	});
+});
+
+describe('a test of the requester\'s own notifications', () => {
+	const place = { environment: { SUPABASE_URL: projectURL, SUPABASE_SECRET_KEY: serviceRoleKey }, appAddress: 'https://intern.example.test' };
+	const bearer: ToolBearer = { accessToken: 'the-requesters-session', permission: 'write', tokenName: '' };
+
+	function projectAnswering(answer: Response, asked: { authorization: string | null; body: string }[] = []) {
+		return async (request: Request): Promise<Response | undefined> => {
+			if (new URL(request.url).pathname !== '/functions/v1/notify-test') return undefined;
+			asked.push({ authorization: request.headers.get('authorization'), body: await request.text() });
+			return answer;
+		};
+	}
+
+	test('is sent as the requester, carrying no words of the caller', async () => {
+		const asked: { authorization: string | null; body: string }[] = [];
+		await whileAnswering(projectAnswering(Response.json({ reached: 2, pruned: 0 }), asked), async () => {
+			expect(resultOf<{ reachedCount: number }>(await asSample('notification_test_send', {}, place, bearer))).toEqual({ reachedCount: 2 });
+		});
+		expect(asked).toEqual([{ authorization: 'Bearer the-requesters-session', body: '{}' }]);
+	});
+
+	test('says why when no notification can be sent', async () => {
+		await whileAnswering(projectAnswering(Response.json({ error: 'no push keys' }, { status: 503 })), async () => {
+			const refused = await asSample('notification_test_send', {}, place, bearer);
+			expect(refused.status).toBe(502);
+			expect(errorOf(refused)).toContain('no push keys');
+		});
 	});
 });

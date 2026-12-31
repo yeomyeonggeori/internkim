@@ -1,9 +1,5 @@
 {
- "record": {
-  "src/lib/notifications/self-test.ts": {
-   "functions.invoke('notify-test')": 1
-  }
- },
+ "record": {},
  "allowed": {
   "auth": {
    "src/lib/cached-read.svelte.ts": {
@@ -36,9 +32,6 @@
     "auth.onAuthStateChange": 1
    },
    "src/lib/native-shell/desktop-control.ts": {
-    "auth.getSession": 1
-   },
-   "src/lib/notifications/self-test.ts": {
     "auth.getSession": 1
    },
    "src/lib/organization/invite-member.ts": {

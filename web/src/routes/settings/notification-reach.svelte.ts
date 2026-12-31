@@ -15,8 +15,6 @@ type NotificationReachText = Pick<
 	(typeof companySettingsText)['ko'],
 	| 'notifyLoadFailed'
 	| 'notifyFailed'
-	| 'notifyTestTitle'
-	| 'notifyTestBody'
 	| 'notifyTestNoDevice'
 	| 'notifyTestSent'
 	| 'notifyTestFailed'
@@ -84,8 +82,8 @@ export class NotificationReach {
 	async sendTest(): Promise<void> {
 		this.isTesting = true;
 		try {
-			const { reached } = await sendTestNotification(this.text.notifyTestTitle, this.text.notifyTestBody);
-			if (reached === 0) toast.error(this.text.notifyTestNoDevice);
+			const { reachedCount } = await sendTestNotification();
+			if (reachedCount === 0) toast.error(this.text.notifyTestNoDevice);
 			else toast.success(this.text.notifyTestSent);
 		} catch (error) {
 			toast.error(userFacingFailure('settings notifications request failed', error, { failed: this.text.notifyTestFailed }));

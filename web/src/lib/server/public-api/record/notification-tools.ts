@@ -1,4 +1,5 @@
-import type { z } from 'zod';
+import { z } from 'zod';
+import { askTheProject } from '$lib/server/project-function';
 import type { conversationMuteInputSchema, notificationSettingsSetInputSchema } from '../catalog/notifications';
 import {
 	attendanceReachFromStored,
@@ -10,7 +11,7 @@ import {
 	storedFromChoices,
 	taskReachFromStored
 } from './notifications';
-import type { RecordContext } from './company';
+import type { RecordContext, ToolBearer, ToolPlace } from './company';
 import {
 	notificationCategories,
 	notificationSettingsResultSchema,
@@ -18,8 +19,8 @@ import {
 	type NotificationCategory,
 	type TaskReach
 } from '../catalog/notifications';
-import type { ConversationMuteResult, NotificationSettingsResult } from '../catalog/notifications';
-import { InputRefused, AccessRefused, refusalOfPostgresError } from '../refusal';
+import type { ConversationMuteResult, NotificationSettingsResult, NotificationTestSendResult } from '../catalog/notifications';
+import { InputRefused, AccessRefused, refusalOfPostgresError, ServiceUnanswered } from '../refusal';
 
 export type NotificationSettingsSetInput = z.infer<typeof notificationSettingsSetInputSchema>;
 
@@ -149,4 +150,16 @@ export async function conversationUnmute(
 	const { error } = await context.caller.rpc('conversation_unmute', { conversation: conversationID });
 	if (error) throw refusalOfPostgresError(error);
 	return mutingAnswered(context, conversationID, false);
+}
+
+const testSentSchema = z.object({ reached: z.number().int() });
+
+const testRefusedSchema = z.object({ error: z.string() });
+
+export async function notificationTestSend(bearer: ToolBearer, place: ToolPlace): Promise<NotificationTestSendResult> {
+	const answered = await askTheProject(place.environment, 'notify-test', {}, bearer.accessToken);
+	const sent = testSentSchema.safeParse(answered.body);
+	if (answered.status < 300 && sent.success) return { reachedCount: sent.data.reached };
+	const refused = testRefusedSchema.safeParse(answered.body);
+	throw new ServiceUnanswered(refused.success ? refused.data.error : `the test notification answered ${answered.status}`);
 }

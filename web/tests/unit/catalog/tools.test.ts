@@ -254,6 +254,7 @@ describe('canonical capability tools', () => {
       'message_update',
       'notification_settings_get',
       'notification_settings_set',
+      'notification_test_send',
       'person_account_delete',
       'person_connected_app_delete',
       'person_connected_app_list',
@@ -1119,6 +1120,7 @@ describe('canonical capability tools', () => {
       crm_record_import: 'it writes many records in one call and names each one in its rows, which an effect cannot list',
       person_message_delete: 'it deletes every message one person wrote and answers how many, which an effect cannot list',
       host_session_stop: 'it stops every run in one session and answers how many, which an effect cannot list',
+      notification_test_send: "it reaches the requester's own devices and writes nothing",
       secret_request: 'it hands the requester a page and writes nothing; the page keeps the secret through secret_add',
       connection_request: 'it hands the requester a page, and keeps their grant only when they consent, which an effect cannot say in advance',
     };
