@@ -123,6 +123,14 @@ export class ServiceUnanswered extends Refusal {
 	}
 }
 
+export class HostBehind extends Refusal {
+	readonly status = 409;
+	readonly errorCode = 'host_behind';
+	readonly failureStage = 'target_resolution';
+	readonly retryable = false;
+	readonly safeRetry = true;
+}
+
 export class AnswerLate extends Refusal {
 	readonly status = 504;
 	readonly errorCode = 'answer_late';

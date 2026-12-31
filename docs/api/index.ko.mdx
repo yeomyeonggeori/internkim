@@ -196,6 +196,7 @@ OAuth access token을 받습니다. 그래서 클라이언트가 사람을 거�
 | `404` | `{"error":"not found"}` | 이 토큰이 볼 수 없는 도구를 `GET /v1/tools/<name>`으로 물을 때 |
 | `404` | `not_found`: `no tool here goes by <name>` | 카탈로그에 없는 도구를 실행하려 할 때 |
 | `409` | `a token cannot revoke itself...` | 인증에 쓴 그 토큰을 `DELETE /v1/token`으로 지우려 할 때 |
+| `409` | `host_behind` | 회사 컴퓨터가 돌리는 릴리스보다 새 도구일 때. 관리자가 업데이트하면 됩니다 |
 | `409` | `errorCode`, `hint`, `candidates`가 실린 힌트 거절 | 힌트가 여럿을 맞혔거나, 가까운 것만 있거나, 아무것도 못 맞혔을 때 |
 | `403`, `422` | `outcome`과 `errorCode`가, 실패했다면 `retryable`도 실린 회사 기계의 답 | 회사 기계가 돌린 도구가 `denied`(`403`)거나 `failed`(`422`)일 때 |
 | `500` | `<tool> failed: <reason>` | 도구가 실행 중에 고장 났을 때 |

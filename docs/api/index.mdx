@@ -206,6 +206,7 @@ everything it resolves itself:
 | `404` | `{"error":"not found"}` | `GET /v1/tools/<name>` for a tool this token cannot see |
 | `404` | `not_found`: `no tool here goes by <name>` | invoking a tool the catalog does not have |
 | `409` | `a token cannot revoke itself...` | `DELETE /v1/token` naming the token that authenticated the call |
+| `409` | `host_behind` | the tool is newer than the release the company's computer runs; an administrator updates it |
 | `409` | the hint refusal, with `errorCode`, `hint` and `candidates` | a hint that matched more than one thing, came close to some, or matched nothing |
 | `403`, `422` | the company machine's answer, with `outcome` and `errorCode`, and `retryable` when it failed | a tool the company machine ran was `denied` (`403`) or `failed` (`422`) |
 | `500` | `<tool> failed: <reason>` | the tool broke while it ran |
