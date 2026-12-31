@@ -1,7 +1,6 @@
 import { projectURL } from '$lib/supabase';
 import { taskAccountScope } from './task-account-scope';
 import { taskSnapshotGeneration } from '../../routes/task/task-snapshot-storage';
-import { parentIDsOfActiveChildren } from '../../routes/task/task-relationships';
 import { supabaseMember } from '$lib/supabase-session';
 import { isRefusalCode } from '$lib/public-api-call';
 import { companyDirectory, isStillWithTheCompany, type RecordPerson } from '$lib/record/person-directory';
@@ -20,14 +19,6 @@ import {
 	type WrittenTask
 } from '$lib/task/task-record';
 import {
-	currentScoresOf,
-	memberScoreDetails,
-	memberTaskTallies,
-	startOfISOWeek,
-	totalScoreOf,
-	type MemberTaskTally
-} from '$lib/task/task-scores';
-import {
 	labelsRenamed,
 	noLabelRenames,
 	taskDefinitionsOf,
@@ -35,11 +26,10 @@ import {
 	type LabelRenames
 } from '$lib/task/task-vocabulary';
 import { taskWeekForCode, taskWeekOfDate } from '$lib/task/task-week-code';
-import { taskWindowKey, windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
+import { taskWindowKey, type TaskWindow } from '$lib/task/task-window';
 import type {
 	TaskDefinitions,
 	TaskMember,
-	TaskMemberScoreDetail,
 	TaskMetrics,
 	TaskState,
 	Task,
@@ -104,33 +94,24 @@ async function readTaskState(listedTasks: Promise<ListedTasks>, window: TaskWind
 }
 
 function stateOfListedTasks(listed: ListedTasks, people: RecordPerson[], requesterID: string, window: TaskWindow, viewer?: TaskViewer): TaskState {
-	const tasks = sortedByEnd(tasksOfList(listed));
-	const memberIDs = people.map((person) => person.personID);
-	const tallies = memberTaskTallies(tasks, memberIDs);
-	const standingMetrics = !windowCarriesStandingScores(window) ? {} : standingMetricsOf(memberScoreDetails(tasks, memberIDs, startOfISOWeek(new Date())), tallies);
+	const tasks = sortedByEnd(listed.tasks.map(taskOf));
 	const me = people.find((person) => person.personID === requesterID);
 
 	return {
 		window,
 		peopleReady: viewer === undefined,
 		...(listed.childProgress ? { childProgressByParent: Object.fromEntries(listed.childProgress.map(({ parentTaskID, ...progress }) => [parentTaskID, progress])) } : {}),
+		...(listed.report ? { report: listed.report } : {}),
 		currentWeek: taskWeekOfDate(new Date()),
-		members: people.map((person) => memberOf(person, tallies[person.personID])),
+		members: people.map(memberOf),
 		tasks,
-		metrics: { ...metricsOf(tasks), ...standingMetrics },
+		metrics: metricsOf(tasks),
 		definitions: taskDefinitionsOf(listed.registeredLabels),
 		statusOptions: taskStatusOptions,
 		currentUserEmail: me?.email ?? viewer?.email ?? '',
 		currentUserName: me?.name ?? viewer?.name ?? '',
 		isAdmin: me?.isAdmin ?? viewer?.isAdmin ?? false
 	};
-}
-
-function tasksOfList(listed: ListedTasks): Task[] {
-	const tasks = listed.tasks.map(taskOf);
-	const parentIDs = parentIDsOfActiveChildren(tasks);
-	for (const { parentTaskID } of listed.childProgress ?? []) parentIDs.add(parentTaskID);
-	return tasks.map((task) => (parentIDs.has(task.id) ? { ...task, isCountedByChildren: true } : task));
 }
 
 export function taskWeeklySummaryOf(state: TaskState, week: string): TaskWeeklySummary {
@@ -263,34 +244,14 @@ function sortedByEnd(tasks: Task[]): Task[] {
 	return [...tasks].sort((left, right) => (right.endDate ?? '').localeCompare(left.endDate ?? ''));
 }
 
-function memberOf(person: RecordPerson, tally: MemberTaskTally | undefined): TaskMember {
+function memberOf(person: RecordPerson): TaskMember {
 	return {
 		id: person.personID,
 		name: person.name,
 		email: person.email,
 		hireDate: person.hireDate || undefined,
 		role: person.isAdmin ? 'admin' : 'member',
-		hasLeft: !isStillWithTheCompany(person),
-		distance: tally?.distance ?? 0,
-		activeTaskCount: tally?.activeTaskCount ?? 0,
-		completeTaskCount: tally?.completeTaskCount ?? 0
-	};
-}
-
-function standingMetricsOf(
-	scoreDetails: Record<string, TaskMemberScoreDetail>,
-	tallies: Record<string, MemberTaskTally>
-): Partial<TaskMetrics> {
-	const memberScores = currentScoresOf(scoreDetails);
-	const memberDistances = Object.fromEntries(
-		Object.entries(tallies).map(([memberID, tally]) => [memberID, tally.distance])
-	);
-	return {
-		memberScores,
-		memberScoreDetails: scoreDetails,
-		memberDistances,
-		totalScore: totalScoreOf(memberScores),
-		totalDistance: Object.values(memberDistances).reduce((total, distance) => total + distance, 0)
+		hasLeft: !isStillWithTheCompany(person)
 	};
 }
 

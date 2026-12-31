@@ -30,10 +30,6 @@ export function directTaskChildren(parentTaskID: string, tasks: Task[]): Task[] 
 	return tasks.filter((task) => task.parentTaskID === parentTaskID);
 }
 
-export function parentIDsOfActiveChildren(tasks: Task[]): Set<string> {
-	return new Set(tasks.flatMap((task) => task.parentTaskID && !isTaskStatusStopped(task.status) ? [task.parentTaskID] : []));
-}
-
 export function buildTaskChildProgress(parentTaskID: string, tasks: Task[]): TaskChildProgress | undefined {
 	const activeChildren = directTaskChildren(parentTaskID, tasks).filter((task) => !isTaskStatusStopped(task.status));
 	if (activeChildren.length === 0) return undefined;

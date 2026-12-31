@@ -1,18 +1,12 @@
-import type { TaskReportTrend } from './task-report-types';
+import { taskDefinitionLabel } from '../task-workspace-model';
+import type { TaskLineTrend } from './task-report-types';
 
 export function percentage(value: number, total: number): number {
 	if (total <= 0) return 0;
 	return Math.round((value / total) * 100);
 }
 
-export function averagePositiveValue(values: Record<string, number>): number {
-	const positiveValues = Object.values(values).filter((value) => value > 0);
-	if (positiveValues.length === 0) return 0;
-	const total = positiveValues.reduce((sum, value) => sum + value, 0);
-	return Math.round(total / positiveValues.length);
-}
-
-export function emptyTrend(unit: string): TaskReportTrend {
+export function emptyTrend(unit: string): TaskLineTrend {
 	return {
 		labels: [],
 		currentLabel: '',
@@ -25,10 +19,13 @@ export function emptyTrend(unit: string): TaskReportTrend {
 	};
 }
 
-export function incrementNested(values: Map<string, Map<string, number>>, rowKey: string, columnKey: string, amount: number): void {
-	const columns = values.get(rowKey) ?? new Map<string, number>();
-	columns.set(columnKey, (columns.get(columnKey) ?? 0) + amount);
-	values.set(rowKey, columns);
+export function distancesByLabel(distances: { name: string; distanceKm: number }[], etcLabel: string): Map<string, number> {
+	const byLabel = new Map<string, number>();
+	for (const { name, distanceKm } of distances) {
+		const label = taskDefinitionLabel(name || null, etcLabel);
+		byLabel.set(label, (byLabel.get(label) ?? 0) + distanceKm);
+	}
+	return byLabel;
 }
 
 export function typeIndex(typeName: string, typeOrder: string[]): number {

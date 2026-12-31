@@ -1,20 +1,19 @@
+import type { TaskReportPerson } from '$lib/task/task-report-contract';
 import { emptyTrend, percentage } from './task-report-section-helpers';
-import type { TaskMemberScoreSection, TaskReportCopy, TaskReportMemberScoreDetail, TaskReportRow, TaskReportSectionLabel } from './task-report-types';
+import type { TaskMemberScoreSection, TaskReportCopy, TaskReportRow, TaskReportSectionLabel } from './task-report-types';
 
 type BuildMemberScoreSectionInput = {
 	id: TaskMemberScoreSection['id'];
 	labels: TaskReportSectionLabel;
 	emptyLabel: string;
 	copy: TaskReportCopy;
-	memberScores: Record<string, number>;
-	memberScoreDetails: Record<string, TaskReportMemberScoreDetail>;
-	averageValue?: number;
+	people: TaskReportPerson[];
+	averageScore: number;
 };
 
 export function buildMemberScoreSection(input: BuildMemberScoreSectionInput): TaskMemberScoreSection {
-	const rows = buildMemberScoreRows(input.memberScores, input.memberScoreDetails, input.copy);
-	const total = rows.reduce((sum, row) => sum + row.total, 0);
-	const maxValue = Math.max(1, ...rows.map((row) => row.total));
+	const total = input.people.reduce((sum, person) => sum + person.score, 0);
+	const maxValue = Math.max(1, ...input.people.map((person) => person.score));
 
 	return {
 		id: input.id,
@@ -24,38 +23,32 @@ export function buildMemberScoreSection(input: BuildMemberScoreSectionInput): Ta
 		unit: input.copy.scoreUnit,
 		total,
 		maxValue,
-		averageValue: input.averageValue,
+		averageValue: input.averageScore,
 		alertValue: 0,
 		emptyLabel: input.emptyLabel,
 		teamAverageLabel: input.copy.teamAverageLabel,
 		memberScrollHint: input.copy.memberScrollHint,
 		items: [],
 		trend: emptyTrend(input.copy.scoreUnit),
-		rows: rows.map((row) => ({ ...row, percent: percentage(row.total, total) }))
+		rows: input.people.map((person) => memberScoreRow(person, total, input.copy))
 	};
 }
 
-function buildMemberScoreRows(memberScores: Record<string, number>, memberScoreDetails: Record<string, TaskReportMemberScoreDetail>, copy: TaskReportCopy): TaskReportRow[] {
-	return Object.entries(memberScores)
-		.map(([memberName, score]) => ({
-			label: memberName,
-			total: score,
-			percent: 0,
-			summary: memberScoreSummary(memberScoreDetails[memberName], copy),
-			segments: [
-				{
-					label: copy.memberScoreLabel,
-					value: score,
-					percent: 100,
-					tone: 'type' as const,
-					colorIndex: 0
-				}
-			]
-		}))
-		.sort((left, right) => right.total - left.total || left.label.localeCompare(right.label));
-}
-
-function memberScoreSummary(detail: TaskReportMemberScoreDetail | undefined, copy: TaskReportCopy): string | undefined {
-	if (!detail) return undefined;
-	return `${copy.weeklyScoreLabel} ${detail.weeklyScore}${copy.scoreUnit} · ${copy.monthlyScoreLabel} ${detail.monthlyScore}${copy.scoreUnit}`;
+function memberScoreRow(person: TaskReportPerson, total: number, copy: TaskReportCopy): TaskReportRow {
+	return {
+		personID: person.personID,
+		label: person.name,
+		total: person.score,
+		percent: percentage(person.score, total),
+		summary: `${copy.weeklyScoreLabel} ${person.weeklyScore}${copy.scoreUnit} · ${copy.monthlyScoreLabel} ${person.monthlyScore}${copy.scoreUnit}`,
+		segments: [
+			{
+				label: copy.memberScoreLabel,
+				value: person.score,
+				percent: 100,
+				tone: 'type',
+				colorIndex: 0
+			}
+		]
+	};
 }

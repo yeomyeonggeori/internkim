@@ -5662,6 +5662,756 @@
       "availability": {
         "state": "ok"
       },
+      "canonicalName": "task_report_get",
+      "description": "Get the task report for one week: each person's score with the distance they completed in the last five weeks and five months, what the company completed that week by day, type and business, and how the week and its month compare with the ones before. Distance is what a completed task's size is worth in kilometres, counted on the day the task ended and once for each person taking part. A task with work under it counts only through that work. sizes answers how many hours and kilometres each task size stands for.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "Any day of the week to report, as YYYY-MM-DD. Omit it for this week.",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "personHints": {
+            "description": "Whose scores to read, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Omit it for everyone. The team's figures always cover the whole company.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "task_report_get",
+      "modelVisibility": "hidden",
+      "modelVisible": false,
+      "name": "task_report_get",
+      "namespace": "task",
+      "namespaceSummary": "The team's work items: add, find, update, and who takes part.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "averageScore": {
+            "description": "Average score of everyone in the company who has one above zero.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "businesses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "distanceKm": {
+                  "description": "Distance completed, in kilometres.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "The registered label, or an empty string for work carrying none.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "distanceKm"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "distanceKm": {
+                  "description": "Distance completed, in kilometres.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "types": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "distanceKm": {
+                        "description": "Distance completed, in kilometres.",
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer"
+                      },
+                      "name": {
+                        "description": "The registered label, or an empty string for work carrying none.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "distanceKm"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "date",
+                "distanceKm",
+                "types"
+              ],
+              "type": "object"
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "type": "array"
+          },
+          "monthlyTrend": {
+            "additionalProperties": false,
+            "description": "The month the week starts in against the one before it.",
+            "properties": {
+              "currentKm": {
+                "description": "Distance completed by the end of each day so far, first day first.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "previousKm": {
+                "description": "The same running total for the period before it.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "currentKm",
+              "previousKm"
+            ],
+            "type": "object"
+          },
+          "people": {
+            "description": "Highest score first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "monthlyDistancesKm": {
+                  "description": "Distance completed in the month that week starts in and in each month before it.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "maxItems": 5,
+                  "minItems": 5,
+                  "type": "array"
+                },
+                "monthlyScore": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "type": "string"
+                },
+                "score": {
+                  "description": "Halfway between weeklyScore and monthlyScore. 100 is the person's own steady pace; work completed recently raises it.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "weeklyDistancesKm": {
+                  "description": "Distance completed in the week reported and in each week before it.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "maxItems": 5,
+                  "minItems": 5,
+                  "type": "array"
+                },
+                "weeklyScore": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "personID",
+                "name",
+                "score",
+                "weeklyScore",
+                "monthlyScore",
+                "weeklyDistancesKm",
+                "monthlyDistancesKm"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "registeredLabels": {
+            "additionalProperties": false,
+            "properties": {
+              "businesses": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "etcBusinessColor": {
+                "type": "string"
+              },
+              "etcTypeColor": {
+                "type": "string"
+              },
+              "sizes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "statuses": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "types": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "color": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "businesses",
+              "types",
+              "sizes",
+              "statuses"
+            ],
+            "type": "object"
+          },
+          "sizes": {
+            "description": "What each task size is worth.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "developmentExample": {
+                  "type": "string"
+                },
+                "distanceKm": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "maxHours": {
+                  "description": "The most hours work of this size is expected to take.",
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "otherExample": {
+                  "type": "string"
+                },
+                "score": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "distanceKm",
+                "maxHours",
+                "score",
+                "developmentExample",
+                "otherExample",
+                "note"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "weekCode": {
+            "type": "string"
+          },
+          "weekEnd": {
+            "type": "string"
+          },
+          "weekStart": {
+            "description": "Monday of the week reported, as YYYY-MM-DD.",
+            "type": "string"
+          },
+          "weeklyTrend": {
+            "additionalProperties": false,
+            "description": "This week against the one before it.",
+            "properties": {
+              "currentKm": {
+                "description": "Distance completed by the end of each day so far, first day first.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "previousKm": {
+                "description": "The same running total for the period before it.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "currentKm",
+              "previousKm"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "weekCode",
+          "weekStart",
+          "weekEnd",
+          "averageScore",
+          "people",
+          "days",
+          "businesses",
+          "weeklyTrend",
+          "monthlyTrend",
+          "sizes",
+          "registeredLabels"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:task_report_get",
+      "privacyClass": "workspace_task",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "averageScore": {
+              "description": "Average score of everyone in the company who has one above zero.",
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            },
+            "businesses": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "distanceKm": {
+                    "description": "Distance completed, in kilometres.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "description": "The registered label, or an empty string for work carrying none.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "distanceKm"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "days": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "distanceKm": {
+                    "description": "Distance completed, in kilometres.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "types": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "distanceKm": {
+                          "description": "Distance completed, in kilometres.",
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        },
+                        "name": {
+                          "description": "The registered label, or an empty string for work carrying none.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "distanceKm"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "date",
+                  "distanceKm",
+                  "types"
+                ],
+                "type": "object"
+              },
+              "maxItems": 7,
+              "minItems": 7,
+              "type": "array"
+            },
+            "monthlyTrend": {
+              "additionalProperties": false,
+              "description": "The month the week starts in against the one before it.",
+              "properties": {
+                "currentKm": {
+                  "description": "Distance completed by the end of each day so far, first day first.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "previousKm": {
+                  "description": "The same running total for the period before it.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "currentKm",
+                "previousKm"
+              ],
+              "type": "object"
+            },
+            "people": {
+              "description": "Highest score first.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "monthlyDistancesKm": {
+                    "description": "Distance completed in the month that week starts in and in each month before it.",
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "maxItems": 5,
+                    "minItems": 5,
+                    "type": "array"
+                  },
+                  "monthlyScore": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "personID": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "description": "Halfway between weeklyScore and monthlyScore. 100 is the person's own steady pace; work completed recently raises it.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "weeklyDistancesKm": {
+                    "description": "Distance completed in the week reported and in each week before it.",
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "maxItems": 5,
+                    "minItems": 5,
+                    "type": "array"
+                  },
+                  "weeklyScore": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "personID",
+                  "name",
+                  "score",
+                  "weeklyScore",
+                  "monthlyScore",
+                  "weeklyDistancesKm",
+                  "monthlyDistancesKm"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "registeredLabels": {
+              "additionalProperties": false,
+              "properties": {
+                "businesses": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "etcBusinessColor": {
+                  "type": "string"
+                },
+                "etcTypeColor": {
+                  "type": "string"
+                },
+                "sizes": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "statuses": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "types": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "description": "What work belongs under this label, in the company's own words. A new task's business or type is decided from these descriptions, and only when every label of that kind has one.",
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "businesses",
+                "types",
+                "sizes",
+                "statuses"
+              ],
+              "type": "object"
+            },
+            "sizes": {
+              "description": "What each task size is worth.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "developmentExample": {
+                    "type": "string"
+                  },
+                  "distanceKm": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "maxHours": {
+                    "description": "The most hours work of this size is expected to take.",
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "otherExample": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name",
+                  "distanceKm",
+                  "maxHours",
+                  "score",
+                  "developmentExample",
+                  "otherExample",
+                  "note"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "weekCode": {
+              "type": "string"
+            },
+            "weekEnd": {
+              "type": "string"
+            },
+            "weekStart": {
+              "description": "Monday of the week reported, as YYYY-MM-DD.",
+              "type": "string"
+            },
+            "weeklyTrend": {
+              "additionalProperties": false,
+              "description": "This week against the one before it.",
+              "properties": {
+                "currentKm": {
+                  "description": "Distance completed by the end of each day so far, first day first.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "previousKm": {
+                  "description": "The same running total for the period before it.",
+                  "items": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "currentKm",
+                "previousKm"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "weekCode",
+            "weekStart",
+            "weekEnd",
+            "averageScore",
+            "people",
+            "days",
+            "businesses",
+            "weeklyTrend",
+            "monthlyTrend",
+            "sizes",
+            "registeredLabels"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
       "canonicalName": "person_list",
       "description": "Everyone who works here, with their exact name, email and mention, and what the company directory holds about them: their job title, their organization, who they report to, and when they started. Call this when somebody asks who a person is or who works here, and when a person hint was refused with a list of candidates to choose between. Do not call it to turn a fragment into a name before another call: person hints take the fragment as it was written and the server resolves it, so a name given partly or by a given name alone is already enough. requesterID names which of them is asking. A nextCursor in the result means more people match than this page holds: read the next page before concluding that somebody is not here.",
       "estimatedLatency": "low",

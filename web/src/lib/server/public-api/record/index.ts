@@ -104,6 +104,7 @@ import {
 	companyCircleChannelAdd, companyCircleChannelDelete, companyCircleList, companyCircleMemberSet, companyCircleSet
 } from './circle';
 import { taskAdd, taskDelete, taskGet, taskList, taskBoard, taskRelationshipGet, taskPeriod, taskUpdate, taskVocabularySet } from './task-tools';
+import { taskReportGet } from './task-report';
 import { teamAdd, teamDelete, teamList, teamUpdate } from './team-tools';
 import {
 	companyHolidayDeleteTarget,
@@ -124,6 +125,7 @@ import { sentencesOfSchemaRefusal } from '../schema-sentences';
 import { Refusal, answerOfRefusal } from '../refusal';
 import { attendanceAddInputSchema, attendanceCurrentGetInputSchema, attendanceDeleteInputSchema, attendanceListInputSchema, attendanceUpdateInputSchema, calendarAddInputSchema, calendarDeleteInputSchema, calendarListInputSchema, calendarUpdateInputSchema, leaveBalanceInputSchema, leaveDecideInputSchema, leaveDeleteInputSchema, leaveGrantSetInputSchema, leaveListInputSchema, leaveRequestInputSchema, leaveReturnEarlyInputSchema, leaveUpdateInputSchema, taskAddInputSchema, taskBoardInputSchema, taskDeleteInputSchema, taskGetInputSchema, taskListInputSchema, taskRelationshipGetInputSchema, taskPeriodListInputSchema, taskUpdateInputSchema } from '../catalog/tools';
 import { taskVocabularySetInputSchema } from '../catalog/labels';
+import { taskReportGetInputSchema } from '../catalog/task-report';
 import { taskInvitationDeleteInputSchema, taskInvitationListInputSchema, taskInviteInputSchema } from '../catalog/task-invitation';
 import { calendarSubscriptionInputSchema } from '../catalog/calendar-subscription';
 import { personInviteInputSchema, personListInputSchema, personPasswordResetInputSchema, personTimeZoneUpdateInputSchema, personUpdateInputSchema, personWithdrawInputSchema, teamAddInputSchema, teamDeleteInputSchema, teamListInputSchema, teamUpdateInputSchema } from '../catalog/people';
@@ -245,6 +247,7 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	task_list: recordTool(taskListInputSchema, everyone, (context, input) => taskList(context, input)),
 	task_board_get: recordTool(taskBoardInputSchema, everyone, (context, input) => taskBoard(context, input)),
 	task_period_list: recordTool(taskPeriodListInputSchema, everyone, (context, input) => taskPeriod(context, input)),
+	task_report_get: recordTool(taskReportGetInputSchema, everyone, (context, input) => taskReportGet(context, input)),
 	task_get: recordTool(taskGetInputSchema, everyone, (context, input) => taskGet(context, input)),
 	task_relationship_get: recordTool(taskRelationshipGetInputSchema, everyone, (context, input) => taskRelationshipGet(context, input)),
 	task_delete: recordTool(taskDeleteInputSchema, nobody, (context, input) => taskDelete(context, input), taskDeleteTarget),

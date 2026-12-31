@@ -13,7 +13,7 @@ import {
 	updateTaskParent as setTaskParentOnRecord,
 	updateTaskParents as setTaskParentsOnRecord
 } from '$lib/task/task-state';
-import { windowCarriesStandingScores, type TaskWindow } from '$lib/task/task-window';
+import type { TaskWindow } from '$lib/task/task-window';
 import type { LabelRenames } from '$lib/task/task-vocabulary';
 
 export const taskStateDependency = 'app:task-state';
@@ -36,16 +36,9 @@ export function mergeTaskSummary(state: TaskState, weeklySummary: TaskWeeklySumm
 		members: state.members,
 		tasks: state.tasks,
 		weeklyTasks: weeklySummary.weeklyTasks,
-		metrics: {
-			...weeklySummary.metrics,
-			...(windowCarriesStandingScores(state.window) ? {
-				memberScores: state.metrics.memberScores ?? {},
-				memberScoreDetails: state.metrics.memberScoreDetails ?? {},
-				totalScore: state.metrics.totalScore ?? 0
-			} : {})
-		},
+		metrics: weeklySummary.metrics,
 		definitions: state.definitions,
-		report: weeklySummary.report,
+		report: state.report,
 		statusOptions: state.statusOptions,
 		currentUserEmail: state.currentUserEmail,
 		currentUserName: state.currentUserName,

@@ -292,6 +292,7 @@ describe('canonical capability tools', () => {
       'task_list',
       'task_period_list',
       'task_relationship_get',
+      'task_report_get',
       'task_update',
       'task_vocabulary_set',
       'team_add',

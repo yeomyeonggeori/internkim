@@ -1,28 +1,19 @@
-import { taskDefinitionLabel } from '../task-workspace-model';
-import { taskTeamDistance } from './task-report-distance';
-import { emptyTrend, percentage } from './task-report-section-helpers';
-import type { TaskBusinessDistanceSection, TaskReportCopy, TaskReportDefinitions, TaskReportSectionLabel, TaskReportTask } from './task-report-types';
+import type { TaskReport } from '$lib/task/task-report-contract';
+import { distancesByLabel, emptyTrend, percentage } from './task-report-section-helpers';
+import type { TaskBusinessDistanceSection, TaskReportCopy, TaskReportDefinitions, TaskReportSectionLabel } from './task-report-types';
 
 type BuildBusinessDistanceSectionInput = {
 	id: TaskBusinessDistanceSection['id'];
 	labels: TaskReportSectionLabel;
 	emptyLabel: string;
 	copy: TaskReportCopy;
-	tasks: TaskReportTask[];
+	businesses: TaskReport['businesses'];
 	definitions: TaskReportDefinitions;
 };
 
 export function buildBusinessDistanceSection(input: BuildBusinessDistanceSectionInput): TaskBusinessDistanceSection {
-	const values = new Map<string, number>();
-	for (const task of input.tasks) {
-		const distance = taskTeamDistance(task, input.definitions);
-		if (distance <= 0) continue;
-
-		const business = taskDefinitionLabel(task.business, input.copy.etcLabel);
-		values.set(business, (values.get(business) ?? 0) + distance);
-	}
-
-	const entries = sortedBusinessDistances(values, input.definitions.categories);
+	const labelled = distancesByLabel(input.businesses, input.copy.etcLabel);
+	const entries = sortedBusinessDistances([...labelled], input.definitions.categories);
 	const total = entries.reduce((sum, [, value]) => sum + value, 0);
 	const maxValue = Math.max(1, ...entries.map(([, value]) => value));
 
@@ -51,8 +42,8 @@ export function buildBusinessDistanceSection(input: BuildBusinessDistanceSection
 	};
 }
 
-function sortedBusinessDistances(businessDistances: Map<string, number>, businessOrder: string[]): [string, number][] {
-	return Array.from(businessDistances.entries()).sort((left, right) => {
+function sortedBusinessDistances(businessDistances: [string, number][], businessOrder: string[]): [string, number][] {
+	return businessDistances.toSorted((left, right) => {
 		const orderDifference = businessIndex(left[0], businessOrder) - businessIndex(right[0], businessOrder);
 		if (orderDifference !== 0) return orderDifference;
 

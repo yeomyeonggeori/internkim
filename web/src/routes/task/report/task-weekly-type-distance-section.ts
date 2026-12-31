@@ -1,38 +1,21 @@
-import { taskDefinitionLabel } from '../task-workspace-model';
-import { taskTeamDistance, weeklyTaskDayIndex } from './task-report-distance';
-import { emptyTrend, incrementNested, percentage, sortedTypeDistances, typeIndex } from './task-report-section-helpers';
-import type { TaskDailyTypeDistanceSection, TaskReportCopy, TaskReportDefinitions, TaskReportRow, TaskReportSectionLabel, TaskReportTask } from './task-report-types';
+import type { TaskReport } from '$lib/task/task-report-contract';
+import { distancesByLabel, emptyTrend, percentage, sortedTypeDistances, typeIndex } from './task-report-section-helpers';
+import type { TaskDailyTypeDistanceSection, TaskReportCopy, TaskReportDefinitions, TaskReportRow, TaskReportSectionLabel } from './task-report-types';
 
 type BuildWeeklyTypeDistanceSectionInput = {
 	id: TaskDailyTypeDistanceSection['id'];
 	labels: TaskReportSectionLabel;
 	emptyLabel: string;
 	copy: TaskReportCopy;
-	tasks: TaskReportTask[];
+	days: TaskReport['days'];
 	definitions: TaskReportDefinitions;
-	weekStartISO?: string;
 };
 
 export function buildWeeklyTypeDistanceSection(input: BuildWeeklyTypeDistanceSectionInput): TaskDailyTypeDistanceSection {
-	const weeklyDayLabels = normalizedWeekdays(input.copy.weekdays);
-	const dailyTypeDistances = new Map<string, Map<string, number>>();
-	for (const label of weeklyDayLabels) {
-		dailyTypeDistances.set(label, new Map<string, number>());
-	}
-
-	for (const task of input.tasks) {
-		const dayIndex = weeklyTaskDayIndex(task, input.weekStartISO);
-		if (dayIndex < 0 || dayIndex >= weeklyDayLabels.length) continue;
-
-		const distance = taskTeamDistance(task, input.definitions);
-		if (distance <= 0) continue;
-
-		incrementNested(dailyTypeDistances, weeklyDayLabels[dayIndex], taskDefinitionLabel(task.type, input.copy.etcLabel), distance);
-	}
-
 	const typeOrder = [...input.definitions.types, input.copy.etcLabel];
-	const rows = weeklyDayLabels.map((label) => dailyTypeDistanceRow(label, dailyTypeDistances.get(label) ?? new Map<string, number>(), typeOrder));
-	const total = rows.reduce((sum, row) => sum + row.total, 0);
+	const weekdays = normalizedWeekdays(input.copy.weekdays);
+	const rows = input.days.map((day, index) => dailyTypeDistanceRow(weekdays[index], distancesByLabel(day.types, input.copy.etcLabel), typeOrder));
+	const total = input.days.reduce((sum, day) => sum + day.distanceKm, 0);
 	const typeTotals = totalTypeDistances(rows, typeOrder);
 
 	return {

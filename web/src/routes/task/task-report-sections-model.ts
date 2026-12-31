@@ -1,4 +1,5 @@
-import type { TaskDefinitions, TaskMember, TaskMetrics, TaskSummary, Task } from './task-types';
+import type { TaskReport } from '$lib/task/task-report-contract';
+import type { TaskDefinitions } from './task-types';
 import { buildTaskReportSections } from './report/task-report-data';
 import { taskText } from './text';
 import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -6,16 +7,13 @@ import type { PageText } from '$lib/i18n/page-text.svelte';
 type TaskPageText = PageText<typeof taskText>;
 
 type TaskReportSectionsInput = {
-	metrics: TaskMetrics;
+	report: TaskReport;
 	text: TaskPageText;
-	summary: TaskSummary | null;
-	tasks: Task[];
-	members: TaskMember[];
 	definitions: TaskDefinitions;
 };
 
 export function createTaskReportSections(input: TaskReportSectionsInput) {
-	return buildTaskReportSections(input.metrics, {
+	return buildTaskReportSections(input.report, {
 		emptyLabel: input.text.report.empty,
 		sectionLabels: {
 			weeklyStatus: {
@@ -54,11 +52,6 @@ export function createTaskReportSections(input: TaskReportSectionsInput) {
 			previousMonthTrend: input.text.report.previousMonthTrend,
 			monthlyDayLabelTemplate: input.text.report.monthlyDayLabelTemplate
 		},
-		report: input.summary?.report,
-		tasks: input.tasks,
-		members: input.members,
-		arePeopleKnown: input.summary?.peopleReady,
-		definitions: input.definitions,
-		weekStartISO: input.summary?.week.startISO
+		definitions: input.definitions
 	});
 }

@@ -20,7 +20,7 @@
 	}
 
 	function isSectionEmpty(): boolean {
-		if (section.chartKind === 'lineComparison') return section.trend.currentValues.length === 0 && section.trend.previousValues.length === 0;
+		if (section.chartKind === 'lineComparison') return section.trend.currentTotal === 0 && section.trend.previousTotal === 0;
 		return section.items.length === 0;
 	}
 

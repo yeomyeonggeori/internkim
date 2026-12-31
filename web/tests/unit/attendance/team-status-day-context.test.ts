@@ -319,9 +319,7 @@ function taskMember(id: string, name: string, email: string): TaskState['members
 		id,
 		name,
 		email,
-		role: 'member',
-		activeTaskCount: 0,
-		completeTaskCount: 0
+		role: 'member'
 	};
 }
 

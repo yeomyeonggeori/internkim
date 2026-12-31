@@ -47,17 +47,13 @@ function taskState(tasks: Task[]): TaskState {
 				id: 'member-1',
 				name: '이영희',
 				email: 'member1@example.com',
-				role: 'member',
-				activeTaskCount: 0,
-				completeTaskCount: 0
+				role: 'member'
 			},
 			{
 				id: 'member-2',
 				name: '김철수',
 				email: 'kim@example.com',
-				role: 'member',
-				activeTaskCount: 0,
-				completeTaskCount: 0
+				role: 'member'
 			}
 		],
 		tasks,

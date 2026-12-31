@@ -138,8 +138,6 @@ function taskMember(overrides: Partial<TaskMember>): TaskMember {
 		name: '최견본',
 		email: 'member1@example.com',
 		role: 'member',
-		activeTaskCount: 0,
-		completeTaskCount: 0,
 		...overrides
 	};
 }

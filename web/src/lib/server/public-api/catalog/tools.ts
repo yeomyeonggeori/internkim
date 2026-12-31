@@ -28,6 +28,7 @@ import { channelOrderToolDefinitions } from './channel-order';
 import { consentToolDefinitions } from './consent';
 import { personAccountToolDefinitions } from './person-account';
 import { crmToolDefinitions } from './crm';
+import { taskReportToolDefinitions } from './task-report';
 import {
   taskLabelGetInputSchema,
   taskLabelGetResultSchema,
@@ -2224,6 +2225,7 @@ const attendanceToolDefinitions: CapabilityToolDefinition[] = [
 const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...scheduleToolDefinitions,
   ...taskToolDefinitions,
+  ...taskReportToolDefinitions,
   ...peopleToolDefinitions,
   ...calendarToolDefinitions,
   ...calendarSubscriptionToolDefinitions,

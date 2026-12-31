@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	expectFixtureBoardLoaded,
+	fixtureMemberID,
 	fixtureTask,
 	november,
 	openFixtureTaskScreen,
@@ -8,6 +9,7 @@ import {
 	tasksOverlapping,
 	type ToolAnswer
 } from './task-fixture-support';
+import type { RecordTaskReport } from '../../../src/lib/task/task-record';
 import { openTaskCard, taskSheet } from './task-central-test-utils';
 import { everyPhoneScreen } from '../support/screen-widths';
 
@@ -26,6 +28,18 @@ const completedTitle = 'Fixture 완료 업무';
 
 type TaskDateWrite = { taskHint: string; startsAt?: string; endsAt?: string };
 
+const reportOfTheWeek: RecordTaskReport = {
+	weekCode: '26W46', weekStart: november(9), weekEnd: november(15), averageScore: 108,
+	people: [{ personID: fixtureMemberID, name: '이샘플', score: 108, weeklyScore: 100, monthlyScore: 115, weeklyDistancesKm: [3, 3, 3, 3, 3], monthlyDistancesKm: [15, 0, 0, 0, 0] }],
+	days: [9, 10, 11, 12, 13, 14, 15].map((day) => ({
+		date: november(day), distanceKm: day === 11 ? 3 : 0, types: day === 11 ? [{ name: '', distanceKm: 3 }] : []
+	})),
+	businesses: [{ name: '', distanceKm: 3 }],
+	weeklyTrend: { currentKm: [0, 0, 3, 3, 3, 3, 3], previousKm: [3, 3, 3, 3, 3, 3, 3] },
+	monthlyTrend: { currentKm: Array.from({ length: 30 }, () => 15), previousKm: Array.from({ length: 31 }, () => 0) },
+	sizes: [], registeredLabels: taskListOf([]).registeredLabels
+};
+
 class TaskFixture {
 	tasks = [
 		fixtureTask(parentID, parentTitle, { startDate: november(2), endDate: november(27) }),
@@ -37,6 +51,7 @@ class TaskFixture {
 	writes: TaskDateWrite[] = [];
 	isBoardFailing = false;
 	isPeriodFailing = false;
+	isReportFailing = false;
 	boardGate = Promise.resolve();
 	failingRelationshipReads = 0;
 
@@ -47,6 +62,10 @@ class TaskFixture {
 		}
 		if (tool === 'task_period_list' && this.isPeriodFailing) {
 			await route.fulfill({ status: 503, json: { error: 'Task read unavailable' } });
+			return true;
+		}
+		if (tool === 'task_report_get') {
+			await route.fulfill(this.isReportFailing ? { status: 503, json: { error: 'Task read unavailable' } } : { json: { result: reportOfTheWeek } });
 			return true;
 		}
 		if (tool === 'task_list' && this.failingRelationshipReads > 0) {
@@ -60,9 +79,7 @@ class TaskFixture {
 			return true;
 		}
 		if (tool === 'task_period_list') {
-			const overlapping = tasksOverlapping(this.tasks, input);
-			const shown = input.status === 'completed' ? overlapping.filter((task) => task.status === 'completed') : overlapping;
-			await route.fulfill({ json: { result: taskListOf(shown) } });
+			await route.fulfill({ json: { result: taskListOf(tasksOverlapping(this.tasks, input)) } });
 			return true;
 		}
 		if (tool === 'task_update') {
@@ -144,11 +161,18 @@ test('the report tab shows the report', async ({ page }) => {
 	await page.getByRole('tab', { name: '보고', exact: true }).click();
 
 	await expect(page.getByText('이번 주간 업무 일별 종류 거리 분포', { exact: true })).toBeVisible();
+	await expect(page.getByText('팀 평균: 108점', { exact: true })).toBeVisible();
+	await expect(page.getByText('주간 100점 · 월간 115점', { exact: true })).toBeVisible();
+	await expect(page.getByText('이번 주 데이터 없음', { exact: true })).toHaveCount(0);
+
+	await page.getByRole('button', { name: '내 점수 상세', exact: true }).click();
+
+	await expect(page.getByRole('dialog').getByText('108점', { exact: true })).toBeVisible();
 });
 
 test('a failed report read shows its error without a placeholder that never ends', async ({ page }) => {
 	const fixture = new TaskFixture();
-	fixture.isPeriodFailing = true;
+	fixture.isReportFailing = true;
 	await openBoard(page, fixture);
 
 	await page.getByRole('tab', { name: '보고', exact: true }).click();

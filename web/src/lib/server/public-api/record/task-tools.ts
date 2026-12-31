@@ -1,14 +1,12 @@
 import { compatibilityOwnerOf, taskStatus } from '$lib/task/central-task';
 import { personName } from '$lib/person-name';
 import { taskWeekCodeForDateISO } from '$lib/task/task-week-code';
-import {
-	WorkspaceTaskSize,
-	WorkspaceTaskStatus,
-	type TaskBoardInput,
-	type TaskPeriodInput,
-	type TaskLabelVocabulary,
-	type TaskListInput,
-	type TaskVocabularySetInput
+import type {
+	TaskBoardInput,
+	TaskLabelVocabulary,
+	TaskListInput,
+	TaskPeriodInput,
+	TaskVocabularySetInput
 } from '../catalog/tools';
 import {
 	crmColumnsWritten,
@@ -33,7 +31,7 @@ import {
 } from './task-labels';
 import { deleteTask, participantsOfHints, recentTasksWithTitle, saveTask, saveTaskCompletingChildren, saveTaskWithChildren, savedTaskByID, taskFromHint, tasksFromHints, taskWriteArguments, type TaskRow } from './tasks';
 import { ownerNamedBy, whoseRecords } from './whose';
-import { labelsKeepingDescriptions, labelsOfVocabulary, type CompanyLabels } from './labels';
+import { labelsKeepingDescriptions, labelsOfVocabulary, registeredLabelsOf, type CompanyLabels } from './labels';
 import { taskPage, type TaskSearch } from './task-page';
 import { taskChangeOf, type TaskChangeAnnouncer } from './task-change';
 import { lastDayBetween, relatedTaskCards, taskBoardDatePredicate, taskPeriodDatePredicate, taskBoardWindow, taskChildProgressForBoard, type TaskCardRow } from './task-board';
@@ -591,17 +589,6 @@ async function readTaskList(context: RecordContext, input: TaskListInput, window
 		tasks: page.items.map((row) => answeredTask(context, row, people)),
 		registeredLabels: registeredLabelsOf(context.labels),
 		...(page.nextCursor ? { nextCursor: page.nextCursor } : {})
-	};
-}
-
-function registeredLabelsOf(labels: CompanyLabels): TaskLabelVocabulary {
-	return {
-		businesses: labels.businesses,
-		types: labels.types,
-		sizes: Object.values(WorkspaceTaskSize),
-		statuses: Object.values(WorkspaceTaskStatus),
-		...(labels.etcBusinessColor ? { etcBusinessColor: labels.etcBusinessColor } : {}),
-		...(labels.etcTypeColor ? { etcTypeColor: labels.etcTypeColor } : {})
 	};
 }
 

@@ -1,4 +1,4 @@
-import type { TaskReportSnapshot } from './report/task-report-data';
+import type { TaskReport } from '$lib/task/task-report-contract';
 import type { TaskChildProgress } from './task-relationships';
 import type { TaskWindow } from '$lib/task/task-window';
 
@@ -18,10 +18,6 @@ export type TaskMember = {
 	hireDate?: string;
 	role: string;
 	hasLeft?: boolean;
-	distance?: number;
-	score?: number;
-	activeTaskCount: number;
-	completeTaskCount: number;
 };
 
 export type Task = {
@@ -45,7 +41,6 @@ export type Task = {
 	weekCode: string;
 	canDelete?: boolean;
 	canUpdate?: boolean;
-	isCountedByChildren?: boolean;
 };
 
 export type TaskMetrics = {
@@ -54,20 +49,9 @@ export type TaskMetrics = {
 	requestedTasks: number;
 	pausedTasks: number;
 	stoppedTasks: number;
-	totalDistance?: number;
-	totalScore?: number;
 	statusCounts: Record<string, number>;
 	businessCounts: Record<string, number>;
 	typeCounts: Record<string, number>;
-	memberDistances?: Record<string, number>;
-	memberScores?: Record<string, number>;
-	memberScoreDetails?: Record<string, TaskMemberScoreDetail>;
-};
-
-export type TaskMemberScoreDetail = {
-	weeklyScore: number;
-	monthlyScore: number;
-	currentScore: number;
 };
 
 export type TaskSizeDefinition = {
@@ -104,7 +88,7 @@ export type TaskSummary = {
 	weeklyTasks?: Task[];
 	metrics: TaskMetrics;
 	definitions: TaskDefinitions;
-	report?: TaskReportSnapshot;
+	report?: TaskReport;
 	statusOptions: string[];
 	currentUserEmail: string;
 	currentUserName: string;
@@ -116,7 +100,6 @@ export type TaskWeeklySummary = {
 	currentWeek?: TaskWeek;
 	weeklyTasks: Task[];
 	metrics: TaskMetrics;
-	report?: TaskReportSnapshot;
 };
 
 export type TaskState = {
@@ -126,6 +109,7 @@ export type TaskState = {
 	currentWeek?: TaskWeek;
 	members: TaskMember[];
 	tasks: Task[];
+	report?: TaskReport;
 	metrics: TaskMetrics;
 	definitions: TaskDefinitions;
 	statusOptions: string[];

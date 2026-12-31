@@ -6,7 +6,8 @@
 	import * as Table from '$lib/components/ui/table';
 	import { cn } from '$lib/utils';
 	import ChartNoAxesColumnIncreasingIcon from '@lucide/svelte/icons/chart-no-axes-column-increasing';
-	import { buildTaskPersonalScoreDetail, type TaskPersonalScorePeriod, type TaskPersonalScoreRow } from './task-personal-score-detail-model';
+	import type { ScorePeriod } from '$lib/task/task-scores';
+	import { buildTaskPersonalScoreDetail, type TaskPersonalScorePeriod } from './task-personal-score-detail-model';
 	import type { TaskSummary } from './task-types';
 	import { taskText } from './text';
 	import type { PageText } from '$lib/i18n/page-text.svelte';
@@ -23,13 +24,13 @@
 
 	let detail = $derived(buildTaskPersonalScoreDetail(summary));
 
-	function weekLabel(row: TaskPersonalScoreRow): string {
+	function weekLabel(row: ScorePeriod): string {
 		if (row.periodIndex === 0) return text.currentWeekPeriodLabel;
 		if (row.periodIndex === 1) return text.weekPeriodSingularLabel;
 		return text.weekPeriodLabel.replace('{count}', String(row.periodIndex));
 	}
 
-	function monthLabel(row: TaskPersonalScoreRow): string {
+	function monthLabel(row: ScorePeriod): string {
 		if (row.periodIndex === 0) return text.currentMonthPeriodLabel;
 		if (row.periodIndex === 1) return text.monthPeriodSingularLabel;
 		return text.monthPeriodLabel.replace('{count}', String(row.periodIndex));
@@ -46,11 +47,6 @@
 	function personalScoreTitle(): string {
 		if (!detail) return text.personalScoreTitle;
 		return text.personalScoreMemberTitle.replace('{name}', displayPersonName(detail.memberName));
-	}
-
-	function overallScore(): number {
-		if (!detail) return 0;
-		return Math.round((detail.weekly.totalScore + detail.monthly.totalScore) / 2);
 	}
 </script>
 
@@ -70,7 +66,7 @@
 					<div class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
 						<div class="flex items-baseline gap-1.5">
 							<span class="text-muted-foreground">{text.personalScoreOverallLabel}</span>
-							<span class="text-xl font-semibold tabular-nums">{overallScore()}{text.scoreUnit}</span>
+							<span class="text-xl font-semibold tabular-nums">{detail.overallScore}{text.scoreUnit}</span>
 						</div>
 						<div class="flex items-baseline gap-1.5">
 							<span class="text-muted-foreground">{text.weeklyScoreLabel}</span>
@@ -98,7 +94,7 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-{#snippet scoreTable(title: string, period: TaskPersonalScorePeriod, labelForRow: (row: TaskPersonalScoreRow) => string, text: TaskReportText)}
+{#snippet scoreTable(title: string, period: TaskPersonalScorePeriod, labelForRow: (row: ScorePeriod) => string, text: TaskReportText)}
 	<div class="overflow-hidden rounded-md border">
 		<div class="flex items-center justify-between border-b bg-muted/30 px-3 py-2">
 			<div class="font-medium">{title}</div>
