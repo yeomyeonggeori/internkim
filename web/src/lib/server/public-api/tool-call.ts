@@ -10,7 +10,7 @@ import { taskChangesAnnouncedAs } from './task-announcement';
 import { attendanceAnnouncedAs } from './attendance-announcement';
 import { fullPublicAPIPermission, reachesPermission } from '$lib/public-api-permission';
 import { announceRecordChanged, callCompany } from '$lib/server/public-api/company-call';
-import { answererOfTool, isKeptInTheApp, objectTypesWrittenBy, permissionForTool, toolReachableBy } from '$lib/server/public-api/catalog';
+import { answererOfTool, isKeptInTheApp, objectTypesWrittenBy, permissionForTool, timeoutSecondOfTool, toolReachableBy } from '$lib/server/public-api/catalog';
 import { toolsKeptInTheApp } from '$lib/server/public-api/catalog/kept-in-the-app';
 import { refuseAttachmentsOutOfReach, uploadsNamedIn } from '$lib/server/public-api/named-attachments';
 import type { ToolDescriptor } from '$lib/server/public-api/catalog';
@@ -24,11 +24,13 @@ import { filesCarriedBy, type CarriedFile } from '$lib/server/public-api/carried
 import { assetStoreCredentialsOf } from '$lib/server/public-api/files';
 import type { CallingMember } from '$lib/server/member-request';
 import type { Environment } from '$lib/server/agent-request';
-import { AccessRefused, Refusal, TargetMissing, ToolOutOfReach, answerOfRefusal } from './refusal';
+import { AccessRefused, AnswerLate, Refusal, TargetMissing, ToolOutOfReach, answerOfRefusal } from './refusal';
 
 export type ToolCallAnswer = { status: number; body: unknown };
 
 export const apiRequestCapability = 'person.api.request';
+
+const secondsTheAnswerTravels = 15;
 
 const directoryChangedCapability = 'directory.changed';
 
@@ -174,7 +176,10 @@ async function companyToolAnswered(
 		permission: member.permission,
 		requester: member.email,
 		payload: { ...payload, input: inputTheHostWillRead(name, payload.input) }
-	});
+	}, { timeoutSecond: timeoutSecondOfTool(name) + secondsTheAnswerTravels });
+	if (answer.status === 504) {
+		throw new AnswerLate(`${name} did not answer in time, and the work it started may still have taken effect. Look for what it did before calling it again.`);
+	}
 	return withTheHostRefusalJudged(answer);
 }
 

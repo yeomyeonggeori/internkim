@@ -8,7 +8,7 @@ export type CompanyCallsBinding = {
 	announceRecordChanged?: (companyID: string, subjects: RecordSubject[]) => Promise<void>;
 	callCompany: (
 		companyID: string,
-		call: { requestID: string; capability: string; body?: Record<string, unknown> }
+		call: { requestID: string; capability: string; body?: Record<string, unknown>; timeoutSecond?: number }
 	) => Promise<{ requestID?: unknown; status?: unknown; body?: unknown }>;
 };
 
@@ -33,7 +33,7 @@ export async function callCompany(
 	companyID: string,
 	capability: string,
 	body: Record<string, unknown>,
-	transport?: CompanyCallTransport
+	{ timeoutSecond, transport }: { timeoutSecond?: number; transport?: CompanyCallTransport } = {}
 ): Promise<CompanyAnswer> {
 	const gatewayURL = typeof environment.GATEWAY_URL === 'string' ? environment.GATEWAY_URL : '';
 	const gatewayToken = typeof environment.GATEWAY_ADMIN_TOKEN === 'string' ? environment.GATEWAY_ADMIN_TOKEN : '';
@@ -44,7 +44,8 @@ export async function callCompany(
 			const answer = await binding.callCompany(companyID, {
 				requestID: crypto.randomUUID(),
 				capability,
-				body
+				body,
+				timeoutSecond
 			});
 			const status = httpStatusOf(answer?.status);
 			if (!status) error(502, 'the gateway service binding answered no status a caller can use');
@@ -64,7 +65,7 @@ export async function callCompany(
 		{
 			method: 'POST',
 			headers: { Authorization: `Bearer ${gatewayToken}`, 'Content-Type': 'application/json' },
-			body: JSON.stringify({ requestID: crypto.randomUUID(), capability, body })
+			body: JSON.stringify({ requestID: crypto.randomUUID(), capability, body, timeoutSecond })
 		}
 	);
 	const answer = (await answered.json().catch(() => null)) as { status?: unknown; body?: unknown } | null;

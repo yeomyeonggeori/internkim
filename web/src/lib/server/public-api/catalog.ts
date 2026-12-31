@@ -3,6 +3,7 @@ import descriptorSchema from '../../../../../pkg/capabilityprotocol/generated/js
 import { z } from 'zod';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
 import { statesAResultContract } from './catalog/contract';
+import { defaultToolTimeoutSecond } from './catalog/definition';
 import { toolsKeptInTheApp } from './catalog/kept-in-the-app';
 import { capabilityDescriptorSchema } from './catalog/protocol';
 
@@ -46,6 +47,10 @@ export function answererOfTool(name: string): Answerer | undefined {
 	const descriptor = catalog.tools.find((candidate) => candidate.name === name);
 	if (!descriptor) return undefined;
 	return descriptor.answeredBy as Answerer;
+}
+
+export function timeoutSecondOfTool(name: string): number {
+	return catalog.tools.find((candidate) => candidate.name === name)?.timeoutSecond ?? defaultToolTimeoutSecond;
 }
 
 export function toolNamesAnsweredBy(answerer: Answerer): string[] {

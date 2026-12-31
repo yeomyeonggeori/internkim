@@ -123,6 +123,14 @@ export class ServiceUnanswered extends Refusal {
 	}
 }
 
+export class AnswerLate extends Refusal {
+	readonly status = 504;
+	readonly errorCode = 'answer_late';
+	readonly failureStage = 'execution';
+	readonly retryable = false;
+	readonly safeRetry = false;
+}
+
 export type PostgresError = { message: string; code?: string };
 
 const insufficientPrivilege = '42501';

@@ -124,6 +124,14 @@ describe('parseOneShotCall', () => {
 		});
 	});
 
+	test('keeps how long the caller will wait, when that is a length of time', () => {
+		const call = { requestID: 'r1', capability: 'person.api.request' };
+		expect(parseOneShotCall({ ...call, timeoutSecond: 315 })?.timeoutSecond).toBe(315);
+		for (const timeoutSecond of [0, -1, Number.NaN, '315', null]) {
+			expect(parseOneShotCall({ ...call, timeoutSecond })?.timeoutSecond).toBeUndefined();
+		}
+	});
+
 	test('refuses a body naming no request or no capability', () => {
 		expect(parseOneShotCall({ capability: 'person.api.request' })).toBeNull();
 		expect(parseOneShotCall({ requestID: 'r1' })).toBeNull();

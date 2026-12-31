@@ -19,7 +19,10 @@ export type OneShotCall = {
 	requestID: string;
 	capability: string;
 	body?: Record<string, unknown>;
+	timeoutSecond?: number;
 };
+
+export type TimedCall = ClientCall & { timeoutSecond?: number };
 
 export type OneShotAnswer = {
 	requestID: string;
@@ -100,9 +103,16 @@ export function oneShotAnswerOf(answer: ServerAnswer): OneShotAnswer {
 	return { requestID: answer.requestID, status: answer.status, body: answer.body };
 }
 
-export function parseOneShotCall(payload: unknown): ClientCall | null {
+export function parseOneShotCall(payload: unknown): TimedCall | null {
 	if (typeof payload !== 'object' || payload === null) return null;
-	return parseClientCall({ ...(payload as Record<string, unknown>), kind: 'call' });
+	const record = payload as Record<string, unknown>;
+	const call = parseClientCall({ ...record, kind: 'call' });
+	if (!call) return null;
+	return isPositiveNumber(record.timeoutSecond) ? { ...call, timeoutSecond: record.timeoutSecond } : call;
+}
+
+function isPositiveNumber(offered: unknown): offered is number {
+	return typeof offered === 'number' && Number.isFinite(offered) && offered > 0;
 }
 
 export function routedCallOf(call: ClientCall, memberID?: string): RoutedCall {
@@ -125,12 +135,13 @@ export class WaitingCalls {
 		return this.waiting.size;
 	}
 
-	waitFor(requestID: string): Promise<ServerAnswer> {
+	waitFor(requestID: string, timeoutSecond?: number): Promise<ServerAnswer> {
+		const boundMilliseconds = timeoutSecond === undefined ? this.boundMilliseconds : timeoutSecond * 1000;
 		return new Promise((settle) => {
 			const bound = setTimeout(() => {
 				this.waiting.delete(requestID);
 				settle(callTimedOutAnswer(requestID));
-			}, this.boundMilliseconds);
+			}, boundMilliseconds);
 			this.waiting.set(requestID, (answer) => {
 				clearTimeout(bound);
 				this.waiting.delete(requestID);

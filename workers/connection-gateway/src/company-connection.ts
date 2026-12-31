@@ -20,7 +20,8 @@ import {
 	type ClientCall,
 	type RoutedCall,
 	type ServerAnswer,
-	type SettledCallDecision
+	type SettledCallDecision,
+	type TimedCall
 } from './routing';
 import {
 	clientTag,
@@ -202,14 +203,14 @@ export class CompanyConnectionObject {
 		return this.carryOneShotCall(call, waitingCalls);
 	}
 
-	private async carryOneShotCall(call: ClientCall, waitingCalls: WaitingCalls): Promise<Response> {
+	private async carryOneShotCall(call: TimedCall, waitingCalls: WaitingCalls): Promise<Response> {
 		if (waitingCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 		const decision = await this.decideOnceAHostConnects(call);
 		if (decision.action === 'answer') return answerResponse(decision.answer);
 		if (decision.action === 'ignore') return answerResponse(callInFlightAnswer(call.requestID));
 		if (waitingCalls.isFull) return answerResponse(tooManyWaitingCallsAnswer(call.requestID));
 
-		const waited = waitingCalls.waitFor(call.requestID);
+		const waited = waitingCalls.waitFor(call.requestID, call.timeoutSecond);
 		this.forward(decision.routed);
 		const answer = await waited;
 		if (answer.status === callTimedOutStatus) this.ledger.forgetPending(call.requestID);

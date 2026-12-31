@@ -27,6 +27,9 @@ func TestPublicToolGatewayOverridesActorFromBearerToken(t *testing.T) {
 		if request.Actor.Email != "member@example.com" || request.Actor.Source != "public_api_token" {
 			t.Fatalf("actor = %#v", request.Actor)
 		}
+		if request.TimeoutSecond <= 0 {
+			t.Fatal("the call carries no time limit, so a tool that never ends is never answered")
+		}
 		if strings.Contains(string(request.Input), "other@example.com") {
 			t.Fatalf("input should not contain overridden actor: %s", string(request.Input))
 		}

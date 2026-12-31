@@ -158,21 +158,8 @@ func (service Service) capabilityRegistry(_ context.Context) (capabilities.Regis
 		ProtocolIdentity:   capabilityprotocol.GeneratedProtocolIdentity(),
 		LocalOnly:          service.Configuration.LocalOnly,
 		RoutingCandidates:  capabilities.RoutingCandidates(),
-		DeviceCapabilities: descriptorsWithATimeLimit(capabilities.DefaultToolDescriptors()),
+		DeviceCapabilities: capabilities.DefaultToolDescriptors(),
 	}, nil
-}
-
-const defaultToolTimeoutSecond = 300
-
-func descriptorsWithATimeLimit(descriptors []capabilities.Descriptor) []capabilities.Descriptor {
-	limited := make([]capabilities.Descriptor, 0, len(descriptors))
-	for _, descriptor := range descriptors {
-		if descriptor.TimeoutSecond <= 0 {
-			descriptor.TimeoutSecond = defaultToolTimeoutSecond
-		}
-		limited = append(limited, descriptor)
-	}
-	return limited
 }
 
 func (service Service) invokeCapabilityTool(ctx context.Context, toolName string, reader io.Reader) (capabilities.ToolInvokeResponse, error) {
