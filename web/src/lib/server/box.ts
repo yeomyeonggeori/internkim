@@ -23,6 +23,7 @@ import {
 } from '$lib/company/box';
 import type { Environment } from './agent-request';
 import { type BoxAwaitingByBothKeys, boxesAwaitingByBothKeys } from './box-company-key-earlier-releases';
+import { keepNetworkOf, networkOf } from './box-network';
 import { otherBoxesShortOf, targetAFollowerTakes } from './box-release-target';
 import { cloudKimOfferOf } from './cloud-kim-offer';
 import {
@@ -116,6 +117,7 @@ export async function announceBox(
 		{ onConflict: 'public_key' }
 	);
 	if (error) throw new Error(`announcing box ${publicKey}: ${error.message}`);
+	await keepNetworkOf(client, publicKey, announcement.publicAddress, now);
 	if (!announcement.wantsPairingCode && (await holdsLivePairingCode(client, publicKey, now))) {
 		return { isClaimed: false };
 	}
@@ -167,11 +169,13 @@ export async function emptyBoxesAt(
 	publicAddress: string,
 	now: Date = new Date()
 ): Promise<EmptyBox[]> {
+	const here = networkOf(publicAddress);
+	if (!here) return [];
 	const { data, error } = await client
 		.from('empty_box')
-		.select('public_key, announced_at, host_name, pairing_page_addresses')
-		.eq('public_address', publicAddress)
-		.gte('announced_at', freshSince(now))
+		.select('public_key, announced_at, host_name, pairing_page_addresses, empty_box_network!inner()')
+		.eq('empty_box_network.network', here.network)
+		.gte('empty_box_network.announced_at', freshSince(now))
 		.order('announced_at', { ascending: false })
 		.limit(emptyBoxesListed);
 	if (error) throw new Error(`empty boxes at ${publicAddress}: ${error.message}`);

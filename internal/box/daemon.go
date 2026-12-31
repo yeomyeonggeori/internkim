@@ -166,7 +166,7 @@ func (daemon Daemon) step(ctx context.Context, identity Identity, page *pairingP
 		if errorValue := daemon.letGoOfWhatItFollowed(); errorValue != nil {
 			return 0, false, errorValue
 		}
-		return announceInterval, false, daemon.announce(ctx, identity, page.localPage())
+		return announceInterval, false, daemon.announceOverEachFamily(ctx, identity, page.localPage())
 	}
 	daemon.nameHost(ctx, session.Configuration.Company.Slug)
 	if errorValue := forgetPairingCode(daemon.Places.StateDirectoryPath); errorValue != nil {
