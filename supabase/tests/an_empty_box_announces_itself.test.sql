@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(8);
 
 select ok(
   not has_table_privilege('anon', 'public.empty_box', 'select'),
@@ -29,6 +29,29 @@ select lives_ok(
   $$insert into public.empty_box (public_key, encryption_key, public_address)
     values ('ERERERERERERERERERERERERERERERERERERERERERE', 'e06Qm75__kTEZaIgA31gjuNYl9Me-XLwf3SJLLD3PxM', '198.51.100.1')$$,
   'a box announces with its two keys and the address it came from'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.empty_box_network', 'select')
+    and not has_table_privilege('anon', 'public.empty_box_network', 'select'),
+  'nobody outside the server reads which network a box announced from'
+);
+
+insert into public.empty_box_network (public_key, family, network) values
+  ('ERERERERERERERERERERERERERERERERERERERERERE', 'ipv4', '198.51.100.1'),
+  ('ERERERERERERERERERERERERERERERERERERERERERE', 'ipv6', '2001:db8:0:1::/64');
+
+select is(
+  (select count(*)::integer from public.empty_box_network where public_key = 'ERERERERERERERERERERERERERERERERERERERERERE'),
+  2,
+  'a box is kept on its IPv4 network and its IPv6 network at once'
+);
+
+delete from public.empty_box where public_key = 'ERERERERERERERERERERERERERERERERERERERERERE';
+
+select is_empty(
+  $$select 1 from public.empty_box_network where public_key = 'ERERERERERERERERERERERERERERERERERERERERERE'$$,
+  'a claimed box leaves no network behind'
 );
 
 select * from finish();

@@ -54,6 +54,10 @@ const client = controlPlane(credentials);
 const stamp = Date.now();
 const officeAddress = `198.51.100.${stamp % 200}`;
 const neighbourAddress = `203.0.113.${stamp % 200}`;
+const documentationPrefix = `2001:db8:${(stamp % 0xffff).toString(16)}`;
+const boxIPv6Address = `${documentationPrefix}:1:ba27:ebff:fe12:3456`;
+const officeBrowserIPv6Address = `${documentationPrefix}:1:1c2d:3e4f:5a6b:7c8d`;
+const neighbourBrowserIPv6Address = `${documentationPrefix}:2:1c2d:3e4f:5a6b:7c8d`;
 const environment = {
 	SUPABASE_URL: projectURL,
 	SUPABASE_PUBLISHABLE_KEY: publishableKey,
@@ -122,6 +126,10 @@ async function connectedBox(holdingCompanyID: string, publicKey: string) {
 	return (await companyBoxesOf(client, holdingCompanyID)).boxes.find((box) => box.publicKey === publicKey) ?? null;
 }
 
+async function listedAt(address: string): Promise<string[]> {
+	return (await emptyBoxesAt(client, address)).map((listed) => listed.publicKey);
+}
+
 async function announcedCode(box: Box, address = officeAddress): Promise<string> {
 	const announced = await announceBox(client, { publicKey: box.publicKey, encryptionKey: box.encryptionKey, publicAddress: address, wantsPairingCode: true });
 	if (announced.isClaimed || !announced.pairingCode) throw new Error('an empty box that asks for a code is given one');
@@ -170,7 +178,7 @@ async function clearRefusalsOf(refusedCompanyID: string): Promise<void> {
 }
 
 afterAll(async () => {
-	await client.from('empty_box').delete().in('public_address', [officeAddress, neighbourAddress]);
+	await client.from('empty_box').delete().in('public_address', [officeAddress, neighbourAddress, boxIPv6Address]);
 	for (const heldCompanyID of companyIDs) {
 		const { data: members } = await client.from('member').select('user_id').eq('company_id', heldCompanyID);
 		await client.from('company').delete().eq('id', heldCompanyID);
@@ -234,6 +242,29 @@ describe('connecting an empty box', () => {
 
 		expect((await emptyBoxesAt(client, officeAddress)).map((listed) => listed.publicKey)).toContain(box.publicKey);
 		expect((await emptyBoxesAt(client, neighbourAddress)).map((listed) => listed.publicKey)).not.toContain(box.publicKey);
+	});
+
+	test('a box is listed to a browser on its own IPv6 network, where every device has an address of its own', async () => {
+		const box = await aBox();
+		await announcedCode(box, boxIPv6Address);
+
+		expect(await listedAt(officeBrowserIPv6Address)).toContain(box.publicKey);
+	});
+
+	test('a box is not listed to a browser on another IPv6 network', async () => {
+		const box = await aBox();
+		await announcedCode(box, boxIPv6Address);
+
+		expect(await listedAt(neighbourBrowserIPv6Address)).not.toContain(box.publicKey);
+	});
+
+	test('a box that announces over IPv4 and IPv6 is listed to a browser that arrives over either', async () => {
+		const box = await aBox();
+		await announcedCode(box, officeAddress);
+		await announcedCode(box, boxIPv6Address);
+
+		expect(await listedAt(officeAddress)).toContain(box.publicKey);
+		expect(await listedAt(officeBrowserIPv6Address)).toContain(box.publicKey);
 	});
 
 	test('a box that stopped announcing drops out of the list', async () => {

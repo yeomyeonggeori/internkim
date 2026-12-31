@@ -122,10 +122,12 @@ hardware installs Raspberry Pi OS and the host package themselves.
 ## Claiming a box
 
 1. The box joins the office network and announces its public key to the central
-   plane every thirty seconds, as a box that belongs to no company yet.
-2. An administrator opens `intern.kim` from the same office network. The address the
-   box announced from and the address of the browser match, so the empty box appears
-   in a list.
+   plane every thirty seconds, over IPv4 and over IPv6, as a box that belongs to no
+   company yet.
+2. An administrator opens `intern.kim` from the same office network. The network the
+   box announced from and the browser's match, so the empty box appears in a list.
+   Over IPv4 an office shares one address. Over IPv6 each device has its own, and
+   the first 64 bits are the office's.
 3. The administrator presses Connect. The Intern Kim app reads the code from the box
    over the office network and binds the box's public key to the company. A browser
    cannot read it, so it opens the box's own page, where Send code brings the code
