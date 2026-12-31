@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -56,13 +57,20 @@ func describe(directory string) error {
 	if errorValue := os.WriteFile(filepath.Join(directory, "services.json"), append(document, '\n'), 0o644); errorValue != nil {
 		return errorValue
 	}
-	model := blueclaw.HostEmbeddingModelDownload()
-	modelDocument, errorValue := json.MarshalIndent(map[string]string{"fileName": model.ProgramName, "url": model.URL, "sha256": model.SHA256}, "", "  ")
+	if errorValue := describeDownload(directory, "embedding-model.json", blueclaw.HostEmbeddingModelDownload()); errorValue != nil {
+		return errorValue
+	}
+	downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(blueclaw.HostPayloadLinuxArm64)
 	if errorValue != nil {
 		return errorValue
 	}
-	if errorValue := os.WriteFile(filepath.Join(directory, "embedding-model.json"), append(modelDocument, '\n'), 0o644); errorValue != nil {
-		return errorValue
+	for _, download := range downloads {
+		if download.ProgramName != blueclaw.EmbeddingRuntimeName {
+			continue
+		}
+		if errorValue := describeDownload(directory, "embedding-runtime.json", download); errorValue != nil {
+			return errorValue
+		}
 	}
 	clusterOptions := strings.Join(blueclaw.CompanyHostDatabaseClusterOptions(), "\n") + "\n"
 	if errorValue := os.WriteFile(filepath.Join(directory, "database-cluster-options"), []byte(clusterOptions), 0o644); errorValue != nil {
@@ -73,4 +81,17 @@ func describe(directory string) error {
 		packages = append(packages, file.DebianPackage)
 	}
 	return os.WriteFile(filepath.Join(directory, "packages-for-files-the-skills-read"), []byte(strings.Join(packages, "\n")+"\n"), 0o644)
+}
+
+func describeDownload(directory string, fileName string, download blueclaw.HostPayloadDownload) error {
+	document, errorValue := json.MarshalIndent(map[string]string{
+		"fileName":          path.Base(download.URL),
+		"url":               download.URL,
+		"sha256":            download.SHA256,
+		"pathInsideArchive": download.PathInsideArchive,
+	}, "", "  ")
+	if errorValue != nil {
+		return errorValue
+	}
+	return os.WriteFile(filepath.Join(directory, fileName), append(document, '\n'), 0o644)
 }

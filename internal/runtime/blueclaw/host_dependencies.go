@@ -321,7 +321,7 @@ var hostDependencies = []HostDependency{
 	{
 		ArrivesAsPayload:    true,
 		WhatAnswersItOnAMac: "the package carries it",
-		ProgramsTheHostRuns: []string{EmbeddingServerProgramName},
+		ProgramsTheHostRuns: []string{EmbeddingRuntimeName},
 		NeededBy:            []HostPart{HostPartAgent},
 	},
 	{
@@ -479,6 +479,7 @@ func HostProgramsThatArriveAsPayload() []string {
 func HostProgramsThePackageShips() []string {
 	return []string{
 		CapabilitydName,
+		EmbeddingServerProgramName,
 		AdmindName,
 		MaildName,
 		BlueclawName,

@@ -37,14 +37,15 @@ Studios. The full text is in `web/src/lib/avatar-gradient/LICENSE`.
 
 ## Embedding server and model
 
-The company host package carries llama.cpp b11476 (MIT License, Copyright (c)
-2023-2026 The ggml authors, https://github.com/ggml-org/llama.cpp), built from
-source on Linux by `tools/prepare-llama-server` and taken as the upstream
-release on macOS, with its `LICENSE` file beside its programs. It also carries
-the Q8_0 GGUF conversion of Google's EmbeddingGemma 2 published at
-https://huggingface.co/ggml-org/embeddinggemma-2-GGUF, which its model card
-licenses under Apache-2.0. `internal/runtime/blueclaw/host_payload_downloads.go`
-pins the model and the macOS release by version and checksum.
+The company host package carries the LiteRT-LM 0.21.0 library (Apache License
+2.0, https://github.com/google-ai-edge/LiteRT-LM), taken from the C API archive
+of that release. The archive holds the license, and under `licenses/` the
+notices of the code built into the library. The package also carries the text
+model of Google's EmbeddingGemma 2 in LiteRT-LM's format, published at
+https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm,
+which its model card licenses under Apache-2.0.
+`internal/runtime/blueclaw/host_payload_downloads.go` pins both by version and
+checksum.
 
 ## Speech server and models
 

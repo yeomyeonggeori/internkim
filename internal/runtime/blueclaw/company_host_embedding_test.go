@@ -12,16 +12,15 @@ func TestTheEmbeddingServerRunsTheLibraryModelOnLoopbackAsItsOwnAccount(t *testi
 		if !isDeclared {
 			t.Fatalf("the bundle declares no %s", EmbeddingServiceName)
 		}
-		command := strings.Join(service.Command, " ")
-		for _, wanted := range []string{
-			layout.CommandPath() + " embedding " + layout.EmbeddingServerPath() + " -m " + layout.EmbeddingModelPath(),
-			"--embeddings", "--pooling mean", "--device none",
-			"--host 127.0.0.1 --port " + EmbeddingListenPort,
-			"-c 2048 -b 2048 -ub 2048",
-		} {
-			if !strings.Contains(command, wanted) {
-				t.Errorf("the embedding server starts as %q and lacks %q", command, wanted)
-			}
+		wanted := []string{
+			layout.BinaryPath("internkim-embedding"),
+			"-listen", "127.0.0.1:18095",
+			"-library", layout.LibraryRoot + "/litert-lm/liblitert-lm",
+			"-model", layout.LibraryRoot + "/models/embeddinggemma-2-text-270m.litertlm",
+			"-cache", layout.DownloadCachePath + "/embedding",
+		}
+		if !slices.Equal(service.Command, wanted) {
+			t.Errorf("the embedding server starts as %q, not %q", service.Command, wanted)
 		}
 		if service.Account != EmbeddingUserName {
 			t.Errorf("the embedding server runs as %q", service.Account)
@@ -47,6 +46,13 @@ func TestTheEmbeddingAccountIsDeclaredAndTheServerStartsBeforeCapabilityd(t *tes
 	}
 	if slices.Contains(capabilityd.Requires, EmbeddingServiceName+".service") {
 		t.Fatal("capabilityd serves tools that never embed, so a failed embedding server must not take it down")
+	}
+}
+
+func TestTheEmbeddingCacheIsTheEmbeddingAccounts(t *testing.T) {
+	line := "d " + LinuxCompanyHostLayout().EmbeddingCachePath() + " 0755 " + EmbeddingUserName + " " + EmbeddingUserName + " -"
+	if !strings.Contains(CompanyHostTmpfilesFile(), line+"\n") {
+		t.Fatalf("tmpfiles does not declare %q:\n%s", line, CompanyHostTmpfilesFile())
 	}
 }
 

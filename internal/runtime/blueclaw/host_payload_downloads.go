@@ -10,7 +10,7 @@ import (
 
 // The programs the company host runs that are packaged by nobody: the browsers the
 // skills drive, the S3 gateway the messenger stores attachments through, the
-// toolchains the agent and the document skills shell out to, and the llama.cpp server
+// toolchains the agent and the document skills shell out to, and the LiteRT-LM library
 // that embeds every memory and skill. They arrive as pinned downloads or are built
 // from source (HostProgramsBuiltFromSource), and this is
 // where the pins live, with the embedding model's weights beside them. Which programs
@@ -27,8 +27,7 @@ type HostPayloadDownload struct {
 	URL         string
 	SHA256      string
 	// PathInsideArchive is empty when the download is the program itself.
-	PathInsideArchive      string
-	DirectoryInsideArchive string
+	PathInsideArchive string
 }
 
 const (
@@ -36,15 +35,17 @@ const (
 	agentBrowserVersion  = "0.45.1"
 	bunVersion           = "1.4.5"
 	uvVersion            = "0.13.14"
-	llamaCppVersion      = "b11476"
+	liteRTLMVersion      = "0.21.0"
+	liteRTLMAPIVersion   = "1.2.0"
+	liteRTLMSHA256       = "798d425d570e70a2d505e64e22658cd7791cbc449259e2b40b15c0268faf03b7"
 	audioCppVersion      = "0.9.8"
 )
 
 const (
-	embeddingModelRepository = "ggml-org/embeddinggemma-2-GGUF"
-	embeddingModelRevision   = "bfcd298762cc34d0357ece5ebdd31791a3a374d8"
-	embeddingModelFileName   = "embeddinggemma-2-Q8_0.gguf"
-	embeddingModelSHA256     = "2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135"
+	embeddingModelRepository = "litert-community/embeddinggemma-2-text-270m-litert-lm"
+	embeddingModelRevision   = "9be6e8b90982095dc05c2bd162e4b954ee4dbac7"
+	embeddingModelFileName   = "embeddinggemma-2-text-270m.litertlm"
+	embeddingModelSHA256     = "2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb"
 )
 
 // The machines this release pins a binary for. A target names the operating
@@ -79,6 +80,7 @@ var hostPayloadDownloadsByTarget = map[string][]HostPayloadDownload{
 		mediaServerPayload("Linux", "arm64", "3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6"),
 		bunPayload("linux-aarch64", "18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84"),
 		packageResolverPayload("aarch64-unknown-linux-gnu", "491d65a789c851fd4c05d7bcd053086bcfd0c949f4bacf80dff267da2d2b16bc"),
+		embeddingRuntimePayload("linux_arm64/liblitert-lm.so"),
 	},
 	HostPayloadLinuxAmd64: {
 		deviceBrowserPayload("x86_64-unknown-linux-gnu", "3bdd6a56f6f2a3c26c96efc4e3abfa2603ea8b48e51f732f20cd4ae564045efa"),
@@ -86,6 +88,7 @@ var hostPayloadDownloadsByTarget = map[string][]HostPayloadDownload{
 		mediaServerPayload("Linux", "x86_64", "15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e"),
 		bunPayload("linux-x64", "94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"),
 		packageResolverPayload("x86_64-unknown-linux-gnu", "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"),
+		embeddingRuntimePayload("linux_x86_64/liblitert-lm.so"),
 	},
 	HostPayloadDarwinArm64: {
 		deviceBrowserPayload("aarch64-apple-darwin", "8343ecb09b557a61b0280a32c82bb94d11d218d2d4a7f17277a5e882ce6dc881"),
@@ -93,7 +96,7 @@ var hostPayloadDownloadsByTarget = map[string][]HostPayloadDownload{
 		mediaServerPayload("Darwin", "arm64", "82ac17ed41ab90feff4faf02c4e97ed9ef6bbfa5f20575171376deb54b40f6b3"),
 		bunPayload("darwin-aarch64", "b5d6bc2e13caf14e57c89661e89efd073ff16165b41bfe43882616410609cd10"),
 		packageResolverPayload("aarch64-apple-darwin", "698daab0890891db80485b6f400c1952b322c651f0a2a0213ce933da91e6a368"),
-		embeddingServerPayload("macos-arm64", "577634a1b8a59e8dabe02ba10de1e610be0574dfaf1cf3020e6dd42853ed877e"),
+		embeddingRuntimePayload("macos_arm64/liblitert-lm.dylib"),
 		speechServerPayload("macos-arm64-metal", "1382a6e0f0127e252b6fd2a9ceb1c7456d631b302b2c99ce7e1ef4183bb4b371"),
 	},
 }
@@ -152,13 +155,14 @@ func packageResolverPayload(targetTriple string, checksum string) HostPayloadDow
 	}
 }
 
-func embeddingServerPayload(assetTarget string, checksum string) HostPayloadDownload {
+// LiteRT-LM publishes one archive holding its library for every platform.
+func embeddingRuntimePayload(libraryPath string) HostPayloadDownload {
 	return HostPayloadDownload{
-		ProgramName:            EmbeddingServerProgramName,
-		Version:                llamaCppVersion,
-		URL:                    "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaCppVersion + "/llama-" + llamaCppVersion + "-bin-" + assetTarget + ".tar.gz",
-		SHA256:                 checksum,
-		DirectoryInsideArchive: "llama-" + llamaCppVersion,
+		ProgramName:       EmbeddingRuntimeName,
+		Version:           liteRTLMVersion,
+		URL:               "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v" + liteRTLMVersion + "/litert_lm_c_api-" + liteRTLMAPIVersion + ".zip",
+		SHA256:            liteRTLMSHA256,
+		PathInsideArchive: "lib/" + libraryPath,
 	}
 }
 
@@ -183,7 +187,6 @@ func HostEmbeddingModelDownload() HostPayloadDownload {
 
 // HostBuiltProgram is a payload program the package carries as a directory its
 // prepare script builds from source for each of Targets, instead of from a pin.
-// The upstream Linux llama-server needs a newer glibc than HostGlibcMinimum.
 type HostBuiltProgram struct {
 	ProgramName       string
 	PrepareScriptPath string
@@ -194,13 +197,6 @@ type HostBuiltProgram struct {
 
 func HostProgramsBuiltFromSource() []HostBuiltProgram {
 	return []HostBuiltProgram{
-		{
-			ProgramName:       EmbeddingServerProgramName,
-			PrepareScriptPath: "tools/prepare-llama-server",
-			ArtifactName:      "llama-server",
-			TreeName:          embeddingServerTreeName,
-			Targets:           []string{HostPayloadLinuxArm64, HostPayloadLinuxAmd64},
-		},
 		{
 			ProgramName:       SpeechServerProgramName,
 			PrepareScriptPath: "tools/prepare-audio-server",

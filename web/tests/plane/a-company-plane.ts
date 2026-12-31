@@ -18,7 +18,7 @@ import {
 	type ARecordingMessenger
 } from './a-messenger-nobody-runs';
 import { aModelNobodyPaysFor, type AModelNobodyPaysFor } from './a-model-nobody-pays-for';
-import { theArgumentsThatStart, theCommandThatStarts } from '../support/the-package-units';
+import { theArgumentsThatStart } from '../support/the-package-units';
 import { claimABoxWithItsSession } from '../support/a-claimed-box';
 import { freePort } from '../support/free-port';
 
@@ -81,6 +81,13 @@ type CapabilitydPlaneArguments = {
 	externalServerListenAddress: string;
 	speechServerURL: string;
 	hostAssetStorePath: string;
+};
+
+type EmbeddingServerPlaneArguments = {
+	listenAddress: string;
+	libraryPath: string;
+	modelPath: string;
+	cachePath: string;
 };
 
 type BlueclawPlaneArguments = {
@@ -154,17 +161,13 @@ export function capabilitydArgumentsForPlane(argumentsForPlane: CapabilitydPlane
 	);
 }
 
-export function embeddingServerCommandForPlane(
-	hostCommandPath: string,
-	serverDirectory: string,
-	modelPath: string,
-	port: number
-): string[] {
-	return theCommandThatStarts(
-		'llama-server',
-		{ internkim: hostCommandPath, 'llama-server': join(serverDirectory, 'llama-server') },
-		{ '-m': modelPath, '--port': String(port) }
-	);
+export function embeddingServerArgumentsForPlane(argumentsForPlane: EmbeddingServerPlaneArguments): string[] {
+	return theArgumentsThatStart('internkim-embedding', {
+		'-listen': argumentsForPlane.listenAddress,
+		'-library': argumentsForPlane.libraryPath,
+		'-model': argumentsForPlane.modelPath,
+		'-cache': argumentsForPlane.cachePath
+	});
 }
 
 export function blueclawArgumentsForPlane(argumentsForPlane: BlueclawPlaneArguments): string[] {
@@ -454,13 +457,18 @@ export async function aCompanyPlane(request: PlaneRequest = {}): Promise<ACompan
 		const planeDirectory = dirname(binaryDirectory);
 		const embeddingPort = freePort();
 		const embeddingServerURL = `http://127.0.0.1:${embeddingPort}`;
+		const embeddingCachePath = join(runDirectory, 'embedding-cache');
+		mkdirSync(embeddingCachePath);
 		const embeddingServer = Bun.spawn(
-			embeddingServerCommandForPlane(
-				join(binaryDirectory, 'internkim-host'),
-				join(planeDirectory, 'llama.cpp'),
-				join(planeDirectory, 'models', 'embeddinggemma-2-Q8_0.gguf'),
-				embeddingPort
-			),
+			[
+				join(binaryDirectory, 'internkim-embedding'),
+				...embeddingServerArgumentsForPlane({
+					listenAddress: `127.0.0.1:${embeddingPort}`,
+					libraryPath: join(planeDirectory, 'litert-lm', 'liblitert-lm'),
+					modelPath: join(planeDirectory, 'models', 'embeddinggemma-2-text-270m.litertlm'),
+					cachePath: embeddingCachePath
+				})
+			],
 			{ ...logsTo(join(runDirectory, 'embedding-server.log')), cwd: runDirectory, env: theBoxEnvironment() }
 		);
 		started.push(embeddingServer);

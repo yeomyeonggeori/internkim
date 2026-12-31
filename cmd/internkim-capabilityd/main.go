@@ -22,7 +22,7 @@ func main() {
 	flag.BoolVar(&configuration.ForceOpenRouterModel, "force-openrouter-model", defaultConfiguration.ForceOpenRouterModel, "force OpenRouter requests to use --openrouter-model")
 	flag.StringVar(&configuration.OpenRouterGatewaySecretPath, "openrouter-gateway-secret", defaultConfiguration.OpenRouterGatewaySecretPath, "OpenRouter gateway shared secret path")
 	flag.StringVar(&configuration.OpenRouterGatewaySecretHeader, "openrouter-gateway-secret-header", defaultConfiguration.OpenRouterGatewaySecretHeader, "OpenRouter gateway shared secret header")
-	flag.StringVar(&configuration.EmbeddingServerURL, "embedding-url", defaultConfiguration.EmbeddingServerURL, "base URL of the llama.cpp server that answers every embedding")
+	flag.StringVar(&configuration.EmbeddingServerURL, "embedding-url", defaultConfiguration.EmbeddingServerURL, "base URL of the embedding server on this host")
 	flag.StringVar(&configuration.SpeechServerURL, "speech-url", defaultConfiguration.SpeechServerURL, "base URL of the audio.cpp server that speaks text and transcribes speech")
 	flag.StringVar(&configuration.HostAssetStorePath, "host-asset-store", defaultConfiguration.HostAssetStorePath, "directory where the host keeps the large files its package does not carry, and their status")
 	flag.StringVar(&configuration.BlueclawWorkspacePath, "blueclaw-workspace", defaultConfiguration.BlueclawWorkspacePath, "Blueclaw host workspace path")

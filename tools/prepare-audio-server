@@ -13,8 +13,11 @@ build_recipe="cpu-all-variants-deployment-static-libstdcxx-gcc14-1"
 built_revision="$pinned_tag+$pinned_revision+$build_recipe"
 
 # audio.cpp publishes no Linux arm64 build, and its x64 one is built on a newer
-# Ubuntu than HostGlibcMinimum allows, so Linux builds it the way
-# tools/prepare-llama-server builds llama-server, in the same toolchain image.
+# Ubuntu than HostGlibcMinimum allows. Building on Ubuntu 22.04 keeps the glibc
+# floor, and linking libstdc++ and libgcc statically keeps the C++ runtime out of
+# what the machine must provide. GCC 11, Ubuntu 22.04's own, cannot target the
+# armv9.2 SME CPU variant, so the compiler is GCC 14, installed in toolchain_image,
+# which tools/linux-server-toolchain.Containerfile builds and this pins by digest.
 # A Mac keeps the prebuilt tarball, which tools/verify-vendored-downloads probes.
 toolchain_image="ghcr.io/yeomyeonggeori/llama-server-toolchain@sha256:129024762c2685cc7db1e6eec5f8c77f5bcf62981f1edbe35d3ff2c5501f8b71"
 target=""

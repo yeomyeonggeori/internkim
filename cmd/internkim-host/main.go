@@ -116,8 +116,6 @@ func main() {
 		stopOnFailure("The attachment store's gate stopped", runMediaGate(os.Args[2:]))
 	case "messenger":
 		stopOnFailure("The messenger did not start", runMessenger(os.Args[2:]))
-	case "embedding":
-		stopOnFailure("The embedding server did not start", runEmbedding(os.Args[2:]))
 	case "host-assets":
 		stopOnFailure("The host's large files are no longer kept", runHostAssets(os.Args[2:]))
 	case "speech":

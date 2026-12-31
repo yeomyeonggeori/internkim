@@ -2,6 +2,7 @@ package cli
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
@@ -233,6 +234,7 @@ func packagedGoPrograms() []packagedGoProgram {
 		// unmet and nothing runs.
 		{Name: blueclaw.CompanyPackageName, Package: "./cmd/internkim-host", Mode: 0o755},
 		{Name: blueclaw.CapabilitydName, Package: "./cmd/internkim-capabilityd", Mode: 0o755},
+		{Name: blueclaw.EmbeddingServerProgramName, Package: "./cmd/internkim-embedding", Mode: 0o755},
 		{Name: blueclaw.AdmindName, Package: "./cmd/internkim-admind", Mode: 0o755},
 		{Name: blueclaw.MaildName, Package: "./cmd/internkim-maild", Mode: 0o755},
 		{Name: blueclaw.BlueclawName, ModuleRoot: blueclaw.BlueclawSubmodulePath, Package: "./cmd/blueclaw", Mode: 0o755},
@@ -393,7 +395,7 @@ func vendoredPrograms(repositoryRootPath string, target packageTarget, stagingPa
 		}
 		packaged = append(packaged, packagedFile{
 			SourcePath:  programPath,
-			Destination: packageLayout.BinaryPath(download.ProgramName),
+			Destination: packageLayout.PayloadProgramPath(download.ProgramName),
 			Mode:        0o755,
 		})
 	}
@@ -462,17 +464,6 @@ func fetchVendoredProgram(repositoryRootPath string, download blueclaw.HostPaylo
 	return extractProgram(downloadedPath, download.PathInsideArchive, filepath.Join(directoryPath, download.ProgramName))
 }
 
-func fetchVendoredDirectory(repositoryRootPath string, download blueclaw.HostPayloadDownload, destinationPath string, output io.Writer) error {
-	downloadedPath, errorValue := fetchPinnedPayload(repositoryRootPath, download, output)
-	if errorValue != nil {
-		return errorValue
-	}
-	if errorValue := os.RemoveAll(destinationPath); errorValue != nil {
-		return errorValue
-	}
-	return extractDirectoryFromGzippedTar(downloadedPath, download.DirectoryInsideArchive, destinationPath)
-}
-
 func fetchPinnedPayload(repositoryRootPath string, download blueclaw.HostPayloadDownload, output io.Writer) (string, error) {
 	cachePath := filepath.Join(repositoryRootPath, payloadCacheDirectory)
 	if errorValue := os.MkdirAll(cachePath, 0o755); errorValue != nil {
@@ -533,36 +524,27 @@ func extractProgram(archivePath string, wantedPath string, outputPath string) (s
 	case strings.HasSuffix(archivePath, ".tar.gz"):
 		return extractFromGzippedTar(archivePath, wantedPath, outputPath)
 	case strings.HasSuffix(archivePath, ".zip"):
-		return extractPinnedFromZip(archivePath, wantedPath, outputPath)
+		return extractFromZip(archivePath, wantedPath, outputPath)
 	}
 	return "", fmt.Errorf("%s is an archive kind this package does not know how to open", archivePath)
 }
 
-// The zip reader this shares with binary_download.go matches on an entry's own name
-// rather than its path, which is exact here because the archive's bytes were verified
-// against the pin before this opened it.
-func extractPinnedFromZip(archivePath string, wantedPath string, outputPath string) (string, error) {
-	archive, errorValue := os.Open(archivePath)
+func extractFromZip(archivePath string, wantedPath string, outputPath string) (string, error) {
+	archive, errorValue := zip.OpenReader(archivePath)
 	if errorValue != nil {
 		return "", errorValue
 	}
 	defer archive.Close()
-	held, errorValue := archive.Stat()
+	held, errorValue := archive.Open(wantedPath)
 	if errorValue != nil {
-		return "", errorValue
+		return "", fmt.Errorf("%s holds no %s: %w", archivePath, wantedPath, errorValue)
 	}
-	if errorValue := extractFromZip(archive, held.Size(), outputPath, filepath.Base(wantedPath)); errorValue != nil {
-		return "", errorValue
-	}
-	return outputPath, nil
+	defer held.Close()
+	return copyProgram(held, outputPath)
 }
 
 func copyProgram(held io.Reader, outputPath string) (string, error) {
-	return copyProgramWithMode(held, outputPath, 0o755)
-}
-
-func copyProgramWithMode(held io.Reader, outputPath string, mode os.FileMode) (string, error) {
-	extracted, errorValue := os.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	extracted, errorValue := os.OpenFile(outputPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 	if errorValue != nil {
 		return "", errorValue
 	}
@@ -598,64 +580,6 @@ func extractFromGzippedTar(archivePath string, wantedPath string, outputPath str
 		}
 		return copyProgram(archive, outputPath)
 	}
-}
-
-func extractDirectoryFromGzippedTar(archivePath string, directoryInsideArchive string, destinationPath string) error {
-	file, errorValue := os.Open(archivePath)
-	if errorValue != nil {
-		return errorValue
-	}
-	defer file.Close()
-	decompressed, errorValue := gzip.NewReader(file)
-	if errorValue != nil {
-		return errorValue
-	}
-	defer decompressed.Close()
-	archive := tar.NewReader(decompressed)
-	extractedCount := 0
-	for {
-		header, errorValue := archive.Next()
-		if errorValue == io.EOF {
-			break
-		}
-		if errorValue != nil {
-			return errorValue
-		}
-		relativePath, isInside := strings.CutPrefix(filepath.Clean(header.Name), directoryInsideArchive+string(filepath.Separator))
-		if !isInside {
-			continue
-		}
-		if errorValue := extractArchiveEntry(archive, header, filepath.Join(destinationPath, relativePath), relativePath); errorValue != nil {
-			return errorValue
-		}
-		extractedCount++
-	}
-	if extractedCount == 0 {
-		return fmt.Errorf("%s holds no %s directory", archivePath, directoryInsideArchive)
-	}
-	return nil
-}
-
-func extractArchiveEntry(archive *tar.Reader, header *tar.Header, outputPath string, relativePath string) error {
-	if !filepath.IsLocal(relativePath) {
-		return fmt.Errorf("%s names %s, which leaves the directory it is extracted into", header.Name, relativePath)
-	}
-	if errorValue := os.MkdirAll(filepath.Dir(outputPath), 0o755); errorValue != nil {
-		return errorValue
-	}
-	switch header.Typeflag {
-	case tar.TypeDir:
-		return os.MkdirAll(outputPath, 0o755)
-	case tar.TypeSymlink:
-		if !filepath.IsLocal(header.Linkname) {
-			return fmt.Errorf("%s links to %s, which leaves the directory it is extracted into", header.Name, header.Linkname)
-		}
-		return os.Symlink(header.Linkname, outputPath)
-	case tar.TypeReg:
-		_, errorValue := copyProgramWithMode(archive, outputPath, header.FileInfo().Mode().Perm())
-		return errorValue
-	}
-	return fmt.Errorf("%s is a kind of archive entry this package does not know how to extract", header.Name)
 }
 
 func writeRenderedFiles(stagingPath string) ([]packagedFile, error) {
@@ -787,7 +711,9 @@ func shippedProgramNames(architecture string) ([]string, error) {
 		return nil, errorValue
 	}
 	for _, download := range downloads {
-		names = append(names, download.ProgramName)
+		if packageLayout.PayloadProgramPath(download.ProgramName) == packageLayout.BinaryPath(download.ProgramName) {
+			names = append(names, download.ProgramName)
+		}
 	}
 	return names, nil
 }

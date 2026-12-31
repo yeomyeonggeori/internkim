@@ -42,7 +42,7 @@ func TestEmbeddingGemmaDocumentsCarryTheirTitle(t *testing.T) {
 	}
 }
 
-func llamaCppServerAnswering(t *testing.T, received *[]map[string]any) *httptest.Server {
+func embeddingServerAnswering(t *testing.T, received *[]map[string]any) *httptest.Server {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/v1/embeddings" {
@@ -53,16 +53,16 @@ func llamaCppServerAnswering(t *testing.T, received *[]map[string]any) *httptest
 			t.Error(errorValue)
 		}
 		*received = append(*received, document)
-		io.WriteString(responseWriter, `{"model":"embeddinggemma-2-Q8_0.gguf","data":[{"embedding":[3,4,100]},{"embedding":[6,8,100]}]}`)
+		io.WriteString(responseWriter, `{"model":"google/embeddinggemma-2","data":[{"embedding":[3,4,100]},{"embedding":[6,8,100]}]}`)
 	}))
 	t.Cleanup(server.Close)
 	return server
 }
 
-func TestLlamaCppEmbeddingSendsTheQueryPromptForAQuery(t *testing.T) {
+func TestTheHostEmbeddingSendsTheQueryPromptForAQuery(t *testing.T) {
 	received := []map[string]any{}
-	server := llamaCppServerAnswering(t, &received)
-	backend := LlamaCppEmbeddingBackend{BaseURL: server.URL, ModelName: "google/embeddinggemma-2"}
+	server := embeddingServerAnswering(t, &received)
+	backend := HostEmbeddingBackend{BaseURL: server.URL, ModelName: "google/embeddinggemma-2"}
 
 	response, errorValue := backend.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "who runs payroll", Model: "google/embeddinggemma-2", InputType: "query"})
 	if errorValue != nil {
@@ -77,10 +77,10 @@ func TestLlamaCppEmbeddingSendsTheQueryPromptForAQuery(t *testing.T) {
 	}
 }
 
-func TestLlamaCppEmbeddingSendsDocumentPromptsForDocuments(t *testing.T) {
+func TestTheHostEmbeddingSendsDocumentPromptsForDocuments(t *testing.T) {
 	received := []map[string]any{}
-	server := llamaCppServerAnswering(t, &received)
-	backend := LlamaCppEmbeddingBackend{BaseURL: server.URL}
+	server := embeddingServerAnswering(t, &received)
+	backend := HostEmbeddingBackend{BaseURL: server.URL}
 
 	response, errorValue := backend.CreateEmbedding(context.Background(), EmbeddingRequest{Input: []string{"a", "b"}, Model: "default", InputType: "document"})
 	if errorValue != nil {
@@ -96,10 +96,10 @@ func TestLlamaCppEmbeddingSendsDocumentPromptsForDocuments(t *testing.T) {
 	}
 }
 
-func TestLlamaCppEmbeddingTruncatesAndNormalizesToTheRequestedDimensions(t *testing.T) {
+func TestTheHostEmbeddingTruncatesAndNormalizesToTheRequestedDimensions(t *testing.T) {
 	received := []map[string]any{}
-	server := llamaCppServerAnswering(t, &received)
-	backend := LlamaCppEmbeddingBackend{BaseURL: server.URL}
+	server := embeddingServerAnswering(t, &received)
+	backend := HostEmbeddingBackend{BaseURL: server.URL}
 
 	response, errorValue := backend.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello", OutputDimensions: 2})
 	if errorValue != nil {
@@ -109,41 +109,38 @@ func TestLlamaCppEmbeddingTruncatesAndNormalizesToTheRequestedDimensions(t *test
 	if response.Embedding[0] != 0.6 || response.Embedding[1] != 0.8 {
 		t.Fatalf("expected the normalized prefix, got %+v", response.Embedding)
 	}
-	if received[0]["dimensions"] != float64(2) {
-		t.Fatalf("expected the requested width on the wire, got %v", received[0]["dimensions"])
-	}
 }
 
-func TestLlamaCppEmbeddingRefusesAModelItDoesNotServe(t *testing.T) {
+func TestTheHostEmbeddingRefusesAModelItDoesNotServe(t *testing.T) {
 	received := []map[string]any{}
-	server := llamaCppServerAnswering(t, &received)
+	server := embeddingServerAnswering(t, &received)
 
-	_, errorValue := LlamaCppEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello", Model: "baai/bge-m3"})
+	_, errorValue := HostEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello", Model: "baai/bge-m3"})
 
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "baai/bge-m3") || len(received) != 0 {
 		t.Fatalf("expected a refusal naming the model before any request, got %v after %d requests", errorValue, len(received))
 	}
 }
 
-func TestLlamaCppEmbeddingWaitsOutAServerThatIsStillLoadingItsModel(t *testing.T) {
+func TestTheHostEmbeddingWaitsOutAServerThatIsStillLoadingItsModel(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		if calls.Add(1) == 1 {
-			http.Error(responseWriter, `{"error":{"message":"Loading model"}}`, http.StatusServiceUnavailable)
+			http.Error(responseWriter, `{"error":{"message":"the embedding model is still loading"}}`, http.StatusServiceUnavailable)
 			return
 		}
 		io.WriteString(responseWriter, `{"data":[{"embedding":[1,0]}]}`)
 	}))
 	defer server.Close()
 
-	response, errorValue := LlamaCppEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello"})
+	response, errorValue := HostEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello"})
 
 	if errorValue != nil || len(response.Embedding) != 2 || calls.Load() != 2 {
 		t.Fatalf("expected one retry then an embedding, got %+v after %d calls: %v", response, calls.Load(), errorValue)
 	}
 }
 
-func TestLlamaCppEmbeddingDoesNotRetryAClientError(t *testing.T) {
+func TestTheHostEmbeddingDoesNotRetryAClientError(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 		calls.Add(1)
@@ -151,7 +148,7 @@ func TestLlamaCppEmbeddingDoesNotRetryAClientError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, errorValue := LlamaCppEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello"})
+	_, errorValue := HostEmbeddingBackend{BaseURL: server.URL}.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "hello"})
 
 	if errorValue == nil || !strings.Contains(errorValue.Error(), "input is too large") || calls.Load() != 1 {
 		t.Fatalf("expected one call and the server's reason, got %d calls: %v", calls.Load(), errorValue)

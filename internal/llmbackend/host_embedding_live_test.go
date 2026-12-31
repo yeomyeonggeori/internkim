@@ -36,10 +36,10 @@ func cosineSimilarity(left []float64, right []float64) float64 {
 func TestLiveEmbeddingGemmaServerEmbedsWithThePromptsAndWidthTheHostExpects(t *testing.T) {
 	serverURL := testEnvValue("INTERNKIM_EMBEDDING_SERVER_URL", "")
 	if serverURL == "" {
-		t.Fatal("INTERNKIM_EMBEDDING_SERVER_URL names no running llama-server")
+		t.Fatal("INTERNKIM_EMBEDDING_SERVER_URL names no running embedding server")
 	}
 	transport := &recordingTransport{}
-	backend := LlamaCppEmbeddingBackend{BaseURL: serverURL, ModelName: DefaultEmbeddingModelName, HTTPClient: &http.Client{Transport: transport}}
+	backend := HostEmbeddingBackend{BaseURL: serverURL, ModelName: DefaultEmbeddingModelName, HTTPClient: &http.Client{Transport: transport}}
 
 	query, errorValue := backend.CreateEmbedding(context.Background(), EmbeddingRequest{Input: "who is responsible for payroll", Model: DefaultEmbeddingModelName, OutputDimensions: 768})
 	if errorValue != nil {

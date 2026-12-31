@@ -31,8 +31,8 @@ func requireKnownEmbeddingExecutionMode(executionMode string) error {
 	}
 }
 
-func (service Service) localEmbeddingBackend() llmbackend.LlamaCppEmbeddingBackend {
-	return llmbackend.LlamaCppEmbeddingBackend{
+func (service Service) localEmbeddingBackend() llmbackend.HostEmbeddingBackend {
+	return llmbackend.HostEmbeddingBackend{
 		BaseURL:    service.Configuration.WithDefaults().EmbeddingServerURL,
 		ModelName:  llmbackend.DefaultEmbeddingModelName,
 		HTTPClient: service.providerHTTPClient(),

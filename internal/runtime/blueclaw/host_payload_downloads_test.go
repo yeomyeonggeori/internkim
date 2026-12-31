@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -129,32 +130,24 @@ func machineFor(t *testing.T, debianArchitecture string) string {
 	return ""
 }
 
-func TestTheMacEmbeddingServerIsPinnedAsADirectoryAndLinuxBuildsItFromSource(t *testing.T) {
-	downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(blueclaw.HostPayloadDarwinArm64)
-	if errorValue != nil {
-		t.Fatal(errorValue)
-	}
-	found := false
-	for _, download := range downloads {
-		if download.ProgramName == blueclaw.EmbeddingServerProgramName {
-			found = true
-			if download.DirectoryInsideArchive == "" || download.PathInsideArchive != "" {
-				t.Errorf("the Mac pins %s as %+v, and it cannot run apart from its libraries", download.ProgramName, download)
-			}
-		}
-	}
-	if !found {
-		t.Error("the Mac pins no embedding server")
-	}
-	for _, architecture := range debianArchitecturesThePinsCover(t) {
-		linux, errorValue := blueclaw.HostPayloadDownloads(architecture)
+func TestEveryTargetPinsTheEmbeddingLibraryBuiltForIt(t *testing.T) {
+	for target, wantedPath := range map[string]string{
+		blueclaw.HostPayloadLinuxArm64:  "lib/linux_arm64/liblitert-lm.so",
+		blueclaw.HostPayloadLinuxAmd64:  "lib/linux_x86_64/liblitert-lm.so",
+		blueclaw.HostPayloadDarwinArm64: "lib/macos_arm64/liblitert-lm.dylib",
+	} {
+		downloads, errorValue := blueclaw.HostPayloadDownloadsForTarget(target)
 		if errorValue != nil {
 			t.Fatal(errorValue)
 		}
-		for _, download := range linux {
-			if download.ProgramName == blueclaw.EmbeddingServerProgramName {
-				t.Errorf("%s pins the upstream embedding server, whose Linux build needs a newer glibc than the package promises", architecture)
+		pinnedPaths := []string{}
+		for _, download := range downloads {
+			if download.ProgramName == blueclaw.EmbeddingRuntimeName {
+				pinnedPaths = append(pinnedPaths, download.PathInsideArchive)
 			}
+		}
+		if !slices.Equal(pinnedPaths, []string{wantedPath}) {
+			t.Errorf("%s takes its embedding library from %v, not %s", target, pinnedPaths, wantedPath)
 		}
 	}
 }

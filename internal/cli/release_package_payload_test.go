@@ -1,8 +1,9 @@
 package cli
 
 import (
-	"archive/tar"
-	"compress/gzip"
+	"archive/zip"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -45,9 +46,8 @@ func TestThePackageShipsEveryProgramItsUnitsStart(t *testing.T) {
 			t.Fatalf("%s: %v", target.Architecture, errorValue)
 		}
 		shippedPaths := map[string]bool{
-			packageLayout.PrepareScriptPath():   true,
-			packageLayout.DataServicePath():     true,
-			packageLayout.EmbeddingServerPath(): true,
+			packageLayout.PrepareScriptPath(): true,
+			packageLayout.DataServicePath():   true,
 		}
 		for _, name := range shipped {
 			shippedPaths[packageLayout.BinaryPath(name)] = true
@@ -339,74 +339,33 @@ func TestEveryHostCarriesTheAgentPictureWhereAdmindIsToldToFindIt(t *testing.T) 
 	}
 }
 
-func writeTarball(t *testing.T, entries []tar.Header, contents map[string]string) string {
-	t.Helper()
-	archivePath := filepath.Join(t.TempDir(), "payload.tar.gz")
+func TestAProgramIsTakenFromItsOwnPathInAZipThatNamesItMoreThanOnce(t *testing.T) {
+	archivePath := filepath.Join(t.TempDir(), "libraries.zip")
 	file, errorValue := os.Create(archivePath)
 	if errorValue != nil {
 		t.Fatal(errorValue)
 	}
-	defer file.Close()
-	compressed := gzip.NewWriter(file)
-	defer compressed.Close()
-	archive := tar.NewWriter(compressed)
-	defer archive.Close()
-	for _, header := range entries {
-		header.Size = int64(len(contents[header.Name]))
-		if errorValue := archive.WriteHeader(&header); errorValue != nil {
+	archive := zip.NewWriter(file)
+	for _, platform := range []string{"android_arm64", "linux_arm64"} {
+		held, errorValue := archive.Create("lib/" + platform + "/library.so")
+		if errorValue != nil {
 			t.Fatal(errorValue)
 		}
-		if _, errorValue := archive.Write([]byte(contents[header.Name])); errorValue != nil {
-			t.Fatal(errorValue)
-		}
+		io.WriteString(held, platform)
 	}
-	return archivePath
-}
-
-func TestADirectoryPayloadKeepsItsSymlinksAndModesAndLeavesOtherEntriesBehind(t *testing.T) {
-	archivePath := writeTarball(t, []tar.Header{
-		{Name: "runtime-1", Typeflag: tar.TypeDir, Mode: 0o755},
-		{Name: "runtime-1/server", Typeflag: tar.TypeReg, Mode: 0o755},
-		{Name: "runtime-1/libone.so.1", Typeflag: tar.TypeReg, Mode: 0o644},
-		{Name: "runtime-1/libone.so", Typeflag: tar.TypeSymlink, Linkname: "libone.so.1", Mode: 0o777},
-		{Name: "elsewhere/readme", Typeflag: tar.TypeReg, Mode: 0o644},
-	}, map[string]string{"runtime-1/server": "program", "runtime-1/libone.so.1": "library", "elsewhere/readme": "x"})
-	destinationPath := filepath.Join(t.TempDir(), "runtime")
-
-	if errorValue := extractDirectoryFromGzippedTar(archivePath, "runtime-1", destinationPath); errorValue != nil {
+	if errorValue := errors.Join(archive.Close(), file.Close()); errorValue != nil {
 		t.Fatal(errorValue)
 	}
 
-	linkTarget, errorValue := os.Readlink(filepath.Join(destinationPath, "libone.so"))
-	if errorValue != nil || linkTarget != "libone.so.1" {
-		t.Fatalf("the symlink was not kept: %q, %v", linkTarget, errorValue)
+	extractedPath, errorValue := extractProgram(archivePath, "lib/linux_arm64/library.so", filepath.Join(t.TempDir(), "library"))
+	if errorValue != nil {
+		t.Fatal(errorValue)
 	}
-	information, errorValue := os.Stat(filepath.Join(destinationPath, "server"))
-	if errorValue != nil || information.Mode().Perm() != 0o755 {
-		t.Fatalf("the program lost its mode: %v, %v", information, errorValue)
+	if extracted, _ := os.ReadFile(extractedPath); string(extracted) != "linux_arm64" {
+		t.Fatalf("the library for %s was taken", extracted)
 	}
-	if _, errorValue := os.Stat(filepath.Join(destinationPath, "readme")); errorValue == nil {
-		t.Fatal("an entry outside the pinned directory was extracted")
-	}
-}
-
-func TestADirectoryPayloadRefusesALinkThatLeavesTheDirectory(t *testing.T) {
-	archivePath := writeTarball(t, []tar.Header{
-		{Name: "runtime-1/escape", Typeflag: tar.TypeSymlink, Linkname: "../../etc/passwd", Mode: 0o777},
-	}, nil)
-
-	errorValue := extractDirectoryFromGzippedTar(archivePath, "runtime-1", filepath.Join(t.TempDir(), "runtime"))
-
-	if errorValue == nil || !strings.Contains(errorValue.Error(), "leaves the directory") {
-		t.Fatalf("expected a refusal, got %v", errorValue)
-	}
-}
-
-func TestADirectoryPayloadThatIsNotInTheArchiveIsAnError(t *testing.T) {
-	archivePath := writeTarball(t, []tar.Header{{Name: "other/file", Typeflag: tar.TypeReg, Mode: 0o644}}, nil)
-
-	if errorValue := extractDirectoryFromGzippedTar(archivePath, "runtime-1", filepath.Join(t.TempDir(), "runtime")); errorValue == nil {
-		t.Fatal("an archive without the pinned directory extracted nothing and reported success")
+	if _, errorValue := extractProgram(archivePath, "library.so", filepath.Join(t.TempDir(), "library")); errorValue == nil {
+		t.Fatal("a path the archive does not hold was found in it")
 	}
 }
 
@@ -436,15 +395,15 @@ func TestNoHostAssetIsCarriedByAPackage(t *testing.T) {
 	}
 }
 
-func TestTheEmbeddingServerIsNotAProgramInTheBinaryRoot(t *testing.T) {
+func TestTheEmbeddingLibraryIsNotAProgramInTheBinaryRoot(t *testing.T) {
 	for _, target := range packageTargets {
 		shipped, errorValue := shippedProgramNames(target.Architecture)
 		if errorValue != nil {
 			t.Fatal(errorValue)
 		}
-		if slices.Contains(shipped, blueclaw.EmbeddingServerProgramName) {
-			t.Fatalf("%s lists %s as a program in %s, and it is installed under %s", target.Architecture,
-				blueclaw.EmbeddingServerProgramName, packageLayout.BinaryRoot, packageLayout.EmbeddingServerDirectory())
+		if slices.Contains(shipped, blueclaw.EmbeddingRuntimeName) {
+			t.Fatalf("%s lists %s as a program in %s, and it is installed at %s", target.Architecture,
+				blueclaw.EmbeddingRuntimeName, packageLayout.BinaryRoot, packageLayout.EmbeddingRuntimePath())
 		}
 	}
 }
