@@ -3,7 +3,7 @@ import { lucideIconsPlugin } from 'fumadocs-core/source/plugins/lucide-icons';
 import { openapiPlugin } from 'fumadocs-openapi/server';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { i18n } from './i18n';
-import { docsContentRoute, docsRoute } from './shared';
+import { docsRoute } from './shared';
 
 export const docs = defineDocs({
   dir: '..',
@@ -31,15 +31,6 @@ export const source = loader({
   baseUrl: docsRoute,
   plugins: [openapiPlugin(), lucideIconsPlugin()],
 });
-
-export function getPageMarkdownUrl(page: (typeof source)['$inferPage']) {
-  const segments = [...page.slugs, 'content.md'];
-
-  return {
-    segments,
-    url: '/' + [page.locale, ...docsContentRoute.split('/'), ...segments].filter(Boolean).join('/'),
-  };
-}
 
 export async function getLLMText(page: (typeof source)['$inferPage']) {
   const processed = await page.data.getText('processed');

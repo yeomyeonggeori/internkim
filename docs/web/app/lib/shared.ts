@@ -4,6 +4,10 @@ export const docsRoute = '/';
 export const docsImageRoute = '/og/docs';
 export const docsContentRoute = '/llms.mdx/docs';
 
+export function pageTextPath(slugs: string[]): string {
+  return [docsContentRoute, ...slugs, 'content.md'].join('/');
+}
+
 export const gitConfig = {
   user: 'yeomyeonggeori',
   repo: 'internkim',
