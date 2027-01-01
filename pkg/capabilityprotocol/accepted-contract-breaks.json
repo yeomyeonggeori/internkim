@@ -1858,5 +1858,25 @@
 		"path": "person_update.input.isAdmin",
 		"reason": "An ordinary directory write raised an administrator with no question asked first, so an app that may only write could have the agent do it in an administrator's name. person_administrator_update does it now, and the requester approves that call.",
 		"release": "the web/API deploy refuses the field from every host at once, which is meant; an older host's agent changes nobody's administrator rights until its host carries person_administrator_update, and a connection that may delete calls that tool directly meanwhile"
+	},
+	{
+		"path": "message_send.input.mentionHints",
+		"reason": "A mention was written twice, as a name in the text and as a hint beside it, and the messenger draws it only where the text holds the exact name it shows. A hint that resolved while the text used a shorter name notified the person and looked untagged. The message now carries <@name> in place, and the text and the notification both come from resolving it.",
+		"release": "the field is one day old and no numbered release carries it. The host's agent reads the catalog its own build embeds, so it and its capabilityd change together; a connected app reads the new schema once the web/API deploys, and the host follows in the same rollout, because until it does a host on the older build posts <@name> as plain text"
+	},
+	{
+		"path": "message_send.input.isEveryoneMentioned",
+		"reason": "A mention was written twice, as a name in the text and as a hint beside it, and the messenger draws it only where the text holds the exact name it shows. A hint that resolved while the text used a shorter name notified the person and looked untagged. The message now carries <@name> in place, and the text and the notification both come from resolving it.",
+		"release": "the field is one day old and no numbered release carries it. The host's agent reads the catalog its own build embeds, so it and its capabilityd change together; a connected app reads the new schema once the web/API deploys, and the host follows in the same rollout, because until it does a host on the older build posts <@name> as plain text"
+	},
+	{
+		"path": "message_update.input.mentionHints",
+		"reason": "A mention was written twice, as a name in the text and as a hint beside it, and the messenger draws it only where the text holds the exact name it shows. A hint that resolved while the text used a shorter name notified the person and looked untagged. The message now carries <@name> in place, and the text and the notification both come from resolving it.",
+		"release": "the field is one day old and no numbered release carries it. The host's agent reads the catalog its own build embeds, so it and its capabilityd change together; a connected app reads the new schema once the web/API deploys, and the host follows in the same rollout, because until it does a host on the older build posts <@name> as plain text"
+	},
+	{
+		"path": "message_update.input.isEveryoneMentioned",
+		"reason": "A mention was written twice, as a name in the text and as a hint beside it, and the messenger draws it only where the text holds the exact name it shows. A hint that resolved while the text used a shorter name notified the person and looked untagged. The message now carries <@name> in place, and the text and the notification both come from resolving it.",
+		"release": "the field is one day old and no numbered release carries it. The host's agent reads the catalog its own build embeds, so it and its capabilityd change together; a connected app reads the new schema once the web/API deploys, and the host follows in the same rollout, because until it does a host on the older build posts <@name> as plain text"
 	}
 ]

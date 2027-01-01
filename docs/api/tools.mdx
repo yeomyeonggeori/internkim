@@ -312,9 +312,9 @@ was meant, and `task_not_found`, `calendar_event_not_found`,
 `person_not_found` or `task_participant_not_found` when nothing came close.
 The candidates carry the identity to name one exactly on the retry: a
 candidate's `handle` is a value the next hint accepts, where a person's
-`mention` in a tool's result is the `@name` to write into a message, so the two
-are spelled differently and are not interchangeable. At most eight candidates
-come back. Nothing in the refusal tells you what to say: the wording is the
+`mention` in a tool's result is how the messenger shows them, and writing it
+notifies nobody. To notify somebody, write `<@name>` in the message
+([message tools](/tools/catalog)). At most eight candidates come back. Nothing in the refusal tells you what to say: the wording is the
 caller's.
 
 ## End to end [#end-to-end]

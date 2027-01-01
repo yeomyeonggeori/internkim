@@ -23277,21 +23277,8 @@
             "description": "Exact channel name as the messenger shows it.",
             "type": "string"
           },
-          "isEveryoneMentioned": {
-            "description": "Notify everyone in the channel, as @everyone does.",
-            "type": "boolean"
-          },
-          "mentionHints": {
-            "description": "People in the channel to notify, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
           "message": {
-            "description": "The text of the message. May be empty only when attachments names a file.",
+            "description": "The text of the message. May be empty only when attachments names a file. To notify somebody in a channel, write <@…> where their name goes, holding their name or job title without honorific or particle, email, @handle, or the personID a tool result showed; it is posted as @ and their name. <@everyone> notifies the whole channel, and <@agent>, with sender requester, calls the assistant into it. A plain @name notifies nobody.",
             "type": "string"
           },
           "personHint": {
@@ -23366,21 +23353,8 @@
             "description": "Exact channel name as the messenger shows it.",
             "type": "string"
           },
-          "isEveryoneMentioned": {
-            "description": "Notify everyone in the channel, as @everyone does.",
-            "type": "boolean"
-          },
-          "mentionHints": {
-            "description": "People in the channel to notify, each by name or job title without honorific or particle, email, @handle, or the personID a tool result showed. Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
           "message": {
-            "description": "The text of the message. May be empty only when attachments names a file.",
+            "description": "The text of the message. May be empty only when attachments names a file. To notify somebody in a channel, write <@…> where their name goes, holding their name or job title without honorific or particle, email, @handle, or the personID a tool result showed; it is posted as @ and their name. <@everyone> notifies the whole channel, and <@agent>, with sender requester, calls the assistant into it. A plain @name notifies nobody.",
             "type": "string"
           },
           "personHint": {
@@ -23574,7 +23548,7 @@
       "sideEffect": "external_send",
       "sideEffectClass": "external_send",
       "timeoutSecond": 300,
-      "version": "4",
+      "version": "5",
       "worksOffline": false
     },
     {
@@ -23607,19 +23581,6 @@
             },
             "type": "array"
           },
-          "isEveryoneMentioned": {
-            "description": "Notify everyone in the channel.",
-            "type": "boolean"
-          },
-          "mentionHints": {
-            "description": "Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
           "messageID": {
             "description": "Exact message ID from message_search or message.send.",
             "minLength": 1,
@@ -23627,7 +23588,7 @@
             "type": "string"
           },
           "newText": {
-            "description": "Text that replaces oldText. Empty string removes the span.",
+            "description": "Text that replaces oldText. Empty string removes the span. <@name> here or in text notifies one more person, written as in message_send; whom the message already mentions stays.",
             "type": "string"
           },
           "oldText": {
@@ -23658,19 +23619,6 @@
             },
             "type": "array"
           },
-          "isEveryoneMentioned": {
-            "description": "Notify everyone in the channel.",
-            "type": "boolean"
-          },
-          "mentionHints": {
-            "description": "Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.",
-            "items": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
           "messageID": {
             "description": "Exact message ID from message_search or message.send.",
             "minLength": 1,
@@ -23678,7 +23626,7 @@
             "type": "string"
           },
           "newText": {
-            "description": "Text that replaces oldText. Empty string removes the span.",
+            "description": "Text that replaces oldText. Empty string removes the span. <@name> here or in text notifies one more person, written as in message_send; whom the message already mentions stays.",
             "type": "string"
           },
           "oldText": {
@@ -23771,7 +23719,7 @@
       "sideEffect": "external_write",
       "sideEffectClass": "external_write",
       "timeoutSecond": 300,
-      "version": "4",
+      "version": "5",
       "worksOffline": false
     },
     {

@@ -7,3 +7,5 @@ export function describePersonHint(subject: string): string {
 export function describePersonHints(subject: string): string {
   return `${subject}, each by ${personReferenceForms}.`;
 }
+
+export const writtenMentionDescription = `To notify somebody in a channel, write <@…> where their name goes, holding their ${personReferenceForms}; it is posted as @ and their name. <@everyone> notifies the whole channel, and <@agent>, with sender requester, calls the assistant into it. A plain @name notifies nobody.`;

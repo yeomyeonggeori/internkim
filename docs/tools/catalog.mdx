@@ -212,12 +212,14 @@ that would write as the requester where a question waits for them is refused
 unless the requester made it directly with a token that may run what the
 question asks about (`internal/capabilityd/message_awaited_call.go`).
 
-`mentionHints` and `isEveryoneMentioned` write the same mentions the messenger
-screen does, and only in a channel. Each hint climbs the resolver ladder, with
-`agent` standing for the company's agent, and a call naming somebody outside the
-channel sends nothing and says who. The agent cannot mention itself in the
-requester's name, which would start another run of it. An edit keeps the
-mentions of the message unless it names its own. `sendID` makes a send safe to
+`<@name>` in a message writes the same mention the messenger screen does, and
+only in a channel. What it holds climbs the resolver ladder, with `agent`
+standing for the company's agent and `everyone` for the channel, and the message
+is posted with the name the messenger shows, `@` before it. A call mentioning
+somebody outside the channel sends nothing and says who, before anyone is asked
+to approve it. The agent cannot mention itself in the requester's name, which
+would start another run of it. An edit keeps whom the message mentions and adds
+whom it writes. `sendID` makes a send safe to
 repeat: for a day, chatd answers the same person, conversation and ID with the
 message already there.
 

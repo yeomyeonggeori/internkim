@@ -65,7 +65,7 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 	if isRefused {
 		return refusal, nil
 	}
-	postRequest, refusal, isRefused = service.withPeopleMentioned(ctx, request, input, postRequest)
+	postRequest, refusal, isRefused = service.withMessageWritten(ctx, request, input, postRequest)
 	if isRefused {
 		return refusal, nil
 	}
@@ -73,7 +73,6 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	postRequest.Message = strings.TrimSpace(input.Message)
 	postRequest.SendID = input.SendID
 	postRequest.Attachments = attachments
 	var response chatdMessagePostResponse
@@ -89,8 +88,9 @@ func (service Service) postChatdMessage(ctx context.Context, request capabilitie
 	})
 }
 
-func (service Service) withPeopleMentioned(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput, postRequest chatdMessagePostRequest) (chatdMessagePostRequest, capabilities.ToolInvokeResponse, bool) {
-	if input.mentions().isEmpty() {
+func (service Service) withMessageWritten(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput, postRequest chatdMessagePostRequest) (chatdMessagePostRequest, capabilities.ToolInvokeResponse, bool) {
+	postRequest.Message = input.Message
+	if !writtenMention.MatchString(input.Message) {
 		return postRequest, capabilities.ToolInvokeResponse{}, false
 	}
 	if postRequest.ThreadID == "" && postRequest.ChannelID == "" {
@@ -100,8 +100,8 @@ func (service Service) withPeopleMentioned(ctx context.Context, request capabili
 		}
 		postRequest.ChannelID, postRequest.ChannelName = channelID, ""
 	}
-	mentions, refusal, isRefused := service.mentionsIn(ctx, request, firstNonEmpty(postRequest.ChannelID, buzzReplyTargetChannel(postRequest.ThreadID)), input.mentions())
-	postRequest.Mentions = &mentions
+	written, refusal, isRefused := service.withMentionsResolved(ctx, request, firstNonEmpty(postRequest.ChannelID, buzzReplyTargetChannel(postRequest.ThreadID)), input.draft())
+	postRequest.Message, postRequest.Mentions = written.Text, written.Mentions
 	return postRequest, refusal, isRefused
 }
 
@@ -289,7 +289,7 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	if isRefused {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	mentions, response, isRefused := service.mentionsAfterTheEdit(ctx, request, messageID, input)
+	edited, response, isRefused := service.withEditedMentions(ctx, request, messageID, editedText)
 	if isRefused {
 		return response, nil
 	}
@@ -297,9 +297,9 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	if hasFailure {
 		return platformToolErrorResponse(request.ToolName, failure), nil
 	}
-	change.Mentions = mentions
 	change.MessageID = messageID
-	change.Message = editedText
+	change.Message = edited.Text
+	change.Mentions = edited.Mentions
 	change.Attachments = attachments
 	if errorValue := service.chatdRequest(ctx, "message.edit", change, nil); errorValue != nil {
 		return platformToolErrorResponse(request.ToolName, platformToolFailureForError("message_update", "platform_unavailable", errorValue)), nil
@@ -311,19 +311,21 @@ func (service Service) invokeChatdPlatformMessageUpdate(ctx context.Context, req
 	})
 }
 
-func (service Service) mentionsAfterTheEdit(ctx context.Context, request capabilities.ToolInvokeRequest, messageID string, input platformMessageUpdateInput) (*messageMentions, capabilities.ToolInvokeResponse, bool) {
-	if !input.namesWhoIsMentioned() {
-		return nil, capabilities.ToolInvokeResponse{}, false
-	}
-	if input.mentions().isEmpty() {
-		return &messageMentions{ExternalIDs: []string{}}, capabilities.ToolInvokeResponse{}, false
+func (service Service) withEditedMentions(ctx context.Context, request capabilities.ToolInvokeRequest, messageID string, editedText string) (mentioningMessage, capabilities.ToolInvokeResponse, bool) {
+	if !writtenMention.MatchString(editedText) {
+		return mentioningMessage{Text: editedText}, capabilities.ToolInvokeResponse{}, false
 	}
 	message, failure, hasFailure := service.messageNamed(ctx, request.Context, messageID)
 	if hasFailure {
-		return nil, platformToolErrorResponse(request.ToolName, failure), true
+		return mentioningMessage{}, platformToolErrorResponse(request.ToolName, failure), true
 	}
-	mentions, response, isRefused := service.mentionsIn(ctx, request, strings.TrimSpace(message.ChannelID), input.mentions())
-	return &mentions, response, isRefused
+	edited, response, isRefused := service.withMentionsResolved(ctx, request, strings.TrimSpace(message.ChannelID), mentioningDraft{Text: editedText, IsSignedByTheAgent: message.AuthoredByAssistant})
+	if isRefused {
+		return mentioningMessage{}, response, true
+	}
+	mentions := message.Mentions.joinedBy(*edited.Mentions)
+	edited.Mentions = &mentions
+	return edited, capabilities.ToolInvokeResponse{}, false
 }
 
 func (service Service) editedMessageText(ctx context.Context, toolContext capabilities.ToolInvokeContext, messageID string, input platformMessageUpdateInput) (string, platformToolFailure, bool) {

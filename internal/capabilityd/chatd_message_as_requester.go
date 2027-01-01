@@ -42,13 +42,13 @@ func (service Service) postChatdMessageAsRequester(ctx context.Context, request 
 	if refusal, isRefused := service.refusalToAnswerForTheRequester(ctx, request, place); isRefused {
 		return refusal, nil
 	}
-	fields := map[string]any{"conversationID": channelID, "body": input.Message}
-	if !input.mentions().isEmpty() {
-		mentions, refusal, isRefused := service.mentionsIn(ctx, request, channelID, input.mentions())
-		if isRefused {
-			return refusal, nil
-		}
-		fields["mentions"] = mentions
+	written, refusal, isRefused := service.withMentionsResolved(ctx, request, channelID, input.draft())
+	if isRefused {
+		return refusal, nil
+	}
+	fields := map[string]any{"conversationID": channelID, "body": written.Text}
+	if written.Mentions != nil {
+		fields["mentions"] = written.Mentions
 	}
 	attachments, failure, hasFailure := service.resolvePlatformMessageAttachments(ctx, request, input.Attachments, keptUnderTheRequester)
 	if hasFailure {

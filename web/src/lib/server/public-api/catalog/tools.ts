@@ -13,7 +13,7 @@ import {
   CapabilitySideEffect,
   ResourceEffectIdentity,
 } from './protocol';
-import { describePersonHint, describePersonHints } from './person-hint';
+import { describePersonHint, describePersonHints, writtenMentionDescription } from './person-hint';
 
 import { browserToolDefinitions } from './browser';
 import { desktopToolDefinitions } from './desktop';
@@ -833,15 +833,13 @@ export const messageSearchInputSchema = z.strictObject({
 
 const messageSendObjectSchema = z.strictObject({
   targetType: z.enum(MessageTargetType).describe('Destination for the new message.'),
-  message: z.string().describe('The text of the message. May be empty only when attachments names a file.'),
+  message: z.string().describe(`The text of the message. May be empty only when attachments names a file. ${writtenMentionDescription}`),
   channelName: z.string().describe('Exact channel name as the messenger shows it.').optional(),
   channelID: resourceIDSchema.describe('Exact channel ID from message_context or a prior result.').optional(),
   personHint: z.string().describe(`${describePersonHint('The one direct-message recipient')} Omit for the requester's own direct conversation with the agent.`).optional(),
   personHints: z.array(z.string().min(1)).max(50).describe(describePersonHints('Direct-message recipients for one fan-out send')).optional(),
   replyToMessageID: resourceIDSchema.describe('Exact message ID from message_search, in the conversation targetType channel or directMessage names. The message joins the thread of that one instead of starting its own. A follow-up on earlier work, or the answer to a question waiting in a thread, goes this way.').optional(),
   attachments: attachmentsSchema.describe(`Files to send with the message, each named ${attachedFileNaming}. Use this to deliver an original file, such as an inbound image, to the target.`).optional(),
-  mentionHints: z.array(z.string().min(1)).max(50).describe(`${describePersonHints('People in the channel to notify')} Write @name in message too, which alone notifies nobody. agent calls the assistant into the channel, with sender requester.`).optional(),
-  isEveryoneMentioned: z.boolean().describe('Notify everyone in the channel, as @everyone does.').optional(),
   sendID: z.string().trim().min(1).max(200).describe('An ID of your own for this send. The same call repeated with it within a day answers the message already sent and sends nothing.').optional(),
   reason: z.string().describe('Reason shown to the approver.').optional(),
   sender: z.enum(MessageSender).describe("Whose name the message goes out under. Omit it for the usual: the agent's name in a channel or the current conversation, the requester's own name in a direct message to a person. requester posts to a channel (targetType channel or currentChannel) under the requester's own name. agent sends a direct message to a person under the agent's name, only when the requester says it should come from the agent; being asked to send a message is not that, so omit sender.").optional(),
@@ -855,11 +853,9 @@ export const messageSendInputIntentSchema = messageSendObjectSchema.partial();
 const messageUpdateObjectSchema = z.strictObject({
   messageID: resourceIDSchema.describe('Exact message ID from message_search or message.send.'),
   oldText: z.string().min(1).regex(/\S/, 'oldText must contain a non-whitespace character.').describe('Exact text as it currently appears in that message, copied verbatim from a message_search preview or from the message you sent. Must occur exactly once in the message. Quote only the span that changes, never the whole message.').optional(),
-  newText: z.string().describe('Text that replaces oldText. Empty string removes the span.').optional(),
+  newText: z.string().describe('Text that replaces oldText. Empty string removes the span. <@name> here or in text notifies one more person, written as in message_send; whom the message already mentions stays.').optional(),
   text: z.string().min(1).regex(/\S/, 'text must contain a non-whitespace character.').describe('The whole new text of the message, replacing everything it said. Give this instead of oldText and newText when the message is rewritten rather than corrected in one place.').optional(),
   attachments: attachmentsSchema.describe(`Files to add to the edited message, each named ${attachedFileNaming}. Use this to add an original file, such as an inbound image, to a message already sent. The message keeps its text when no oldText is given.`).optional(),
-  mentionHints: z.array(z.string().min(1)).max(50).describe('Who the message notifies from now on, named as in message_send. Omit this and isEveryoneMentioned to keep whom it mentions; either one replaces both, and an empty list mentions nobody.').optional(),
-  isEveryoneMentioned: z.boolean().describe('Notify everyone in the channel.').optional(),
 });
 
 export const messageUpdateInputSchema = messageUpdateObjectSchema
@@ -1722,7 +1718,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'platform_message',
     policyResource: 'tool:message_send',
     description: 'Send a message to a direct message, channel, or the current conversation. attachments uploads workspace files with the message. For targetType=channel, name the channel with channelName; only pass a channelID a tool result gave you. Never answer the person you are replying to with this tool — the final reply is delivered for you. To correct a sent message, use message_update.',
-    version: '4',
+    version: '5',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageSendInputSchema,
     inputIntentSchema: messageSendInputIntentSchema,
@@ -1747,7 +1743,7 @@ const messageToolDefinitions: CapabilityToolDefinition[] = [
     privacyClass: 'platform_message',
     policyResource: 'tool:message_update',
     description: 'Change a message the assistant or the requester wrote. To correct it, pass oldText, one exact span copied verbatim from a message_search preview or from the message you sent, and newText; the rest stays untouched, and oldText must appear exactly once or the call fails without changing anything and returns the message as it currently reads, so retry with a span copied from that. To rewrite it, pass text, which replaces the whole message; read it in full first with message_search messageIDs. This is the tool for every correction to something you already posted: when the user points out a mistake, fix that message instead of posting a correction as a new one. It runs immediately without asking the user to confirm. attachments uploads workspace files into the edited message; pass it alone to add a file, such as an inbound image original, without changing the text.',
-    version: '4',
+    version: '5',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: messageUpdateInputSchema,
     inputIntentSchema: messageUpdateInputIntentSchema,

@@ -3,6 +3,7 @@ package capabilityd
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -42,11 +43,16 @@ func answeringPolicyAndAwaited(awaited capabilities.AwaitedCall) *standingIn {
 func mentioningService(t *testing.T) (Service, *standingIn) {
 	t.Helper()
 	chatd := answeringPerCall(answeringChannelsWithTheirMembers)
+	return mentioningServiceOver(t, chatd), chatd
+}
+
+func mentioningServiceOver(t *testing.T, chatd *standingIn) Service {
+	t.Helper()
 	return serviceReaching(t, map[gateBackend]*standingIn{
 		chatdOverHTTP:    chatd,
 		blueclawOverHTTP: answeringPolicyAndAwaited(capabilities.AwaitedCall{}),
 		admindOverHTTP:   answeringPerCall(answeringTheDirectory),
-	}), chatd
+	})
 }
 
 func calledByAnApp(toolName string, input string, permissions ...string) capabilities.ToolInvokeRequest {
@@ -77,27 +83,48 @@ func mentionsAskedOf(t *testing.T, chatd *standingIn, capability string) *messag
 	return body.Mentions
 }
 
-func TestAMessageCallsOnThePeopleItsHintsName(t *testing.T) {
+func textAskedOf(t *testing.T, chatd *standingIn, capability string) string {
+	t.Helper()
+	asked := askedOf(chatd, capability)
+	if len(asked) != 1 {
+		t.Fatalf("expected one %s, chatd was asked %+v", capability, chatd.asked)
+	}
+	var body struct {
+		Message string `json:"message"`
+		Body    string `json:"body"`
+	}
+	if errorValue := json.Unmarshal([]byte(asked[0].Body), &body); errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	return body.Message + body.Body
+}
+
+func TestAMessageCallsOnThePeopleItWrites(t *testing.T) {
 	for name, attempt := range map[string]struct {
 		request    capabilities.ToolInvokeRequest
 		capability string
 		expected   messageMentions
+		written    string
 	}{
 		"a colleague and the agent, from the person": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"@박예시 @김인턴 확인 부탁해요","mentionHints":["박예시","agent"]}`, capabilities.PublicPermissionWrite),
-			"requester.message.send", messageMentions{ExternalIDs: []string{colleaguePubkeyHex, channelAgentPubkeyHex}},
+			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"<@박예시> <@agent> 확인 부탁해요"}`, capabilities.PublicPermissionWrite),
+			"requester.message.send", messageMentions{ExternalIDs: []string{colleaguePubkeyHex, channelAgentPubkeyHex}}, "@박예시 @김인턴 확인 부탁해요",
 		},
 		"the agent by the name it goes by": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelID":"channel-1","sender":"requester","message":"@김인턴 정리해줘","mentionHints":["김인턴"]}`, capabilities.PublicPermissionWrite),
-			"requester.message.send", messageMentions{ExternalIDs: []string{channelAgentPubkeyHex}},
+			calledByAnApp("message_send", `{"targetType":"channel","channelID":"channel-1","sender":"requester","message":"<@김인턴> 정리해줘"}`, capabilities.PublicPermissionWrite),
+			"requester.message.send", messageMentions{ExternalIDs: []string{channelAgentPubkeyHex}}, "@김인턴 정리해줘",
 		},
 		"everyone, from the agent": {
-			calledByTheAgent("message_send", `{"targetType":"channel","channelName":"전사-공지","message":"점검 안내","isEveryoneMentioned":true}`),
-			"message.post", messageMentions{ExternalIDs: []string{}, IsEveryone: true},
+			calledByTheAgent("message_send", `{"targetType":"channel","channelName":"전사-공지","message":"<@everyone> 점검 안내"}`),
+			"message.post", messageMentions{ExternalIDs: []string{}, IsEveryone: true}, "@all 점검 안내",
 		},
 		"a colleague, from the agent in the conversation it answers": {
-			calledByTheAgent("message_send", `{"targetType":"currentChannel","message":"@박예시 확인 부탁드려요","mentionHints":["colleague@example.com"]}`),
-			"message.post", messageMentions{ExternalIDs: []string{colleaguePubkeyHex}},
+			calledByTheAgent("message_send", `{"targetType":"currentChannel","message":"<@colleague@example.com> 확인 부탁드려요"}`),
+			"message.post", messageMentions{ExternalIDs: []string{colleaguePubkeyHex}}, "@박예시 확인 부탁드려요",
+		},
+		"one person twice, by two names": {
+			calledByTheAgent("message_send", `{"targetType":"currentChannel","message":"<@예시> 먼저, 그다음 <@박예시>"}`),
+			"message.post", messageMentions{ExternalIDs: []string{colleaguePubkeyHex}}, "@박예시 먼저, 그다음 @박예시",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -111,6 +138,9 @@ func TestAMessageCallsOnThePeopleItsHintsName(t *testing.T) {
 			if mentions := mentionsAskedOf(t, chatd, attempt.capability); mentions == nil || !reflect.DeepEqual(*mentions, attempt.expected) {
 				t.Fatalf("expected %+v to be called on, got %+v", attempt.expected, mentions)
 			}
+			if written := textAskedOf(t, chatd, attempt.capability); written != attempt.written {
+				t.Fatalf("the messenger draws a mention only where the shown name is written: expected %q, got %q", attempt.written, written)
+			}
 		})
 	}
 }
@@ -118,7 +148,7 @@ func TestAMessageCallsOnThePeopleItsHintsName(t *testing.T) {
 func TestAPostNamingItsChannelLandsWhereItsMentionsWereChecked(t *testing.T) {
 	service, chatd := mentioningService(t)
 
-	sentThrough(t, service, calledByTheAgent("message_send", `{"targetType":"channel","channelName":"#전사-공지","message":"안내","mentionHints":["박예시"]}`))
+	sentThrough(t, service, calledByTheAgent("message_send", `{"targetType":"channel","channelName":"#전사-공지","message":"<@박예시> 안내"}`))
 
 	posted := askedOf(chatd, "message.post")
 	if len(posted) != 1 || !strings.Contains(posted[0].Body, `"channelID":"channel-1"`) || strings.Contains(posted[0].Body, "channelName") {
@@ -133,19 +163,19 @@ func TestAMentionThatWouldReachNobodySendsNothing(t *testing.T) {
 		errorCode string
 	}{
 		"someone who is not in the channel": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelName":"외부-행사","sender":"requester","message":"@박예시","mentionHints":["박예시"]}`, write), "mentioned_not_in_channel"},
+			calledByAnApp("message_send", `{"targetType":"channel","channelName":"외부-행사","sender":"requester","message":"<@박예시>"}`, write), "mentioned_not_in_channel"},
 		"a name nobody has": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"@최견본","mentionHints":["최견본"]}`, write), "recipient_not_found"},
+			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"<@최견본>"}`, write), "recipient_not_found"},
 		"a name one letter off": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"@박예지","mentionHints":["박예지"]}`, write), "interaction_required"},
+			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","sender":"requester","message":"<@박예지>"}`, write), "interaction_required"},
 		"a direct message": {
-			calledByAnApp("message_send", `{"targetType":"directMessage","personHint":"박예시","message":"@박예시","mentionHints":["박예시"]}`, write), "invalid_input"},
+			calledByAnApp("message_send", `{"targetType":"directMessage","personHint":"박예시","message":"<@박예시>"}`, write), "invalid_input"},
 		"the agent from the agent's own post": {
-			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","message":"@김인턴","mentionHints":["agent"]}`, write), "agent_calls_itself"},
+			calledByAnApp("message_send", `{"targetType":"channel","channelName":"전사-공지","message":"<@agent>"}`, write), "agent_calls_itself"},
 		"the agent by the agent in the requester's name": {
-			calledByTheAgent("message_send", `{"targetType":"currentChannel","sender":"requester","message":"@김인턴 계속해","mentionHints":["agent"]}`), "agent_calls_itself"},
+			calledByTheAgent("message_send", `{"targetType":"currentChannel","sender":"requester","message":"<@agent> 계속해"}`), "agent_calls_itself"},
 		"the agent by its name, by the agent": {
-			calledByTheAgent("message_send", `{"targetType":"currentChannel","sender":"requester","message":"@김인턴 계속해","mentionHints":["김인턴"]}`), "agent_calls_itself"},
+			calledByTheAgent("message_send", `{"targetType":"currentChannel","sender":"requester","message":"<@김인턴> 계속해"}`), "agent_calls_itself"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			service, chatd := mentioningService(t)
@@ -162,23 +192,75 @@ func TestAMentionThatWouldReachNobodySendsNothing(t *testing.T) {
 	}
 }
 
-func TestAnEditKeepsWhomTheMessageCallsOnUnlessItNamesThem(t *testing.T) {
-	for input, expected := range map[string]*messageMentions{
-		`{"messageID":"post-1","text":"9월 2일로 옮깁니다"}`:                             nil,
-		`{"messageID":"post-1","text":"@박예시 9월 2일로 옮깁니다","mentionHints":["박예시"]}`: {ExternalIDs: []string{colleaguePubkeyHex}},
-		`{"messageID":"post-1","isEveryoneMentioned":true}`:                       {ExternalIDs: []string{}, IsEveryone: true},
-		`{"messageID":"post-1","text":"9월 2일로 옮깁니다","mentionHints":[]}`:           {ExternalIDs: []string{}},
+func TestAnEditKeepsWhomTheMessageCallsOnAndAddsWhomItWrites(t *testing.T) {
+	alreadyCalled := strings.Repeat("d", 64)
+	for input, expected := range map[string]struct {
+		mentions *messageMentions
+		written  string
+	}{
+		`{"messageID":"post-1","text":"9월 2일로 옮깁니다"}`: {nil, "9월 2일로 옮깁니다"},
+		`{"messageID":"post-1","text":"<@예시> 9월 2일로 옮깁니다"}`: {
+			&messageMentions{ExternalIDs: []string{alreadyCalled, colleaguePubkeyHex}}, "@박예시 9월 2일로 옮깁니다"},
+		`{"messageID":"post-1","oldText":"9월 1일로","newText":"<@everyone> 9월 2일로"}`: {
+			&messageMentions{ExternalIDs: []string{alreadyCalled}, IsEveryone: true}, "@all 9월 2일로 옮깁니다"},
 	} {
-		service, chatd := mentioningService(t)
+		chatd := answeringPerCall(func(request *http.Request) (int, string) {
+			if strings.HasSuffix(request.URL.Path, "/message.search") {
+				return http.StatusOK, `{"channelID":"channel-1","candidates":[{"messageID":"post-1","channelID":"channel-1","text":"9월 1일로 옮깁니다","editable":true,"mentions":{"externalIDs":["` + alreadyCalled + `"],"isEveryone":false}}]}`
+			}
+			return answeringChannelsWithTheirMembers(request)
+		})
+		service := mentioningServiceOver(t, chatd)
 
 		response := sentThrough(t, service, calledByAnApp("message_update", input, capabilities.PublicPermissionWrite))
 
 		if response.Status != "updated" {
 			t.Fatalf("%s answered %+v", input, response)
 		}
-		if mentions := mentionsAskedOf(t, chatd, "message.edit"); !reflect.DeepEqual(mentions, expected) {
-			t.Fatalf("%s asked chatd to mention %+v, expected %+v", input, mentions, expected)
+		if mentions := mentionsAskedOf(t, chatd, "message.edit"); !reflect.DeepEqual(mentions, expected.mentions) {
+			t.Fatalf("%s asked chatd to mention %+v, expected %+v", input, mentions, expected.mentions)
 		}
+		if written := textAskedOf(t, chatd, "message.edit"); written != expected.written {
+			t.Fatalf("%s wrote %q, expected %q", input, written, expected.written)
+		}
+	}
+}
+
+func TestAnApprovalReadsTheMessageWithItsMentionsResolved(t *testing.T) {
+	service, _ := mentioningService(t)
+
+	target := decodeResolvedApprovalTarget(t, resolveApprovalTargetThroughRoute(t, service, "message_send",
+		json.RawMessage(`{"targetType":"channel","channelName":"전사-공지","message":"<@예시> 님, 공유드립니다"}`)))
+
+	if target.ID != "channel-1" || target.Title != "#전사-공지, mentioning @박예시" || target.Preview != "@박예시 님, 공유드립니다" {
+		t.Fatalf("the approver reads whom the message calls on and the text as it will be posted, got %+v", target)
+	}
+}
+
+func TestAMentionThatWouldReachNobodyIsRefusedBeforeAnybodyIsAskedToApproveIt(t *testing.T) {
+	for input, errorCode := range map[string]string{
+		`{"targetType":"channel","channelName":"외부-행사","message":"<@박예시>"}`:    "mentioned_not_in_channel",
+		`{"targetType":"channel","channelName":"전사-공지","message":"<@최견본>"}`:    "recipient_not_found",
+		`{"targetType":"channel","channelName":"전사-공지","message":"<@박예지>"}`:    "interaction_required",
+		`{"targetType":"directMessage","personHint":"박예시","message":"<@박예시>"}`: "invalid_input",
+	} {
+		service, _ := mentioningService(t)
+
+		response := resolveApprovalTargetThroughRoute(t, service, "message_send", json.RawMessage(input))
+
+		if response.ErrorCode != errorCode {
+			t.Fatalf("%s: expected %s before the approval, got %+v", input, errorCode, response)
+		}
+	}
+}
+
+func TestEveryoneIsWrittenTheWayTheMessengerScreenDrawsIt(t *testing.T) {
+	screen, errorValue := os.ReadFile("../../web/src/lib/messenger/mention-candidates.ts")
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	if !strings.Contains(string(screen), "export const everyoneLabel = '"+everyoneMentionName+"';") {
+		t.Fatalf("the screen no longer draws everyone as @%s", everyoneMentionName)
 	}
 }
 
