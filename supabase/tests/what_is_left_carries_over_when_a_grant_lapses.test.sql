@@ -25,22 +25,28 @@ insert into public.member (id, company_id, email, user_id, status, is_admin, joi
   ('ca000000-0000-0000-0000-0000000000a1', 'ca000000-0000-0000-0000-0000000000a0',
    'carry-member@example.test', null, 'active', false, '2024-06-15 00:00+09');
 
+create function pg_temp.day_in_leave_year(years_ago integer, month integer, day integer) returns date
+language sql as $$
+  select make_date(internal.member_leave_year('ca000000-0000-0000-0000-0000000000a1') - years_ago, month, day)
+$$;
+
 -- Joining granted the running year. Replace it with last year's grant, lapsed
 -- yesterday, so the run has something to carry.
 delete from public.leave where days >= 0;
 insert into public.leave (id, member_id, kind, is_paid, is_deducted, days, status, granted_on, expires_on, origin) values
   ('ca000000-0000-0000-0000-00000000e001', 'ca000000-0000-0000-0000-0000000000a1', 'annual', true, false, 15, 'approved',
-   date '2025-01-01', date '2025-12-31', 'accrual');
+   pg_temp.day_in_leave_year(1, 1, 1), pg_temp.day_in_leave_year(1, 12, 31), 'accrual');
 insert into public.leave (member_id, kind, is_paid, is_deducted, days, status, starts_at, ends_at) values
   ('ca000000-0000-0000-0000-0000000000a1', 'annual', true, true, -12, 'approved',
-   '2025-07-01 00:00+09', '2025-07-13 00:00+09');
+   pg_temp.day_in_leave_year(1, 7, 1)::timestamp at time zone 'Asia/Seoul',
+   pg_temp.day_in_leave_year(1, 7, 13)::timestamp at time zone 'Asia/Seoul');
 
-select internal.leave_accrue_member('ca000000-0000-0000-0000-0000000000a1', date '2026-09-09');
+select internal.leave_accrue_member('ca000000-0000-0000-0000-0000000000a1', internal.member_today('ca000000-0000-0000-0000-0000000000a1'));
 
 select results_eq(
   $$select days::numeric, granted_on, expires_on, carried_from_id from public.leave
     where member_id = 'ca000000-0000-0000-0000-0000000000a1' and origin = 'carryover'$$,
-  $$values (3::numeric, date '2026-01-01', date '2026-12-31', 'ca000000-0000-0000-0000-00000000e001'::uuid)$$,
+  $$values (3::numeric, pg_temp.day_in_leave_year(0, 1, 1), pg_temp.day_in_leave_year(0, 12, 31), 'ca000000-0000-0000-0000-00000000e001'::uuid)$$,
   '15 granted and 12 taken carry 3 into the year that opens the day after, lapsing when that year does, naming the grant they came from'
 );
 
@@ -56,7 +62,7 @@ select is(
   'the grant that lapsed is left as it was'
 );
 
-select internal.leave_accrue_member('ca000000-0000-0000-0000-0000000000a1', date '2026-09-09');
+select internal.leave_accrue_member('ca000000-0000-0000-0000-0000000000a1', internal.member_today('ca000000-0000-0000-0000-0000000000a1'));
 select is(
   (select count(*)::integer from public.leave
    where member_id = 'ca000000-0000-0000-0000-0000000000a1' and origin = 'carryover'),
