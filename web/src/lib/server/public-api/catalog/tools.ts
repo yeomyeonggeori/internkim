@@ -356,7 +356,7 @@ const scheduleToolDefinitions: CapabilityToolDefinition[] = [
     answeredBy: CapabilityAnsweredBy.Company,
     privacyClass: 'workspace_schedule',
     policyResource: 'tool:schedule_create',
-    description: 'Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, or in the direct conversation with the agent when it was asked in none. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. Use schedule_update to change one that already exists.',
+    description: 'Schedule a reminder or a recurring alert: work the agent does later, once at a time you name or on a repeat. It arrives in the conversation it was asked in, or in the direct conversation with the agent when it was asked in none. The requester approves it once when it is created, and its runs then do what the instruction says without asking again, so the instruction names everything they will do. A run goes ahead without the requester there and never reaches their own computer: everything it needs has to be in the company record, on the web or in an installed plugin. When something is not, say which instead of scheduling it. Use schedule_update to change one that already exists.',
     version: '1',
     estimatedLatency: CapabilityEstimatedLatency.Medium,
     inputSchema: scheduleCreateInputSchema,
