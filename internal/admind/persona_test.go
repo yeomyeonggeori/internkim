@@ -248,6 +248,22 @@ func TestPersonaAPILetsAMemberChangeTheirOwnDocument(t *testing.T) {
 	}
 }
 
+func TestAUserDocumentStoresNothingForAFieldSentEmpty(t *testing.T) {
+	user, errorValue := parseUserDocument([]byte(`{"schemaVersion":1,"callMe":"","about":"","preferences":[],"tone":{"register":"formal","traits":[]}}`))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	stored, errorValue := json.Marshal(user)
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+	for _, emptied := range []string{"callMe", "about", "preferences", "traits"} {
+		if strings.Contains(string(stored), emptied) {
+			t.Errorf("%s was sent empty and is still written: %s", emptied, stored)
+		}
+	}
+}
+
 func TestPersonaAPIHasNoSoulRoute(t *testing.T) {
 	service := personaTestService(t)
 	stubPersonaActor(t, personaActor{email: "admin@example.com", personID: "person-admin", isAdmin: true}, true)

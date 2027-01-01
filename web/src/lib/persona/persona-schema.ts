@@ -35,23 +35,16 @@ function clearFieldOf(clearableFields: string[]): SchemaDocument {
 	};
 }
 
-function changeableFieldsOf(document: SchemaDocument): SchemaDocument {
+function changeSchemaOf(document: SchemaDocument, extraFields: SchemaDocument = {}): z.ZodType {
 	const { properties } = withoutDefaults(document);
 	if (!isSchemaDocument(properties)) throw new Error('a persona schema has no properties');
 	const { schemaVersion: _schemaVersion, ...fields } = properties;
-	return fields;
-}
-
-function clearableFieldsOf(document: SchemaDocument): string[] {
 	const required = requiredFieldsOf(document);
-	return Object.keys(changeableFieldsOf(document)).filter((name) => !required.includes(name));
-}
-
-function changeSchemaOf(document: SchemaDocument, extraFields: SchemaDocument = {}): z.ZodType {
+	const clearableFields = Object.keys(fields).filter((name) => !required.includes(name));
 	const changeDocument: SchemaDocument = {
 		type: 'object',
 		additionalProperties: false,
-		properties: { ...changeableFieldsOf(document), ...extraFields, clear: clearFieldOf(clearableFieldsOf(document)) }
+		properties: { ...fields, ...extraFields, clear: clearFieldOf(clearableFields) }
 	};
 	return z.fromJSONSchema(changeDocument);
 }
@@ -60,7 +53,6 @@ export const personaIdentitySchema = documentSchemaOf(identitySchemaDocument);
 export const personaIdentityChangeSchema = changeSchemaOf(identitySchemaDocument);
 export const personaProfileSchema = documentSchemaOf(userSchemaDocument);
 export const personaProfileChangeSchema = changeSchemaOf(userSchemaDocument);
-export const clearableProfileFields = clearableFieldsOf(userSchemaDocument);
 
 const soulChangeReason = { type: 'string', maxLength: 200, description: 'Why the principles change, in one sentence. It is kept with the revision in the history.' };
 

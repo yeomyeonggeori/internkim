@@ -9,9 +9,9 @@ export type UserDraft = {
 	register: string;
 	traits: string[];
 	languageDefault: string;
-	morningBriefing?: AgentUser['morningBriefing'];
-	weeklyReport?: AgentUser['weeklyReport'];
 };
+
+export type ProfileChange = Omit<AgentUser, 'schemaVersion'>;
 
 export const toneTraits = ['calm', 'warm', 'clear', 'concise', 'direct', 'playful', 'meticulous', 'energetic'];
 
@@ -46,29 +46,17 @@ export function userToDraft(user: AgentUser): UserDraft {
 		preferencesText: linesOf(user.preferences),
 		register: user.tone?.register ?? defaultSpeechRegister,
 		traits: traitTokensOf(user.tone?.traits),
-		languageDefault: user.language?.default ?? '',
-		morningBriefing: user.morningBriefing,
-		weeklyReport: user.weeklyReport
+		languageDefault: user.language?.default ?? ''
 	};
 }
 
-export function draftToUser(draft: UserDraft): AgentUser {
-	const user: AgentUser = { schemaVersion: 1 };
-	const callMe = draft.callMe.trim();
-	const about = draft.about.trim();
-	const preferences = listFrom(draft.preferencesText);
-	if (callMe) user.callMe = callMe;
-	if (about) user.about = about;
-	if (preferences.length) user.preferences = preferences;
-	user.tone = toneFrom(draft.register, draft.traits);
+export function profileChangeOf(draft: UserDraft): ProfileChange {
 	const languageDefault = draft.languageDefault.trim();
-	if (languageDefault) user.language = { default: languageDefault };
-	if (draft.morningBriefing) user.morningBriefing = draft.morningBriefing;
-	if (draft.weeklyReport) user.weeklyReport = draft.weeklyReport;
-	return user;
-}
-
-function toneFrom(register: string, traits: string[]): AgentUser['tone'] {
-	const selectedTraits = traits.slice(0, toneTraitLimit);
-	return { register, ...(selectedTraits.length ? { traits: selectedTraits } : {}) };
+	return {
+		callMe: draft.callMe.trim(),
+		about: draft.about.trim(),
+		preferences: listFrom(draft.preferencesText),
+		tone: { register: draft.register, traits: draft.traits.slice(0, toneTraitLimit) },
+		...(languageDefault ? { language: { default: languageDefault } } : {})
+	};
 }

@@ -1,7 +1,7 @@
 import { adminApiFetch } from '$lib/admin-api';
 import { isSupabaseConfigured } from '$lib/supabase';
 import { invokeTool } from '$lib/public-api-call';
-import { clearableProfileFields } from '$lib/persona/persona-schema';
+import type { ProfileChange } from '$lib/persona/user-draft';
 import type { AgentUser } from '../admin/admin-types';
 
 export type AgentIdentity = {
@@ -38,14 +38,6 @@ export function identityChangeOf({ schemaVersion: _schemaVersion, ...change }: A
 	return change;
 }
 
-export type ProfileChange = Omit<AgentUser, 'schemaVersion'> & { clear?: string[] };
-
-export function profileChangeOf({ schemaVersion: _schemaVersion, ...given }: AgentUser): ProfileChange {
-	const present = new Set(Object.entries(given).filter(([, value]) => value !== undefined).map(([name]) => name));
-	const cleared = clearableProfileFields.filter((field) => !present.has(field));
-	return cleared.length > 0 ? { ...given, clear: cleared } : given;
-}
-
 export async function fetchMyAgentDocument(): Promise<AgentUser> {
 	if (isSupabaseConfigured()) return invokeTool<AgentUser>('persona_profile_get', {});
 	const response = await fetch('/persona/api/user', { credentials: 'include' });
@@ -53,13 +45,13 @@ export async function fetchMyAgentDocument(): Promise<AgentUser> {
 	return (await response.json()) as AgentUser;
 }
 
-export async function updateMyAgentDocument(user: AgentUser): Promise<AgentUser> {
-	if (isSupabaseConfigured()) return invokeTool<AgentUser>('persona_profile_update', profileChangeOf(user));
+export async function changeMyAgentDocument(stored: AgentUser, change: ProfileChange): Promise<AgentUser> {
+	if (isSupabaseConfigured()) return invokeTool<AgentUser>('persona_profile_update', change);
 	const response = await fetch('/persona/api/user', {
 		method: 'POST',
 		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(user)
+		body: JSON.stringify({ ...stored, ...change })
 	});
 	if (!response.ok) throw new Error((await response.text()).trim() || `persona user save returned ${response.status}`);
 	return (await response.json()) as AgentUser;
