@@ -235,7 +235,7 @@
 	let pressedChoices = $state<ReadonlyMap<string, PressedChoice>>(new Map());
 	let liveWork = $state<LiveWork[]>([]);
 	let agent = $state<ChannelParticipant | undefined>();
-	const nameByExternalID = $derived(new Map(participants.map((person) => [person.externalID, person.name])));
+	const participantByExternalID = $derived(new Map(participants.map((person) => [person.externalID, person])));
 	const typing = createChannelTyping(
 		() => channelId,
 		() => messages.map((message) => ({ senderExternalID: message.sender.externalID, sentAt: message.sentAt }))
@@ -1285,7 +1285,7 @@
 				<ChannelTextBubble
 					{mine}
 					source={applyCustomEmoji(shownText, message.customEmoji, customEmoji.nameToURL)}
-					mentionLabels={mentionLabelsOf(message.mentions, (externalID) => nameByExternalID.get(externalID))}
+					mentionLabels={mentionLabelsOf(message.mentions, (externalID) => participantByExternalID.get(externalID))}
 					{footer}
 					{presentation}
 				>

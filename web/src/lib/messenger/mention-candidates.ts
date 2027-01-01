@@ -2,6 +2,7 @@ export type MentionPerson = {
 	externalID: string;
 	memberID?: string;
 	name: string;
+	writtenNames?: string[];
 	isAgent?: boolean;
 };
 
@@ -47,10 +48,15 @@ function rankOf(label: string, wanted: string): number {
 }
 
 export function mentionPeopleOf(
-	channel: { kind: 'dm' | 'group'; members?: { externalID?: string; name: string; isAgent?: boolean }[] } | undefined
+	channel: { kind: 'dm' | 'group'; members?: (Omit<MentionPerson, 'externalID'> & { externalID?: string })[] } | undefined
 ): MentionPerson[] {
 	if (!channel || channel.kind !== 'group') return [];
 	return (channel.members ?? [])
 		.filter((member) => member.externalID !== undefined && member.externalID !== '')
-		.map((member) => ({ externalID: member.externalID as string, name: member.name, isAgent: member.isAgent }));
+		.map((member) => ({
+			externalID: member.externalID as string,
+			name: member.name,
+			writtenNames: member.writtenNames,
+			isAgent: member.isAgent
+		}));
 }

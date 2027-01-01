@@ -2,6 +2,7 @@ export const mentionLabelsContext = Symbol('mention-labels');
 
 export type MentionLabel = {
 	label: string;
+	shownAs?: string;
 	externalID?: string;
 };
 
@@ -29,7 +30,7 @@ export function mentionPieces(text: string, mentions: MentionLabel[]): MentionPi
 		if (plain !== '') pieces.push({ text: plain, isMention: false });
 		plain = '';
 		pieces.push({
-			text: `@${mention.label}`,
+			text: `@${mention.shownAs ?? mention.label}`,
 			isMention: true,
 			...(mention.externalID ? { externalID: mention.externalID } : {})
 		});

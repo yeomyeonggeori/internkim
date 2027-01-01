@@ -77,6 +77,7 @@ mock.module('$lib/messenger/messenger-people', () => ({
 	}),
 	agentName: () => '김인턴',
 	isTheAgent: () => false,
+	messengerPersonNames: () => [],
 	messengerPersonLabel: (person: { externalID?: string }, people: { nameOfMember: Map<string, string>; memberOfExternal: Map<string, string> }) =>
 		people.nameOfMember.get(people.memberOfExternal.get(person.externalID ?? '') ?? '') ?? ''
 }));

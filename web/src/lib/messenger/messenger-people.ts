@@ -1,6 +1,6 @@
 import { channelText } from '$lib/i18n/channel-text';
 import { currentLocale } from '$lib/i18n/locale.svelte';
-import type { Locale } from '$lib/i18n/locale';
+import { locales, type Locale } from '$lib/i18n/locale';
 import { currentPersonNameLocale } from '$lib/person-name.svelte';
 import { fetchMessengerAccounts } from './messenger-accounts';
 import type { MessengerPeopleList, MessengerPerson } from './messenger-api';
@@ -27,6 +27,12 @@ export function agentName(locale: Locale = currentLocale.value): string {
 
 export function isTheAgent(person: MessengerPerson, accounts: MessengerPeopleList): boolean {
 	return accounts.agentExternalID !== '' && person.externalID === accounts.agentExternalID;
+}
+
+export function messengerPersonNames(person: MessengerPerson, people: MessengerPeople): string[] {
+	const isAgent = isTheAgent(person, people.accounts);
+	const names = locales.map((locale) => personLabel(person, people, locale) || (isAgent ? agentName(locale) : ''));
+	return [...new Set([messengerPersonLabel(person, people), ...names])].filter((name) => name !== '');
 }
 
 export function messengerPersonLabel(person: MessengerPerson, people: MessengerPeople): string {
