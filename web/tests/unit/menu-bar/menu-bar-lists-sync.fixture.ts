@@ -50,6 +50,7 @@ const appHandlers = new Map<string, (payload: unknown) => void>();
 const sentSections: MenuBarSections[] = [];
 
 mock.module('$app/environment', () => ({ browser: true, building: false, dev: false, version: '' }));
+mock.module('$app/state', () => ({ page: { url: new URL('http://localhost/example-co') } }));
 mock.module('$app/navigation', () => ({
 	goto: async (path: string) => {
 		openedPaths.push(path);

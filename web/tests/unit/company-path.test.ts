@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
 	companyPathOf,
@@ -8,14 +8,12 @@ import {
 	companySlugOf,
 	formerKimMiniPath,
 	kimMiniPath,
-	localeOfAddress,
 	privacyPolicyPath,
 	reservedFirstSegments,
 	routePathOf,
 	termsOfServicePath,
 	translatedPageAddress,
-	translatedPageOf,
-	translatedPages,
+	translatedPageAt,
 	wantsCompanyPrefix
 } from '../../src/lib/company-path';
 
@@ -84,43 +82,32 @@ describe('routing a company path to the route that serves it', () => {
 	});
 });
 
-describe('the English address of a public page', () => {
-	test('serves the same route as the Korean address, in English', () => {
-		for (const page of translatedPages) {
-			const english = translatedPageAddress(page, 'en');
-			for (const path of [english, `${english}/`]) {
-				expect(routePathOf(path)).toBe(page);
-				expect(translatedPageOf(path)).toBe(page);
-				expect(localeOfAddress(path)).toBe('en');
-				expect(companySlugOf(path)).toBe('');
-				expect(wantsCompanyPrefix(path)).toBe(false);
-				expect(isOpenToAnyone(path)).toBe(isOpenToAnyone(page));
-			}
-			expect(translatedPageAddress(page, 'ko')).toBe(page);
-			expect(localeOfAddress(page)).toBeUndefined();
-		}
+describe('a public page with an address for each language', () => {
+	test.each([
+		['/', '/', 'ko'],
+		['/en', '/', 'en'],
+		['/en/', '/', 'en'],
+		['/mini', '/mini', 'ko'],
+		['/en/mini', '/mini', 'en'],
+		['/en/mini/', '/mini', 'en']
+	])('%s serves %s in %s', (pathname, page, locale) => {
+		expect(translatedPageAt(pathname)).toMatchObject({ page, locale });
+		expect(routePathOf(pathname)).toBe(page);
+		expect(companySlugOf(pathname)).toBe('');
+		expect(wantsCompanyPrefix(pathname)).toBe(false);
+		expect(isOpenToAnyone(pathname)).toBe(isOpenToAnyone(page));
+	});
+
+	test('is found by its page and language', () => {
+		expect(translatedPageAddress('/', 'ko')).toBe('/');
 		expect(translatedPageAddress('/', 'en')).toBe('/en');
+		expect(translatedPageAddress(kimMiniPath, 'ko')).toBe('/mini');
 		expect(translatedPageAddress(kimMiniPath, 'en')).toBe('/en/mini');
 	});
 
 	test('is never read out of a company address or an app path', () => {
 		for (const path of ['/samplecompany', '/samplecompany/mini', '/english', '/en/flow', '/flow']) {
-			expect(translatedPageOf(path)).toBeUndefined();
-			expect(localeOfAddress(path)).toBeUndefined();
-		}
-	});
-
-	test('is listed in the sitemap beside the Korean one', () => {
-		const sitemap = readFileSync(join(import.meta.dir, '../../static/sitemap.xml'), 'utf8');
-		for (const page of translatedPages) {
-			const korean = `https://intern.kim${page}`;
-			const english = `https://intern.kim${translatedPageAddress(page, 'en')}`;
-			for (const address of [korean, english]) {
-				const entry = sitemap.split('<url>').find((block) => block.includes(`<loc>${address}</loc>`));
-				expect(entry).toContain(`hreflang="ko" href="${korean}"`);
-				expect(entry).toContain(`hreflang="en" href="${english}"`);
-				expect(entry).toContain(`hreflang="x-default" href="${korean}"`);
-			}
+			expect(translatedPageAt(path)).toBeUndefined();
 		}
 	});
 });

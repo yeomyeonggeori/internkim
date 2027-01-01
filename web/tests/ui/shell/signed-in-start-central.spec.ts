@@ -23,3 +23,13 @@ test('a signed-in member who opens the zone root reaches Intern Kim on the docum
 	expect(documents).toEqual(['/']);
 });
 
+test('a signed-in member who reads English reaches Intern Kim by way of the English address', async ({ page, context }) => {
+	await signInToTheCentralPlane(page, `/${exampleCompanySlug}/task`);
+	await expect(page.locator('[data-task-ready="true"]')).toBeVisible();
+	await context.addCookies([{ name: 'internkim.locale', value: 'en', url: new URL(page.url()).origin }]);
+
+	const documents = documentsLoadedBy(page);
+	await page.goto('/');
+	await expect(page).toHaveURL(new RegExp(`/${exampleCompanySlug}/assistant/?$`));
+	expect(documents).toEqual(['/', '/en']);
+});

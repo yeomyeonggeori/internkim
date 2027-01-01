@@ -1,24 +1,21 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { localeOfAddress, translatedPageAddress, translatedPageOf } from '$lib/company-path';
+	import { translatedPageAddress, translatedPageAt } from '$lib/company-path';
 	import type { Locale } from '$lib/i18n/locale';
-	import { siteOrigin } from './links';
 
-	const translatedPage = $derived(translatedPageOf(page.url.pathname));
+	const shown = $derived(translatedPageAt(page.url.pathname));
 
-	function urlIn(translated: string, locale: Locale) {
-		return siteOrigin + translatedPageAddress(translated, locale);
+	function urlOf(translatedPage: string, locale: Locale) {
+		return new URL(translatedPageAddress(translatedPage, locale), page.url.origin).href;
 	}
 </script>
 
-<!-- Any company address shows this page to a signed-out visitor, taken or not,
-     so those copies stay out of search without saying which are taken. -->
 <svelte:head>
-	{#if translatedPage}
-		<link rel="canonical" href={urlIn(translatedPage, localeOfAddress(page.url.pathname) ?? 'ko')} />
-		<link rel="alternate" hreflang="ko" href={urlIn(translatedPage, 'ko')} />
-		<link rel="alternate" hreflang="en" href={urlIn(translatedPage, 'en')} />
-		<link rel="alternate" hreflang="x-default" href={urlIn(translatedPage, 'ko')} />
+	{#if shown}
+		<link rel="canonical" href={urlOf(shown.page, shown.locale)} />
+		<link rel="alternate" hreflang="ko" href={urlOf(shown.page, 'ko')} />
+		<link rel="alternate" hreflang="en" href={urlOf(shown.page, 'en')} />
+		<link rel="alternate" hreflang="x-default" href={urlOf(shown.page, 'ko')} />
 	{:else}
 		<meta name="robots" content="noindex" />
 	{/if}

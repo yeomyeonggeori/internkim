@@ -29,6 +29,7 @@ Bun.plugin({
 });
 
 mock.module('$app/environment', () => ({ browser: true, building: false, dev: false, version: '' }));
+mock.module('$app/state', () => ({ page: { url: new URL('http://localhost/example-co') } }));
 mock.module('svelte-sonner', () => ({ toast: { success: () => {}, error: () => {} } }));
 
 const { flushSync, mount } = await import('svelte');

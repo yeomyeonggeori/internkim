@@ -39,33 +39,22 @@ export const termsOfServicePath = '/terms';
 export const kimMiniPath = '/mini';
 export const formerKimMiniPath = '/kimmini';
 
-// A crawler sends no Accept-Language, so English text it can only reach by
-// that header is English text it never reads. These pages answer at an English
-// address of their own as well. `en` is too short to be a company address.
-const englishPrefix = '/en';
-export const translatedPages = ['/', kimMiniPath];
+type TranslatedPage = { page: string; locale: Locale; address: string };
+
+const translatedPages: TranslatedPage[] = [
+	{ page: '/', locale: 'ko', address: '/' },
+	{ page: '/', locale: 'en', address: '/en' },
+	{ page: kimMiniPath, locale: 'ko', address: kimMiniPath },
+	{ page: kimMiniPath, locale: 'en', address: `/en${kimMiniPath}` }
+];
+
+export function translatedPageAt(pathname: string): TranslatedPage | undefined {
+	const address = pathname === '/' ? pathname : pathname.replace(/\/$/, '');
+	return translatedPages.find((translated) => translated.address === address);
+}
 
 export function translatedPageAddress(page: string, locale: Locale): string {
-	if (locale !== 'en') return page;
-	return page === '/' ? englishPrefix : `${englishPrefix}${page}`;
-}
-
-function withoutTrailingSlash(pathname: string): string {
-	return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
-}
-
-function englishPageAt(pathname: string): string | undefined {
-	const address = withoutTrailingSlash(pathname);
-	return translatedPages.find((page) => address === translatedPageAddress(page, 'en'));
-}
-
-export function translatedPageOf(pathname: string): string | undefined {
-	const address = withoutTrailingSlash(pathname);
-	return translatedPages.find((page) => address === page) ?? englishPageAt(pathname);
-}
-
-export function localeOfAddress(pathname: string): Locale | undefined {
-	return englishPageAt(pathname) ? 'en' : undefined;
+	return translatedPages.find((translated) => translated.page === page && translated.locale === locale)?.address ?? page;
 }
 
 export function isUsableCompanyAddress(slug: string): boolean {
@@ -78,8 +67,8 @@ export function companySlugOf(pathname: string): string {
 }
 
 export function routePathOf(pathname: string): string {
-	const englishPage = englishPageAt(pathname);
-	if (englishPage) return englishPage;
+	const translatedPage = translatedPageAt(pathname);
+	if (translatedPage?.locale === 'en') return translatedPage.page;
 	const slug = companySlugOf(pathname);
 	if (!slug) return pathname;
 	const remainder = pathname.slice(`/${slug}`.length);
@@ -88,14 +77,15 @@ export function routePathOf(pathname: string): string {
 
 const segmentsOutsideACompany = new Set(['api', 'auth', 'design', 'kimmini', 'manifest-apple.webmanifest', 'mini', 'oauth', 'privacy', 'share', 'start', 'terms']);
 
-const pagesOpenToAnyone = [kimMiniPath, translatedPageAddress(kimMiniPath, 'en'), formerKimMiniPath, privacyPolicyPath, termsOfServicePath];
+const pagesOpenToAnyone = [kimMiniPath, formerKimMiniPath, privacyPolicyPath, termsOfServicePath];
 
 function isPageOrBelow(pathname: string, page: string): boolean {
 	return pathname === page || pathname.startsWith(`${page}/`);
 }
 
 export function isOpenToAnyone(pathname: string): boolean {
-	return pathname.startsWith('/share/') || pagesOpenToAnyone.some((page) => isPageOrBelow(pathname, page)) || routePathOf(pathname) === '/room';
+	const asked = translatedPageAt(pathname)?.page ?? pathname;
+	return pathname.startsWith('/share/') || pagesOpenToAnyone.some((page) => isPageOrBelow(asked, page)) || routePathOf(pathname) === '/room';
 }
 
 export function wantsCompanyPrefix(pathname: string): boolean {

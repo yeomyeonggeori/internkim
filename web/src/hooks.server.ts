@@ -8,7 +8,7 @@ import { defaultZone } from '$lib/server/fleet-domain';
 import { asksForConsent, unframeableHeaders } from '$lib/server/consent-framing';
 import { withInitialModeScript } from '$lib/server/initial-mode-script';
 import { withStartFailureRecoveryScript } from '$lib/server/start-failure-recovery-script';
-import { localeOfCurrentRequest, localeOfRequest, withDocumentLanguage } from '$lib/server/request-locale';
+import { englishAddressFor, localeOfCurrentRequest, localeOfRequest, withDocumentLanguage } from '$lib/server/request-locale';
 import { readLocaleFromRequest } from '$lib/i18n/locale.svelte';
 
 readLocaleFromRequest(localeOfCurrentRequest);
@@ -63,6 +63,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!building && movesToTheOneAddress({ hostname: event.url.hostname, zone, pathname: event.url.pathname })) {
 		redirect(308, `https://${zone}${event.url.pathname}${event.url.search}`);
 	}
+
+	const englishAddress = englishAddressFor(event.request, event.cookies);
+	if (englishAddress) redirect(307, englishAddress + event.url.search);
 
 	const preconnectTags = preconnectTagsFor([centralPlane.projectURL, centralPlane.gatewayURL]);
 

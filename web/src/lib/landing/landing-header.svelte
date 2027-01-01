@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { LanguageSwitcher } from '$lib/components/ui/language-switcher';
 	import { LightSwitch } from '$lib/components/ui/light-switch';
-	import { kimMiniPath, translatedPageAddress, translatedPageOf } from '$lib/company-path';
+	import { kimMiniPath, translatedPageAddress, translatedPageAt } from '$lib/company-path';
 	import { appShellText } from '$lib/i18n/app-shell-text';
-	import { currentLocale, localeOptions, setLocale } from '$lib/i18n/locale.svelte';
+	import { currentLocale, localeOptions, setLocale, storedLocale, type Locale } from '$lib/i18n/locale.svelte';
 	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import GithubMark from './github-mark.svelte';
 	import { docsURL, repositoryURL, signInPath } from './links';
@@ -18,9 +19,18 @@
 	function selectLocale(code: string) {
 		if (code !== 'ko' && code !== 'en') return;
 		setLocale(code);
-		const translatedPage = translatedPageOf(page.url.pathname);
-		if (translatedPage) void goto(translatedPageAddress(translatedPage, code) + page.url.search, { replaceState: true, keepFocus: true, noScroll: true });
+		moveToAddressIn(code);
 	}
+
+	function moveToAddressIn(locale: Locale) {
+		const shown = translatedPageAt(page.url.pathname);
+		if (!shown || shown.locale === locale) return;
+		void goto(translatedPageAddress(shown.page, locale) + page.url.search + page.url.hash, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	onMount(() => {
+		if (storedLocale() === 'en') moveToAddressIn('en');
+	});
 </script>
 
 <header class="bg-background/90 sticky top-0 z-20 border-b backdrop-blur">

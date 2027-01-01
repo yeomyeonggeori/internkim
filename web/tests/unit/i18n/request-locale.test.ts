@@ -1,29 +1,54 @@
 import { describe, expect, mock, test } from 'bun:test';
-import type { Cookies } from '@sveltejs/kit';
 
 mock.module('$app/server', () => ({ getRequestEvent: () => ({ locals: { locale: 'ko' } }) }));
 
-const { localeOfRequest } = await import('../../../src/lib/server/request-locale');
+const { englishAddressFor, localeOfRequest } = await import('../../../src/lib/server/request-locale');
 
-function localeServed(pathname: string, visitor: { chosen?: string; acceptLanguage?: string } = {}) {
-	const headers = visitor.acceptLanguage ? { 'accept-language': visitor.acceptLanguage } : undefined;
-	const cookies = { get: () => visitor.chosen } as unknown as Cookies;
-	return localeOfRequest(new Request(`https://intern.kim${pathname}`, { headers }), cookies);
+type Visitor = { chosen?: string; acceptLanguage?: string };
+
+function asking(pathname: string, { chosen, acceptLanguage }: Visitor) {
+	const headers = acceptLanguage ? { 'accept-language': acceptLanguage } : undefined;
+	return [new Request(`https://example.com${pathname}`, { headers }), { get: () => chosen }] as const;
 }
 
+const localeServed = (pathname: string, visitor: Visitor = {}) => localeOfRequest(...asking(pathname, visitor));
+const movedTo = (pathname: string, visitor: Visitor = {}) => englishAddressFor(...asking(pathname, visitor));
+
+const readsEnglish = { acceptLanguage: 'en-US,en;q=0.9' };
+const readsKorean = { acceptLanguage: 'ko-KR' };
+
 describe('the language an address is served in', () => {
-	test('the English address is English for a crawler that names no language', () => {
-		expect(localeServed('/en')).toBe('en');
-		expect(localeServed('/en/mini')).toBe('en');
+	test('a public page is served in the language of its address, whoever asks', () => {
+		for (const visitor of [{}, readsEnglish, readsKorean, { ...readsKorean, chosen: 'en' }]) {
+			expect(localeServed('/', visitor)).toBe('ko');
+			expect(localeServed('/mini', visitor)).toBe('ko');
+			expect(localeServed('/en', visitor)).toBe('en');
+			expect(localeServed('/en/mini', visitor)).toBe('en');
+		}
 	});
 
-	test('the English address is English whatever the visitor chose or reads', () => {
-		expect(localeServed('/en', { chosen: 'ko', acceptLanguage: 'ko-KR' })).toBe('en');
+	test('every other address follows the visitor', () => {
+		expect(localeServed('/samplecompany')).toBe('ko');
+		expect(localeServed('/samplecompany', readsEnglish)).toBe('en');
+		expect(localeServed('/privacy', { ...readsKorean, chosen: 'en' })).toBe('en');
+	});
+});
+
+describe('moving a visitor to the English address', () => {
+	test('someone who reads or chose English is moved from a Korean address', () => {
+		expect(movedTo('/', readsEnglish)).toBe('/en');
+		expect(movedTo('/mini', { ...readsKorean, chosen: 'en' })).toBe('/en/mini');
 	});
 
-	test('every other address still follows the visitor', () => {
-		expect(localeServed('/')).toBe('ko');
-		expect(localeServed('/', { acceptLanguage: 'en-US' })).toBe('en');
-		expect(localeServed('/mini', { chosen: 'en', acceptLanguage: 'ko-KR' })).toBe('en');
+	test('a Korean reader, a Korean choice and a crawler that names no language stay', () => {
+		expect(movedTo('/', readsKorean)).toBeUndefined();
+		expect(movedTo('/', { ...readsEnglish, chosen: 'ko' })).toBeUndefined();
+		expect(movedTo('/')).toBeUndefined();
+	});
+
+	test('an English address and an address that is no public page move nobody', () => {
+		expect(movedTo('/en', readsEnglish)).toBeUndefined();
+		expect(movedTo('/samplecompany', readsEnglish)).toBeUndefined();
+		expect(movedTo('/privacy', readsEnglish)).toBeUndefined();
 	});
 });
