@@ -1,5 +1,5 @@
 import { defaultCallMe } from '$lib/persona/languages';
-import { draftToUser, userToDraft, type UserDraft } from '$lib/persona/user-draft';
+import { profileChangeOf, userToDraft, type ProfileChange, type UserDraft } from '$lib/persona/user-draft';
 import {
 	morningBriefingDefaults,
 	weeklyReportDefaults,
@@ -10,7 +10,7 @@ import { isSupabaseConfigured, type SignedInMember } from '$lib/supabase-session
 import { userFacingFailure } from '$lib/user-facing-failure';
 import { toast } from 'svelte-sonner';
 import type { AgentUser } from '../admin/admin-types';
-import { updateMyAgentDocument } from './persona-api';
+import { changeMyAgentDocument } from './persona-api';
 import { myAgentDocumentRead, signedInMemberRead } from './settings-reads';
 import type { companySettingsText } from './text';
 
@@ -78,10 +78,9 @@ export class MyAgentDocument {
 		this.isSaving = true;
 		this.saveError = '';
 		try {
-			const saved = await this.save(({ morningBriefing, weeklyReport }) =>
-				draftToUser({ ...this.draft, morningBriefing, weeklyReport })
-			);
+			const saved = await this.save(profileChangeOf(this.draft));
 			this.draft = userToDraft(saved);
+			if (!this.isSavingReports) this.reports = reportsOf(saved);
 			toast.success(this.text.saved);
 		} catch (error) {
 			this.saveError = userFacingFailure('settings my agent request failed', error, { failed: this.text.userSaveError });
@@ -109,12 +108,12 @@ export class MyAgentDocument {
 	private saveReports(): Promise<AgentUser> {
 		const change = this.unsavedReports;
 		this.unsavedReports = {};
-		return this.save((stored) => ({ ...stored, ...change }));
+		return this.save(change);
 	}
 
-	private save(documentAfter: (stored: AgentUser) => AgentUser): Promise<AgentUser> {
+	private save(change: ProfileChange): Promise<AgentUser> {
 		const saving = this.lastSave.then(async () => {
-			const saved = await updateMyAgentDocument(documentAfter(myAgentDocumentRead.value ?? emptyDocument));
+			const saved = await changeMyAgentDocument(myAgentDocumentRead.value ?? emptyDocument, change);
 			myAgentDocumentRead.remember(saved);
 			return saved;
 		});

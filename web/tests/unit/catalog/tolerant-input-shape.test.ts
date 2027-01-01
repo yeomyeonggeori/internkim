@@ -55,6 +55,11 @@ describe('every way of saying a field has no value is the same way', () => {
 	}
 });
 
+test('persona_profile_update keeps a field sent empty, because empty is how a person clears it', () => {
+	const emptied = { callMe: '', about: '', preferences: [], tone: { register: 'formal', traits: [] } };
+	expect(toolInputRecovered('persona_profile_update', emptied)).toEqual(emptied);
+});
+
 describe('a whole call written the way a model writes one', () => {
 	for (const [spelling, value] of waysOfSayingNothing) {
 		test(`task_add takes ${spelling} through every field it lets be left out`, () => {

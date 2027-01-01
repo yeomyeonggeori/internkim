@@ -57,6 +57,19 @@ func TestPersonaUpdateRemovesTheFieldsTheChangeClears(t *testing.T) {
 	}
 }
 
+func TestPersonaUpdateWritesAFieldGivenEmptyOverTheStoredOne(t *testing.T) {
+	admind := echoingWritesOver(`{"schemaVersion":1,"callMe":"샘플 님","preferences":["짧게"],"tone":{"register":"formal","traits":["calm"]}}`)
+	service := serviceReaching(t, map[gateBackend]*standingIn{admindOverTheSocket: admind})
+	request := capabilities.ToolInvokeRequest{ToolName: "persona_profile_update", Input: json.RawMessage(`{"callMe":"","preferences":[],"tone":{"register":"formal","traits":[]}}`), Context: capabilityprotocol.ToolInvokeContext{RequesterEmail: "member@example.com"}}
+	response, errorValue := service.invokePersonaUpdateTool(t.Context(), request)
+	if errorValue != nil || response.IsError {
+		t.Fatalf("the update failed: %+v, %v", response, errorValue)
+	}
+	if admind.asked[1].Body != `{"callMe":"","preferences":[],"schemaVersion":1,"tone":{"register":"formal","traits":[]}}` {
+		t.Fatalf("a field given empty kept what was stored: %s", admind.asked[1].Body)
+	}
+}
+
 func TestPersonaUpdateRefusesAFieldBothGivenAndCleared(t *testing.T) {
 	admind := echoingWritesOver(`{"schemaVersion":1,"about":"예시 소개"}`)
 	service := serviceReaching(t, map[gateBackend]*standingIn{admindOverTheSocket: admind})

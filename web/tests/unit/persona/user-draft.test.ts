@@ -1,35 +1,30 @@
 import { describe, expect, test } from 'bun:test';
-import { draftToUser, toneTraitLimit, userToDraft } from '../../../src/lib/persona/user-draft';
+import { personaProfileChangeSchema } from '../../../src/lib/persona/persona-schema';
+import { profileChangeOf, toneTraitLimit, userToDraft } from '../../../src/lib/persona/user-draft';
 
 describe('user draft', () => {
-	test('a user document round-trips and carries no matchRequester', () => {
-		const user = {
-			schemaVersion: 1 as const,
+	test('a stored profile comes back as the change that would write it, without what the form does not show', () => {
+		const shown = {
 			callMe: '샘플님',
+			about: '예시 소개',
 			preferences: ['Give me the command first.'],
-			tone: { register: 'casual' as const },
-			language: { default: 'en' },
-			morningBriefing: { enabled: false, time: '09:30' }
+			tone: { register: 'casual', traits: ['calm'] },
+			language: { default: 'en' }
 		};
-		expect(draftToUser(userToDraft(user))).toEqual(user);
+		const stored = {
+			...shown,
+			schemaVersion: 1 as const,
+			morningBriefing: { enabled: false, time: '09:30' },
+			weeklyReport: { enabled: false, day: 'thursday', time: '17:30' }
+		};
+		expect(profileChangeOf(userToDraft(stored))).toEqual(shown);
 	});
 
-	test('a tone change preserves the morning briefing settings', () => {
-		const draft = userToDraft({ schemaVersion: 1, morningBriefing: { enabled: false, time: '09:30' } });
-		draft.register = 'casual';
-		expect(draftToUser(draft).morningBriefing).toEqual({ enabled: false, time: '09:30' });
-	});
-
-	test('keeps the weekly report through a save', () => {
-		const weeklyReport = { enabled: false, day: 'thursday', time: '17:30' };
-		expect(draftToUser(userToDraft({ schemaVersion: 1, weeklyReport })).weeklyReport).toEqual(weeklyReport);
-	});
-
-	test('an empty user document still saves a formal tone', () => {
-		expect(draftToUser(userToDraft({ schemaVersion: 1 }))).toEqual({
-			schemaVersion: 1,
-			tone: { register: 'formal' }
-		});
+	test('what the person emptied is sent empty, in a change the tool accepts', () => {
+		const draft = { ...userToDraft({ schemaVersion: 1, language: { default: 'ko' } }), callMe: ' ', about: '', preferencesText: '\n', traits: [] };
+		const change = profileChangeOf(draft);
+		expect(change).toEqual({ callMe: '', about: '', preferences: [], tone: { register: 'formal', traits: [] }, language: { default: 'ko' } });
+		expect(personaProfileChangeSchema.safeParse(change).success).toBe(true);
 	});
 
 	test('legacy korean traits become canonical tokens and unknown traits survive', () => {
@@ -43,6 +38,6 @@ describe('user draft', () => {
 	test('the trait limit the user schema sets caps what a draft emits', () => {
 		const draft = userToDraft({ schemaVersion: 1 });
 		draft.traits = ['calm', 'warm', 'clear', 'concise', 'direct', 'playful', 'meticulous'];
-		expect(draftToUser(draft).tone?.traits).toHaveLength(toneTraitLimit);
+		expect(profileChangeOf(draft).tone?.traits).toHaveLength(toneTraitLimit);
 	});
 });
