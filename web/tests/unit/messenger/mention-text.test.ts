@@ -18,6 +18,13 @@ describe('mentionPieces', () => {
 		expect(mentionPieces('안녕', [])).toEqual([{ text: '안녕', isMention: false }]);
 	});
 
+	test('shows the reader their own form of a name written in another order', () => {
+		expect(mentionPieces('@예시 박 확인해 주세요', [{ label: '예시 박', shownAs: '박예시', externalID: 'external-2' }])).toEqual([
+			{ text: '@박예시', isMention: true, externalID: 'external-2' },
+			{ text: ' 확인해 주세요', isMention: false }
+		]);
+	});
+
 	test('prefers the longer of two names that start alike', () => {
 		expect(mentionPieces('@이샘플이', [{ label: '이샘플' }, { label: '이샘플이' }])).toEqual([
 			{ text: '@이샘플이', isMention: true }

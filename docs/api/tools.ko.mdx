@@ -301,9 +301,9 @@ curl https://api.intern.kim/v1/tools/event_delete/target \
 아무것도 가깝지 않으면 `task_not_found`, `calendar_event_not_found`,
 `person_not_found`, `task_participant_not_found` 중 하나입니다. 후보는 재시도에서
 하나를 정확히 지목할 수 있도록 신원을 싣습니다. 후보의 `handle`은 다음 힌트가
-그대로 받는 값이고, 도구 결과에 실리는 사람의 `mention`은 메시지에 적어 넣는
-`@이름`이라서, 둘은 철자가 다르고 서로 바꿔 쓸 수 없습니다. 후보는 최대 여덟
-개까지 옵니다. 거절은 무엇을 말하라고 지시하지 않습니다. 문구는 부르는 쪽의
+그대로 받는 값이고, 도구 결과에 실리는 사람의 `mention`은 메신저에 보이는
+모습이라서 그대로 적어도 알림이 가지 않습니다. 알리려면 본문에 `<@이름>`을
+씁니다([메시지 도구](/tools/catalog)). 후보는 최대 여덟 개까지 옵니다. 거절은 무엇을 말하라고 지시하지 않습니다. 문구는 부르는 쪽의
 몫입니다.
 
 ## 처음부터 끝까지 [#end-to-end]

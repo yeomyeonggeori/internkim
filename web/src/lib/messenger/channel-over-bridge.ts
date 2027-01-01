@@ -42,7 +42,7 @@ import {
 	type MessengerDirectory
 } from './messenger-directory';
 import type { ChannelInteraction } from '$lib/components/channel/channel-api';
-import { agentName, fetchMessengerPeople, isTheAgent, messengerPersonLabel, type MessengerPeople } from './messenger-people';
+import { agentName, fetchMessengerPeople, isTheAgent, messengerPersonLabel, messengerPersonNames, type MessengerPeople } from './messenger-people';
 
 type ChannelSummary = {
 	id: string;
@@ -60,7 +60,7 @@ type ChannelSummary = {
 };
 type Person = { id: string; name: string };
 type ChannelRole = 'owner' | 'admin' | 'member';
-type ChannelMember = MessengerPerson & { name: string; role: ChannelRole };
+type ChannelMember = MessengerPerson & { name: string; writtenNames: string[]; role: ChannelRole };
 type Participant = { id: string; name: string; memberID?: string; externalID?: string };
 type Reaction = { emoji: string; value: string; count: number; reactedByMe: boolean; imageURL?: string; people: Participant[] };
 // url is where the message says the file is, which names it and is what the
@@ -235,6 +235,7 @@ function membersOf(channel: MessengerChannel, people: MessengerPeople): ChannelM
 		return {
 			...placement,
 			name: messengerPersonLabel(person, people),
+			writtenNames: messengerPersonNames(person, people),
 			role: roleOf(channel, placement.externalID ?? ''),
 			isAgent: isTheAgent(placement, people.accounts)
 		};

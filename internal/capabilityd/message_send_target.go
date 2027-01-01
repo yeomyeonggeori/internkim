@@ -16,13 +16,13 @@ const messageSendChannelField = "channelID"
 func (service Service) resolveMessageSendTarget(ctx context.Context, request capabilities.ToolInvokeRequest) (capabilities.ToolInvokeResponse, error) {
 	input, errorValue := decodePlatformMessageSendInput(request.Input)
 	if errorValue != nil {
-		return capabilityToolWithoutTargetResponse(request.ToolName), nil
+		return platformToolErrorResponse(request.ToolName, platformToolStaticFailure("invalid_input", "input_decode", errorValue.Error())), nil
 	}
 	switch input.DeliveryTarget.Type {
 	case "directMessage":
 		return service.resolveMessageDirectTarget(ctx, request, input.DeliveryTarget), nil
 	case "channel":
-		return service.resolveMessageChannelTarget(ctx, request, input.DeliveryTarget)
+		return service.resolveMessageChannelTarget(ctx, request, input)
 	}
 	return capabilityToolWithoutTargetResponse(request.ToolName), nil
 }
@@ -95,19 +95,16 @@ func isNamedApart(person directoryPerson, directory []directoryPerson, language 
 	return resolution.Outcome == hintResolved && resolution.Match.MemberID == person.MemberID
 }
 
-func (service Service) resolveMessageChannelTarget(ctx context.Context, request capabilities.ToolInvokeRequest, deliveryTarget platformMessageDeliveryTarget) (capabilities.ToolInvokeResponse, error) {
+func (service Service) resolveMessageChannelTarget(ctx context.Context, request capabilities.ToolInvokeRequest, input platformMessageSendInput) (capabilities.ToolInvokeResponse, error) {
 	channels, errorValue := service.channelsTheRequesterMayName(ctx, request.Context)
 	if errorValue != nil {
 		return capabilityToolWithoutTargetResponse(request.ToolName), nil
 	}
-	if deliveryTarget.ChannelID != "" {
-		return resolvedChannelIdentifierResponse(request, deliveryTarget.ChannelID, channels), nil
+	channel, failure, isRefused := channelNamedBy(input.DeliveryTarget, channels)
+	if isRefused {
+		return platformDMErrorResponse(request.ToolName, failure), nil
 	}
-	resolution := resolveHint(deliveryTarget.ChannelName, channels, nil)
-	if resolution.Outcome == hintResolved {
-		return channelTargetResponse(request, resolution.Match), nil
-	}
-	return platformDMErrorResponse(request.ToolName, messageChannelQuestion(deliveryTarget.ChannelName, resolution)), nil
+	return service.channelMessageTargetResponse(ctx, request, channel, input.draft()), nil
 }
 
 func (service Service) channelsTheRequesterMayName(ctx context.Context, toolContext capabilities.ToolInvokeContext) ([]chatdChannel, error) {
@@ -119,21 +116,36 @@ func (service Service) channelsTheRequesterMayName(ctx context.Context, toolCont
 	return namedChannels(listed), errorValue
 }
 
-func resolvedChannelIdentifierResponse(request capabilities.ToolInvokeRequest, channelID string, channels []chatdChannel) capabilities.ToolInvokeResponse {
-	channel, isFound := itemWithHintIdentifier(channelID, channels)
-	if !isFound {
-		return platformDMErrorResponse(request.ToolName, platformDMStaticFailure("channel_not_found", "channel_resolve",
-			fmt.Sprintf("channelID %q is not a channel on this messenger; name the channel with channelName instead", channelID)))
+func channelNamedBy(target platformMessageDeliveryTarget, channels []chatdChannel) (chatdChannel, platformDMFailure, bool) {
+	if target.ChannelID != "" {
+		if channel, isFound := itemWithHintIdentifier(target.ChannelID, channels); isFound {
+			return channel, platformDMFailure{}, false
+		}
+		return chatdChannel{}, platformDMStaticFailure("channel_not_found", "channel_resolve",
+			fmt.Sprintf("channelID %q is not a channel on this messenger; name the channel with channelName instead", target.ChannelID)), true
 	}
-	return channelTargetResponse(request, channel)
+	resolution := resolveHint(target.ChannelName, channels, nil)
+	if resolution.Outcome == hintResolved {
+		return resolution.Match, platformDMFailure{}, false
+	}
+	return chatdChannel{}, messageChannelQuestion(target.ChannelName, resolution), true
 }
 
-func channelTargetResponse(request capabilities.ToolInvokeRequest, channel chatdChannel) capabilities.ToolInvokeResponse {
-	return capabilityToolTargetResponse(request.ToolName, capabilities.ApprovalTarget{
+func (service Service) channelMessageTargetResponse(ctx context.Context, request capabilities.ToolInvokeRequest, channel chatdChannel, draft mentioningDraft) capabilities.ToolInvokeResponse {
+	target := capabilities.ApprovalTarget{
 		InputField: messageSendChannelField,
 		ID:         strings.TrimSpace(channel.ChannelID),
 		Title:      channelTitle(channel),
-	})
+	}
+	written, response, isRefused := service.withMentionsResolved(ctx, request, target.ID, draft)
+	if isRefused {
+		return response
+	}
+	if written.Mentions != nil {
+		target.Title = fmt.Sprintf("%s, mentioning %s", target.Title, strings.Join(written.Names, ", "))
+		target.Preview = written.Text
+	}
+	return capabilityToolTargetResponse(request.ToolName, target)
 }
 
 func messageChannelQuestion(channelName string, resolution hintResolution[chatdChannel]) platformDMFailure {

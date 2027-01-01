@@ -88,12 +88,13 @@ export function createMentionPicker(people: () => MentionPerson[], isGroup: () =
 
 export function mentionLabelsOf(
 	mentions: DraftMentions | undefined,
-	nameOf: (externalID: string) => string | undefined
+	personOf: (externalID: string) => MentionPerson | undefined
 ): MentionLabel[] {
 	if (!mentions) return [];
 	const named = mentions.externalIDs.flatMap((externalID) => {
-		const name = nameOf(externalID);
-		return name !== undefined && name.trim() !== '' ? [{ label: name, externalID }] : [];
+		const person = personOf(externalID);
+		if (!person || person.name.trim() === '') return [];
+		return (person.writtenNames ?? [person.name]).map((label) => ({ label, shownAs: person.name, externalID }));
 	});
 	return mentions.isEveryone ? [{ label: everyoneLabel }, ...named] : named;
 }
