@@ -2,6 +2,7 @@ import type { Config } from '@react-router/dev/config';
 import { glob } from 'node:fs/promises';
 import { createGetUrl, getSlugs } from 'fumadocs-core/source';
 import { i18n } from './app/lib/i18n';
+import { pageTextPath } from './app/lib/shared';
 
 const publishedContentDirectory = '..';
 // the same list as `docs.files` in app/lib/source.ts, held to it by
@@ -44,7 +45,7 @@ export default {
       const slugs = entrySlugs(entry);
       paths.push(pageURL(language, slugs));
       if (language === i18n.defaultLanguage) {
-        paths.push(`/llms.mdx/docs/${[...slugs, 'content.md'].join('/')}`);
+        paths.push(pageTextPath(slugs));
       }
     }
 

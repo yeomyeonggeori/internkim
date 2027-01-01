@@ -8,10 +8,10 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
-import { docs, getPageMarkdownUrl, source } from '@/lib/source';
+import { docs, source } from '@/lib/source';
 import { baseOptions } from '@/lib/layout.shared';
 import { i18n } from '@/lib/i18n';
-import { gitConfig } from '@/lib/shared';
+import { gitConfig, pageTextPath } from '@/lib/shared';
 import { useFumadocsLoader } from 'fumadocs-core/source/client';
 import { useMDXComponents } from '@/components/mdx';
 import { use } from 'react';
@@ -29,7 +29,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     locale,
     isLandingPage: slugs.length === 0,
     path: page.path,
-    markdownUrl: getPageMarkdownUrl(page).url,
+    markdownUrl: pageTextPath(page.slugs),
     pageTree: await source.serializePageTree(source.getPageTree(locale)),
   };
 }
