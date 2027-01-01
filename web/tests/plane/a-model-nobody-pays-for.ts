@@ -21,7 +21,6 @@ export type TurnDecision = {
 	level?: string;
 	responseLanguage?: string;
 	initialToolNames?: string[];
-	expectedToolCount?: 'none' | 'one' | 'several';
 	approval?: 'approve' | 'approve_task' | 'reject' | 'unclear';
 };
 
@@ -90,7 +89,6 @@ export function aTurnAnsweringTheParkedQuestion(message: string): TurnOutcome {
 			taskShape: 'maintenance_task',
 			level: 'low',
 			responseLanguage: 'ko',
-			expectedToolCount: 'none',
 			approval: 'approve'
 		}
 	};

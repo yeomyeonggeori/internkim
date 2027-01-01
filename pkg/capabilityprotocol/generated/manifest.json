@@ -1,5 +1,5 @@
 {
-  "aggregateHash": "df82848e8926628be73e9371f7fa94c0f8f08715863f4be74d25eb881f824e11",
+  "aggregateHash": "3cedf9445c4e89d14f848694d0998ae92fb32acf78f62e162e172a539bb8ff91",
   "capabilityToolCatalog": {
     "fileName": "capability-tools.json",
     "hash": "958b320225d8ee692c61b1cbdbe70f8bcd565cd7156e3249b4da1d7fdbab5bab"
@@ -88,7 +88,7 @@
     },
     {
       "fileName": "task-event-name.schema.json",
-      "hash": "1e2070b6e5b62416856aa2c17a101d3a52bca96b7672b6d597ef5c86566935c6",
+      "hash": "2a9badc07c69badd88265737d0e80039038feb42baca66d6b9ac18a4ae86302e",
       "name": "task-event-name"
     },
     {
