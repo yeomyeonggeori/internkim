@@ -6,6 +6,7 @@ class VoiceFixture extends WorkspaceLoadingFixture {
 	readonly spokenWith: unknown[] = [];
 
 	tool(name: string, input: Record<string, unknown>): unknown {
+		if (name === 'persona_profile_get') return { schemaVersion: 1, callMe: '샘플 님' };
 		if (name === 'speech_settings_get') return { voice: this.voice };
 		if (name === 'speech_settings_set') {
 			this.voice = String(input.voice);
@@ -16,11 +17,6 @@ class VoiceFixture extends WorkspaceLoadingFixture {
 			return { attachments: [{ contentBase64: '', contentType: 'audio/wav' }] };
 		}
 		return super.tool(name, input);
-	}
-
-	host(capability: string, body: Record<string, unknown>): { status: number; body: unknown } {
-		if (capability === 'person.persona.user') return { status: 200, body: { schemaVersion: 1, callMe: '샘플 님' } };
-		return super.host(capability, body);
 	}
 }
 
