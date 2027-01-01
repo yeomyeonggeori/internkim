@@ -12,6 +12,8 @@ import {
 	reservedFirstSegments,
 	routePathOf,
 	termsOfServicePath,
+	translatedPageAddress,
+	translatedPageAt,
 	wantsCompanyPrefix
 } from '../../src/lib/company-path';
 
@@ -77,6 +79,36 @@ describe('routing a company path to the route that serves it', () => {
 		expect(routePathOf('/crm')).toBe('/crm');
 		expect(routePathOf('/api/company')).toBe('/api/company');
 		expect(routePathOf('/')).toBe('/');
+	});
+});
+
+describe('a public page with an address for each language', () => {
+	test.each([
+		['/', '/', 'ko'],
+		['/en', '/', 'en'],
+		['/en/', '/', 'en'],
+		['/mini', '/mini', 'ko'],
+		['/en/mini', '/mini', 'en'],
+		['/en/mini/', '/mini', 'en']
+	])('%s serves %s in %s', (pathname, page, locale) => {
+		expect(translatedPageAt(pathname)).toMatchObject({ page, locale });
+		expect(routePathOf(pathname)).toBe(page);
+		expect(companySlugOf(pathname)).toBe('');
+		expect(wantsCompanyPrefix(pathname)).toBe(false);
+		expect(isOpenToAnyone(pathname)).toBe(isOpenToAnyone(page));
+	});
+
+	test('is found by its page and language', () => {
+		expect(translatedPageAddress('/', 'ko')).toBe('/');
+		expect(translatedPageAddress('/', 'en')).toBe('/en');
+		expect(translatedPageAddress(kimMiniPath, 'ko')).toBe('/mini');
+		expect(translatedPageAddress(kimMiniPath, 'en')).toBe('/en/mini');
+	});
+
+	test('is never read out of a company address or an app path', () => {
+		for (const path of ['/samplecompany', '/samplecompany/mini', '/english', '/en/flow', '/flow']) {
+			expect(translatedPageAt(path)).toBeUndefined();
+		}
 	});
 });
 

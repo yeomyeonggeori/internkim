@@ -1,6 +1,8 @@
 import { attendancePreviewEnabled } from '$lib/attendance/attendance-preview';
 import { browser } from '$app/environment';
+import { page } from '$app/state';
 import { adminApiFetch } from '$lib/admin-api';
+import { translatedPageAt } from '$lib/company-path';
 import { isSupabaseConfigured } from '$lib/supabase';
 
 import { chosenLocaleCookie, chosenLocaleInCookies, chosenLocaleKey, parseLocale, resolveLocale, type Locale } from './locale';
@@ -8,6 +10,7 @@ import { chosenLocaleCookie, chosenLocaleInCookies, chosenLocaleKey, parseLocale
 export type { Locale };
 
 let localeValue = $state<Locale>(browser ? renderedLocale() : 'ko');
+const shownLocale = $derived(translatedPageAt(page.url.pathname)?.locale ?? localeValue);
 let requestLocale: (() => Locale) | undefined;
 
 export const localeOptions: { value: Locale; label: string; shortLabel: string }[] = [
@@ -17,7 +20,7 @@ export const localeOptions: { value: Locale; label: string; shortLabel: string }
 
 export const currentLocale = {
 	get value() {
-		return requestLocale ? requestLocale() : localeValue;
+		return requestLocale ? requestLocale() : shownLocale;
 	}
 };
 
@@ -25,14 +28,18 @@ export function readLocaleFromRequest(reader: () => Locale) {
 	requestLocale = reader;
 }
 
+export function storedLocale(): Locale | undefined {
+	return parseLocale(localStorage.getItem(chosenLocaleKey));
+}
+
 export function initializeLocale() {
 	if (!browser) return;
 	if (attendancePreviewEnabled()) { localeValue = 'ko'; return; }
 
-	const storedLocale = parseLocale(localStorage.getItem(chosenLocaleKey));
+	const stored = storedLocale();
 	const cookieLocale = chosenLocaleInCookies(document.cookie);
-	localeValue = resolveLocale(storedLocale ?? cookieLocale, navigator.language);
-	if (storedLocale && storedLocale !== cookieLocale) rememberChosenLocale(storedLocale);
+	localeValue = resolveLocale(stored ?? cookieLocale, navigator.language);
+	if (stored && stored !== cookieLocale) rememberChosenLocale(stored);
 	void loadServerLocale();
 }
 

@@ -1,3 +1,5 @@
+import type { Locale } from '$lib/i18n/locale';
+
 export const reservedFirstSegments = [
 	'admin',
 	'api',
@@ -37,6 +39,24 @@ export const termsOfServicePath = '/terms';
 export const kimMiniPath = '/mini';
 export const formerKimMiniPath = '/kimmini';
 
+type TranslatedPage = { page: string; locale: Locale; address: string };
+
+const translatedPages: TranslatedPage[] = [
+	{ page: '/', locale: 'ko', address: '/' },
+	{ page: '/', locale: 'en', address: '/en' },
+	{ page: kimMiniPath, locale: 'ko', address: kimMiniPath },
+	{ page: kimMiniPath, locale: 'en', address: `/en${kimMiniPath}` }
+];
+
+export function translatedPageAt(pathname: string): TranslatedPage | undefined {
+	const address = pathname === '/' ? pathname : pathname.replace(/\/$/, '');
+	return translatedPages.find((translated) => translated.address === address);
+}
+
+export function translatedPageAddress(page: string, locale: Locale): string {
+	return translatedPages.find((translated) => translated.page === page && translated.locale === locale)?.address ?? page;
+}
+
 export function isUsableCompanyAddress(slug: string): boolean {
 	return slugShape.test(slug) && !reserved.has(slug);
 }
@@ -47,6 +67,8 @@ export function companySlugOf(pathname: string): string {
 }
 
 export function routePathOf(pathname: string): string {
+	const translatedPage = translatedPageAt(pathname);
+	if (translatedPage?.locale === 'en') return translatedPage.page;
 	const slug = companySlugOf(pathname);
 	if (!slug) return pathname;
 	const remainder = pathname.slice(`/${slug}`.length);
@@ -62,7 +84,8 @@ function isPageOrBelow(pathname: string, page: string): boolean {
 }
 
 export function isOpenToAnyone(pathname: string): boolean {
-	return pathname.startsWith('/share/') || pagesOpenToAnyone.some((page) => isPageOrBelow(pathname, page)) || routePathOf(pathname) === '/room';
+	const asked = translatedPageAt(pathname)?.page ?? pathname;
+	return pathname.startsWith('/share/') || pagesOpenToAnyone.some((page) => isPageOrBelow(asked, page)) || routePathOf(pathname) === '/room';
 }
 
 export function wantsCompanyPrefix(pathname: string): boolean {

@@ -97,6 +97,9 @@
 	const text = createPageText(appShellText);
 	const workspaceScope = $derived(data.workspaceScope ?? workspaceIdentityKey(data.session));
 	const companySlug = $derived(companySlugOf(page.url.pathname));
+	$effect(() => {
+		document.documentElement.lang = currentLocale.value;
+	});
 	const isSignedIn = $derived(Boolean(data.session?.authenticated));
 	const moreItemHrefs = $derived(appNavigation.mobileMoreItems.map((item) => item.href));
 	const isKnownSignedOut = $derived(data.session?.authenticated === false);
