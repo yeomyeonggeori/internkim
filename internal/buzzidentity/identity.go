@@ -23,6 +23,12 @@ import (
 const BootstrapSubject = "__bootstrap__"
 const AgentSubject = "__agent__"
 
+// WebhookSubject names the one that writes what an outside service sent. It is
+// seated as a writer, which posts and reads nothing.
+const WebhookSubject = "__webhook__"
+
+var HostSubjects = []string{BootstrapSubject, AgentSubject, WebhookSubject}
+
 // Secret derives a person's Buzz secret key from a seed and their email.
 // Email is lowercased and trimmed so the same person always resolves to the
 // same key regardless of casing or surrounding whitespace.
