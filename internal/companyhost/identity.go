@@ -7,6 +7,7 @@ import (
 
 type Identity struct {
 	AgentPrivateKey     string
+	WebhookPrivateKey   string
 	RelayOwnerPublicKey string
 }
 
@@ -17,6 +18,7 @@ func IdentityForSeed(seed string) (Identity, error) {
 	}
 	return Identity{
 		AgentPrivateKey:     buzzidentity.Secret(seed, buzzidentity.AgentSubject),
+		WebhookPrivateKey:   buzzidentity.Secret(seed, buzzidentity.WebhookSubject),
 		RelayOwnerPublicKey: ownerPublicKey,
 	}, nil
 }

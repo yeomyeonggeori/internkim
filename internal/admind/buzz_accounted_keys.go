@@ -11,7 +11,7 @@ import (
 
 var errDirectoryNamesNobody = errors.New("this device names nobody")
 
-// Every key the company can account for: the two the device signs as, and every
+// Every key the company can account for: the ones the device signs as, and every
 // version of every address the directory holds. A key outside this set is one
 // nobody here derives, so nobody can be reached through it.
 func (service *Service) accountedBuzzPubkeys(ctx context.Context, seed string) (map[string]bool, error) {
@@ -23,7 +23,7 @@ func (service *Service) accountedBuzzPubkeys(ctx context.Context, seed string) (
 		return nil, errDirectoryNamesNobody
 	}
 	accounted := map[string]bool{}
-	for _, subject := range []string{buzzidentity.BootstrapSubject, buzzidentity.AgentSubject} {
+	for _, subject := range buzzidentity.HostSubjects {
 		pubkey, errorValue := buzzPublicKey(buzzidentity.Secret(seed, subject))
 		if errorValue != nil {
 			return nil, errorValue

@@ -138,6 +138,7 @@ export function externalIDFor(person: { memberID?: string; email?: string }, dir
 }
 
 export function personKey(person: MessengerPerson): string {
+	if (person.webhookName) return `webhook:${person.webhookName}`;
 	if (person.memberID) return `member:${person.memberID}`;
 	return `external:${person.externalID ?? ''}`;
 }
@@ -154,6 +155,7 @@ export function personOfKey(key: string): MessengerPerson {
 // name at all, and rejoining "Intern Kim" or "Google Meet" as though it were
 // one produces something nobody has ever been called.
 export function personLabel(person: MessengerPerson, directory: MessengerDirectory, locale: Locale): string {
+	if (person.webhookName) return person.webhookName;
 	const memberID = person.memberID ?? (person.externalID ? directory.memberOfExternal.get(person.externalID) : undefined);
 	if (memberID) return personName(directory.nameOfMember.get(memberID) ?? '', locale);
 	return directory.nameOfExternal.get(person.externalID ?? '') ?? '';

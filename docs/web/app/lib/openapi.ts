@@ -407,6 +407,13 @@ function listTokensPath(copy: ApiCopy) {
 	};
 }
 
+const channelWebhookRequestSchema = {
+	type: 'object',
+	additionalProperties: false,
+	required: ['channelID', 'name'],
+	properties: { channelID: { type: 'string', minLength: 1 }, name: { type: 'string', minLength: 1, maxLength: 64 } }
+};
+
 function tokenPath(copy: ApiCopy) {
 	return {
 		post: {
@@ -899,6 +906,38 @@ function createPaths(copy: ApiCopy) {
 		'/tokens': listTokensPath(copy),
 		'/token': tokenPath(copy),
 		'/files': uploadFilePath(copy),
+		'/hooks/{secret}': {
+			post: {
+				operationId: 'postToAChannelWebhook', summary: 'Post a message to the channel a webhook belongs to',
+				security: [],
+				description: 'The address is the credential. Takes Slack\'s incoming webhook body and reads its text. Nothing is kept when the company\'s computer does not take the message, so a 429 or a 503 is sent again after Retry-After seconds.',
+				parameters: [{ name: 'secret', in: 'path', required: true, schema: { type: 'string', pattern: '^ikw_[0-9a-f]{64}$' } }],
+				requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['text'], properties: { text: { type: 'string', minLength: 1 } } } } } },
+				responses: {
+					'200': { description: 'ok' }, '400': { description: 'invalid_payload or no_text' }, '403': { description: 'action_prohibited' },
+					'404': { description: 'no_service' }, '410': { description: 'channel_is_archived' }, '413': { description: 'payload_too_large' },
+					'429': { description: 'rate_limited' }, '503': { description: 'company_computer_unavailable' }
+				}
+			}
+		},
+		'/channel-webhooks': {
+			post: {
+				operationId: 'createChannelWebhook', summary: 'Make a webhook for a channel and answer its address once',
+				security: [{ memberToken: [] }],
+				description: 'The caller must be an owner or an admin of the channel. Only a hash of the address is kept. Refused to the agent acting for a person.',
+				requestBody: { required: true, content: { 'application/json': { schema: channelWebhookRequestSchema } } },
+				responses: { '200': { description: 'webhook and address' }, '400': errorResponse(copy.errors.badRequest), '401': errorResponse(copy.errors.unauthorized), '403': errorResponse(copy.errors.forbidden), '409': { description: 'The channel has a webhook by that name, or the company\'s computer runs a release older than webhooks' } }
+			}
+		},
+		'/channel-webhooks/{webhookID}/address': {
+			post: {
+				operationId: 'replaceChannelWebhookAddress', summary: 'Replace the address of a channel webhook and answer the new one once',
+				security: [{ memberToken: [] }],
+				description: 'The earlier address stops at once. The caller must be an owner or an admin of the channel.',
+				parameters: [{ name: 'webhookID', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+				responses: { '200': { description: 'webhook and address' }, '401': errorResponse(copy.errors.unauthorized), '403': errorResponse(copy.errors.forbidden), '404': { description: 'No such webhook' } }
+			}
+		},
 		'/data-room/links/{linkID}': {
 			post: {
 				operationId: 'unlockDataRoomLink', summary: 'Open a share link with its six digit code and confidentiality acknowledgment',

@@ -22,6 +22,11 @@ type chatdMessageDetails struct {
 	IsFailure          bool                         `json:"isFailure,omitempty"`
 	ReplyCount         int                          `json:"replyCount,omitempty"`
 	LastReplyAt        string                       `json:"lastReplyAt,omitempty"`
+	Webhook            *messageWebhook              `json:"webhook,omitempty"`
+}
+
+type messageWebhook struct {
+	Name string `json:"name"`
 }
 
 type messageMentionsShown struct {
@@ -70,10 +75,11 @@ type messageDetailsShown struct {
 	IsFailure          bool                     `json:"isFailure,omitempty"`
 	ReplyCount         int                      `json:"replyCount,omitempty"`
 	LastReplyAt        int64                    `json:"lastReplyAt,omitempty"`
+	Webhook            *messageWebhook          `json:"webhook,omitempty"`
 }
 
 func messageDetailsShownTo(names messengerNames, authorAccount string, details chatdMessageDetails, isReadByID bool) messageDetailsShown {
-	author := names.shown(authorAccount)
+	author := authorShown(names, authorAccount, details.Webhook)
 	return messageDetailsShown{
 		Author:             &author,
 		EditedAt:           millisecondsOf(details.EditedAt),
@@ -86,7 +92,15 @@ func messageDetailsShownTo(names messengerNames, authorAccount string, details c
 		IsFailure:          details.IsFailure,
 		ReplyCount:         details.ReplyCount,
 		LastReplyAt:        millisecondsOf(details.LastReplyAt),
+		Webhook:            details.Webhook,
 	}
+}
+
+func authorShown(names messengerNames, authorAccount string, webhook *messageWebhook) messengerPersonShown {
+	if webhook != nil {
+		return messengerPersonShown{Name: webhook.Name}
+	}
+	return names.shown(authorAccount)
 }
 
 func attachmentsShown(attachments []requesterMessageAttachment) []messageAttachmentShown {

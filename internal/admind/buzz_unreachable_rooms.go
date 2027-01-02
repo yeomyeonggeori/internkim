@@ -14,7 +14,7 @@ import (
 const privateRoomsNobodyIsInQuery = `
 SELECT c.id::text FROM channels c
 WHERE c.visibility = 'private' AND c.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM channel_members m WHERE m.channel_id = c.id AND m.removed_at IS NULL)
+  AND NOT EXISTS (SELECT 1 FROM channel_members m WHERE m.channel_id = c.id AND m.removed_at IS NULL AND m.role::text <> 'writer')
 ORDER BY c.id`
 
 // Retiring hides the room from every listing and keeps what was said in it.

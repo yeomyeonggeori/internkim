@@ -14,7 +14,7 @@ const directory = [
 ];
 const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="royalblue"/></svg>';
 
-export type Conversation = { id: string; name: string; kind: 'group'; isPrivate: boolean; participantExternalIDs: string[] };
+export type Conversation = { id: string; name: string; kind: 'group'; isPrivate: boolean; participantExternalIDs: string[]; roleOfExternalID?: Record<string, string> };
 
 export const notice: Conversation = { id: 'channel-notice', name: '공지', kind: 'group', isPrivate: false, participantExternalIDs: [readerExternalID] };
 export const project: Conversation = { id: 'channel-project', name: '프로젝트', kind: 'group', isPrivate: true, participantExternalIDs: [readerExternalID] };

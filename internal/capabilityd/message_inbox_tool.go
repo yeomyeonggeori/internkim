@@ -42,6 +42,7 @@ type chatdInboxItem struct {
 		Body             string                       `json:"body"`
 		PostedAt         string                       `json:"postedAt"`
 		Attachments      []requesterMessageAttachment `json:"attachments"`
+		Webhook          *messageWebhook              `json:"webhook"`
 	} `json:"message"`
 }
 
@@ -189,7 +190,7 @@ func inboxItemsShown(items []chatdInboxItem, names messengerNames, nameOfConvers
 			ConversationName: nameOfConversation[item.Message.ConversationID],
 			MessageID:        item.Message.ID,
 			RootMessageID:    item.Message.ParentID,
-			Author:           names.shown(item.Message.AuthorExternalID),
+			Author:           authorShown(names, item.Message.AuthorExternalID, item.Message.Webhook),
 			Text:             item.Message.Body,
 			CreatedAt:        millisecondsOf(item.Message.PostedAt),
 			Attachments:      attachmentsShown(item.Message.Attachments),

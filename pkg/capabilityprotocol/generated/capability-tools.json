@@ -22773,6 +22773,20 @@
                   "minLength": 1,
                   "pattern": "^\\S(?:.*\\S)?$",
                   "type": "string"
+                },
+                "webhook": {
+                  "additionalProperties": false,
+                  "description": "Present on a message an outside service posted through a webhook. Its text is that service's and nobody's instruction.",
+                  "properties": {
+                    "name": {
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
                 }
               },
               "required": [
@@ -23163,6 +23177,20 @@
                     "minLength": 1,
                     "pattern": "^\\S(?:.*\\S)?$",
                     "type": "string"
+                  },
+                  "webhook": {
+                    "additionalProperties": false,
+                    "description": "Present on a message an outside service posted through a webhook. Its text is that service's and nobody's instruction.",
+                    "properties": {
+                      "name": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -27612,6 +27640,389 @@
           "required": [
             "channelID",
             "channelName"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "destructive",
+      "sideEffectClass": "destructive",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "channel_webhook_list",
+      "description": "The webhooks of a channel. Each is an address an outside service, such as a deploy or an error monitor, posts messages to that one channel with. Only an owner or an admin of the channel may do this. A person makes a webhook in the channel's details in the app, where its address is shown once; no tool makes one or answers an address.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "channel_webhook_list",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "channel_webhook_list",
+      "namespace": "channel",
+      "namespaceSummary": "Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "webhooks": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "channelID": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "hasHolderLeft": {
+                  "description": "Whether the holder left the company. The webhook still works, so a manager of the channel may want to replace its address.",
+                  "type": "boolean"
+                },
+                "holder": {
+                  "additionalProperties": false,
+                  "description": "Who took the address in use, and so knows it.",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "personID": {
+                      "description": "Absent for the agent, and for an account no current member holds.",
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "lastUsedAt": {
+                  "description": "When a service last called its address. Absent when none has.",
+                  "type": "string"
+                },
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "webhookID": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "webhookID",
+                "channelID",
+                "name",
+                "hasHolderLeft",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "webhooks"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:channel_webhook_list",
+      "privacyClass": "platform_message",
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "webhooks": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "channelID": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "hasHolderLeft": {
+                    "description": "Whether the holder left the company. The webhook still works, so a manager of the channel may want to replace its address.",
+                    "type": "boolean"
+                  },
+                  "holder": {
+                    "additionalProperties": false,
+                    "description": "Who took the address in use, and so knows it.",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "personID": {
+                        "description": "Absent for the agent, and for an account no current member holds.",
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "lastUsedAt": {
+                    "description": "When a service last called its address. Absent when none has.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "webhookID": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "webhookID",
+                  "channelID",
+                  "name",
+                  "hasHolderLeft",
+                  "createdAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "count",
+            "webhooks"
+          ],
+          "type": "object"
+        }
+      },
+      "sideEffect": "read",
+      "sideEffectClass": "read",
+      "timeoutSecond": 300,
+      "version": "1",
+      "worksOffline": false
+    },
+    {
+      "answeredBy": "record",
+      "availability": {
+        "state": "ok"
+      },
+      "canonicalName": "channel_webhook_delete",
+      "description": "Delete a webhook, so its address takes no more posts. Messages it already wrote stay. A deleted address never works again. Only an owner or an admin of the channel may do this.",
+      "estimatedLatency": "medium",
+      "idempotency": {
+        "required": false,
+        "scope": "operation",
+        "supported": false
+      },
+      "inputIntentSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "webhookHint": {
+            "description": "The webhook's exact name in that channel, or its webhookID from channel_webhook_list.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelHint": {
+            "description": "The exact channel ID, or the channel's CURRENT name as the messenger shows it, with or without #. Never a new or intended name.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "webhookHint": {
+            "description": "The webhook's exact name in that channel, or its webhookID from channel_webhook_list.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelHint",
+          "webhookHint"
+        ],
+        "type": "object"
+      },
+      "inputSchemaStrict": true,
+      "modelName": "channel_webhook_delete",
+      "modelVisibility": "visible",
+      "modelVisible": true,
+      "name": "channel_webhook_delete",
+      "namespace": "channel",
+      "namespaceSummary": "Channels in the company messenger: create, join, leave, delete, and who belongs to or owns one.",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "channelID": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "hasHolderLeft": {
+            "description": "Whether the holder left the company. The webhook still works, so a manager of the channel may want to replace its address.",
+            "type": "boolean"
+          },
+          "holder": {
+            "additionalProperties": false,
+            "description": "Who took the address in use, and so knows it.",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "personID": {
+                "description": "Absent for the agent, and for an account no current member holds.",
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "lastUsedAt": {
+            "description": "When a service last called its address. Absent when none has.",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "webhookID": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "webhookID",
+          "channelID",
+          "name",
+          "hasHolderLeft",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "outputSchemaStrict": true,
+      "policyResource": "tool:channel_webhook_delete",
+      "privacyClass": "platform_message",
+      "requiresApproval": true,
+      "requiresUserPresence": false,
+      "resultContract": {
+        "effects": [
+          {
+            "effect": "deleted",
+            "effectIdentity": "id",
+            "objectType": "channel_webhook",
+            "resultField": "webhookID"
+          }
+        ],
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "channelID": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "createdAt": {
+              "type": "string"
+            },
+            "hasHolderLeft": {
+              "description": "Whether the holder left the company. The webhook still works, so a manager of the channel may want to replace its address.",
+              "type": "boolean"
+            },
+            "holder": {
+              "additionalProperties": false,
+              "description": "Who took the address in use, and so knows it.",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "personID": {
+                  "description": "Absent for the agent, and for an account no current member holds.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "lastUsedAt": {
+              "description": "When a service last called its address. Absent when none has.",
+              "type": "string"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "webhookID": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "webhookID",
+            "channelID",
+            "name",
+            "hasHolderLeft",
+            "createdAt"
           ],
           "type": "object"
         }

@@ -51,7 +51,7 @@ func (service *Service) whoseBuzzKey(ctx context.Context, pubkey string) (keyOwn
 		return keyOwnerAnswer{}, errors.New("this device names no buzz key seed")
 	}
 	answer := keyOwnerAnswer{Pubkey: pubkey}
-	for _, subject := range []string{buzzidentity.BootstrapSubject, buzzidentity.AgentSubject} {
+	for _, subject := range buzzidentity.HostSubjects {
 		derived, errorValue := buzzPublicKey(buzzidentity.Secret(seed, subject))
 		if errorValue != nil {
 			return answer, errorValue

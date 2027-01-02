@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { Badge } from '$lib/components/ui/badge';
 	import * as Message from '$lib/components/ui/message/index.js';
+	import { channelText } from '$lib/i18n/channel-text';
+	import { createPageText } from '$lib/i18n/page-text.svelte';
 	import EmojiPicker from './emoji-picker.svelte';
 	import MessageContextMenu from './message-context-menu.svelte';
 	import MessageHoverBar from './message-hover-bar.svelte';
@@ -69,6 +72,7 @@
 		footer: Snippet<[{ openPicker: (anchor: HTMLElement) => void }]>;
 	} = $props();
 
+	const text = createPageText(channelText);
 	let contentElement = $state<HTMLDivElement | null>(null);
 	let measuredNameWidthPixels = $state(0);
 	let isAnchoredPickerOpen = $state(false);
@@ -211,7 +215,10 @@
 				<Message.Content>
 					{#if hasHeader}
 						<Message.Header class="-mb-2 px-0">
-							<span bind:clientWidth={measuredNameWidthPixels}>{senderName}</span>
+							<span class="flex items-center gap-1.5" bind:clientWidth={measuredNameWidthPixels}>
+								{senderName}
+								{#if message.sender.isWebhook}<Badge variant="secondary">{text.sentFromOutside}</Badge>{/if}
+							</span>
 						</Message.Header>
 					{/if}
 					{@render children({ nameWidthPixels: hasHeader ? measuredNameWidthPixels : 0 })}

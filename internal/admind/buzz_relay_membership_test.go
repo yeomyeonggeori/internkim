@@ -108,6 +108,26 @@ func TestRelayMembershipIsGrantedBeforeAnyRoomExists(t *testing.T) {
 	}
 }
 
+func TestTheKeyWebhooksSignWithIsLetOntoTheRelayAndKept(t *testing.T) {
+	service, grantsPath := serviceRecordingRelayMembershipGrants(t)
+	answerAsADirectoryNamingTheSample(t, service)
+	webhookPubkey, errorValue := buzzPublicKey(buzzidentity.Secret(identityTestSeed, buzzidentity.WebhookSubject))
+	if errorValue != nil {
+		t.Fatal(errorValue)
+	}
+
+	_ = service.ensureMemberChannelMembership(context.Background())
+
+	granted, _ := os.ReadFile(grantsPath)
+	if !strings.Contains(string(granted), webhookPubkey) {
+		t.Fatalf("the relay takes no webhook's message from a key it never let in, got %s", strings.TrimSpace(string(granted)))
+	}
+	accounted, errorValue := service.accountedBuzzPubkeys(context.Background(), identityTestSeed)
+	if errorValue != nil || !accounted[webhookPubkey] {
+		t.Fatalf("a key nobody accounts for is shown out of every channel, got %v %v", accounted, errorValue)
+	}
+}
+
 func TestDirectoryChangedSeatsMemberBeforeBuzzLogin(t *testing.T) {
 	service, grantsPath := serviceRecordingRelayMembershipGrants(t)
 	agentKeyPath := filepath.Join(t.TempDir(), "agent-key")

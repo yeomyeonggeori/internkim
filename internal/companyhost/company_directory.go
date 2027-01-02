@@ -180,6 +180,7 @@ func companySettingsFiles(layout blueclaw.CompanyHostLayout, directoryPath strin
 		}},
 		{path: filepath.Join(secretsPath, messengerBridgeFileName), entries: []EnvironmentEntry{
 			{"CHATD_BUZZ_PRIVATE_KEY", identity.AgentPrivateKey},
+			{"CHATD_BUZZ_WEBHOOK_PRIVATE_KEY", identity.WebhookPrivateKey},
 		}},
 		{path: blueclaw.RelayEnvironmentFilePath, owner: blueclaw.RelayUserName, entries: relayEnvironment(connection)},
 	}

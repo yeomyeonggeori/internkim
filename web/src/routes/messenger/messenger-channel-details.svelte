@@ -20,6 +20,7 @@
 	import MessengerChannelNameEditor from './messenger-channel-name-editor.svelte';
 	import MessengerChannelOwnersSection from './messenger-channel-owners-section.svelte';
 	import MessengerChannelVisibilityRow from './messenger-channel-visibility-row.svelte';
+	import MessengerChannelWebhooksSection from './messenger-channel-webhooks-section.svelte';
 
 	let {
 		open = $bindable(false),
@@ -49,6 +50,7 @@
 	const amOwner = $derived(channel.myRole === 'owner');
 	const keepingCircleName = $derived(circleChannels.circleNameOf(channel.id));
 	const canChange = $derived(canChangeChannel(channel.myRole, Boolean(keepingCircleName)));
+	const canManageWebhooks = $derived(channel.myRole === 'owner' || channel.myRole === 'admin');
 
 	$effect(() => {
 		if (!open) ownersExpanded = false;
@@ -112,6 +114,9 @@
 						viewerRole={channel.myRole}
 						{onMembersChanged}
 					/>
+					{#if canManageWebhooks}
+						{#key channel.id}<MessengerChannelWebhooksSection channelID={channel.id} />{/key}
+					{/if}
 					<Item.Root>
 						<Item.Content>
 							<Item.Title>{text.channelIDLabel}</Item.Title>

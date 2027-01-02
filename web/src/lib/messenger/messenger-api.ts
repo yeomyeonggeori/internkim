@@ -15,6 +15,7 @@ import type { LinkPreview, LinkVideo } from '../../../../host/relay/link-preview
 export type MessengerPerson = {
 	memberID?: string;
 	externalID?: string;
+	webhookName?: string;
 };
 
 export type MessengerChannel = {
@@ -123,7 +124,7 @@ export type PersonalMessage = z.infer<typeof personalMessageSchema>;
 
 type PersonalMessageMatch = Pick<
 	PersonalMessage,
-	'id' | 'conversationID' | 'parentID' | 'authorExternalID' | 'body' | 'postedAt' | 'attachments'
+	'id' | 'conversationID' | 'parentID' | 'authorExternalID' | 'body' | 'postedAt' | 'attachments' | 'webhook'
 >;
 
 export class MessengerRefusal extends Error {
@@ -196,12 +197,16 @@ function askOf(message: PersonalMessage): MessengerAsk | undefined {
 	return undefined;
 }
 
+function authorOf({ authorExternalID, webhook }: Pick<PersonalMessage, 'authorExternalID' | 'webhook'>): MessengerPerson {
+	return webhook ? { webhookName: webhook.name } : { externalID: authorExternalID };
+}
+
 export function asPost(message: PersonalMessage): MessengerPost {
 	return {
 		id: message.id,
 		channelID: message.conversationID,
 		parentID: message.parentID,
-		author: { externalID: message.authorExternalID },
+		author: authorOf(message),
 		body: message.body,
 		postedAt: message.postedAt,
 		editedAt: message.editedAt,
@@ -428,7 +433,7 @@ function asSearchMatch(match: PersonalMessageMatch): MessengerSearchMatch {
 		id: match.id,
 		channelID: match.conversationID,
 		parentID: match.parentID,
-		author: { externalID: match.authorExternalID },
+		author: authorOf(match),
 		body: match.body,
 		postedAt: match.postedAt,
 		attachments: attachmentsOf(match)

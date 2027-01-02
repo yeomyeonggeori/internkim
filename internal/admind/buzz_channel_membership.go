@@ -437,6 +437,7 @@ func (service *Service) ensureMemberChannelMembership(ctx context.Context) error
 	admission := errors.Join(
 		service.letOntoTheRelay(ctx, pubkeysOf(members)),
 		service.publishTheAgentProfile(ctx),
+		service.letWebhooksOntoTheRelay(ctx),
 		service.openTheAgentDirectRoomForEveryMember(ctx, members),
 	)
 	relay, errorValue := service.buzzDatabase()
