@@ -7,10 +7,12 @@ import {
 	servePublicAPIFile,
 	servePublicAPIPicture,
 	servePublicAPIRequest,
+	serveWebhookAllowance,
 	serveTelling,
 	tellCapability,
 	type Dispatch
 } from './forward';
+import { webhookAllowCapability, webhookPostCapability } from '../../web/src/lib/messenger/webhook-capabilities';
 import { oversizeNotice } from './answer-size';
 import { messengerCapabilities } from './messenger-calls';
 
@@ -66,6 +68,8 @@ const capabilitiesTheGatewayCarriesItself = new Set([
 	apiFileCapability,
 	apiPictureCapability,
 	tellCapability,
+	webhookAllowCapability,
+	webhookPostCapability,
 	...messengerCapabilities
 ]);
 
@@ -83,6 +87,8 @@ async function servedCall(
 		if (call.capability === apiRequestCapability) return servePublicAPIRequest(dispatch, call.body);
 		if (call.capability === apiFileCapability) return servePublicAPIFile(dispatch, call.body);
 		if (call.capability === apiPictureCapability) return servePublicAPIPicture(dispatch, call.body);
+		if (call.capability === webhookAllowCapability) return serveWebhookAllowance(dispatch, call.body);
+		if (call.capability === webhookPostCapability) return dispatch.askChatd(webhookPostCapability, call.body);
 		if (messengerCapabilities.has(call.capability)) return dispatch.serveMessenger(call.capability, call.body);
 		return serveTelling(dispatch, call.body);
 	}

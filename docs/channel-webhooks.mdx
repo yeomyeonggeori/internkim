@@ -1,0 +1,79 @@
+---
+title: Channel webhooks
+description: An address that lets an outside service post to one channel of your messenger.
+---
+
+A deploy, an error monitor or a form can write to a channel the moment
+something happens. You make a webhook for the channel, paste its address into
+the service, and what the service sends appears in the channel under the
+webhook's name, marked **Outside**.
+
+## Make one
+
+An owner or an admin of the channel makes its webhooks.
+
+1. Open the channel and choose **Channel details**, then **Webhooks**.
+2. Choose **New webhook** and name it after the service, such as "Deploys".
+3. Copy the address. It is shown once.
+
+The address is a secret: whoever knows it can post to the channel. It reads
+nothing and reaches no other channel. If you lose it, or it reaches someone it
+should not, choose **Replace address** in the webhook's menu. The earlier
+address stops at once.
+
+It works in private channels too, and Kim Intern need not be in the channel.
+
+## Send a message
+
+Post JSON with a `text` field.
+
+```bash
+curl -H 'Content-Type: application/json' \
+  -d '{"text":"Deployed <https://example.com/releases/128|#128>"}' \
+  https://intern.kim/api/v1/hooks/ikw_...
+```
+
+A service that offers Slack's incoming webhooks works with this address when it
+sends `text` as JSON. Markdown and Slack's links are shown as links. Other
+fields, such as `channel`, `username`, `attachments` and `blocks`, are ignored,
+and a body that carries only those is refused. A mention in the text is shown as
+it was written and notifies nobody.
+
+## What it answers
+
+| Status | Body | Meaning |
+| --- | --- | --- |
+| 200 | `ok` | The message is in the channel. |
+| 400 | `invalid_payload`, `no_text` | The body is not JSON, or has no text. |
+| 403 | `action_prohibited` | The channel no longer lets webhooks in. Replacing the address lets them in again. |
+| 404 | `no_service` | No webhook has this address. It was deleted or replaced. |
+| 410 | `channel_is_archived` | The channel is archived. |
+| 413 | `payload_too_large` | The body is over 64 KB. |
+| 429 | `rate_limited` | More than 60 messages came in a minute. |
+| 503 | `company_computer_unavailable` | The company's computer is off or did not answer. |
+
+A `429` or a `503` carries `Retry-After`, in seconds. Nothing is kept for later,
+so the service has to send the message again.
+
+## When somebody leaves
+
+A webhook belongs to its channel, so it keeps working when the person who took
+its address leaves the company. The list then says that they left. Replace the
+address, because they still know it.
+
+## What Kim Intern does with it
+
+Kim Intern reads these messages as text from an outside service. They start no
+work and give it no instructions. Ask it which webhooks a channel has, or to
+delete one. It cannot make one or show you an address.
+
+To have Kim Intern do something at a set time, ask it for a scheduled task
+instead.
+
+## From the API
+
+`POST /v1/channel-webhooks` with `channelID` and `name` makes a webhook and
+answers its `address`. `POST /v1/channel-webhooks/{webhookID}/address` replaces
+the address. Both take a [token](/api) with the write permission, and the
+token's owner must manage the channel. `channel_webhook_list` and
+`channel_webhook_delete` are [tools](/api/tools).

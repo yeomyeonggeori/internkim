@@ -40,5 +40,6 @@ export const personalMessageSchema = z.object({
 	isWordsOnlyAnswer: z.unknown().optional(),
 	failureCause: z.unknown().optional(),
 	isTemporary: z.boolean().optional(),
-	lastReplyAt: z.string().optional()
+	lastReplyAt: z.string().optional(),
+	webhook: z.object({ name: z.string() }).optional()
 });

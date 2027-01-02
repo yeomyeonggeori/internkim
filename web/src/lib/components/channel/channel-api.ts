@@ -40,6 +40,7 @@ export type ChannelParticipant = {
 	email?: string;
 	memberID?: string;
 	externalID?: string;
+	isWebhook?: true;
 };
 
 export type ChannelInteraction = Omit<MessengerAsk, 'targetExternalID'> & { targetID: string; targetName: string };

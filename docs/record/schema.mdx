@@ -390,6 +390,21 @@ messenger's database with every pair whose two members have a messenger key.
 The messenger refuses a write between the two people of a direct conversation
 whose pair is there.
 
+## Channel webhooks [#channel-webhooks]
+
+`channel_webhook` holds who may post to a channel from outside and nothing they
+posted. The address is kept as a SHA-256 in `address_hash`, so the record cannot
+show it again. `holder_id` is the member who took the address in use. Only the
+server reads or writes the table.
+
+`channel_webhook_take_post` finds the webhook an address belongs to and counts
+the post in one statement. `paced_until` moves one step ahead for each post, and
+a post is refused while it is a minute ahead, which allows a burst and then an
+even pace without a row for each request.
+
+Whether a channel takes webhooks at all is kept by the messenger: its roster
+seats one shared webhook account as a writer, which reads nothing.
+
 ## Migrations [#migrations]
 
 Every change is a new migration. An applied migration is never edited, because

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Environment } from '$lib/server/agent-request';
+import type { CompanyToolCall } from '$lib/server/remove-the-reported-message';
 import { localeOf, type Locale } from '$lib/i18n/locale';
 import type { PublicAPIPermission } from '$lib/public-api-permission';
 import { isValidTimeZone, timeZoneOfPerson } from '$lib/time';
@@ -58,6 +59,7 @@ export type ToolPlace = {
 	environment: Environment;
 	appAddress: string;
 	backgroundWork?: (work: Promise<unknown>) => void;
+	askTheCompany?: CompanyToolCall;
 };
 
 export type ToolBearer = {

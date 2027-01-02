@@ -1442,6 +1442,24 @@ func gateCases() map[string]catalogGateCase {
 				expectResultHolds(t, answered, `"personID":"person-1"`)
 			},
 		},
+		"channel_webhook_list": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"channel_webhook_list","result":{"count":1,"webhooks":[{"webhookID":"webhook-1","channelID":"channel-1","name":"배포 알림","holder":{"personID":"person-1","name":"이샘플"},"hasHolderLeft":false,"createdAt":"2027-01-02T00:00:00.000Z"}]}}`)},
+			input:   `{"channelHint":"전사-공지"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"count":1`)
+			},
+		},
+		"channel_webhook_delete": {
+			kind:    provesCarrying,
+			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"channel_webhook_delete","result":{"webhookID":"webhook-1","channelID":"channel-1","name":"배포 알림","holder":{"personID":"person-1","name":"이샘플"},"hasHolderLeft":false,"createdAt":"2027-01-02T00:00:00.000Z"}}`)},
+			input:   `{"channelHint":"전사-공지","webhookHint":"배포 알림"}`,
+			expect: func(t *testing.T, answered capabilities.ToolInvokeResponse) {
+				expectSucceeded(t, answered)
+				expectResultHolds(t, answered, `"webhookID":"webhook-1"`)
+			},
+		},
 		"channel_order_get": {
 			kind:    provesCarrying,
 			reaches: map[gateBackend]*standingIn{admindOverTheSocket: answering(`{"tool":"channel_order_get","result":{"pinnedChannels":["channel-1"],"channelOrder":["channel-2","channel-1"]}}`)},

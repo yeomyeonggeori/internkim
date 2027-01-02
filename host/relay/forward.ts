@@ -47,6 +47,7 @@ export const apiRequestCapability = 'person.api.request';
 export const apiFileCapability = 'person.api.file';
 export const apiPictureCapability = 'person.api.picture';
 const setPictureCapability = 'person.profile.picture.set';
+const webhooksAllowCapability = 'person.channel.webhooks.allow';
 export const tellCapability = 'person.message.tell';
 export const workspaceRootsCapability = 'person.files.roots';
 export const defaultAdmindSocketPath = '/run/internkim/admind.sock';
@@ -544,6 +545,13 @@ export async function servePublicAPIPicture(dispatch: Dispatch, body: Record<str
 		const { address } = await dispatch.transfer.keepInTheMessenger(requesterEmail, object, actor);
 		return dispatch.askChatd(setPictureCapability, { actor, mediaURL: address });
 	});
+}
+
+export async function serveWebhookAllowance(dispatch: Dispatch, body: Record<string, unknown>): Promise<Answered> {
+	const memberID = oneHeaderLine(body.memberID);
+	const channelID = oneHeaderLine(body.channelID);
+	if (!memberID || !channelID) return { status: 400, body: { error: 'letting webhooks in names who asks and the channel' } };
+	return serveCallForMember(dispatch, { callID: '', capability: webhooksAllowCapability, body: { conversationID: channelID } }, memberID);
 }
 
 async function answeredUnlessTheTransferFailed(answering: () => Promise<Answered>): Promise<Answered> {

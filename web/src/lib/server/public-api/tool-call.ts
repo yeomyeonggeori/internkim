@@ -150,7 +150,7 @@ async function toolAnswered(
 				new Date(),
 				taskLabelsDecidedByTheCompany(environment, member),
 				await filesTheCallCarries(environment, member, payload),
-				place,
+				{ ...place, askTheCompany: callCompanyToolAsTheMember },
 				taskChangesAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 				attendanceAnnouncedAs(environment, member.accessToken, place.backgroundWork),
 				member.company,

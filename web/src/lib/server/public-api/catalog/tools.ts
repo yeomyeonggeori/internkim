@@ -26,6 +26,7 @@ import { hostToolDefinitions } from './host';
 import { hostComputerToolDefinitions } from './host-computer';
 import { hostHandoffToolDefinitions } from './host-handoff';
 import { channelToolDefinitions } from './channel';
+import { channelWebhookToolDefinitions } from './channel-webhook';
 import { conversationToolDefinitions } from './conversation';
 import { messageAttachmentSchema, messageDetailFields, messageReadingToolDefinitions } from './message-reading';
 import { channelOrderToolDefinitions } from './channel-order';
@@ -2293,6 +2294,7 @@ const capabilityToolDefinitions: CapabilityToolDefinition[] = [
   ...conversationToolDefinitions,
   ...messageReadingToolDefinitions,
   ...channelToolDefinitions,
+  ...channelWebhookToolDefinitions,
   ...channelOrderToolDefinitions,
   ...consentToolDefinitions,
   ...personAccountToolDefinitions,

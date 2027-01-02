@@ -180,6 +180,48 @@ describe('a picture the record asks the messenger to show', () => {
 	});
 });
 
+describe('what an outside service posts through a webhook', () => {
+	const post = { channelID: 'channel-1', webhookName: '배포 알림', message: '배포 끝', sendID: 'send-1' };
+	const webhookCall = { kind: 'call' as const, requestID: 'r4', capability: 'webhook.post', body: post };
+
+	test('reaches the messenger as the gateway carried it', async () => {
+		const seen: { capability?: string } = {};
+
+		const result = await serveRoutedCall({ ...webhookCall, memberID: null }, dispatchAnswering({ messageID: 'm-1' }, seen));
+
+		expect(result).toEqual({ kind: 'result', requestID: 'r4', status: 200, body: { messageID: 'm-1' } });
+		expect(seen.capability).toBe('webhook.post');
+	});
+
+	test('is let into a channel as the member who asked, with the credential the host holds', async () => {
+		const asked: { capability?: string; body?: Record<string, unknown> } = {};
+		const dispatch = {
+			...dispatchAnswering({}),
+			askChatd: async (capability: string, body: Record<string, unknown>) => {
+				Object.assign(asked, { capability, body });
+				return { status: 200, body: {} };
+			}
+		} as unknown as Dispatch;
+
+		const result = await serveRoutedCall({ ...webhookCall, capability: 'webhook.allow', body: { memberID: 'm1', channelID: 'channel-1' }, memberID: null }, dispatch);
+
+		expect(result.status).toBe(200);
+		expect(asked).toEqual({
+			capability: 'person.channel.webhooks.allow',
+			body: { conversationID: 'channel-1', actor: { kind: 'buzz-secret', secret: 'a-held-secret' } }
+		});
+	});
+
+	test('arriving over a member connection, it is refused, so nobody signs a message with a name of their choosing', async () => {
+		const seen: { capability?: string } = {};
+
+		const result = await serveRoutedCall({ ...webhookCall, memberID: 'm1' }, dispatchAnswering({ messageID: 'm-1' }, seen));
+
+		expect(result.status).toBe(403);
+		expect(seen.capability).toBeUndefined();
+	});
+});
+
 describe('a telling the plane sends as the bot', () => {
 	const telling = {
 		kind: 'call' as const,

@@ -87,6 +87,9 @@ import { hostComputerDelete, hostComputerList, hostComputerUpdate } from './host
 import { personConnectedAppDelete, personConnectedAppList, personTokenDelete, personTokenList } from './person-access-tools';
 import { speechSettingsGet, speechSettingsSet } from './speech-settings-tools';
 import { speechSettingsGetInputSchema, speechSettingsSetInputSchema } from '../catalog/speech';
+import { channelWebhookDelete, channelWebhookList } from './channel-webhook-tools';
+import { channelWebhookDeleteInputSchema, channelWebhookListInputSchema } from '../catalog/channel-webhook';
+import type { CompanyToolCall } from '$lib/server/remove-the-reported-message';
 import { channelOrderGet, channelOrderSet, channelPin, channelUnpin } from './channel-order-tools';
 import { personConsentAdd, personConsentGet } from './consent-tools';
 import { personAccountDelete } from './person-account-tools';
@@ -267,6 +270,11 @@ function placeTheAppAnswersAt(name: string, place: ToolPlace | undefined): ToolP
 	return place;
 }
 
+function theCompanyAskedBy(name: string, place: ToolPlace | undefined): CompanyToolCall {
+	if (!place?.askTheCompany) throw new Error(`${name} asks the company's computer who manages the channel, and this call brought no way to ask`);
+	return place.askTheCompany;
+}
+
 function theBearerOf(name: string, bearer: ToolBearer | undefined): ToolBearer {
 	if (!bearer) throw new Error(`${name} answers by what the caller holds, and this call did not say`);
 	return bearer;
@@ -422,6 +430,10 @@ const toolsOverTheRecord: Record<string, RecordTool> = {
 	person_account_delete: recordTool(personAccountDeleteInputSchema, nobody, (context) => personAccountDelete(context)),
 	channel_order_get: recordTool(channelOrderGetInputSchema, nobody, (context) => channelOrderGet(context)),
 	channel_order_set: recordTool(channelOrderSetInputSchema, nobody, (context, input) => channelOrderSet(context, input)),
+	channel_webhook_list: recordTool(channelWebhookListInputSchema, nobody, (context, input, { place }) =>
+		channelWebhookList(context, input, theCompanyAskedBy('channel_webhook_list', place))),
+	channel_webhook_delete: recordTool(channelWebhookDeleteInputSchema, nobody, (context, input, { place }) =>
+		channelWebhookDelete(context, input, theCompanyAskedBy('channel_webhook_delete', place))),
 	channel_pin: recordTool(channelPinInputSchema, nobody, (context, input) => channelPin(context, input)),
 	channel_unpin: recordTool(channelPinInputSchema, nobody, (context, input) => channelUnpin(context, input)),
 	crm_organization_list: recordTool(crmOrganizationListInputSchema, nobody, (context, input) => crmOrganizationList(context, input)),

@@ -61,7 +61,7 @@ type ChannelSummary = {
 type Person = { id: string; name: string };
 type ChannelRole = 'owner' | 'admin' | 'member';
 type ChannelMember = MessengerPerson & { name: string; writtenNames: string[]; role: ChannelRole };
-type Participant = { id: string; name: string; memberID?: string; externalID?: string };
+type Participant = { id: string; name: string; memberID?: string; externalID?: string; isWebhook?: true };
 type Reaction = { emoji: string; value: string; count: number; reactedByMe: boolean; imageURL?: string; people: Participant[] };
 // url is where the message says the file is, which names it and is what the
 // body's own link is stripped against; source is where this browser can
@@ -164,6 +164,7 @@ function participantOf(person: MessengerPerson, people: MessengerPeople): Partic
 	return {
 		id: canonicalKey(person, people),
 		name: messengerPersonLabel(person, people),
+		...(person.webhookName ? { isWebhook: true as const } : {}),
 		...placementOf(person, people)
 	};
 }

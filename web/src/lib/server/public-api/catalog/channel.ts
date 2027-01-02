@@ -33,7 +33,7 @@ export enum ChannelVisibility {
 
 export const describeChannelVisibility = 'open is found and joined by anyone in the company; private only by being added.';
 
-const channelHintSchema = z.string()
+export const channelHintSchema = z.string()
   .min(1)
   .describe('The exact channel ID, or the channel\'s CURRENT name as the messenger shows it, with or without #. Never a new or intended name.');
 
